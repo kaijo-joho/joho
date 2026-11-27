@@ -957,18 +957,20 @@
   }
   function setupHelp() {
     const root = $('helpWindow'), opener = $('helpBtn');
+    const helpMode = {lesson:'practice', final:'final'}[editorMode];
     const helpOptions = {
       title:'HTMLエディタの使い方', root, opener, isBusy:() => busy,
-      returnToEditor:() => doc ? cm.focus() : $('practiceOpenBtn').focus(),
+      returnToEditor:() => doc ? cm.focus() : $(helpMode === 'final' ? 'openFilesBtn' : 'practiceOpenBtn').focus(),
       bounds:() => ({top:$('toolbar').getBoundingClientRect().bottom + 8, bottom:innerHeight - 8})
     };
-    if (editorMode === 'lesson' && location.origin === 'https://joho.kaijo.ed.jp' && window.top === window &&
-        $('helpDeskPracticeStyle')?.sheet && window.JohoToolHelpDesk?.create) {
+    if (helpMode && location.origin === 'https://joho.kaijo.ed.jp' && window.top === window &&
+        $('helpDeskStyle')?.sheet && window.JohoToolHelpDesk?.create) {
       const about = root.querySelector('[data-help-topic="about"]');
       try {
-        window.JohoToolHelpDesk.create({...helpOptions, appId:'htmleditor', mode:'practice',
-          appVersion:'0.11.4', guideRevision:3, storageKey:'joho.htmleditor.help.practice.v1',
-          about, fallback:root.querySelector('[data-help-topic="save"]'),
+        window.JohoToolHelpDesk.create({...helpOptions, appId:'htmleditor', mode:helpMode,
+          appVersion:'0.11.4', guideRevision:helpMode === 'final' ? 4 : 3,
+          storageKey:'joho.htmleditor.help.' + helpMode + '.v1',
+          about, fallback:root.querySelector('[data-help-topic="' + (helpMode === 'final' ? 'intro' : 'save') + '"]'),
           createConsultation:window.HtmlEditorHelpConsultation?.create,
           bounds:() => document.documentElement.clientWidth <= 850
             ? {top:8, bottom:innerHeight - 8} : helpOptions.bounds(),

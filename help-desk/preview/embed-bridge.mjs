@@ -1,23 +1,25 @@
 const protocol = 'joho-help-desk-embed-v1';
 const requestKeys = ['app', 'mode', 'appVersion', 'guideRevision'];
+const modeLabels = { practice: '実習モード', final: '最終課題モード' };
 
 export function readEmbedRequest(url) {
   const keys = [...url.searchParams.keys()];
   if (keys.length !== requestKeys.length || !requestKeys.every(key => url.searchParams.has(key))) return null;
   const [appId, mode, appVersion, revision] = requestKeys.map(key => url.searchParams.get(key));
   const token = url.hash.slice(1);
-  if (appId !== 'htmleditor' || mode !== 'practice' || !/^[0-9][0-9A-Za-z._ -]{0,39}$/.test(appVersion) ||
+  if (appId !== 'htmleditor' || !Object.hasOwn(modeLabels, mode) || !/^[0-9][0-9A-Za-z._ -]{0,39}$/.test(appVersion) ||
       !/^[1-9][0-9]{0,8}$/.test(revision) || !/^[0-9a-f]{32}$/.test(token)) return null;
   return { appId, mode, appVersion, guideRevision: Number(revision), token };
 }
 
 export function embedGuide(request, guide) {
   if (!request || !guide || guide.format_version !== 2 || request.appId !== guide.app_id ||
-      request.appVersion !== guide.app_version || request.guideRevision !== guide.guide_revision) return null;
+      request.appVersion !== guide.app_version || request.guideRevision !== guide.guide_revision ||
+      !Object.hasOwn(modeLabels, request.mode) || request.mode !== (guide.mode || 'practice')) return null;
   const entries = Object.entries(guide.operations);
   if (entries.some(([, op]) => typeof op.in_app_help !== 'boolean')) return null;
   const operationIds = new Set(entries.filter(([, op]) => op.in_app_help).map(([id]) => id));
-  return operationIds.size ? { modeLabel: '実習モード', operationIds } : null;
+  return operationIds.size ? { modeLabel: modeLabels[request.mode], operationIds } : null;
 }
 
 export function connectEmbed(request, ready) {

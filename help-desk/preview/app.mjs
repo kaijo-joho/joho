@@ -5,26 +5,38 @@ import { validateGuide, startFlow, choose, returnToQuestion, answeredQuestions, 
 import { findFaqs, makeFaqHandoff, validateFaqHandoff, courseFilters, makeCourseHandoff, validateCourseHandoff, legacyLocation } from './faq-core.mjs?v=target-tabs-20261116';
 import { mountDisplayControls } from './display-ui.mjs?v=readable-guides-20261116';
 import { LIVE_DESK, deskHandoffUrl, deskCasesUrl } from './handoff.mjs?v=live-handoff-20261118';
-import { readEmbedRequest, embedGuide, connectEmbed } from './embed-bridge.mjs?v=html-lesson-help-20261120-r1';
+import { readEmbedRequest, embedGuide, connectEmbed } from './embed-bridge.mjs?v=html-final-help-20261127-r1';
 
+const pageUrl = new URL(location.href);
 const embedded = document.body?.hasAttribute('data-help-embed') === true;
-const request = embedded ? readEmbedRequest(new URL(location.href)) : null;
-const embeddedGuide = request && LIVE_DESK && window.parent !== window && window.origin === 'null' &&
-  new URL(location.href).origin === 'https://joho.kaijo.ed.jp'
-  ? await import('./html-practice-guide.mjs?v=html-lesson-help-20261120-r1').then(module => module.htmlPracticeGuide, () => null)
-  : null;
-const embedding = embedGuide(request, embeddedGuide);
-const draftGuides = embedding ? {htmleditor: embeddedGuide} : publicGuides;
-if (embedding) validateGuide(embeddedGuide);
+const request = embedded ? readEmbedRequest(pageUrl) : null;
+const publicSite = LIVE_DESK && pageUrl.origin === 'https://joho.kaijo.ed.jp';
+const standaloneFinal = publicSite && !embedded && window.parent === window &&
+  pageUrl.searchParams.get('app') === 'htmleditor' && pageUrl.searchParams.get('mode') === 'final';
+const embeddedMode = publicSite && request && window.parent !== window && window.origin === 'null'
+  ? request.mode : '';
+const guideMode = standaloneFinal ? 'final' : embeddedMode;
+let modeGuide = null;
+if (guideMode === 'final') {
+  modeGuide = await import('./html-final-guide.mjs?v=html-final-help-20261127-r1').then(module => module.htmlFinalGuide, () => null);
+} else if (guideMode === 'practice') {
+  modeGuide = await import('./html-practice-guide.mjs?v=html-lesson-help-20261120-r1').then(module => module.htmlPracticeGuide, () => null);
+}
+const embedding = embedGuide(request, modeGuide);
+const draftGuides = embedding ? {htmleditor: modeGuide}
+  : standaloneFinal ? { ...publicGuides, htmleditor: modeGuide } : publicGuides;
+if (embedding) validateGuide(modeGuide);
 if (!embedded) {
   validateGuide(sampleGuide);
-  Object.values(draftGuides).forEach(validateGuide);
+  Object.values(draftGuides).filter(Boolean).forEach(validateGuide);
 }
 const appIds = apps.map(app => app.id);
 const appName = id => apps.find(app => app.id === id)?.name || '分からない・その他';
 const guideFor = id => draftGuides[id] || sampleGuide;
+const isFinalHelp = id => draftGuides[id]?.mode === 'final';
 const publicTargets = [
-  ...apps.map(app => ({ key: 'app:' + app.id, kind: 'app', id: app.id, label: app.name })),
+  ...apps.map(app => ({ key: 'app:' + app.id, kind: 'app', id: app.id,
+    label: standaloneFinal && app.id === 'htmleditor' ? app.name + '（最終課題モード）' : app.name })),
   ...[...new Map(legacyFaq.entries.map(entry => [entry.course, entry.course_label]))].map(([id, label]) => ({ key: 'course:' + id, kind: 'course', id, label })),
 ];
 const main = document.querySelector('#main');
@@ -162,6 +174,7 @@ function applyPublicLocation(href, preserve = false) {
 function addPublicRoute(url) {
   const target = targetDetails();
   if (target) url.searchParams.set(target.kind === 'course' ? 'course' : 'app', target.id);
+  if (standaloneFinal && target?.kind === 'app' && target.id === 'htmleditor') url.searchParams.set('mode', 'final');
   const operation = state.publicMode === 'search' ? state.searchItem : state.publicMode === 'browse' ? state.browseItem : null;
   if (target?.kind === 'app' && operation?.appId === target.id) url.searchParams.set('operation', operation.itemId);
   if (target?.kind === 'course') {
@@ -199,6 +212,10 @@ function publicPage() {
       state.targetPickerOpen = !state.targetPickerOpen; render();
       document.querySelector(state.targetPickerOpen ? '#public-target' : '#change-target')?.focus();
     }, false, { id: 'change-target', class: 'quiet-button', 'aria-controls': 'target-picker', 'aria-expanded': String(state.targetPickerOpen) }));
+  if (standaloneFinal && target.kind === 'app' && target.id === 'htmleditor' && !modeGuide) {
+    return [heading, picker, card(p('最終課題のヘルプを読み込めませんでした。'),
+      el('a', { href: '/tools/htmleditor/?mode=final' }, '最終課題モードを開く'))];
+  }
   if (noGuide) return [heading, picker, card(el('h2', {}, '困っていることを教えてください'),
     p('学校アカウント専用の相談画面で、内容を入力できます。送信前に確認できます。'),
     actions(button('文章で説明する', () => prepareConsultation({ kind: 'target', appId: target.id }), true)))];
@@ -234,7 +251,8 @@ const searchExamples = {
 
 function searchPanel(target) {
   const input = el('input', { id: 'search', type: 'search', maxlength: '200', value: state.searchDraft,
-    placeholder: '例：' + (searchExamples[target.kind]?.[target.id] || '操作、困っていること'), 'aria-label': target.label + 'のヘルプを検索',
+    placeholder: '例：' + (isFinalHelp(target.id) ? 'テンプレート、作品フォルダ' : searchExamples[target.kind]?.[target.id] || '操作、困っていること'),
+    'aria-label': target.label + 'のヘルプを検索',
     on: { input: event => { state.searchDraft = event.target.value; } } });
   function search() {
     state.search = input.value.trim();
@@ -476,7 +494,7 @@ function faqNode(node) {
 function prepareConsultation(context, showSchoolPage = openSchoolPage) {
   if (LIVE_DESK) {
     let route = { targetId: context.appId };
-    if (context.kind === 'guide') {
+    if (context.kind === 'guide' && !isFinalHelp(context.appId)) {
       const guide = draftGuides[context.appId];
       const opId = context.payload.viewed_item_id;
       if (guide && Object.hasOwn(guide.operations, opId)) route = { ...route, guideId: context.appId + ':' + opId, guideRevision: guide.guide_revision };
@@ -525,7 +543,7 @@ function guideVersionText(guide) {
   return guide.version_basis === 'date' ? `${guide.verified_on || '未確認'}確認の原稿` : `対象版 ${guide.app_version || '未確認'}`;
 }
 
-function practicePrerequisites(guide) {
+function guidePrerequisites(guide) {
   const blocks = guideConditionBlocks(guide?.general_conditions);
   if (!blocks.length) return null;
   return el('details', { class: 'guide-prerequisites' }, el('summary', {}, '利用環境・事前準備'),
@@ -541,7 +559,8 @@ function guideIndex(appId) {
     button('確認のサンプルを試す', () => { state.flow = startFlow(guide, appId); render(true); }));
   return card(previewComment('案内の対象版・改訂を確認できます。アプリの現在の状態によっては、詳しい確認が必要な場合があります。'), el('h2', { class: 'desk-bubble' }, '困っていることを選んでください'),
     choiceBubble(el('div', { class: 'choices' }, Object.entries(guide.nodes).filter(([, node]) => node.entry).map(([id, node]) => button(node.title, () => openArticle(appId, id))))),
-    embedding ? null : el('details', {}, el('summary', {}, '共通の利用条件'), p(guide.general_conditions, 'prose'), p(guideVersionText(guide), 'muted')),
+    embedding ? null : isFinalHelp(appId) ? guidePrerequisites(guide)
+      : el('details', {}, el('summary', {}, '共通の利用条件'), p(guide.general_conditions, 'prose'), p(guideVersionText(guide), 'muted')),
     guideReferences(guide));
 }
 
@@ -777,9 +796,16 @@ const operationGroups = {
   classroom: [['クラス・課題を確認する', 'class-account class-find-class class-find-task'], ['提出する・提出状況を見る', 'class-submit class-check-status class-external']],
 };
 
+const finalOperations = [
+  ['課題の確認・作品の準備', 'final-assignment final-folder final-template'],
+  ['編集・保存・表示', 'final-edit final-save final-preview final-display final-restore'],
+  ['提出方法を確認', 'final-submit'],
+];
+const groupsFor = id => isFinalHelp(id) ? finalOperations : operationGroups[id] || [];
+
 function showOperationList(appId, itemId) {
   if (state.publicMode !== 'browse' || (!state.browseCategory && !state.browseAllOpen)) {
-    const category = (operationGroups[appId] || []).find(([, keys]) => keys.split(' ').includes(itemId?.slice(3)));
+    const category = groupsFor(appId).find(([, keys]) => keys.split(' ').includes(itemId?.slice(3)));
     state.browseCategory = category?.[0] || '';
     state.browseAllOpen = !category;
   }
@@ -795,7 +821,7 @@ function browsePanel(target) {
   const operations = embedding
     ? Object.fromEntries([...embedding.operationIds].map(id => [id, guideOperations[id]]))
     : guideOperations;
-  const groups = (operationGroups[target.id] || []).map(([label, keys]) => ({
+  const groups = groupsFor(target.id).map(([label, keys]) => ({
     label, ids: keys.split(' ').map(id => 'op-' + id).filter(id => Object.hasOwn(operations, id)),
   })).filter(group => group.ids.length);
   const ids = Object.keys(operations);
@@ -814,7 +840,7 @@ function browsePanel(target) {
       button(group.label, () => { state.browseCategory = group.label; state.browseAllOpen = false; render(true); }))),
     el('details', { class: 'all-operations', open: state.browseAllOpen,
       on: { toggle: event => { state.browseAllOpen = event.target.open; } } }, el('summary', {}, 'すべての操作を表示'), list(ids))),
-    embedding && !active ? practicePrerequisites(guideFor(target.id)) : null));
+    (embedding || isFinalHelp(target.id)) && !active ? guidePrerequisites(guideFor(target.id)) : null));
 }
 
 function isSafari() {

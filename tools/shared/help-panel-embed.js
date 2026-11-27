@@ -52,7 +52,7 @@
       throw new TypeError('ヘルプの小窓・起点・アプリ情報を指定してください。');
     }
     if (instances.has(root)) return instances.get(root);
-    if (appId !== 'htmleditor' || mode !== 'practice' ||
+    if (appId !== 'htmleditor' || !['practice','final'].includes(mode) ||
         typeof appVersion !== 'string' || !/^[0-9][0-9A-Za-z._ -]{0,39}$/.test(appVersion) ||
         !Number.isInteger(guideRevision) || guideRevision < 1 || guideRevision > 999999999 ||
         !/^https?:$/.test(location.protocol)) {
@@ -94,6 +94,7 @@
 
     const standalone = new URL('/help-desk/preview/', location.origin);
     standalone.searchParams.set('app', appId);
+    if (mode === 'final') standalone.searchParams.set('mode', mode);
     const independent = iconAction(element('a', '', {
       href: standalone.href, target: '_blank', rel: 'noopener noreferrer'
     }), '新しいタブで開く', icons.independent);

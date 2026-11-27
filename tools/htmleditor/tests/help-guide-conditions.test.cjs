@@ -11,7 +11,8 @@ test.before(async () => {
 });
 
 test('reads the four practice prerequisites from the existing format-2 guide', () => {
-  const source = readFileSync(guidePath, 'utf8').split('## 2. 利用条件\n')[1].split('\n## 3.')[0];
+  const source = readFileSync(guidePath, 'utf8').split('## 2. 利用条件\n')[1]
+    .split('\n## 3.')[0].split('### 最終課題モード')[0].split('### 実習モード')[1];
   const [list, ...rest] = guideConditionBlocks(source);
   assert.deepEqual(list.entries.map(([term]) => term), [
     '対応環境', '必要なアカウント', '対象となる利用モード', '利用を始める前の条件',
@@ -56,15 +57,38 @@ test('keeps non-table sections and unsupported table formats intact', () => {
   assert.deepEqual(guideConditionBlocks(''), []);
 });
 
-test('the embedded practice guide matches its source and leaves the standalone guide revision intact', async () => {
+
+test('the final guide is generated from the current source and contains only final operations and symptoms', async () => {
+  const { htmlFinalGuide } = await import('../../../help-desk/preview/html-final-guide.mjs');
+  const { validateGuide } = await import('../../../help-desk/preview/core.mjs');
+  validateGuide(htmlFinalGuide);
+  assert.equal(htmlFinalGuide.source_sha256, createHash('sha256').update(readFileSync(guidePath)).digest('hex'));
+  assert.equal(htmlFinalGuide.guide_revision, 4);
+  assert.match(htmlFinalGuide.general_conditions, /HTML最終課題/);
+  assert.doesNotMatch(htmlFinalGuide.general_conditions, /HTML実習/);
+  assert.ok(Object.keys(htmlFinalGuide.operations).every(id => id.startsWith('op-final-')));
+  assert.ok(Object.keys(htmlFinalGuide.nodes).every(id => id.startsWith('tr-final-')));
+});
+
+test('the help frame keeps guide revisions scoped to the requested mode', async () => {
+  const { htmlFinalGuide } = await import('../../../help-desk/preview/html-final-guide.mjs');
   const { htmlPracticeGuide } = await import('../../../help-desk/preview/html-practice-guide.mjs');
   const { draftGuides } = await import('../../../help-desk/preview/draft-guides.mjs');
-  const { validateGuide } = await import('../../../help-desk/preview/core.mjs');
-  const { embedGuide } = await import('../../../help-desk/preview/embed-bridge.mjs');
-  validateGuide(htmlPracticeGuide);
-  assert.equal(htmlPracticeGuide.source_sha256, createHash('sha256').update(readFileSync(guidePath)).digest('hex'));
-  const request = { appId: 'htmleditor', appVersion: '0.11.4', guideRevision: 3 };
-  assert.equal(embedGuide(request, htmlPracticeGuide).operationIds.size, Object.keys(htmlPracticeGuide.operations).length);
+  const { embedGuide, readEmbedRequest } = await import('../../../help-desk/preview/embed-bridge.mjs');
+  const request = { appId: 'htmleditor', appVersion: '0.11.4' };
+  const practice = { ...request, mode: 'practice', guideRevision: 3 };
+  const final = { ...request, mode: 'final', guideRevision: 4 };
+  assert.equal(htmlPracticeGuide.guide_revision, 3);
+  assert.equal(embedGuide(practice, htmlPracticeGuide).modeLabel, '実習モード');
+  assert.equal(embedGuide(final, htmlFinalGuide).modeLabel, '最終課題モード');
+  assert.equal(embedGuide({ ...final, mode: 'practice' }, htmlFinalGuide), null);
+  assert.equal(embedGuide({ ...practice, mode: 'final' }, htmlPracticeGuide), null);
   assert.equal(draftGuides.htmleditor.guide_revision, 2);
-  assert.equal(embedGuide(request, draftGuides.htmleditor), null);
+  assert.equal(embedGuide(practice, draftGuides.htmleditor), null);
+  const url = new URL('https://joho.kaijo.ed.jp/help-desk/preview/embed.html');
+  url.search = new URLSearchParams({ app: 'htmleditor', mode: 'final', appVersion: '0.11.4', guideRevision: '4' });
+  url.hash = 'f'.repeat(32);
+  assert.equal(readEmbedRequest(url).mode, 'final');
+  url.searchParams.set('mode', 'free');
+  assert.equal(readEmbedRequest(url), null);
 });
