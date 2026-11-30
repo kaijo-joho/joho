@@ -4,10 +4,11 @@
   inline-size: fit-content;
   max-inline-size: 100%;
   gap: .25rem;
-  margin-block: .8rem;
+  margin-block: .8rem 0;
   padding: .25rem;
   border: 1px solid var(--inline-code-border);
-  border-radius: .6rem;
+  border-block-end: 0;
+  border-radius: .6rem .6rem 0 0;
   background: var(--background-color-lightestgray);
 }
 
@@ -34,12 +35,7 @@
   border-block-end-color: var(--theme-color);
 }
 
-[data-box-static-panel] { margin-block: 1rem; }
-
-.box-model-demo {
-  --box-padding: 10px;
-  --box-margin: 10px;
-  --box-border: 2px;
+.box-model-panel {
   --box-accent: var(--theme-color);
   --box-ink: var(--font-color-strong-text);
   --box-surface: var(--tbl-surface, var(--background-color-result));
@@ -49,6 +45,27 @@
   border-radius: 12px;
   background: var(--box-surface);
   color: var(--box-ink);
+}
+
+.box-model-tabs:not([hidden]) ~ .box-model-panel {
+  margin-block-start: 0;
+  border-start-start-radius: 0;
+}
+
+.box-model-panel .box-model-panel__copy {
+  margin: 0;
+  text-align: start;
+}
+
+.box-model-panel > .box-model-demo,
+.box-model-demo + .box-model-panel__copy {
+  margin-block-start: .75rem;
+}
+
+.box-model-demo {
+  --box-padding: 10px;
+  --box-margin: 10px;
+  --box-border: 2px;
 }
 
 .box-model-demo .box-model-demo__intro,

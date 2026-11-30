@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="./css/css.css?v=code-menu-spacing-20261026" integrity="sha384-ERQkdrO9dTbYvatSfpxrgrFpbwxMlN007Ca5BEoGhORhyBKa4Xd71B7JhbicMzbJ" crossorigin="anonymous">
   <link rel="stylesheet" href="./css/html_practice_lesson.css?v=html-editor-v3-20261002-enabled" integrity="sha384-6BES8JOV8q15UEhSXYFco3ywDM3rPeHaQ9ss80Llip+nC64fEOaOz427Irdrq2FO" crossorigin="anonymous">
   <link rel="stylesheet" href="./css/html_practice_view.css?v=html-editor-layout-20261026-r1" integrity="sha384-5aFsxaX+C5QrH4TP1hdelGAetPpuBcAifr6c0ObQ67uwBFheBrX1ryPTvvJhFubz" crossorigin="anonymous">
-  <link rel="stylesheet" href="./css/html24-box-model.css?v=2" integrity="sha384-gllr99shRoKMUmfrjNYPZDzbSw58anFz+8HMMpNRP80KwJ/iO0WUtfp0CO3Ct7Va" crossorigin="anonymous">
+  <link rel="stylesheet" href="./css/html24-box-model.css?v=3" integrity="sha384-Pm50SSDGGKMq4x3tKO7/qkn4LpfRD50jTa3IqguJcqowMj54IVxiXy11AjhzhdU9" crossorigin="anonymous">
   <script defer src="./tools/htmleditor/lessons.js?v=html-combined-20261007" integrity="sha384-Q3UR1+Lio4HJ1Rnmg8MsASqTz1YC03LGJfjzqsKlBOSrnY5OsYpH8x0Pmv/a65jN" crossorigin="anonymous"></script>
   <script defer src="./tools/htmleditor/practice.js?v=html-editor-v3-20261002-enabled" integrity="sha384-CsnEnzT/kOKZbB3mRBefi0tDQ638fb29+zhietnLMu4kNkgCHCVX8xC6bEmL/sT1" crossorigin="anonymous"></script>
   <script defer src="./tools/htmleditor/routing.js?v=html-editor-v3-20261002-enabled" integrity="sha384-Qpfip6HsGxMhqAugO4ole0nckFRJ3JRIktctFBSPtxZqKvyiMW6fqnOpxgC6I4/T" crossorigin="anonymous"></script>
@@ -109,64 +109,66 @@
 
 
       <h3 id="box-model">ブロックの余白 padding・margin</h3>
-      <p>
-        ブロックの余白はpaddingとmarginの２種類があります。要素を箱（ボックス）としたとき、marginは他のボックスまでの距離、paddingはボックス内のコンテンツまでの距離を表します。また、marginとpaddingの間の枠線のことをborderといいます。値にはpx，rem，%などの数値を指定します。marginでは<code>auto</code>を使える場合がありますが、paddingには使えません。
-      </p>
       <div class="box-model-tabs" role="tablist" aria-label="余白の指定方法" data-box-tabs hidden>
         <button type="button" role="tab" id="box-tab-all" aria-selected="true" aria-controls="box-panel-all">まとめて指定</button>
         <button type="button" role="tab" id="box-tab-sides" aria-selected="false" aria-controls="box-panel-sides" tabindex="-1">上下左右を個別に指定</button>
         <button type="button" role="tab" id="box-tab-figure" aria-selected="false" aria-controls="box-panel-figure" tabindex="-1">説明図</button>
       </div>
 
-      <div class="box-model-demo" id="box-panel-all" role="tabpanel" aria-labelledby="box-tab-all" data-box-model-demo hidden>
-        <p class="box-model-demo__intro">値を片方ずつ変えて、内容と枠線の間（<code>padding</code>）と、枠線から隣の箱までの間（<code>margin</code>）を比べましょう。値は上下左右すべてに適用され、破線で示した内容領域の大きさと枠線の太さは変わりません。</p>
-        <div class="box-model-demo__layout">
-          <div class="box-model-demo__controls">
-            <div class="box-model-demo__row" data-box-property="padding">
-              <div class="box-model-demo__declaration">
-                <label for="box-model-padding">padding:</label>
-                <span class="box-model-demo__value"><input id="box-model-padding" type="number" inputmode="numeric" min="0" max="32" step="1" value="10" required aria-describedby="box-model-range">px;</span>
-              </div>
-              <div class="box-model-demo__buttons">
-                <button type="button" data-box-step="-1" aria-label="paddingを1px減らす">−</button>
-                <button type="button" data-box-step="1" aria-label="paddingを1px増やす">＋</button>
-              </div>
-            </div>
-            <div class="box-model-demo__row" data-box-property="margin">
-              <div class="box-model-demo__declaration">
-                <label for="box-model-margin">margin:</label>
-                <span class="box-model-demo__value"><input id="box-model-margin" type="number" inputmode="numeric" min="0" max="32" step="1" value="10" required aria-describedby="box-model-range">px;</span>
-              </div>
-              <div class="box-model-demo__buttons">
-                <button type="button" data-box-step="-1" aria-label="marginを1px減らす">−</button>
-                <button type="button" data-box-step="1" aria-label="marginを1px増やす">＋</button>
-              </div>
-            </div>
-            <p class="box-model-demo__hint" id="box-model-range">0〜32の整数（px）を入力できます。</p>
-            <button class="box-model-demo__reset" type="button" data-box-reset>元に戻す</button>
-            <output class="box-model-demo__status" for="box-model-padding box-model-margin" data-box-status></output>
-          </div>
-          <div class="box-model-demo__stage" aria-hidden="true">
-            <div class="box-model-demo__stack">
-              <div class="box-model-demo__sample">
-                <div class="box-model-demo__content">内容</div>
-                <div class="box-model-demo__measure box-model-demo__measure--padding" data-box-measure="padding">
-                  <span class="box-model-demo__arrow"></span>
-                  <span class="box-model-demo__label">padding: <b>10</b>px</span>
+      <div class="box-model-panel" id="box-panel-all">
+        <p class="box-model-panel__copy">
+          ブロックの余白はpaddingとmarginの２種類があります。要素を箱（ボックス）としたとき、marginは他のボックスまでの距離、paddingはボックス内のコンテンツまでの距離を表します。また、marginとpaddingの間の枠線のことをborderといいます。値にはpx，rem，%などの数値を指定します。marginでは<code>auto</code>を使える場合がありますが、paddingには使えません。
+        </p>
+        <div class="box-model-demo" data-box-model-demo hidden>
+          <p class="box-model-demo__intro">値を片方ずつ変えて、内容と枠線の間（<code>padding</code>）と、枠線から隣の箱までの間（<code>margin</code>）を比べましょう。値は上下左右すべてに適用され、破線で示した内容領域の大きさと枠線の太さは変わりません。</p>
+          <div class="box-model-demo__layout">
+            <div class="box-model-demo__controls">
+              <div class="box-model-demo__row" data-box-property="padding">
+                <div class="box-model-demo__declaration">
+                  <label for="box-model-padding">padding:</label>
+                  <span class="box-model-demo__value"><input id="box-model-padding" type="number" inputmode="numeric" min="0" max="32" step="1" value="10" required aria-describedby="box-model-range">px;</span>
                 </div>
-                <div class="box-model-demo__measure box-model-demo__measure--margin" data-box-measure="margin">
-                  <span class="box-model-demo__arrow"></span>
-                  <span class="box-model-demo__label">margin: <b>10</b>px</span>
+                <div class="box-model-demo__buttons">
+                  <button type="button" data-box-step="-1" aria-label="paddingを1px減らす">−</button>
+                  <button type="button" data-box-step="1" aria-label="paddingを1px増やす">＋</button>
                 </div>
               </div>
-              <div class="box-model-demo__neighbor">隣の箱</div>
+              <div class="box-model-demo__row" data-box-property="margin">
+                <div class="box-model-demo__declaration">
+                  <label for="box-model-margin">margin:</label>
+                  <span class="box-model-demo__value"><input id="box-model-margin" type="number" inputmode="numeric" min="0" max="32" step="1" value="10" required aria-describedby="box-model-range">px;</span>
+                </div>
+                <div class="box-model-demo__buttons">
+                  <button type="button" data-box-step="-1" aria-label="marginを1px減らす">−</button>
+                  <button type="button" data-box-step="1" aria-label="marginを1px増やす">＋</button>
+                </div>
+              </div>
+              <p class="box-model-demo__hint" id="box-model-range">0〜32の整数（px）を入力できます。</p>
+              <button class="box-model-demo__reset" type="button" data-box-reset>元に戻す</button>
+              <output class="box-model-demo__status" for="box-model-padding box-model-margin" data-box-status></output>
+            </div>
+            <div class="box-model-demo__stage" aria-hidden="true">
+              <div class="box-model-demo__stack">
+                <div class="box-model-demo__sample">
+                  <div class="box-model-demo__content">内容</div>
+                  <div class="box-model-demo__measure box-model-demo__measure--padding" data-box-measure="padding">
+                    <span class="box-model-demo__arrow"></span>
+                    <span class="box-model-demo__label">padding: <b>10</b>px</span>
+                  </div>
+                  <div class="box-model-demo__measure box-model-demo__measure--margin" data-box-measure="margin">
+                    <span class="box-model-demo__arrow"></span>
+                    <span class="box-model-demo__label">margin: <b>10</b>px</span>
+                  </div>
+                </div>
+                <div class="box-model-demo__neighbor">隣の箱</div>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      <div id="box-panel-sides" data-box-static-panel>
-        <p>特定の辺だけを変えるときは、プロパティ名に <code>-top</code>（上）、<code>-right</code>（右）、<code>-bottom</code>（下）、<code>-left</code>（左）を付けます。</p>
+      <div class="box-model-panel" id="box-panel-sides">
+        <p class="box-model-panel__copy">特定の辺だけを変えるときは、プロパティ名に <code>-top</code>（上）、<code>-right</code>（右）、<code>-bottom</code>（下）、<code>-left</code>（左）を付けます。</p>
 
         <div class="box-model-demo box-model-edges" data-box-model-demo data-side="top" hidden>
           <p class="box-model-demo__intro">辺を選んで、内側の余白（<code>padding</code>）と外側の余白（<code>margin</code>）を変えてみましょう。ほかの辺の値は変わりません。</p>
@@ -222,7 +224,7 @@
           </div>
         </div>
 
-        <p>次の例では、<code>margin</code> を四辺とも10pxにし、<code>padding</code> は上を4px、下を6pxに指定しています。</p>
+        <p class="box-model-panel__copy">次の例では、<code>margin</code> を四辺とも10pxにし、<code>padding</code> は上を4px、下を6pxに指定しています。</p>
         <pre class="css example"><code>
           div.sample{
             margin: 10px;
@@ -232,8 +234,8 @@
         </code></pre>
       </div>
 
-      <div id="box-panel-figure" data-box-static-panel>
-        <p>図で、上下左右のプロパティ名と、内側・外側の位置を確認しましょう。</p>
+      <div class="box-model-panel" id="box-panel-figure">
+        <p class="box-model-panel__copy">図で、上下左右のプロパティ名と、内側・外側の位置を確認しましょう。</p>
         <p class="center">
           <img src="./img/html24_001.png" alt="ボックスモデル。内容から外へ順にpadding、border、marginがあり、それぞれ上下左右の指定がある。" decoding="async">
         </p>
