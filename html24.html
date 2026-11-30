@@ -17,14 +17,14 @@
   <link rel="stylesheet" href="./css/css.css?v=code-menu-spacing-20261026" integrity="sha384-ERQkdrO9dTbYvatSfpxrgrFpbwxMlN007Ca5BEoGhORhyBKa4Xd71B7JhbicMzbJ" crossorigin="anonymous">
   <link rel="stylesheet" href="./css/html_practice_lesson.css?v=html-editor-v3-20261002-enabled" integrity="sha384-6BES8JOV8q15UEhSXYFco3ywDM3rPeHaQ9ss80Llip+nC64fEOaOz427Irdrq2FO" crossorigin="anonymous">
   <link rel="stylesheet" href="./css/html_practice_view.css?v=html-editor-layout-20261026-r1" integrity="sha384-5aFsxaX+C5QrH4TP1hdelGAetPpuBcAifr6c0ObQ67uwBFheBrX1ryPTvvJhFubz" crossorigin="anonymous">
-  <link rel="stylesheet" href="./css/html24-box-model-v4.css" integrity="sha384-GoVDMK5slZe5hdAr/pNW0MHYgz3Ht5VQKIkNOvQQBxTKsr64tofr4U6cIEAwbQCs" crossorigin="anonymous">
+  <link rel="stylesheet" href="./css/html24-box-model-v5.css" integrity="sha384-ZOjWqXQtTUoTYwiE1StJVAU+kKeQWAoeDpyc/61L3DQ1b4ZaVcxQ82Uwy4ZYi7Qs" crossorigin="anonymous">
   <script defer src="./tools/htmleditor/lessons.js?v=html-combined-20261007" integrity="sha384-Q3UR1+Lio4HJ1Rnmg8MsASqTz1YC03LGJfjzqsKlBOSrnY5OsYpH8x0Pmv/a65jN" crossorigin="anonymous"></script>
   <script defer src="./tools/htmleditor/practice.js?v=html-editor-v3-20261002-enabled" integrity="sha384-CsnEnzT/kOKZbB3mRBefi0tDQ638fb29+zhietnLMu4kNkgCHCVX8xC6bEmL/sT1" crossorigin="anonymous"></script>
   <script defer src="./tools/htmleditor/routing.js?v=html-editor-v3-20261002-enabled" integrity="sha384-Qpfip6HsGxMhqAugO4ole0nckFRJ3JRIktctFBSPtxZqKvyiMW6fqnOpxgC6I4/T" crossorigin="anonymous"></script>
   <script defer src="./js/html_practice_view.js?v=html-editor-entry-compat-1-20261005" integrity="sha384-8TfuVi3TO4opBoYb6XbWFefzyVL/YpysSUvgdL+2AOuJ5SJfQLj8oEDz43Ozyy4n" crossorigin="anonymous"></script>
   <script defer src="./js/main.js?v=code-menu-spacing-20261026" integrity="sha384-rSMMZeECXUrP2fCzF9Te+2gS/8n+bLCkO7ii5/BNJ5P+u57NJGBa36Kmvi3uUG36" crossorigin="anonymous"></script>
   <script defer src="./js/html_practice_lesson.js?v=html-editor-v3-20261002-enabled" integrity="sha384-aJAwGbcBAHrx6Hzl7pliuP7eF2ylQBM4y5zN2Sk4Uhrjo//PiQxzlm3KciWos0Mz" crossorigin="anonymous"></script>
-  <script defer src="./js/html24-box-model.js?v=2" integrity="sha384-acQKoVae5/Dd0w/qIRPbthc9YT/8fHaPvx2tUzuUOoV1+Twk1IGOitLPBFxk+3g9" crossorigin="anonymous"></script>
+  <script defer src="./js/html24-box-model-v3.js" integrity="sha384-0uPbZBWInoWae3s6w/+3obG5Jpp8fIXtba/iTz9Kqftysdm4LCbkOX3MaGdAbpl5" crossorigin="anonymous"></script>
 </head>
 
 <body data-html-editor-entry="candidate">
@@ -110,9 +110,9 @@
 
       <h3 id="box-model">ブロックの余白 padding・margin</h3>
       <div class="box-model-tabs" role="tablist" aria-label="余白の指定方法" data-box-tabs hidden>
-        <button type="button" role="tab" id="box-tab-all" aria-selected="true" aria-controls="box-panel-all">まとめて指定</button>
+        <button type="button" role="tab" id="box-tab-all" aria-selected="false" aria-controls="box-panel-all" tabindex="-1">まとめて指定</button>
         <button type="button" role="tab" id="box-tab-sides" aria-selected="false" aria-controls="box-panel-sides" tabindex="-1">上下左右を個別に指定</button>
-        <button type="button" role="tab" id="box-tab-figure" aria-selected="false" aria-controls="box-panel-figure" tabindex="-1">説明図</button>
+        <button type="button" role="tab" id="box-tab-figure" aria-selected="true" aria-controls="box-panel-figure">説明図</button>
       </div>
 
       <div class="box-model-panel" id="box-panel-all">
@@ -170,54 +170,71 @@
       <div class="box-model-panel" id="box-panel-sides">
         <p class="box-model-panel__copy">特定の辺だけを変えるときは、プロパティ名に <code>-top</code>（上）、<code>-right</code>（右）、<code>-bottom</code>（下）、<code>-left</code>（左）を付けます。</p>
 
-        <div class="box-model-demo box-model-edges" data-box-model-demo data-side="top" hidden>
-          <p class="box-model-demo__intro">辺を選んで、内側の余白（<code>padding</code>）と外側の余白（<code>margin</code>）を変えてみましょう。ほかの辺の値は変わりません。</p>
+        <div class="box-model-demo box-model-edges" data-box-model-demo hidden>
+          <p class="box-model-demo__intro">8つの数値を直接変えてみましょう。値を変えた辺の余白と矢印だけが伸び縮みします。</p>
           <div class="box-model-demo__layout">
             <div class="box-model-demo__controls">
-              <fieldset class="box-model-edges__picker" data-box-sides>
-                <legend>変える辺</legend>
-                <div class="box-model-edges__options">
-                  <label><input type="radio" name="box-side" value="top" checked>上</label>
-                  <label><input type="radio" name="box-side" value="right">右</label>
-                  <label><input type="radio" name="box-side" value="bottom">下</label>
-                  <label><input type="radio" name="box-side" value="left">左</label>
-                </div>
-              </fieldset>
-              <div class="box-model-demo__row" data-box-property="padding">
-                <label class="box-model-edges__property" for="box-edge-padding">padding-top:</label>
-                <div class="box-model-edges__editor">
-                  <span class="box-model-demo__value"><input id="box-edge-padding" type="number" inputmode="numeric" min="0" max="32" step="1" value="10" required aria-describedby="box-edge-range">px;</span>
-                  <div class="box-model-demo__buttons">
-                    <button type="button" data-box-step="-1" aria-label="padding-topを1px減らす">−</button>
-                    <button type="button" data-box-step="1" aria-label="padding-topを1px増やす">＋</button>
+              <div class="box-model-edges__fields">
+                <fieldset class="box-model-edges__group">
+                  <legend>外側の余白</legend>
+                  <div class="box-model-demo__declaration" data-box-property="margin-top">
+                    <label for="box-edge-margin-top">margin-top:</label>
+                    <span class="box-model-demo__value"><input id="box-edge-margin-top" type="number" inputmode="numeric" min="0" max="32" step="1" value="10" required aria-describedby="box-edge-range">px;</span>
                   </div>
-                </div>
-              </div>
-              <div class="box-model-demo__row" data-box-property="margin">
-                <label class="box-model-edges__property" for="box-edge-margin">margin-top:</label>
-                <div class="box-model-edges__editor">
-                  <span class="box-model-demo__value"><input id="box-edge-margin" type="number" inputmode="numeric" min="0" max="32" step="1" value="10" required aria-describedby="box-edge-range">px;</span>
-                  <div class="box-model-demo__buttons">
-                    <button type="button" data-box-step="-1" aria-label="margin-topを1px減らす">−</button>
-                    <button type="button" data-box-step="1" aria-label="margin-topを1px増やす">＋</button>
+                  <div class="box-model-demo__declaration" data-box-property="margin-right">
+                    <label for="box-edge-margin-right">margin-right:</label>
+                    <span class="box-model-demo__value"><input id="box-edge-margin-right" type="number" inputmode="numeric" min="0" max="32" step="1" value="10" required aria-describedby="box-edge-range">px;</span>
                   </div>
-                </div>
+                  <div class="box-model-demo__declaration" data-box-property="margin-bottom">
+                    <label for="box-edge-margin-bottom">margin-bottom:</label>
+                    <span class="box-model-demo__value"><input id="box-edge-margin-bottom" type="number" inputmode="numeric" min="0" max="32" step="1" value="10" required aria-describedby="box-edge-range">px;</span>
+                  </div>
+                  <div class="box-model-demo__declaration" data-box-property="margin-left">
+                    <label for="box-edge-margin-left">margin-left:</label>
+                    <span class="box-model-demo__value"><input id="box-edge-margin-left" type="number" inputmode="numeric" min="0" max="32" step="1" value="10" required aria-describedby="box-edge-range">px;</span>
+                  </div>
+                </fieldset>
+                <fieldset class="box-model-edges__group">
+                  <legend>内側の余白</legend>
+                  <div class="box-model-demo__declaration" data-box-property="padding-top">
+                    <label for="box-edge-padding-top">padding-top:</label>
+                    <span class="box-model-demo__value"><input id="box-edge-padding-top" type="number" inputmode="numeric" min="0" max="32" step="1" value="10" required aria-describedby="box-edge-range">px;</span>
+                  </div>
+                  <div class="box-model-demo__declaration" data-box-property="padding-right">
+                    <label for="box-edge-padding-right">padding-right:</label>
+                    <span class="box-model-demo__value"><input id="box-edge-padding-right" type="number" inputmode="numeric" min="0" max="32" step="1" value="10" required aria-describedby="box-edge-range">px;</span>
+                  </div>
+                  <div class="box-model-demo__declaration" data-box-property="padding-bottom">
+                    <label for="box-edge-padding-bottom">padding-bottom:</label>
+                    <span class="box-model-demo__value"><input id="box-edge-padding-bottom" type="number" inputmode="numeric" min="0" max="32" step="1" value="10" required aria-describedby="box-edge-range">px;</span>
+                  </div>
+                  <div class="box-model-demo__declaration" data-box-property="padding-left">
+                    <label for="box-edge-padding-left">padding-left:</label>
+                    <span class="box-model-demo__value"><input id="box-edge-padding-left" type="number" inputmode="numeric" min="0" max="32" step="1" value="10" required aria-describedby="box-edge-range">px;</span>
+                  </div>
+                </fieldset>
               </div>
               <p class="box-model-demo__hint" id="box-edge-range">0〜32の整数（px）を入力できます。</p>
               <button type="button" data-box-reset>全ての辺を元に戻す</button>
-              <output class="box-model-demo__status" for="box-edge-padding box-edge-margin" data-box-status></output>
+              <output class="box-model-demo__status" data-box-status></output>
             </div>
             <div class="box-model-demo__stage box-model-edges__stage" aria-hidden="true">
               <div class="box-model-edges__frame">
                 <div class="box-model-demo__sample">
                   <div class="box-model-demo__content">内容</div>
-                  <span class="box-model-edges__measure" data-box-measure="padding"><span class="box-model-demo__arrow"></span></span>
-                  <span class="box-model-edges__measure" data-box-measure="margin"><span class="box-model-demo__arrow"></span></span>
+                  <span class="box-model-edges__measure" data-box-measure="margin-top" data-box-side="top"><span class="box-model-demo__arrow"></span></span>
+                  <span class="box-model-edges__measure" data-box-measure="margin-right" data-box-side="right"><span class="box-model-demo__arrow"></span></span>
+                  <span class="box-model-edges__measure" data-box-measure="margin-bottom" data-box-side="bottom"><span class="box-model-demo__arrow"></span></span>
+                  <span class="box-model-edges__measure" data-box-measure="margin-left" data-box-side="left"><span class="box-model-demo__arrow"></span></span>
+                  <span class="box-model-edges__measure" data-box-measure="padding-top" data-box-side="top"><span class="box-model-demo__arrow"></span></span>
+                  <span class="box-model-edges__measure" data-box-measure="padding-right" data-box-side="right"><span class="box-model-demo__arrow"></span></span>
+                  <span class="box-model-edges__measure" data-box-measure="padding-bottom" data-box-side="bottom"><span class="box-model-demo__arrow"></span></span>
+                  <span class="box-model-edges__measure" data-box-measure="padding-left" data-box-side="left"><span class="box-model-demo__arrow"></span></span>
                 </div>
               </div>
               <div class="box-model-edges__key">
-                <div data-box-label="padding">padding-top: <b>10</b>px</div>
-                <div data-box-label="margin">margin-top: <b>10</b>px</div>
+                <div data-box-label="margin">margin（外側）</div>
+                <div data-box-label="padding">padding（内側）</div>
               </div>
               <p class="box-model-demo__hint">外側の点線は <code>margin</code> の外端です。</p>
             </div>
