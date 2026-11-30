@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="./css/css.css?v=code-menu-spacing-20261026" integrity="sha384-ERQkdrO9dTbYvatSfpxrgrFpbwxMlN007Ca5BEoGhORhyBKa4Xd71B7JhbicMzbJ" crossorigin="anonymous">
   <link rel="stylesheet" href="./css/html_practice_lesson.css?v=html-editor-v3-20261002-enabled" integrity="sha384-6BES8JOV8q15UEhSXYFco3ywDM3rPeHaQ9ss80Llip+nC64fEOaOz427Irdrq2FO" crossorigin="anonymous">
   <link rel="stylesheet" href="./css/html_practice_view.css?v=html-editor-layout-20261026-r1" integrity="sha384-5aFsxaX+C5QrH4TP1hdelGAetPpuBcAifr6c0ObQ67uwBFheBrX1ryPTvvJhFubz" crossorigin="anonymous">
-  <link rel="stylesheet" href="./css/html24-box-model-v5.css" integrity="sha384-ZOjWqXQtTUoTYwiE1StJVAU+kKeQWAoeDpyc/61L3DQ1b4ZaVcxQ82Uwy4ZYi7Qs" crossorigin="anonymous">
+  <link rel="stylesheet" href="./css/html24-box-model-v6.css" integrity="sha384-OKm+DhuIfX+JAJkoum5cozwIY4k6vL6kfaX+FNQcaxcZ31iWWSYph5JNx3/UHsAy" crossorigin="anonymous">
   <script defer src="./tools/htmleditor/lessons.js?v=html-combined-20261007" integrity="sha384-Q3UR1+Lio4HJ1Rnmg8MsASqTz1YC03LGJfjzqsKlBOSrnY5OsYpH8x0Pmv/a65jN" crossorigin="anonymous"></script>
   <script defer src="./tools/htmleditor/practice.js?v=html-editor-v3-20261002-enabled" integrity="sha384-CsnEnzT/kOKZbB3mRBefi0tDQ638fb29+zhietnLMu4kNkgCHCVX8xC6bEmL/sT1" crossorigin="anonymous"></script>
   <script defer src="./tools/htmleditor/routing.js?v=html-editor-v3-20261002-enabled" integrity="sha384-Qpfip6HsGxMhqAugO4ole0nckFRJ3JRIktctFBSPtxZqKvyiMW6fqnOpxgC6I4/T" crossorigin="anonymous"></script>
@@ -122,6 +122,22 @@
         <div class="box-model-demo" data-box-model-demo hidden>
           <p class="box-model-demo__intro">値を片方ずつ変えて、内容と枠線の間（<code>padding</code>）と、枠線から隣の箱までの間（<code>margin</code>）を比べましょう。値は上下左右すべてに適用され、破線で示した内容領域の大きさと枠線の太さは変わりません。</p>
           <div class="box-model-demo__layout">
+            <div class="box-model-demo__stage" aria-hidden="true">
+              <div class="box-model-demo__stack">
+                <div class="box-model-demo__sample">
+                  <div class="box-model-demo__content">内容</div>
+                  <div class="box-model-demo__measure box-model-demo__measure--padding" data-box-measure="padding">
+                    <span class="box-model-demo__arrow"></span>
+                    <span class="box-model-demo__label">padding: <b>10</b>px</span>
+                  </div>
+                  <div class="box-model-demo__measure box-model-demo__measure--margin" data-box-measure="margin">
+                    <span class="box-model-demo__arrow"></span>
+                    <span class="box-model-demo__label">margin: <b>10</b>px</span>
+                  </div>
+                </div>
+                <div class="box-model-demo__neighbor">隣の箱</div>
+              </div>
+            </div>
             <div class="box-model-demo__controls">
               <div class="box-model-demo__row" data-box-property="padding">
                 <div class="box-model-demo__declaration">
@@ -147,22 +163,6 @@
               <button class="box-model-demo__reset" type="button" data-box-reset>元に戻す</button>
               <output class="box-model-demo__status" for="box-model-padding box-model-margin" data-box-status></output>
             </div>
-            <div class="box-model-demo__stage" aria-hidden="true">
-              <div class="box-model-demo__stack">
-                <div class="box-model-demo__sample">
-                  <div class="box-model-demo__content">内容</div>
-                  <div class="box-model-demo__measure box-model-demo__measure--padding" data-box-measure="padding">
-                    <span class="box-model-demo__arrow"></span>
-                    <span class="box-model-demo__label">padding: <b>10</b>px</span>
-                  </div>
-                  <div class="box-model-demo__measure box-model-demo__measure--margin" data-box-measure="margin">
-                    <span class="box-model-demo__arrow"></span>
-                    <span class="box-model-demo__label">margin: <b>10</b>px</span>
-                  </div>
-                </div>
-                <div class="box-model-demo__neighbor">隣の箱</div>
-              </div>
-            </div>
           </div>
         </div>
       </div>
@@ -173,6 +173,28 @@
         <div class="box-model-demo box-model-edges" data-box-model-demo hidden>
           <p class="box-model-demo__intro">8つの数値を直接変えてみましょう。値を変えた辺の余白と矢印だけが伸び縮みします。</p>
           <div class="box-model-demo__layout">
+            <div class="box-model-demo__stage box-model-edges__stage" aria-hidden="true">
+              <div class="box-model-edges__plot">
+                <div class="box-model-edges__frame">
+                  <div class="box-model-demo__sample">
+                    <div class="box-model-demo__content">内容</div>
+                    <span class="box-model-edges__measure" data-box-measure="margin-top" data-box-side="top"><span class="box-model-demo__arrow"></span></span>
+                    <span class="box-model-edges__measure" data-box-measure="margin-right" data-box-side="right"><span class="box-model-demo__arrow"></span></span>
+                    <span class="box-model-edges__measure" data-box-measure="margin-bottom" data-box-side="bottom"><span class="box-model-demo__arrow"></span></span>
+                    <span class="box-model-edges__measure" data-box-measure="margin-left" data-box-side="left"><span class="box-model-demo__arrow"></span></span>
+                    <span class="box-model-edges__measure" data-box-measure="padding-top" data-box-side="top"><span class="box-model-demo__arrow"></span></span>
+                    <span class="box-model-edges__measure" data-box-measure="padding-right" data-box-side="right"><span class="box-model-demo__arrow"></span></span>
+                    <span class="box-model-edges__measure" data-box-measure="padding-bottom" data-box-side="bottom"><span class="box-model-demo__arrow"></span></span>
+                    <span class="box-model-edges__measure" data-box-measure="padding-left" data-box-side="left"><span class="box-model-demo__arrow"></span></span>
+                  </div>
+                </div>
+              </div>
+              <div class="box-model-edges__key">
+                <div data-box-label="margin">margin（外側）</div>
+                <div data-box-label="padding">padding（内側）</div>
+              </div>
+              <p class="box-model-demo__hint">外側の点線は <code>margin</code> の外端です。</p>
+            </div>
             <div class="box-model-demo__controls">
               <div class="box-model-edges__fields">
                 <fieldset class="box-model-edges__group">
@@ -217,26 +239,6 @@
               <p class="box-model-demo__hint" id="box-edge-range">0〜32の整数（px）を入力できます。</p>
               <button type="button" data-box-reset>全ての辺を元に戻す</button>
               <output class="box-model-demo__status" data-box-status></output>
-            </div>
-            <div class="box-model-demo__stage box-model-edges__stage" aria-hidden="true">
-              <div class="box-model-edges__frame">
-                <div class="box-model-demo__sample">
-                  <div class="box-model-demo__content">内容</div>
-                  <span class="box-model-edges__measure" data-box-measure="margin-top" data-box-side="top"><span class="box-model-demo__arrow"></span></span>
-                  <span class="box-model-edges__measure" data-box-measure="margin-right" data-box-side="right"><span class="box-model-demo__arrow"></span></span>
-                  <span class="box-model-edges__measure" data-box-measure="margin-bottom" data-box-side="bottom"><span class="box-model-demo__arrow"></span></span>
-                  <span class="box-model-edges__measure" data-box-measure="margin-left" data-box-side="left"><span class="box-model-demo__arrow"></span></span>
-                  <span class="box-model-edges__measure" data-box-measure="padding-top" data-box-side="top"><span class="box-model-demo__arrow"></span></span>
-                  <span class="box-model-edges__measure" data-box-measure="padding-right" data-box-side="right"><span class="box-model-demo__arrow"></span></span>
-                  <span class="box-model-edges__measure" data-box-measure="padding-bottom" data-box-side="bottom"><span class="box-model-demo__arrow"></span></span>
-                  <span class="box-model-edges__measure" data-box-measure="padding-left" data-box-side="left"><span class="box-model-demo__arrow"></span></span>
-                </div>
-              </div>
-              <div class="box-model-edges__key">
-                <div data-box-label="margin">margin（外側）</div>
-                <div data-box-label="padding">padding（内側）</div>
-              </div>
-              <p class="box-model-demo__hint">外側の点線は <code>margin</code> の外端です。</p>
             </div>
           </div>
         </div>
