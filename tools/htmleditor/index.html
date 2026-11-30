@@ -17,7 +17,7 @@
   <link id="helpDeskStyle" rel="stylesheet" href="../shared/help-panel-embed.css?v=html-lesson-help-20261121-r1" integrity="sha384-0YYEi1oqTcvQgjjPPbt80k8gtMCgby0Ts+ZAg5M6x70Jbv2VW5eb+ZVaZUqnEk0P" crossorigin="anonymous">
   <link rel="stylesheet" href="vendor/codemirror.min.css?v=html-editor-v3-20261002-enabled" data-editor-required integrity="sha384-zaeBlB/vwYsDRSlFajnDd7OydJ0cWk+c2OWybl3eSUf6hW2EbhlCsQPqKr3gkznT" crossorigin="anonymous">
   <link rel="stylesheet" href="editor.css?v=html-school-login-20261120-r1" data-editor-required integrity="sha384-fV01ggN4rY2nrminsJOH8Oo63WAxEnsDi/mngZ6+tCZAX+dZs5eipi7TggAvuA5y" crossorigin="anonymous">
-  <link rel="stylesheet" href="feedback.css?v=html-feedback-table-20261116-r1" integrity="sha384-EgFWYy2fGQkznLgFSwOHV+bSWwENqf2AesFXVbHteHekU5nqbw7ZRX05uLsqTCTT" crossorigin="anonymous">
+  <link rel="stylesheet" href="feedback.css?v=html-grading-review-20261130-r1" integrity="sha384-IAGPvbNIOT2ZRp/+DAOfjtYfPW+JBmUN0Rw8ZLmDh7dA7MpmeVKF+ApxONOnr97K" crossorigin="anonymous">
   <link rel="stylesheet" href="../../css/display-settings.css?v=display-settings-20261026-r1" integrity="sha384-IrW1qsVKYNqen4SeokdHLEIkHSyuGXASeEhOiQ7Ye5uMRD7celjRy4PTw15Prp2w" crossorigin="anonymous">
 </head>
 <body class="mode-free" data-pane="center">
@@ -250,6 +250,7 @@
       <li>ファイルを保存するか、ダウンロードして保存先・ファイル名を確認します。</li>
       <li>「提出」で保存済みファイルを準備し、フォームの「提出する」を押します。別タブ・ダウンロード保存ではファイルを選択します。</li></ol>
     <p>保存した内容の確認結果は提出前の表で表示します。採点項目を満たすと★が付き、HTML11の受領項目や自動確認できない内容は確認待ちになります。この表だけでは提出完了になりません。エディタ内のフォームでは、提出後は受領情報だけを表示します。</p>
+    <p>保存済みファイルをエディタから渡す場合、表の☆から判定理由を確認できます。理由を表示した記録は、フォームで提出すると授業担当者へ送ります。見直しても納得できない項目は「提出後の調査対象にする」を選び、受領画面から同じ受領番号で調査を依頼できます。</p>
     <p>提出画面を開いただけでは提出は完了していません。送信前に表を確認し、フォームの「提出する」を押して「提出を受け付けました」を確認してください。何度でも提出できますが、続けて提出するときは60秒以上空けます。</p>
     <p>本人・対象学年・利用期限・配付情報の署名は、学校アカウントで開く配付・提出画面が確認します。このエディタ内の照合だけで本人確認が済んだことにはなりません。</p>
     <p>このブラウザで保持したファイルごとのヒント利用記録は、フォルダへの直接保存を確認し、そのファイルを渡す埋め込みフォームで「提出する」を押したとき、授業担当者へ送ります。ダウンロード保存・手動のファイル選択・別タブ・他のブラウザ・CotEditorからの提出や、保存領域の障害・データ消去では記録がない、または一部だけになることがあります。行番号はヒント利用時点の位置であり、提出したコードの位置とは異なる場合があります。未同意や記録なしを0回と扱わず、利用記録だけで本人制作や不正を判定しません。</p>
@@ -294,9 +295,10 @@
 <script src="download.js?v=html-school-login-20261120-r1" data-editor-required integrity="sha384-1FU0s5S5OtL0T7+DzNaUzGeqVDHHy0v2EQ560QACKPYFxNTm+bKWQJBvNsgE/0g1" crossorigin="anonymous"></script>
 <script src="help-consultation.js?v=html-lesson-help-20261121-r1" integrity="sha384-10SWLGoQHHT6S/rvO2vt/F7LEdDx28IW2nyeS1NcZQ0nRdqSCw16f/tGz33A31T4" crossorigin="anonymous"></script>
 <script src="grading-assets.js?v=html17-headings-20261106-r1" integrity="sha384-KoLJcnA5ig7z5/pWw55tpKgrjgLRWxXOFf09j8tjdT9NDW3Y3JB+ykixWLxm5yjs" crossorigin="anonymous"></script>
-<script src="feedback.js?v=html-feedback-table-20261116-r1" integrity="sha384-d7BLsfpdde76AywNQn9iNsz0eGIyLAsJWM8OSCdEzLl26ULoNoW15t16jDeio78i" crossorigin="anonymous"></script>
-<script src="local-grading.js?v=html-feedback-table-20261116-r1" integrity="sha384-HqG5piekKhGzUitm2W2IxMM0909IRjHZQ7QYLmndUwakHy8Ec5eV6tMk39A7QQln" crossorigin="anonymous"></script>
-<script src="submission.js?v=html-school-login-20261120-r1" data-editor-required integrity="sha384-9XhqK6hHFJ5PJ9rpQcVptQJpduDmxKZ22vJYUXDqUEZs9AdjwKm9qwNfIoVVm6KW" crossorigin="anonymous"></script>
+<script src="feedback.js?v=html-grading-review-20261130-r1" integrity="sha384-ERlEz0vYwHjjHZOQPCPVYuhYWxi6YL/ktMSSJAHuwE+ABcQsA3X05Q2sVp6xPZoW" crossorigin="anonymous"></script>
+<script src="local-grading.js?v=html-grading-review-20261130-r1" integrity="sha384-Sei2n50Qt+xUDGooVXmydheUs449dIknXG5ZnIq1s91d6aZWk/maZDe9MwkYluHc" crossorigin="anonymous"></script>
+<script src="grading-review.js?v=html-grading-review-20261130-r1" integrity="sha384-HpuwVEZjhmzRcjsXiRRLFW5tGS47jEITjPJZhdGtgbRbqOv3ydC1zW4xF+gyAzKJ" crossorigin="anonymous"></script>
+<script src="submission.js?v=html-grading-review-20261130-r1" data-editor-required integrity="sha384-1A1GAj5ycaNxnNNuaBxx4MVZ5tTrFB+J1yp7aFKrsWyfXdiGRuUfxdNbOxBbCJiI" crossorigin="anonymous"></script>
 <script src="routing.js?v=html-project-header-20261117-r1" data-editor-required integrity="sha384-Qpfip6HsGxMhqAugO4ole0nckFRJ3JRIktctFBSPtxZqKvyiMW6fqnOpxgC6I4/T" crossorigin="anonymous"></script>
 <script src="navigation.js?v=html-editor-layout-20261026-r1" data-editor-required integrity="sha384-SSqeFBXrJRRMxT42MuCTEBdqdMmEK0wJTnin7DDG8RxXLrgcL1uJWTi77sgfn8/d" crossorigin="anonymous"></script>
 <script src="recovery.js?v=html-project-header-20261117-r1" data-editor-required integrity="sha384-GUtgtJTOLXhP4RmZyMmxZNQozuNZX8V76aHE/JTw3Whdq/qXg/EnMc6g84XeYt50" crossorigin="anonymous"></script>

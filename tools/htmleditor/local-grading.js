@@ -102,7 +102,7 @@
     }
     return Object.freeze({grade});
   }
-  function panel(container, {grader,input,isCurrent,document = globalThis.document,timers = globalThis}) {
+  function panel(container, {grader,input,isCurrent,onReason,document = globalThis.document,timers = globalThis}) {
     const controller = new AbortController(); let disposed = false, finishDelay, gradingReady = false, displayedTable = null, completeResult = false, presentedResult = false;
     // 採点・GASフォームの準備はすぐ始め、結果の表示だけを最低5秒待つ。
     const delay = new Promise(resolve => { finishDelay = resolve; });
@@ -128,8 +128,9 @@
     note.textContent = 'この表示だけでは提出完了になりません。提出の完了はフォーム内の受領表示で確認してください。';
     section.append(heading,status,note); container.append(section);
     const targetId=input?.proof?.assignmentId || String(input?.fileName || '').replace(/\.html$/,'');
-    function showTable(view, result, waiting) {
-      let table=view && feedback?.render(view,document);
+    function showTable(view, result, waiting, receipt) {
+      const reason = !waiting && receipt && onReason ? (checkpoint,button) => onReason(checkpoint,receipt,button) : undefined;
+      let table=view && feedback?.render(view,document,reason);
       if(!table) {
         // 任意の表部品が使えなくても、旧リストへ戻さず最小限の表を残す。
         table=document.createElement('table'); table.className='html-grade-table';
@@ -164,7 +165,7 @@
       const result = value.receipt.result;
       const checked = feedback?.publicView(value.feedback,value.receipt.targetId) || feedback?.build(result) || feedback?.summary(result,targetId,false);
       const waiting=!checked && result.state !== 'graded';
-      showTable(checked || feedback?.pending(result,targetId),result,waiting);
+      showTable(checked || feedback?.pending(result,targetId),result,waiting,value.receipt);
       status.textContent = waiting ? '自動確認できない項目は確認待ちとして表示しています。このまま提出できます。' : '保存した内容の確認が終わりました。';
       completeResult = !waiting; return value;
     }).catch(() => {

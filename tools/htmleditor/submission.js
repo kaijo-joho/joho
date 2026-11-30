@@ -4,6 +4,7 @@
   const CHANNEL = 'joho-html-submission-v1';
   const ORIGIN = 'https://joho.kaijo.ed.jp';
   const TRANSFER = 'saved-html-v1';
+  const REVIEW = 'v1';
   let localGrader;
   const MESSAGES = Object.freeze({
     loading:'学校アカウントと提出条件を確認しています…',
@@ -32,7 +33,12 @@
         new TextEncoder().encode(savedFile.text).length > 2 * 1024 * 1024)) throw Error('保存済みファイルを確認できません。');
     const file = savedFile ? Object.freeze({fileName:savedFile.fileName, text:savedFile.text,
       hintUsage:root.HtmlEditorHintUsage ? root.HtmlEditorHintUsage.normalize(savedFile.hintUsage, targetId, savedFile.fileName) : {v:1,status:'unavailable'}}) : null;
+    const reviewApi = root.HtmlEditorGradingReview;
+    let storage = null;
+    if (file && reviewApi) try { storage = root.localStorage; } catch { /* この画面の記録は保持する。 */ }
+    const review = file && reviewApi?.create(storage, {fileKey:proof?.localFileId || proof?.issueId,targetId});
     let phase = 'loading', protectedResult = '', receiptShown = false, source = null, sourceOrigin = '', disposed = false, slowTimer, transfer = false, frame = null, bridge = '', integrated = false, localComplete = false;
+    let reviewSupported = false, selectedCheck = null, reasonDialog = null, reasonNote;
     const node = (parent, text, tag = 'p', className = '') => {
       const element = document.createElement(tag); element.textContent = text;
       if (className) element.className = className;
@@ -49,8 +55,74 @@
     dialog.classList.add('download-open','submission-open'); container.replaceChildren();
     // ローカル結果を先に示すが、受領状態・再送判断は従来フォームだけが確定する。
     let localFeedback = null, localHost = null, localEpoch = 0;
+    const canShowReason = () => reviewSupported && transfer && localComplete && !receiptShown &&
+      !['sending','checking','uncertain'].includes(phase) && isCurrent();
+    function updateReview() {
+      if (!reasonNote) return;
+      const available = canShowReason();
+      const stars = localHost.querySelectorAll('[data-grading-reason]');
+      reasonNote.hidden = !available || !stars.length;
+      for (const star of stars) {
+        if (available) star.setAttribute('aria-haspopup','dialog');
+        else star.removeAttribute('aria-haspopup');
+      }
+      if (!available) reasonDialog?.close();
+    }
+    function openReason(checkpoint, receipt, trigger) {
+      if (!canShowReason() || reasonDialog?.open) return false;
+      const item = reviewApi.checkpoint(checkpoint,receipt);
+      if (!item) return false;
+      const popup = document.createElement('dialog');
+      popup.className = 'modal-dialog grading-reason-dialog';
+      const heading = node(popup,'判定理由を見る','h3','modal-title');
+      heading.id = 'gradingReasonTitle'; heading.tabIndex = -1;
+      popup.setAttribute('aria-labelledby',heading.id);
+      node(popup,item.label,'p','grading-reason-checkpoint');
+      const message = node(popup,'まずは課題文とコードを見直してみましょう。判定理由を表示した記録は、提出時に授業担当者へ送られます。');
+      const actions = node(popup,'','div','grading-reason-actions');
+      function button(label, action, primary = false) {
+        const control = node(actions,label,'button',primary ? 'btn primary' : 'btn');
+        control.type = 'button';
+        control.addEventListener('click',action);
+        return control;
+      }
+      button('理由を見る',() => {
+        if (!popup.open || !canShowReason()) { popup.close(); return; }
+        heading.textContent = '判定理由';
+        message.textContent = item.reason;
+        actions.replaceChildren();
+        const viewed = review.record(item);
+        if (viewed) button('提出後の調査対象にする',() => {
+          if (canShowReason()) {
+            selectedCheck = viewed;
+            syncSelection();
+          }
+          popup.close();
+        });
+        button('閉じる',() => popup.close(),true);
+        heading.focus();
+      });
+      const selfCheck = button('自分で見直す',() => popup.close(),true);
+      popup.addEventListener('close',() => {
+        if (reasonDialog === popup) reasonDialog = null;
+        popup.remove();
+        if (!disposed && canShowReason() && trigger.isConnected) trigger.focus({preventScroll:true});
+      },{once:true});
+      dialog.append(popup);
+      try { popup.showModal(); } catch { popup.remove(); return false; }
+      reasonDialog = popup;
+      selfCheck.focus();
+      return true;
+    }
+    let selectionText, clearSelection;
+    function syncSelection() {
+      if (!selectionText) return;
+      clearSelection.hidden = !selectedCheck;
+      selectionText.textContent = selectedCheck ? '調査対象は「' + selectedCheck.label + '」です。提出後に調査を依頼できます。' : '';
+    }
     function prepareLocal(manual = false) {
       const epoch=++localEpoch;
+      if (manual) { selectedCheck = null; reasonDialog?.close(); }
       localFeedback?.dispose();
       if(!localHost)localHost=node(container, '', 'div', 'submission-local-results');
       localHost.replaceChildren();
@@ -58,7 +130,7 @@
         if(!root.HtmlEditorLocalGrading || !proof)throw Error('local_display_unavailable');
         localGrader ||= root.HtmlEditorLocalGrading.create();
         localFeedback = root.HtmlEditorLocalGrading.panel(localHost, {grader:file && !manual ? localGrader : {grade:async()=>({status:'unavailable'})},
-          input:{source:file && !manual ? file.text : null,fileName:targetId+'.html',proof},isCurrent});
+          input:{source:file && !manual ? file.text : null,fileName:targetId+'.html',proof},isCurrent,onReason:review && !manual ? openReason : undefined});
       } catch {
         // 任意機能が読めない場合も、表示形式と未確定の意味を維持する。
         const table=node(localHost,'','table','html-grade-table'), head=node(table,'','thead'), headings=node(head,'','tr');
@@ -68,10 +140,23 @@
         node(localHost,'この画面では内容を自動確認できません。確認待ちのまま提出できます。','p','note');
         localFeedback={completed:Promise.resolve(),hasCompleteResult:()=>false,dispose(){localHost.replaceChildren();}};
       }
+      reasonNote = null;
+      if (review && !manual) {
+        reasonNote = node(localHost,'','div','grading-review-selection');
+        reasonNote.hidden = true;
+        node(reasonNote,'☆を押すと判定理由を確認できます。','p','note');
+        const selection = node(reasonNote,'','div');
+        selectionText = node(selection,'','span'); selectionText.setAttribute('role','status');
+        clearSelection = node(selection,'調査対象の選択を取り消す','button','btn');
+        clearSelection.type = 'button';
+        clearSelection.addEventListener('click',() => { selectedCheck = null; syncSelection(); });
+        syncSelection();
+      }
       localFeedback.completed.then(() => {
         if(disposed || localEpoch!==epoch || !isCurrent())return;
         localComplete=Boolean(localFeedback.hasCompleteResult?.());
         localHost.hidden=receiptShown;
+        updateReview();
         sendFeedbackState();formStage.hidden=false;
       });
     }
@@ -110,19 +195,23 @@
           layout:'integrated-v1',fileTransfer:transfer ? TRANSFER : '',
           receiptDisplay:'receipt-only-v1',
           localFeedback:localComplete ? 'complete-v1' : '',
+          ...(transfer && review ? {gradingReview:REVIEW} : {}),
           ...root.HtmlEditorDownload.legacyAppearance(document)}, event.origin);
         return;
       }
       if (event.source !== source || event.origin !== sourceOrigin) return;
       if (data.type === 'file-request' && transfer && /^[a-f0-9]{32}$/.test(data.requestId) && Number.isSafeInteger(data.transferId) && data.transferId > 0) {
         const current = isCurrent();
+        const gradingReview = current && reviewSupported && data.intent === 'submit' ? review.snapshot(selectedCheck) : null;
         source.postMessage({channel:CHANNEL,type:current ? 'saved-file' : 'file-unavailable',bridge,targetId,
-          requestId:data.requestId,transferId:data.transferId,...(current ? file : {})}, sourceOrigin);
+          requestId:data.requestId,transferId:data.transferId,...(current ? file : {}),...(gradingReview ? {gradingReview} : {})}, sourceOrigin);
         return;
       }
       if (data.type === 'layout' && data.layout === 'integrated-v1') {
         // 以後の状態・スピナーは内側のフォームが担当。二重表示しない。
         integrated = true; sendFeedbackState();
+        reviewSupported = Boolean(transfer && review && data.gradingReview === REVIEW);
+        updateReview();
         status.hidden = true; clearTimeout(slowTimer); return;
       }
       if (data.type === 'file-mode' && data.mode === 'manual') {
@@ -150,11 +239,13 @@
       if(['received','grading','downloading','previous-received'].includes(phase))receiptShown=true;
       else if(['loading','ready','selected'].includes(phase))receiptShown=false;
       if(localHost)localHost.hidden=receiptShown;
+      updateReview();
       label.textContent = MESSAGES[phase]; spinner.hidden = !['loading','sending','checking','grading','downloading'].includes(phase);
     };
     function clearFrame() {
       clearTimeout(slowTimer); root.removeEventListener('message', receive);
       frame?.remove(); frame = null; source = null; sourceOrigin = ''; transfer = false; bridge = ''; integrated = false;
+      reviewSupported = false; updateReview();
     }
     function sendFeedbackState() {
       if (integrated && transfer && source) source.postMessage({channel:CHANNEL,type:'local-feedback',bridge,targetId,

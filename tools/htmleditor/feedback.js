@@ -165,7 +165,7 @@ var HtmlGradingFeedback = (function () {
     }
     return summary(result,targetId,true);
   }
-  function render(view, document) {
+  function render(view, document, onReason) {
     view = publicView(view,view && view.targetId) || displayView(view); if (!view) return null;
     var root = document.createElement('div'); root.className = 'html-grade-feedback';
     var tip = document.createElement('div'); tip.className = 'html-grade-tooltip'; tip.hidden = true;
@@ -224,7 +224,7 @@ var HtmlGradingFeedback = (function () {
       if (active && document.activeElement !== active && !active.contains(event.relatedTarget)) hide();
     });
     dismissals.set(root,hide);
-    view.groups.forEach(function (g) {
+    view.groups.forEach(function (g, groupIndex) {
       var section = document.createElement('section'); section.className = 'html-grade-group';
       if (g.title) { var heading = document.createElement('h4'); heading.textContent = g.title; section.append(heading); }
       if (g.legend.length) { var legend = document.createElement('p'); legend.className = 'html-grade-legend'; legend.textContent = '左から：'+g.legend.join('・'); section.append(legend); }
@@ -234,17 +234,22 @@ var HtmlGradingFeedback = (function () {
       ['対象','採点結果'].forEach(function (label) { var th = document.createElement('th'); th.setAttribute('scope','col'); th.textContent = label; tr.append(th); });
       head.append(tr); table.append(head);
       var body = document.createElement('tbody');
-      g.rows.forEach(function (r) {
+      g.rows.forEach(function (r, rowIndex) {
         var line = document.createElement('tr'), name = document.createElement('th'), cell = document.createElement('td');
         name.setAttribute('scope','row'); name.textContent = r.label; line.append(name,cell);
-        r.checks.forEach(function (c) {
+        r.checks.forEach(function (c, checkIndex) {
           var waiting=c.passed === null;
           var button = document.createElement('button'), label = r.label+'：'+c.label+'：'+(waiting?'確認待ち':c.passed?'達成':'要確認');
           button.type = 'button'; button.className = 'html-grade-check'+(waiting?' pending':c.passed?' correct':'');
           button.textContent = waiting?'確認待ち':c.passed?'★':'☆'; button.setAttribute('aria-label',label);
           function open() { show(button,label); }
           // スクロールで星が静止中のカーソル下へ来ても、キーボードの説明を奪わない。
-          button.addEventListener('pointermove',open); button.addEventListener('focus',open); button.addEventListener('click',open);
+          button.addEventListener('pointermove',open); button.addEventListener('focus',open);
+          if (c.passed === false && onReason) button.setAttribute('data-grading-reason', '');
+          button.addEventListener('click',function () {
+            if (c.passed === false && onReason?.({group:g,row:r,check:c,groupIndex,rowIndex,checkIndex},button)) hide();
+            else open();
+          });
           button.addEventListener('mouseleave',function (event) {
             if (active === button && document.activeElement !== button && !tip.contains(event.relatedTarget)) hide();
           });

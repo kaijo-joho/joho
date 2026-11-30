@@ -18,6 +18,13 @@
 /* 星と説明の5pxの隙間でも、説明の上へポインターを移動できる。 */
 .html-grade-tooltip::before { content: ''; position: absolute; inset: -6px 0 auto; height: 6px; }
 .html-grade-tooltip[data-placement=top]::before { top: auto; bottom: -6px; }
+.grading-reason-dialog { color: var(--text); max-height: calc(100dvh - 32px); overflow: auto; }
+.grading-reason-dialog::backdrop { background: rgb(0 0 0 / .38); }
+#actionDialog .grading-reason-dialog p { line-height: 1.65; overflow-wrap: anywhere; }
+.grading-reason-checkpoint { font-weight: 700; }
+.grading-reason-actions { display: flex; justify-content: space-between; gap: .6rem; flex-wrap: wrap; margin-top: 1.2rem; }
+.grading-reason-actions .primary { margin-inline-start: auto; }
+.grading-review-selection .btn { margin-inline-start: .5rem; }
 .local-grade-status { display: flex; flex-direction: column; gap: .65rem; margin-block: 1rem; line-height: 1.6; }
 .local-grade-progress { display: block; height: .6rem; width: 100%; overflow: hidden; border-radius: 999px; background: var(--line); }
 .local-grade-progress-fill { display: block; height: 100%; background: var(--accent); border-radius: inherit; transform-origin: left; animation: local-grade-wait var(--local-grade-wait,5000ms) linear forwards; }

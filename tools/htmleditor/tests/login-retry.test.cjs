@@ -21,6 +21,7 @@ function setup(kind, options = {}) {
     addEventListener(k,f) { this.events[k] = f; }
     focus() { ctx.document.activeElement = this; }
     querySelector() { return null; }
+    querySelectorAll() { return []; }
   }
   const ctx = {URL,TextEncoder,Uint8Array,
     location:{origin:options.origin || 'https://joho.kaijo.ed.jp',reload(){reloaded++;}},
@@ -31,6 +32,7 @@ function setup(kind, options = {}) {
     document:{createElement:tag=>new Element(tag),documentElement:{dataset:{resolvedTheme:'dark',textSize:'largest'}},addEventListener(){},removeEventListener(){}}
   };
   ctx.window = ctx; ctx.top = ctx;
+  if (options.review) ctx.HtmlEditorGradingReview = {create:() => ({snapshot:options.review})};
   vm.createContext(ctx);
   for (const f of ['download','submission']) vm.runInContext(fs.readFileSync(require.resolve('../' + f + '.js'),'utf8'),ctx);
   const container = new Element('div'), dialog = new Element('dialog');
@@ -171,6 +173,30 @@ test('前回の受領は今回の提出完了にせず、閉じるときに未�
  assert.equal(h.panel.needsAttention(),true);assert.equal(h.panel.canClose(),false);assert.match(h.confirmations.at(-1),/今回のファイルはまだ提出/);
  h.allow(true);assert.equal(h.panel.canClose(),true);
  h.state(child,'sending');assert.equal(h.panel.needsAttention(),true);h.state(child,'received');assert.equal(h.panel.needsAttention(),false);
+});
+test('submission: 合意したiframeから提出要求を受けたときだけ理由の履歴を渡す',()=>{
+  const review={v:1,events:[{checkId:'synthetic'}]};
+  let snapshots=0;
+  const h=setup('submission',{review:()=>{snapshots++;return review;}}),child=h.connect();
+  const request={type:'file-request',requestId:'a'.repeat(32),transferId:1};
+  assert.equal(h.sent.at(-1).data.gradingReview,'v1');
+  h.message(h.event(child,{...request,intent:'submit'}));
+  assert.equal(h.sent.at(-1).data.gradingReview,undefined);
+  h.message(h.event(child,{type:'layout',layout:'integrated-v1',gradingReview:'v1'}));
+  h.message(h.event(child,{...request,intent:'prepare'}));
+  assert.equal(h.sent.at(-1).data.gradingReview,undefined);
+  h.message(h.event(h.child(),{...request,intent:'submit'}));
+  h.message(h.event(child,{...request,intent:'submit'},{origin:'https://example.com'}));
+  assert.equal(snapshots,0);
+  h.message(h.event(child,{...request,intent:'submit'}));
+  assert.equal(h.sent.at(-1).data.gradingReview,review);
+  assert.equal(snapshots,1);
+  h.setCurrent(false);
+  h.message(h.event(child,{...request,intent:'submit'}));
+  assert.equal(h.sent.at(-1).data.type,'file-unavailable');
+  assert.equal(h.sent.at(-1).data.gradingReview,undefined);
+  assert.equal(snapshots,1);
+  h.panel.dispose();
 });
 test('submission: 採点表示中もフォームを裏で準備し、結果表示後だけ操作部を見せる',async()=>{
   const h=setup('submission',{local:'complete'}),child=h.connect();
