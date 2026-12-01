@@ -1,0 +1,417 @@
+.workshop {
+  color-scheme: light dark;
+  --workshop-bg: light-dark(#ecf2f3, #121b20);
+  --workshop-paper: light-dark(#fcfefe, #18282e);
+  --workshop-ink: light-dark(#142f36, #ecf5f5);
+  --workshop-muted: light-dark(#49646a, #acc4c8);
+  --workshop-rule: light-dark(#c8d9da, #365359);
+  --workshop-accent: light-dark(#006158, #9ae0d6);
+  --workshop-on-accent: light-dark(#fff, #082c29);
+  --workshop-selected: light-dark(#d9f0ec, #24433f);
+  --lesson-theme-panel: var(--workshop-paper);
+  --lesson-theme-panel-soft: var(--workshop-paper);
+  --lesson-theme-border: var(--workshop-rule);
+  --lesson-theme-text: var(--workshop-ink);
+  --lesson-theme-muted: var(--workshop-muted);
+  --lesson-theme-focus: var(--workshop-accent);
+  margin: 0;
+  background: var(--workshop-bg);
+  color: var(--workshop-ink);
+  font: 1rem/1.6 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
+}
+
+:root[data-theme="light"] .workshop { color-scheme: light; }
+:root[data-theme="dark"] .workshop { color-scheme: dark; }
+
+.workshop *,
+.workshop *::before,
+.workshop *::after {
+  box-sizing: border-box;
+}
+
+.workshop :where([hidden]) { display: none !important; }
+
+.workshop :focus-visible {
+  outline: 3px solid var(--workshop-accent);
+  outline-offset: 3px;
+}
+
+.workshop-skip {
+  position: absolute;
+  z-index: 10;
+  top: 8px;
+  left: 8px;
+  transform: translateY(-160%);
+  padding: 8px 12px;
+  background: var(--workshop-paper);
+  color: var(--workshop-ink);
+}
+
+.workshop-skip:focus { transform: none; }
+
+.workshop-header {
+  border-bottom: 1px solid var(--workshop-rule);
+  background: var(--workshop-paper);
+}
+
+.workshop-header__inner {
+  display: flex;
+  width: min(96vw, 1480px);
+  min-height: 58px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 14px;
+  margin-inline: auto;
+  padding: 6px 8px;
+}
+
+.workshop-brand {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--workshop-ink);
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.workshop-sections,
+.workshop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.workshop-sections a,
+.workshop-link-button,
+.workshop [data-workshop-open] {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 12px;
+  border: 1px solid var(--workshop-rule);
+  border-radius: 8px;
+  background: var(--workshop-paper);
+  color: var(--workshop-ink);
+  font: inherit;
+  font-weight: 650;
+  line-height: 1.4;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.workshop-sections a {
+  border-color: transparent;
+  font-size: .92rem;
+}
+
+.workshop [data-workshop-open] { cursor: pointer; }
+
+.workshop .workshop-primary {
+  border-color: var(--workshop-accent);
+  background: var(--workshop-accent);
+  color: var(--workshop-on-accent);
+}
+
+.workshop-sections a[aria-current="location"],
+.workshop-sections a:hover,
+.workshop-link-button:not(.workshop-primary):hover {
+  border-color: var(--workshop-rule);
+  background: var(--workshop-selected);
+}
+
+.workshop:not(.lesson-slide-ready) main {
+  width: min(96vw, 1480px);
+  margin-inline: auto;
+}
+
+.workshop:not(.lesson-slide-ready) [data-lesson-slide] {
+  margin-block: 14px;
+}
+
+.workshop [data-lesson-slide] > article {
+  padding: clamp(16px, 3vw, 38px);
+  background: var(--workshop-paper);
+}
+
+.workshop h2,
+.workshop h3 {
+  margin: 0 0 .35em;
+  color: var(--workshop-ink);
+  line-height: 1.3;
+}
+
+.workshop h2 { font-size: clamp(1.5rem, 2.8vw, 2.8rem); }
+.workshop h3 { font-size: clamp(1.13rem, 1.7vw, 1.5rem); }
+
+.workshop p {
+  margin: 0 0 .9em;
+  overflow-wrap: anywhere;
+}
+
+.workshop .workshop-kicker {
+  margin: 0 0 .55em;
+  color: var(--workshop-accent);
+  font-weight: 750;
+}
+
+.workshop-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  align-content: start;
+  align-items: start;
+  gap: clamp(20px, 5vw, 82px);
+}
+
+.workshop-intro h1 {
+  margin: 0 0 .5em;
+  font-size: clamp(1.95rem, 4.4vw, 4.45rem);
+  line-height: 1.22;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.workshop-program {
+  padding-top: 6px;
+}
+
+.workshop .workshop-program h2 { font-size: 1.15rem; }
+
+.workshop-program ol,
+.workshop-resources,
+.workshop-process {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.workshop-program li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding-block: 4px;
+  border-top: 1px solid var(--workshop-rule);
+}
+
+.workshop-program li a {
+  display: grid;
+  min-height: 44px;
+  align-content: center;
+  flex: 1 1 12rem;
+  color: var(--workshop-ink);
+  text-decoration: none;
+}
+
+.workshop-program li a:hover b { text-decoration: underline; }
+.workshop-program li a span { color: var(--workshop-muted); }
+
+.workshop-time {
+  align-self: center;
+  color: var(--workshop-muted);
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.workshop-demo {
+  min-width: 0;
+}
+
+.workshop-frame-region {
+  position: relative;
+  min-width: 0;
+  margin-top: 12px;
+}
+
+.workshop-frame-region [data-workshop-status] {
+  margin: 0 0 8px;
+  color: var(--workshop-muted);
+}
+
+.workshop-frame-region [data-workshop-status]:empty { display: none; }
+
+.workshop-frame-region iframe {
+  display: block;
+  width: 100%;
+  height: clamp(360px, 59dvh, 650px);
+  border: 1px solid var(--workshop-rule);
+  border-radius: 12px;
+  background: var(--workshop-paper);
+}
+
+.workshop-frame-region iframe[data-workshop-loading] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.workshop-columns,
+.workshop-process {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.workshop-columns > section,
+.workshop-process > li {
+  padding: clamp(12px, 2vw, 20px);
+  border-top: 2px solid var(--workshop-accent);
+  background: var(--workshop-bg);
+}
+
+.workshop-process {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 12px;
+}
+
+.workshop-process li span {
+  display: block;
+  margin-top: 6px;
+}
+
+.workshop-details summary {
+  display: list-item;
+  width: fit-content;
+  min-height: 44px;
+  padding: 7px 4px;
+  color: var(--workshop-accent);
+  cursor: pointer;
+  font-weight: 750;
+}
+
+.workshop-table {
+  width: min(100%, 400px);
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.workshop-table caption {
+  padding: 6px 8px;
+  text-align: left;
+  color: var(--workshop-muted);
+}
+
+.workshop-table :is(th, td) {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--workshop-rule);
+  text-align: left;
+}
+
+.workshop-resources li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--workshop-rule);
+}
+
+.workshop-resources a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--workshop-accent);
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.workshop-resources p { margin: 0 0 4px; }
+
+.workshop-note {
+  width: fit-content;
+  padding: 8px 12px;
+  border-left: 3px solid var(--workshop-accent);
+  background: var(--workshop-bg);
+  color: var(--workshop-muted);
+}
+
+@media (max-width: 730px) {
+  .workshop-intro,
+  .workshop-columns,
+  .workshop-process {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workshop-header__inner {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 420px) {
+  .workshop-sections { gap: 2px; }
+  .workshop-sections a { padding-inline: 7px; }
+  .workshop-actions > * { max-width: 100%; }
+  .workshop-frame-region iframe { height: clamp(330px, 60dvh, 520px); }
+}
+
+@media print {
+  .workshop .workshop-header,
+  .workshop [data-workshop-open],
+  .workshop-frame-region {
+    display: none !important;
+  }
+}
+
+/* この指定は、研修ページが選んだ操作部を表示するiframe内だけに適用する。 */
+html[data-workshop-frame] {
+  overflow: auto !important;
+  min-height: 0 !important;
+}
+
+html[data-workshop-frame] body[data-workshop-focus-path] {
+  padding: 10px !important;
+}
+
+html[data-workshop-frame] [data-workshop-focus-path]:not([data-workshop-focus-target]) {
+  position: static !important;
+  display: block !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+html[data-workshop-frame] [data-workshop-focus-path]:not([data-workshop-focus-target]) > :not([data-workshop-focus-path]) {
+  display: none !important;
+}
+
+html[data-workshop-frame] [data-workshop-focus-target] {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+}
+
+html[data-workshop-frame="typing"] :is(
+  .layerTopPanel, #modeSel, .detailUser, .bestBox, .detailBadges,
+  #detailHistoryPanel, #historyPanel, #adminScreenPanel
+) {
+  display: none !important;
+}
+
+html[data-workshop-frame="typing"] .layerShell {
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: auto !important;
+}
+
+html[data-workshop-frame="typing"] .gameDetailLayer {
+  grid-area: 1 / 1 / 2 / -1 !important;
+}
+
+html[data-workshop-frame="typing"] .gameDetailPanel {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+
+@media (max-width: 640px) {
+  html[data-workshop-frame="typing"] .gameDetailPanel {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
