@@ -6,7 +6,7 @@
   <meta name="description" content="2026年12月10日、海城中学高等学校の校内ICT研修会の発表・配布資料。">
   <title>今まで諦めていたことを、AIと仕組みづくりで解決する｜校内ICT研修会</title>
   <link rel="stylesheet" href="../css/lesson-slide-deck.css">
-  <link rel="stylesheet" href="./workshop.css?v=6">
+  <link rel="stylesheet" href="./workshop.css?v=7">
   <script defer src="../js/lesson-slide-deck.js"></script>
   <script defer src="../tools/htmleditor/diagnostics.js?v=html-editor-attribute-layout-20261005"></script>
   <script defer src="../tools/htmleditor/preview.js?v=html-editor-project-preview-r1"></script>
@@ -265,34 +265,52 @@
       </article>
     </section>
 
-    <section id="worksheets" data-lesson-slide data-lesson-slide-title="ワークシートから学習状況を把握する">
-      <article>
-        <p class="workshop-kicker">ウェブアプリ編</p>
-        <h2>1学年分のワークシートから、毎回の学習状況を把握する</h2>
-        <dl class="workshop-cases">
-          <div class="workshop-case">
-            <dt>課題</dt>
-            <dd>生徒数が多く、毎回のワークシートを一人ずつ確認して、学年全体の学習状況を把握するのが難しかった。</dd>
+    <section id="worksheets" data-lesson-slide data-lesson-slide-title="AIで紙の提出を仕組み化" data-lesson-slide-layout="workspace">
+      <article class="workshop-demo-layout">
+        <div class="workshop-demo-info">
+          <p class="workshop-kicker">ウェブアプリ編</p>
+          <h2>AIで紙の提出を仕組み化</h2>
+          <dl class="workshop-worksheet-story">
+            <div class="workshop-case">
+              <dt>課題</dt>
+              <dd>1学年分のワークシートを毎回一枚ずつ確認して、学習状況を把握するのは難しかった。</dd>
+            </div>
+            <div class="workshop-case workshop-case--solution">
+              <dt>解決方法</dt>
+              <dd>
+                <ul class="workshop-worksheet-steps" role="list">
+                  <li>
+                    <b>読み取れる紙面をAIで作成</b>
+                    <span>設問・図表・記入欄をレイアウトし、用紙識別用のQRコードと組・番号のマーク欄を配置。</span>
+                  </li>
+                  <li>
+                    <b>読み取りアプリをAIで開発</b>
+                    <span>QRコードとマーク欄の<strong>機械読み取り</strong>と、手書き欄の<strong>AI読み取り</strong>を併用。</span>
+                  </li>
+                </ul>
+              </dd>
+            </div>
+            <div class="workshop-worksheet-outcome">
+              <dt>できるようになったこと</dt>
+              <dd>生徒は紙に記入してスキャナで提出。毎回、<strong>1学年分の学習状況を数値で確認</strong>できるようになりました。</dd>
+            </div>
+          </dl>
+        </div>
+        <figure class="workshop-worksheet-original">
+          <figcaption>
+            <span>「ディスプレイとプリンタ」の授業用原本</span>
+            <a class="workshop-link-button" href="./images/worksheet-dr43-front.png" target="_blank" rel="noopener">
+              <svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>原本を拡大
+            </a>
+          </figcaption>
+          <div class="workshop-worksheet-visual">
+            <img src="./images/worksheet-dr43-front.png" width="1362" height="1925" alt="ディスプレイとプリンタのワークシートの表面。上部に氏名欄、組・番号のマーク欄、QRコードがあり、その下に設問、図表、未記入の回答欄が並ぶ。" loading="lazy">
+            <div class="workshop-worksheet-detail">
+              <img src="./images/worksheet-dr43-reading-fields.png" width="658" height="197" alt="" loading="lazy">
+              <p>マーク欄とQRコード（拡大）</p>
+            </div>
           </div>
-          <div class="workshop-case workshop-case--solution">
-            <dt>解決方法</dt>
-            <dd>AIを使ってワークシートと読み取りアプリを作り、QRコードで用紙を識別し、スキャンでの提出からマーク回答の集計までをつなぎました。</dd>
-          </div>
-        </dl>
-        <ol class="workshop-process">
-          <li><b>用紙で回答する</b><span>識別用のQRコードとマーク欄がある紙に記入する。</span></li>
-          <li><b>スキャナで提出する</b><span>生徒が記入した用紙をスキャンし、用紙とマーク回答を読み取る。</span></li>
-          <li><b>学習状況を確認する</b><span>毎回、1学年分のマーク回答を集計して数値で確認する。</span></li>
-        </ol>
-        <details class="workshop-details">
-          <summary>架空の集計例を見る</summary>
-          <p>同じワークシートの設問別に、正答した人数を比べる例です。</p>
-          <table class="workshop-table">
-            <caption>架空の回答 20件</caption>
-            <thead><tr><th scope="col">設問</th><th scope="col">正答数</th></tr></thead>
-            <tbody><tr><th scope="row">設問 1</th><td>17人</td></tr><tr><th scope="row">設問 2</th><td>11人</td></tr><tr><th scope="row">設問 3</th><td>15人</td></tr></tbody>
-          </table>
-        </details>
+        </figure>
       </article>
     </section>
 
@@ -321,7 +339,7 @@
           <li><a href="https://joho.kaijo.ed.jp/dr43.html" target="_blank" rel="noopener">ディスプレイとプリンタ</a><p>画素や発色の仕組みを図で確認できます。</p></li>
           <li><a href="https://joho.kaijo.ed.jp/tools/flowchart/index.html" target="_blank" rel="noopener">フローチャートエディタ</a><p>授業で手順や条件分岐を図にして説明する活動に使えます。</p></li>
           <li><a href="https://joho.kaijo.ed.jp/html26.html" target="_blank" rel="noopener">CSSの応用</a><p>余白や画像の見せ方を変え、画面とCSSの指定を見比べられます。</p></li>
-          <li><a href="#worksheets">ワークシートを扱う流れ</a><p>QR付き用紙、スキャン提出、マーク回答の集計がどうつながるかを確認できます。</p></li>
+          <li><a href="#worksheets">AIで紙の提出を仕組み化</a><p>授業用原本を見ながら、紙面設計と読み取りアプリをどうつないだかを確認できます。</p></li>
         </ul>
       </article>
     </section>
