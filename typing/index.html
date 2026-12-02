@@ -2497,6 +2497,15 @@
       height:100%;
       overflow:hidden;
     }
+    .workshopArcade .layerShell{grid-template-rows:minmax(0,1fr)}
+    .workshopArcade .layerTopPanel{display:none}
+    .workshopArcadeTopLink{
+      display:inline-flex;
+      align-items:center;
+      justify-self:start;
+      min-height:44px;
+      color:var(--fg);
+    }
     .layerTopPanel{
       position:relative;
       display:grid;
@@ -2883,7 +2892,7 @@
           <circle cx="12" cy="7" r="4"></circle>
         </svg>
       </button>
-      <button class="loginButton" id="loginBtn" type="button">ログイン</button>
+      <button class="loginButton" id="loginBtn" type="button">校内版を開く</button>
     </div>
   </header>
 
@@ -3292,7 +3301,20 @@
 
   const GAS_RUNTIME_AVAILABLE = isGasRuntimeAvailable();
   const TQ_PUBLISHED_JSON_URL = 'https://joho.kaijo.ed.jp/typing/data/typing-data.json';
-  const TQ_SCHOOL_APP_URL = 'https://script.google.com/a/macros/gfe.kaijo.ed.jp/s/AKfycbwewt6mGEp3eyT8L33Tx2xGEPA8Dy-a1wIaqXpk11-JuqGM0VblGBxF3ev70KYnqOFYMg/exec';
+  const TQ_SCHOOL_APP_URL = 'https://joho.kaijo.ed.jp/tq';
+  const WORKSHOP_ARCADE = {
+    id: 'AR-WORKSHOP',
+    durationSec: 30,
+    openingRomanLimit: 18,
+    phrasesPerField: 4,
+    fields: [
+      ['general', 'proverb'],
+      ['geo_place', 'geo_term', 'hist_person', 'hist_junior', 'hist_japan', 'hist_world', 'civ_junior', 'civ_public', 'civ_politics', 'civ_ethics'],
+      ['sci_j_physics', 'sci_j_chemistry', 'sci_j_biology', 'sci_j_earth', 'sci_h_physics', 'sci_h_chemistry', 'sci_h_biology', 'sci_h_earth', 'math_junior', 'math_high'],
+      ['it', 'joho'],
+      ['arts_music', 'arts_visual', 'lit_works_authors']
+    ]
+  };
   window.TQ_APP_CONFIG = window.TQ_APP_CONFIG || {
     runtime: GAS_RUNTIME_AVAILABLE ? 'gas' : 'static',
     dataSource: 'published-json',
@@ -4293,8 +4315,10 @@
     PLAYER_STATE = normalizePlayerState(data.playerState);
     skipOpeningForAdminIfNeeded();
     MODES = data.modes;
-    state.customCsv = loadCustomCsvDataset();
-    MODES = upsertCustomCsvMode(MODES);
+    if (!MODES.some(isWorkshopArcadeMode)) {
+      state.customCsv = loadCustomCsvDataset();
+      MODES = upsertCustomCsvMode(MODES);
+    }
     QUEST_WORLDS = data.questWorlds || [];
     QUEST_STAGES = data.questStages || [];
     QUEST_CLEAR_RULES = data.questClearRules || QUEST_CLEAR_DEFAULTS;
@@ -4324,6 +4348,7 @@
     }
     if (!MODES.length && !data.error) MODES = buildFallbackModes();
     const initialMode = initialModeSelection();
+    document.body.classList.toggle('workshopArcade', isWorkshopArcadeMode(initialMode));
     configureInitialNavigation(initialMode);
     state.activeColumn = 'root';
     state.dataInfo = data.info || fallbackDataInfo(MODES);
@@ -4483,7 +4508,10 @@
     });
     els.startBtn.addEventListener('click', startGame);
     els.retryBtn.addEventListener('click', startGame);
-    els.modeSelectBtn.addEventListener('click', backToModeSelect);
+    els.modeSelectBtn.addEventListener('click', () => {
+      if (isWorkshopArcadeMode(state.mode)) location.assign('./');
+      else backToModeSelect();
+    });
     if (els.nextStageBtn) els.nextStageBtn.addEventListener('click', goToNextQuestStageFromResult);
     if (els.sessionRankingBtn) els.sessionRankingBtn.addEventListener('click', showSessionRankingScreen);
     if (els.resultPanel) {
@@ -4851,13 +4879,17 @@
 
   function closeLoginRequiredModal(options = {}){
     if (!els.loginRequiredModal || els.loginRequiredModal.hidden) return false;
+    const returnToLoginBtn = !!state.loginConfirmAction;
     els.loginRequiredModal.hidden = true;
     state.loginConfirmAction = null;
     if (els.loginRequiredConfirmBtn) els.loginRequiredConfirmBtn.hidden = true;
     if (els.loginRequiredCloseBtn) els.loginRequiredCloseBtn.textContent = '閉じる';
     const message = els.loginRequiredModal.querySelector('#loginRequiredMessage');
     if (message) message.classList.remove('isSubtle');
-    if (options.restoreFocus !== false) focusDrillSelectedCard();
+    if (options.restoreFocus !== false) {
+      if (returnToLoginBtn && els.loginBtn) els.loginBtn.focus();
+      else focusDrillSelectedCard();
+    }
     return true;
   }
 
@@ -4875,8 +4907,8 @@
   function openLoginApp(){
     if (isLoginAppContext()) return;
     showLoginNoticeModal(
-      '校内限定版にログインしますか？',
-      '学校のGoogleアカウントでのログインが必要です。',
+      '校内版を開きますか？',
+      '学校のGoogleアカウントが必要です。校内版は別のタブで開きます。',
       {
         cancelText: 'いいえ',
         confirmText: 'はい',
@@ -5752,7 +5784,7 @@
       return mode;
     }
     const params = currentUrlParams();
-    const urlGameId = params.get('gameId') || params.get('game') || params.get('mode');
+    const urlGameId = requestedGameId(params);
     const urlDivision = params.get('division');
     const requestedMode = modeByGameId(urlGameId)
       || modeByDivision(urlDivision)
@@ -5776,6 +5808,19 @@
   function currentUrlParams(){
     const search = typeof location === 'undefined' ? '' : location.search;
     return new URLSearchParams(search);
+  }
+
+  function requestedGameId(params = currentUrlParams()){
+    return params.get('gameId') || params.get('game') || params.get('mode') || '';
+  }
+
+  function isWorkshopArcadeRequested(){
+    return APP_CONFIG.runtime === 'static' && !GAS_RUNTIME_AVAILABLE && !hasSessionView()
+      && isWebArcadeOnlyContext() && requestedGameId().trim().toUpperCase() === WORKSHOP_ARCADE.id;
+  }
+
+  function isWorkshopArcadeMode(mode){
+    return !!mode && mode.id === WORKSHOP_ARCADE.id && Array.isArray(mode.workshopPhrasePools);
   }
 
   function modeByGameId(gameId){
@@ -6228,7 +6273,9 @@
     if (promotionLock.locked) return promotionLock.message;
     const trainingLock = trainingLockState(mode);
     if (trainingLock.locked) return trainingLock.message;
-    if (!(mode && mode.phrases && mode.phrases.length)) return '出題候補がありません。別のモードを選択してください。';
+    if (!(mode && mode.phrases && mode.phrases.length)) return isWorkshopArcadeMode(mode)
+      ? '研修用の問題を用意できませんでした。アーケードトップから他の練習を選んでください。'
+      : '出題候補がありません。別のモードを選択してください。';
     return '';
   }
 
@@ -7562,6 +7609,7 @@
   }
 
   function isTimeSelectableMode(mode){
+    if (isWorkshopArcadeMode(mode)) return false;
     const group = modeGroupKey(mode);
     return group === 'arcade' || group === 'free' || group === 'custom' || isAdminMode();
   }
@@ -8386,6 +8434,7 @@
           <h3>プレイ</h3>
           <button class="primary detailStartBtn" type="button" data-detail-start ${canStart ? '' : 'disabled'}>プレイ開始</button>
           <span class="detailLockedNote">${escapeHtml(canStart ? 'Enter / Space でも開始できます' : championshipLock.message || promotionLock.message || trainingLock.message || options.lockReason || startDisabledReason(mode))}</span>
+          ${isWorkshopArcadeMode(mode) ? '<a class="workshopArcadeTopLink" href="./">アーケードトップへ</a>' : ''}
           <div class="bestBox">${renderBestResult(bestResultForGame(mode.id))}</div>
           ${modeGroupKey(mode) === 'championship' ? renderChampionshipResultActions() : ''}
           <div class="detailBadges"><span class="badge muted">バッジはまだありません</span></div>
@@ -8933,6 +8982,7 @@
       if (e.code === 'Enter' || e.code === 'Space' || isTextInputKey(e)) e.preventDefault();
       return;
     }
+    if (e.target === els.loginBtn || (e.target instanceof Element && e.target.closest('.workshopArcadeTopLink'))) return;
     if (state.timeUpGrace && (e.code === 'Enter' || e.code === 'Space')) {
       e.preventDefault();
       finishCurrentPhraseByEnterAfterTimeUp();
@@ -8974,6 +9024,13 @@
     }
     if (state.running || state.countdownActive || (document.activeElement === els.typebox && !els.typebox.disabled) || document.activeElement === els.secSel) return;
     if (!(state.screen === 'ready' || state.screen === 'setup')) return;
+    if (isWorkshopArcadeMode(state.mode)) {
+      if (e.code === 'Enter' || e.code === 'Space') {
+        e.preventDefault();
+        activateDrillSelection();
+      }
+      return;
+    }
     const target = e.target;
     if (target && target.closest && target.closest('.adminPhrasePreview, .adminPhraseModal, .detailHistoryPanel, textarea')) return;
     const targetSelect = target && target.closest && target.closest('select');
@@ -9320,7 +9377,7 @@
       return;
     }
     if (modeGroupKey(state.mode) !== 'session') rememberLastGameId(state.mode.id);
-    state.durationSec = Number(els.secSel.value || 60);
+    state.durationSec = isWorkshopArcadeMode(state.mode) ? WORKSHOP_ARCADE.durationSec : Number(els.secSel.value || 60);
     setScreenState('countdown');
     resetSaveRetryState();
     setSaveState('idle');
@@ -9557,6 +9614,11 @@
 
   function handleTypeboxKeydown(e){
     if (!state.running) return;
+    if (isWorkshopArcadeMode(state.mode) && timeLimitReached()) {
+      e.preventDefault();
+      enterTimeUpGrace();
+      return;
+    }
     if (e.isComposing || state.composing || e.key === 'Process') {
       if (e.preventDefault) e.preventDefault();
       syncTypeboxToTypedRoman();
@@ -9988,7 +10050,9 @@
   }
 
   function refillDeck(){
-    const deckPhrases = buildPhraseDeck(state.candidatePhrases, state.lastPhraseKey, state.lastDeckKeys);
+    const deckPhrases = isWorkshopArcadeMode(state.mode)
+      ? buildWorkshopPhraseDeck(state.mode, state.lastPhraseKey)
+      : buildPhraseDeck(state.candidatePhrases, state.lastPhraseKey, state.lastDeckKeys);
     const cycleNo = state.cycleCount + 1;
     state.words = deckPhrases.map((phrase, i) => {
       const word = makeWord(phrase, `${state.mode.id}-${state.deckNo}-${i}`);
@@ -10078,6 +10142,12 @@
 
   function enterTimeUpGrace(){
     if (!state.running || state.timeUpGrace) return;
+    if (isWorkshopArcadeMode(state.mode)) {
+      els.bar.style.transform = 'scaleX(1)';
+      els.remain.textContent = '0.0s';
+      finishGame();
+      return;
+    }
     if (checkBattleLoseOnTimeUp()) return;
     state.timeUpGrace = true;
     state.timeUpAt = performance.now();
@@ -11790,6 +11860,7 @@
   }
 
   function renderResultActions(result){
+    els.modeSelectBtn.textContent = isWorkshopArcadeMode(state.mode) ? 'アーケードトップへ' : 'モード選択';
     if (!els.nextStageBtn) return;
     const nextStage = nextQuestStageForResult(result);
     if (!nextStage) {
@@ -12169,10 +12240,12 @@
       const inputSteps = normalizeInputSteps(masterList(json, 'inputSteps'));
       const difficultyDivisions = normalizeDifficultyDivisions(masterList(json, 'difficultyDivisions'));
       const categories = normalizeCategories(masterList(json, 'categories'));
-      const achievements = normalizeAchievements(masterList(json, 'achievements'));
+      const workshop = isWorkshopArcadeRequested();
+      const achievements = workshop ? [] : normalizeAchievements(masterList(json, 'achievements'));
       refreshMasterMaps(inputSteps, difficultyDivisions, categories);
-      const modes = buildModesFromData(json, { normalizedPhrases, inputSteps, difficultyDivisions, categories });
-      const questWorlds = normalizeQuestWorlds(masterList(json, 'questWorlds'));
+      const modes = workshop ? [buildWorkshopArcadeMode(normalizedPhrases)]
+        : buildModesFromData(json, { normalizedPhrases, inputSteps, difficultyDivisions, categories });
+      const questWorlds = workshop ? [] : normalizeQuestWorlds(masterList(json, 'questWorlds'));
       const questClearRules = normalizeQuestClearRules(json);
       const questGameStages = buildQuestStagesFromGameModes(modes, questWorlds);
       const questStages = questGameStages.length
@@ -12274,6 +12347,50 @@
   function normalizeDataPhrases(data){
     const phrases = Array.isArray(data && data.phrases) ? data.phrases : [];
     return phrases.map(normalizeJsonPhrase).filter(Boolean);
+  }
+
+  function buildWorkshopArcadeMode(phrases){
+    const pools = WORKSHOP_ARCADE.fields.map(() => []);
+    const seenKana = new Set();
+    for (const phrase of phrases) {
+      if (phrase.questOnly || phrase.boss || ![4, 5].includes(phrase.divisionLevel)
+        || !Number.isInteger(phrase.inputStepLevel) || phrase.inputStepLevel < 1 || phrase.inputStepLevel > 8
+        || !/^[a-z]{10,24}$/.test(phrase.primaryRoman) || hasVariablePhraseTemplate(phrase)
+        || !phrase.display || !phrase.kana || seenKana.has(phrase.kana)) continue;
+      const field = WORKSHOP_ARCADE.fields.findIndex(tags => phrase.category.some(tag => tags.includes(tag)));
+      if (field < 0) continue;
+      seenKana.add(phrase.kana);
+      pools[field].push(phrase);
+    }
+    const available = pools.filter(pool => pool.length);
+    return {
+      id: WORKSHOP_ARCADE.id,
+      label: '研修会チャレンジ',
+      subtitle: '中級',
+      desc: 'さまざまな分野の語句を、表示されたローマ字で入力しましょう。ログインは不要です。',
+      mode: 'arcade',
+      recordMode: 'arcade',
+      gameType: 'timeAttack',
+      durationSec: WORKSHOP_ARCADE.durationSec,
+      phrases: available.length >= 3 ? available.flat() : [],
+      workshopPhrasePools: available
+    };
+  }
+
+  function buildWorkshopPhraseDeck(mode, previousPhraseKey){
+    const pools = shuffle([...mode.workshopPhrasePools]);
+    const previousPool = previousPhraseKey && pools.find(pool => pool.some(phrase => phraseKey(phrase) === previousPhraseKey));
+    const isShort = phrase => phrase.primaryRoman.length <= WORKSHOP_ARCADE.openingRomanLimit;
+    const firstPool = pools.find(pool => pool !== previousPool && pool.some(isShort))
+      || pools.find(pool => pool !== previousPool);
+    if (!firstPool) return [];
+    const ordered = [firstPool, ...pools.filter(pool => pool !== firstPool)].map(pool => shuffle([...pool]));
+    const first = ordered[0];
+    const shortIndex = first.findIndex(isShort);
+    if (shortIndex > 0) [first[0], first[shortIndex]] = [first[shortIndex], first[0]];
+    // Keep the groups interleaved even when one category has fewer phrases.
+    const rounds = Math.min(WORKSHOP_ARCADE.phrasesPerField, ...ordered.map(pool => pool.length));
+    return Array.from({ length: rounds }, (_, index) => ordered.map(pool => pool[index])).flat();
   }
 
   function normalizeInputSteps(inputSteps){
