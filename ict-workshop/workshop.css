@@ -157,60 +157,36 @@
 
 .workshop-intro {
   display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
-  align-content: start;
-  align-items: start;
-  gap: clamp(20px, 5vw, 82px);
+  place-content: center;
+  text-align: center;
 }
 
 .workshop-intro h1 {
-  margin: 0 0 .5em;
-  font-size: clamp(1.95rem, 4.4vw, 4.45rem);
+  max-inline-size: 19em;
+  margin: 0 auto clamp(16px, 4vmin, 36px);
+  font-size: clamp(1.95rem, 4.7vw, 4.45rem);
   line-height: 1.22;
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
 
-.workshop-program {
-  padding-top: 6px;
+.workshop-address {
+  display: inline-block;
+  max-inline-size: 100%;
+  min-height: 44px;
+  padding-block: .4em;
+  color: var(--workshop-accent);
+  font-size: clamp(1rem, 2vw, 1.6rem);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-underline-offset: .2em;
 }
 
-.workshop .workshop-program h2 { font-size: 1.15rem; }
-
-.workshop-program ol,
 .workshop-resources,
 .workshop-process {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.workshop-program li {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0 12px;
-  padding-block: 4px;
-  border-top: 1px solid var(--workshop-rule);
-}
-
-.workshop-program li a {
-  display: grid;
-  min-height: 44px;
-  align-content: center;
-  flex: 1 1 12rem;
-  color: var(--workshop-ink);
-  text-decoration: none;
-}
-
-.workshop-program li a:hover b { text-decoration: underline; }
-.workshop-program li a span { color: var(--workshop-muted); }
-
-.workshop-time {
-  align-self: center;
-  color: var(--workshop-muted);
-  font-size: .9rem;
-  font-variant-numeric: tabular-nums;
 }
 
 .workshop-symbols { position: absolute; }
@@ -440,7 +416,6 @@
 }
 
 @media (max-width: 730px) {
-  .workshop-intro,
   .workshop-process {
     grid-template-columns: minmax(0, 1fr);
   }
