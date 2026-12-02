@@ -3507,7 +3507,13 @@ let hoverAtom = null, hoverBond = null;
 // ===== 3D の描画（WebGL2。外部ライブラリなし） =====
 // 原子の球は「インポスター」（四角形に球を描き、奥行きも球の表面の値にする）、結合の棒は円筒のメッシュ。平行投影
 const glc = $('gl'), ovc = $('ov'), ctx = ovc.getContext('2d');
-const gl = glc.getContext('webgl2', {antialias:true, preserveDrawingBuffer:true, alpha:true, premultipliedAlpha:false});
+let gl = null;
+try {
+  gl = glc.getContext('webgl2', {antialias:true, preserveDrawingBuffer:true, alpha:true, premultipliedAlpha:false});
+} catch (error) {
+  if (!workshopView) throw error;
+  console.warn('WebGL2 を開けませんでした。', error);
+}
 const SHADE = `
 uniform vec3 uOutCol;
 vec3 shade(vec3 n, vec3 col){
@@ -3604,7 +3610,7 @@ function program(vs, fs){
 }
 let R3 = null;   // 描画に使う GPU の資源
 function initGL(){
-  if (!gl) { $('glError').hidden = false; return false; }
+  if (!gl) { $('glError').hidden = workshopView && !!ctx; return false; }
   const sp = program(SPHERE_VS, SPHERE_FS), cp = program(CYL_VS, CYL_FS), pp = program(PLANE_VS, PLANE_FS);
   const buf = (data, usage = gl.STATIC_DRAW) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, usage); return b; };
   // 球：四角形 1 枚 × 原子の数
@@ -4109,6 +4115,53 @@ function drawOverlay(c, W, H, forExport = false){
   }
 }
 
+// 研修用表示で WebGL2 が使えないときも、同じ球・結合と視点を使って描く。
+function drawWorkshopModel(c, W, H){
+  const {spheres, cyls} = scene;
+  const parts = [];
+  const project = (points, i) => toScreen(points.subarray(i, i + 3), W, H);
+  const rgb = (colors, i, brightness = 1) =>
+    'rgb(' + Array.from(colors.slice(i, i + 3), v => Math.round(v*255*brightness)).join(',') + ')';
+  for (let i = 0; i < cyls.length; i += 10){
+    const start = project(cyls, i), end = project(cyls, i + 4);
+    parts.push({start, end, z:(start.z + end.z)/2, radius:cyls[i + 3]*view.s, color:rgb(cyls, i + 7)});
+  }
+  for (let i = 0; i < spheres.length; i += 8){
+    const start = project(spheres, i), radius = spheres[i + 3];
+    parts.push({
+      start, z:start.z + radius, radius:radius*view.s,
+      color:rgb(spheres, i + 4), shade:rgb(spheres, i + 4, .55)
+    });
+  }
+
+  c.fillStyle = rgb(BG[bgKey()], 0);
+  c.fillRect(0, 0, W, H);
+  c.lineCap = 'round';
+  const outline = bgDark() ? '#8190a2' : '#576572';
+  for (const {start, end, radius, color, shade} of parts.sort((a, b) => a.z - b.z)){
+    const {x, y} = start;
+    c.beginPath();
+    if (end){
+      c.moveTo(x, y);
+      c.lineTo(end.x, end.y);
+      c.lineWidth = 2*radius;
+      c.strokeStyle = color;
+      c.stroke();
+    } else {
+      const highlight = c.createRadialGradient(x - radius*.3, y - radius*.35, 0, x, y, radius);
+      highlight.addColorStop(0, '#eee');
+      highlight.addColorStop(.45, color);
+      highlight.addColorStop(1, shade);
+      c.arc(x, y, radius, 0, 2*Math.PI);
+      c.fillStyle = highlight;
+      c.fill();
+      c.lineWidth = 1;
+      c.strokeStyle = outline;
+      c.stroke();
+    }
+  }
+}
+
 // ===== 画面を描き直す =====
 let needDraw = false, needScene = true;
 function requestDraw(sceneChanged = false){ if (sceneChanged) needScene = true; if (!needDraw) { needDraw = true; requestAnimationFrame(frame); } }
@@ -4118,8 +4171,11 @@ function frame(){
   for (const cv of [glc, ovc]) if (cv.width !== Math.round(W*dpr) || cv.height !== Math.round(H*dpr)) { cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); }
   if (needScene) { buildScene(); needScene = false; }
   drawGL(W, H, dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawOverlay(ctx, W, H);
+  if (ctx) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (workshopView && !R3) drawWorkshopModel(ctx, W, H);
+    else drawOverlay(ctx, W, H);
+  }
   $('zLabel').textContent = Math.round(view.s/60*100) + '%';
 }
 // 拡大・移動をするまでは、画面の大きさが変わるたびに全体表示にする
@@ -5817,7 +5873,7 @@ document.addEventListener('mouseout', e => { const el = e.target.closest && e.ta
 document.addEventListener('pointerdown', () => tipEl.classList.remove('show'), true);
 try { $('favicon').href = 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString($('appIcon'))); } catch {}
 
-function startWorkshopView(hasWebGL){
+function startWorkshopView(){
   glc.tabIndex = 0;
   glc.setAttribute('role', 'img');
   glc.setAttribute('aria-label', 'エチレングリコールの3D模型');
@@ -5826,14 +5882,22 @@ function startWorkshopView(hasWebGL){
 
   let ready = false;
   try {
-    if (hasWebGL) ready = addMolecule(buildCached('OCCO'), true, false);  } catch (error) { console.error(error); }
-  requestAnimationFrame(() => {
-    window.parent.postMessage({ type:'joho:bunshi-workshop', ready }, location.origin);
+    if (R3 || ctx) ready = addMolecule(buildCached('OCCO'), true, false);
+  } catch (error) { console.error(error); }
+  if (ctx) glc.addEventListener('webglcontextlost', () => {
+    R3 = null;
+    requestDraw();
   });
+  // 親が初期化の通知を受け取るまでは非表示なので、描画フレームを待たない。
+  window.parent.postMessage({ type:'joho:bunshi-workshop', ready }, location.origin);
 }
 
 // ===== 初期化 =====
-const hasWebGL = initGL();
+try { initGL(); }
+catch (error) {
+  if (!workshopView) throw error;
+  console.warn('WebGL2 の描画を準備できませんでした。', error);
+}
 const restored = !workshopView && restore();
 // テーマ（自動・ライト・ダーク）と文字サイズは共通部品（../shared/ui-kit.js）。読めなくても本体は動く
 try {
@@ -5847,7 +5911,7 @@ try {
 } catch (e) { console.error(e); }
 syncToggles(); setMode(state.mode); setTool('rotate');
 if (workshopView) {
-  startWorkshopView(hasWebGL);
+  startWorkshopView();
 } else {
   renderLibrary(); setWorld(state.world, true);
   try { const w = +localStorage.getItem(SIDEW_KEY); if (w) setSideW(w); } catch {}

@@ -45,7 +45,7 @@
       scripts: ['logic-core', 'logic-renderer', 'logic-widgets', 'logic-lessons']
     },
     molecule: {
-      frameUrl: '/tools/bunshi/?embed=workshop',
+      frameUrl: '../tools/bunshi/index.html?embed=workshop&v=2',
       title: '分子模型エディタの3D模型'
     }
   };
