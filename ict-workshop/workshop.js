@@ -223,59 +223,6 @@
     };
   }
 
-  function setupTypingDemo(root) {
-    // 公開版「ホーム列」(AR-STEP1) の出題データから、研修用に選んだ5語。
-    const words = [['朝', 'asa'], ['坂', 'saka'], ['笹', 'sasa'], ['傘', 'kasa'], ['母', 'haha']];
-    const input = root.querySelector('input');
-    const word = root.querySelector('[data-typing-word]');
-    const matched = root.querySelector('[data-typing-matched]');
-    const remaining = root.querySelector('[data-typing-remaining]');
-    const progress = root.querySelector('[data-typing-progress]');
-    const feedback = root.querySelector('[data-typing-feedback]');
-    const reset = root.querySelector('[data-typing-reset]');
-    let completed = 0;
-
-    function update() {
-      const target = words[completed];
-      word.textContent = target?.[0] || '練習完了';
-      matched.textContent = '';
-      remaining.textContent = target?.[1] || '';
-      progress.textContent = completed + ' / ' + words.length + '語';
-      input.value = '';
-      input.disabled = !target;
-      input.removeAttribute('aria-invalid');
-      feedback.textContent = target ? '' : '5語を入力できました。';
-    }
-
-    input.addEventListener('input', event => {
-      if (event.isComposing || completed >= words.length) return;
-      const expected = words[completed][1];
-      const value = input.value.toLowerCase();
-      if (value === expected) {
-        completed += 1;
-        update();
-        if (input.disabled) reset.focus({ preventScroll: true });
-        return;
-      }
-      let correct = 0;
-      while (correct < value.length && value[correct] === expected[correct]) correct += 1;
-      matched.textContent = expected.slice(0, correct);
-      remaining.textContent = expected.slice(correct);
-      const invalid = correct < value.length;
-      input.setAttribute('aria-invalid', String(invalid));
-      feedback.textContent = invalid ? '表示された綴りを確認してください。' : '';
-    });
-
-    reset.addEventListener('click', () => {
-      completed = 0;
-      update();
-      input.focus({ preventScroll: true });
-    });
-
-    reset.disabled = false;
-    update();
-  }
-
   function setupMoleculeDemo(root) {
     const canvas = root.querySelector('canvas');
     const context = canvas.getContext('2d');
@@ -347,7 +294,6 @@
 
   const htmlContainer = document.querySelector('[data-workshop-html]');
   const showHtmlPreview = setupHtmlDemo(htmlContainer);
-  setupTypingDemo(document.querySelector('[data-workshop-typing]'));
   setupMoleculeDemo(document.querySelector('[data-workshop-molecule]'));
 
   document.addEventListener('joho:lesson-slide-change', event => {

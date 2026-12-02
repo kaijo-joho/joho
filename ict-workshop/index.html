@@ -6,12 +6,12 @@
   <meta name="description" content="2026年12月10日、海城中学高等学校の校内ICT研修会の発表・配布資料。">
   <title>今まで諦めていたことを、AIと仕組みづくりで解決する｜校内ICT研修会</title>
   <link rel="stylesheet" href="../css/lesson-slide-deck.css">
-  <link rel="stylesheet" href="./workshop.css?v=2">
+  <link rel="stylesheet" href="./workshop.css?v=3">
   <script defer src="../js/lesson-slide-deck.js"></script>
   <script defer src="../tools/htmleditor/diagnostics.js?v=html-editor-attribute-layout-20261005"></script>
   <script defer src="../tools/htmleditor/preview.js?v=html-editor-project-preview-r1"></script>
   <script defer src="../tools/bunshi/coords.js"></script>
-  <script defer src="./workshop.js?v=2"></script>
+  <script defer src="./workshop.js?v=3"></script>
 </head>
 <body class="workshop" data-lesson-slide-deck>
   <svg class="workshop-symbols" width="0" height="0" aria-hidden="true" focusable="false">
@@ -167,35 +167,13 @@
       </article>
     </section>
 
-    <section id="typing" data-lesson-slide data-lesson-slide-title="Typing Quest" data-lesson-slide-layout="workspace">
-      <article class="workshop-demo-layout">
-        <div class="workshop-demo-info">
-          <p class="workshop-kicker">ウェブアプリ編</p>
-          <h2 id="typing-title">Typing Quest</h2>
-          <p>タイピングに時間がかかる生徒が、基本のキーから繰り返し練習できるようにしました。このスライドでは、公開版の「ホーム列」に出てくる5語を試せます。</p>
-          <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/typing/" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
-          <div class="workshop-related">
-            <h3>関連資料</h3>
-            <ul>
-              <li><a href="https://joho.kaijo.ed.jp/typing/data/typing_quest_template.csv" target="_blank" rel="noopener">出題用CSVテンプレート</a></li>
-            </ul>
-          </div>
-        </div>
-        <div class="workshop-panel workshop-inline workshop-typing-demo" id="typing-demo" data-workshop-typing data-lesson-slide-navigation-lock>
-          <h3>ホーム列の練習</h3>
-          <div class="workshop-typing-target">
-            <b data-typing-word>朝</b>
-            <code><span data-typing-matched></span><span data-typing-remaining>asa</span></code>
-          </div>
-          <label for="workshop-typing-input">表示されたローマ字を入力</label>
-          <input type="text" id="workshop-typing-input" lang="en" inputmode="latin" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" disabled>
-          <div class="workshop-typing-controls">
-            <span data-typing-progress>0 / 5語</span>
-            <button type="button" class="workshop-link-button" data-typing-reset disabled>最初から</button>
-          </div>
-          <p class="workshop-demo-feedback" data-typing-feedback role="status"></p>
-          <noscript><p>練習は別タブの公開版で試せます。</p></noscript>
-        </div>
+    <section id="typing" data-lesson-slide data-lesson-slide-title="Typing Quest">
+      <article>
+        <p class="workshop-kicker">ウェブアプリ編</p>
+        <h2 id="typing-title">Typing Quest</h2>
+        <p>タイピングに時間がかかる生徒が、基本のキーから繰り返し練習できるようにしました。</p>
+        <p>研修会では、ログイン不要のアーケードモードで、幅広い分野の中級フレーズに30秒間挑戦します。</p>
+        <a id="typing-demo" class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/typing/?game=AR-WORKSHOP" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>研修会チャレンジを別タブで開く</a>
       </article>
     </section>
 
