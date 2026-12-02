@@ -6,11 +6,19 @@
   <meta name="description" content="2026年12月10日、海城中学高等学校の校内ICT研修会の発表・配布資料。">
   <title>今まで諦めていたことを、AIと仕組みづくりで解決する｜校内ICT研修会</title>
   <link rel="stylesheet" href="../css/lesson-slide-deck.css">
-  <link rel="stylesheet" href="./workshop.css">
+  <link rel="stylesheet" href="./workshop.css?v=2">
   <script defer src="../js/lesson-slide-deck.js"></script>
-  <script defer src="./workshop.js"></script>
+  <script defer src="../tools/htmleditor/diagnostics.js?v=html-editor-attribute-layout-20261005"></script>
+  <script defer src="../tools/htmleditor/preview.js?v=html-editor-project-preview-r1"></script>
+  <script defer src="../tools/bunshi/coords.js"></script>
+  <script defer src="./workshop.js?v=2"></script>
 </head>
 <body class="workshop" data-lesson-slide-deck>
+  <svg class="workshop-symbols" width="0" height="0" aria-hidden="true" focusable="false">
+    <symbol id="workshop-icon-external" viewBox="0 0 24 24">
+      <path d="M13 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8M14 3h7v7m0-7-9 9"/>
+    </symbol>
+  </svg>
   <a class="workshop-skip" href="#main-content">本文へスキップ</a>
   <header class="workshop-header" id="site-header">
     <div class="workshop-header__inner">
@@ -45,106 +53,200 @@
     </section>
 
     <section id="sound" data-lesson-slide data-lesson-slide-title="音のデジタル表現" data-lesson-slide-layout="workspace">
-      <article>
-        <p class="workshop-kicker">座学ウェブページ編</p>
-        <h2>音のデジタル表現</h2>
-        <p>標本化周波数を変えて、波形上の点の数と間隔を見比べます。</p>
-        <div class="workshop-demo" data-workshop-demo="sound">
-          <div class="workshop-actions">
-            <button type="button" class="workshop-primary" data-workshop-open aria-expanded="false" aria-controls="sound-demo" hidden>この場で操作する</button>
-            <a class="workshop-link-button" data-workshop-source href="https://joho.kaijo.ed.jp/dr31.html#headline_3" target="_blank" rel="noopener">別タブで開く</a>
+      <article class="workshop-demo-layout">
+        <div class="workshop-demo-info">
+          <p class="workshop-kicker">座学ウェブページ編</p>
+          <h2 id="sound-title">音のデジタル表現</h2>
+          <p>標本化周波数を動かします。1秒あたりに値を読み取る回数を変えると、波形上の点の数と間隔が変わります。</p>
+          <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/dr31.html#headline_3" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
+          <div class="workshop-related">
+            <h3>関連資料</h3>
+            <ul>
+              <li><a href="https://joho.kaijo.ed.jp/dr31.html#headline_4" target="_blank" rel="noopener">標本化定理</a></li>
+              <li><a href="https://joho.kaijo.ed.jp/dr32.html" target="_blank" rel="noopener">音声データ量の問題演習</a></li>
+            </ul>
           </div>
-          <div class="workshop-frame-region" id="sound-demo" data-workshop-frame-region hidden>
-            <p data-workshop-status role="status"></p>
-          </div>
+        </div>
+        <div class="workshop-panel workshop-embed" id="sound-demo" data-workshop-embed="sound" data-lesson-slide-navigation-lock hidden>
+          <p class="workshop-embed-status" role="status"></p>
         </div>
       </article>
     </section>
 
     <section id="image" data-lesson-slide data-lesson-slide-title="画像のデジタル表現" data-lesson-slide-layout="workspace">
-      <article>
-        <p class="workshop-kicker">座学ウェブページ編</p>
-        <h2>画像のデジタル表現</h2>
-        <p>気球の画像の解像度を変えて、輪郭の見え方を確かめます。</p>
-        <div class="workshop-demo" data-workshop-demo="image">
-          <div class="workshop-actions">
-            <button type="button" class="workshop-primary" data-workshop-open aria-expanded="false" aria-controls="image-demo" hidden>この場で操作する</button>
-            <a class="workshop-link-button" data-workshop-source href="https://joho.kaijo.ed.jp/dr41.html#headline_2" target="_blank" rel="noopener">別タブで開く</a>
+      <article class="workshop-demo-layout">
+        <div class="workshop-demo-info">
+          <p class="workshop-kicker">座学ウェブページ編</p>
+          <h2 id="image-title">画像のデジタル表現</h2>
+          <p>気球の画像の解像度と各色の階調を一つずつ変えます。輪郭の細かさと、色の変化のなめらかさを見比べられます。</p>
+          <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/dr41.html#headline_2" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
+          <div class="workshop-related">
+            <h3>関連資料</h3>
+            <ul>
+              <li><a href="https://joho.kaijo.ed.jp/dr43.html#headline_2" target="_blank" rel="noopener">ディスプレイの発色のしくみ</a></li>
+            </ul>
           </div>
-          <div class="workshop-frame-region" id="image-demo" data-workshop-frame-region hidden>
-            <p data-workshop-status role="status"></p>
-          </div>
+        </div>
+        <div class="workshop-panel workshop-embed" id="image-demo" data-workshop-embed="image" data-lesson-slide-navigation-lock hidden>
+          <p class="workshop-embed-status" role="status"></p>
         </div>
       </article>
     </section>
 
     <section id="video" data-lesson-slide data-lesson-slide-title="動画のデジタル表現" data-lesson-slide-layout="workspace">
-      <article>
-        <p class="workshop-kicker">座学ウェブページ編</p>
-        <h2>動画のデジタル表現</h2>
-        <p>同じボールの動きを異なるフレームレートで同時に再生します。</p>
-        <div class="workshop-demo" data-workshop-demo="video">
-          <div class="workshop-actions">
-            <button type="button" class="workshop-primary" data-workshop-open aria-expanded="false" aria-controls="video-demo" hidden>この場で操作する</button>
-            <a class="workshop-link-button" data-workshop-source href="https://joho.kaijo.ed.jp/dr42.html#headline_2" target="_blank" rel="noopener">別タブで開く</a>
+      <article class="workshop-demo-layout">
+        <div class="workshop-demo-info">
+          <p class="workshop-kicker">座学ウェブページ編</p>
+          <h2 id="video-title">動画のデジタル表現</h2>
+          <p>同じ速さで動くボールを、異なるフレームレートで同時に再生します。1秒あたりのコマ数を変えて、動きのなめらかさを見比べます。</p>
+          <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/dr42.html#headline_2" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
+          <div class="workshop-related">
+            <h3>関連資料</h3>
+            <ul>
+              <li><a href="https://joho.kaijo.ed.jp/dr42.html#headline_3" target="_blank" rel="noopener">動画の圧縮</a></li>
+              <li><a href="https://joho.kaijo.ed.jp/dr43.html#headline_3" target="_blank" rel="noopener">画面のリフレッシュレート</a></li>
+            </ul>
           </div>
-          <div class="workshop-frame-region" id="video-demo" data-workshop-frame-region hidden>
-            <p data-workshop-status role="status"></p>
-          </div>
+        </div>
+        <div class="workshop-panel workshop-embed" id="video-demo" data-workshop-embed="video" data-lesson-slide-navigation-lock hidden>
+          <p class="workshop-embed-status" role="status"></p>
         </div>
       </article>
     </section>
 
-    <section id="html-editor" data-lesson-slide data-lesson-slide-title="HTMLエディタ・CSS実習" data-lesson-slide-layout="workspace">
-      <article>
-        <p class="workshop-kicker">ウェブアプリ編</p>
-        <h2>HTMLエディタ・CSS実習</h2>
-        <p>コードと表示を見比べながら編集する。CSS実習では、値を動かすとプレビューがその場で変わります。</p>
-        <div class="workshop-demo" data-workshop-demo="css">
-          <div class="workshop-actions">
-            <button type="button" class="workshop-primary" data-workshop-open aria-expanded="false" aria-controls="css-demo" hidden>CSSをこの場で試す</button>
-            <a class="workshop-link-button" data-workshop-source href="https://joho.kaijo.ed.jp/html26.html#headline_2" target="_blank" rel="noopener">CSS実習を別タブで開く</a>
-            <a class="workshop-link-button" href="https://joho.kaijo.ed.jp/tools/htmleditor/index.html" target="_blank" rel="noopener">HTMLエディタを別タブで開く</a>
+    <section id="html-editor" data-lesson-slide data-lesson-slide-title="HTMLエディタ" data-lesson-slide-layout="workspace">
+      <article class="workshop-demo-layout">
+        <div class="workshop-demo-info">
+          <p class="workshop-kicker">ウェブアプリ編</p>
+          <h2 id="html-editor-title">HTMLエディタ</h2>
+          <p>見出しの文字や色を書き換えると、プレビューに反映されます。授業では、コードのどこを変えると表示のどこが変わるのかを確かめながら制作できます。</p>
+          <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/tools/htmleditor/index.html" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
+          <div class="workshop-related">
+            <h3>関連資料</h3>
+            <ul>
+              <li><a href="https://joho.kaijo.ed.jp/html25.html" target="_blank" rel="noopener">HTML/CSSの総合実習</a></li>
+              <li><a href="#css-lab">CSS実習の実演</a></li>
+            </ul>
           </div>
-          <div class="workshop-frame-region" id="css-demo" data-workshop-frame-region hidden>
-            <p data-workshop-status role="status"></p>
+        </div>
+        <div class="workshop-panel workshop-inline workshop-html-demo" data-workshop-html data-lesson-slide-navigation-lock>
+          <label for="workshop-html-code">編集するHTML</label>
+          <textarea id="workshop-html-code" rows="9" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off">&lt;!doctype html&gt;
+&lt;html lang="ja"&gt;
+&lt;head&gt;&lt;title&gt;ICT研修会&lt;/title&gt;&lt;/head&gt;
+&lt;body&gt;
+  &lt;h1 style="color: teal;"&gt;海城ICT研修会&lt;/h1&gt;
+  &lt;p&gt;文字や色を変えてみよう。&lt;/p&gt;
+&lt;/body&gt;
+&lt;/html&gt;</textarea>
+          <h3>プレビュー</h3>
+          <iframe title="編集中のHTMLのプレビュー" sandbox="" referrerpolicy="no-referrer"></iframe>
+          <noscript><p>プレビューは別タブのHTMLエディタで確認できます。</p></noscript>
+        </div>
+      </article>
+    </section>
+
+    <section id="css-lab" data-lesson-slide data-lesson-slide-title="CSS実習" data-lesson-slide-layout="workspace">
+      <article class="workshop-demo-layout">
+        <div class="workshop-demo-info">
+          <p class="workshop-kicker">ウェブアプリ編</p>
+          <h2 id="css-lab-title">CSS実習</h2>
+          <p>ページの最大幅と内側の余白を変えます。枠と文字の位置を見ながら、下に表示されるCSSの指定と結び付けます。</p>
+          <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/html26.html#headline_2" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
+          <div class="workshop-related">
+            <h3>関連資料</h3>
+            <ul>
+              <li><a href="https://joho.kaijo.ed.jp/html24.html#headline_2" target="_blank" rel="noopener">ブロック要素のスタイル</a></li>
+              <li><a href="#html-editor">HTMLエディタの実演</a></li>
+            </ul>
           </div>
+        </div>
+        <div class="workshop-panel workshop-embed" id="css-demo" data-workshop-embed="css" data-lesson-slide-navigation-lock hidden>
+          <p class="workshop-embed-status" role="status"></p>
         </div>
       </article>
     </section>
 
     <section id="typing" data-lesson-slide data-lesson-slide-title="Typing Quest" data-lesson-slide-layout="workspace">
-      <article>
-        <p class="workshop-kicker">ウェブアプリ編</p>
-        <h2>Typing Quest</h2>
-        <p>タイピングに時間がかかる生徒が、基本のキーから短時間で繰り返し練習できるようにしました。</p>
-        <div class="workshop-demo" data-workshop-demo="typing">
-          <div class="workshop-actions">
-            <button type="button" class="workshop-primary" data-workshop-open aria-expanded="false" aria-controls="typing-demo" hidden>この場で試す</button>
-            <a class="workshop-link-button" data-workshop-source href="https://joho.kaijo.ed.jp/typing/" target="_blank" rel="noopener">公開版を別タブで開く</a>
+      <article class="workshop-demo-layout">
+        <div class="workshop-demo-info">
+          <p class="workshop-kicker">ウェブアプリ編</p>
+          <h2 id="typing-title">Typing Quest</h2>
+          <p>タイピングに時間がかかる生徒が、基本のキーから繰り返し練習できるようにしました。このスライドでは、公開版の「ホーム列」に出てくる5語を試せます。</p>
+          <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/typing/" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
+          <div class="workshop-related">
+            <h3>関連資料</h3>
+            <ul>
+              <li><a href="https://joho.kaijo.ed.jp/typing/data/typing_quest_template.csv" target="_blank" rel="noopener">出題用CSVテンプレート</a></li>
+            </ul>
           </div>
-          <div class="workshop-frame-region" id="typing-demo" data-workshop-frame-region hidden>
-            <p data-workshop-status role="status"></p>
+        </div>
+        <div class="workshop-panel workshop-inline workshop-typing-demo" id="typing-demo" data-workshop-typing data-lesson-slide-navigation-lock>
+          <h3>ホーム列の練習</h3>
+          <div class="workshop-typing-target">
+            <b data-typing-word>朝</b>
+            <code><span data-typing-matched></span><span data-typing-remaining>asa</span></code>
           </div>
+          <label for="workshop-typing-input">表示されたローマ字を入力</label>
+          <input type="text" id="workshop-typing-input" lang="en" inputmode="latin" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" disabled>
+          <div class="workshop-typing-controls">
+            <span data-typing-progress>0 / 5語</span>
+            <button type="button" class="workshop-link-button" data-typing-reset disabled>最初から</button>
+          </div>
+          <p class="workshop-demo-feedback" data-typing-feedback role="status"></p>
+          <noscript><p>練習は別タブの公開版で試せます。</p></noscript>
         </div>
       </article>
     </section>
 
-    <section id="web-tools" data-lesson-slide data-lesson-slide-title="情報と化学のツール">
-      <article>
-        <p class="workshop-kicker">ウェブアプリ編</p>
-        <h2>情報と化学のツール</h2>
-        <div class="workshop-columns">
-          <section>
-            <h3>論理回路エディタ</h3>
-            <p>入力を0と1で切り替え、回路の出力と真理値表を見比べます。</p>
-            <a class="workshop-link-button" href="https://joho.kaijo.ed.jp/tools/logic/index.html" target="_blank" rel="noopener">論理回路エディタを別タブで開く</a>
-          </section>
-          <section>
-            <h3>分子模型エディタ</h3>
-            <p>分子を回転させ、結合の向きや立体の形を観察します。</p>
-            <a class="workshop-link-button" href="https://joho.kaijo.ed.jp/tools/bunshi/index.html" target="_blank" rel="noopener">分子模型エディタを別タブで開く</a>
-          </section>
+    <section id="web-tools" data-lesson-slide data-lesson-slide-title="論理回路エディタ" data-lesson-slide-layout="workspace">
+      <article class="workshop-demo-layout">
+        <div class="workshop-demo-info">
+          <p class="workshop-kicker">ウェブアプリ編</p>
+          <h2 id="web-tools-title">論理回路エディタ</h2>
+          <p>A・B・Cの入力を0と1で切り替え、回路の信号と真理値表を見比べます。論理回路エディタでは、ゲートを置いて自分の回路を組み立てられます。</p>
+          <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/tools/logic/index.html" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
+          <div class="workshop-related">
+            <h3>関連資料</h3>
+            <ul>
+              <li><a href="https://joho.kaijo.ed.jp/tools/index.html#logic-title" target="_blank" rel="noopener">情報科のウェブアプリ一覧</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="workshop-panel workshop-embed" data-workshop-embed="logic" data-lesson-slide-navigation-lock hidden>
+          <p class="workshop-embed-status" role="status"></p>
+          <template>
+            <div data-logic-explorer data-expression="(A-B)_C" data-title="複合回路：(A ∧ B) ∨ C"></div>
+          </template>
+        </div>
+      </article>
+    </section>
+
+    <section id="molecule" data-lesson-slide data-lesson-slide-title="分子模型エディタ" data-lesson-slide-layout="workspace">
+      <article class="workshop-demo-layout">
+        <div class="workshop-demo-info">
+          <p class="workshop-kicker">ウェブアプリ編</p>
+          <h2 id="molecule-title">分子模型エディタ</h2>
+          <p>エチレングリコールの分子模型を回し、見る角度によって原子の重なり方や結合の向きがどう見えるかを確かめます。</p>
+          <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/tools/bunshi/index.html" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
+          <div class="workshop-related">
+            <h3>関連資料</h3>
+            <ul>
+              <li><a href="https://joho.kaijo.ed.jp/tools/kouzoushiki/index.html" target="_blank" rel="noopener">構造式エディタ</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="workshop-panel workshop-inline workshop-molecule-demo" data-workshop-molecule data-lesson-slide-navigation-lock>
+          <figure>
+            <canvas width="780" height="460" role="img" aria-label="エチレングリコールの分子模型。炭素2個、酸素2個、水素6個を結合でつないだ図。">エチレングリコールの分子模型</canvas>
+            <figcaption>エチレングリコール C₂H₆O₂　座標：PubChemの計算モデル</figcaption>
+          </figure>
+          <label for="molecule-horizontal">横に回転</label>
+          <input id="molecule-horizontal" type="range" min="-180" max="180" value="25" disabled>
+          <label for="molecule-vertical">縦に回転</label>
+          <input id="molecule-vertical" type="range" min="-90" max="90" value="15" disabled>
+          <p class="workshop-demo-feedback" data-molecule-feedback role="status"></p>
+          <noscript><p>模型は別タブの分子模型エディタで回せます。</p></noscript>
         </div>
       </article>
     </section>

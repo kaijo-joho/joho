@@ -1,4 +1,5 @@
-.workshop {
+.workshop,
+.workshop-component {
   color-scheme: light dark;
   --workshop-bg: light-dark(#ecf2f3, #121b20);
   --workshop-paper: light-dark(#fcfefe, #18282e);
@@ -7,6 +8,7 @@
   --workshop-rule: light-dark(#c8d9da, #365359);
   --workshop-accent: light-dark(#006158, #9ae0d6);
   --workshop-on-accent: light-dark(#fff, #082c29);
+  --workshop-error: light-dark(#a33332, #ffb0ab);
   --workshop-selected: light-dark(#d9f0ec, #24433f);
   --lesson-theme-panel: var(--workshop-paper);
   --lesson-theme-panel-soft: var(--workshop-paper);
@@ -20,18 +22,18 @@
   font: 1rem/1.6 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
 }
 
-:root[data-theme="light"] .workshop { color-scheme: light; }
-:root[data-theme="dark"] .workshop { color-scheme: dark; }
+:root[data-theme="light"] :is(.workshop, .workshop-component) { color-scheme: light; }
+:root[data-theme="dark"] :is(.workshop, .workshop-component) { color-scheme: dark; }
 
-.workshop *,
-.workshop *::before,
-.workshop *::after {
+:is(.workshop, .workshop-component) *,
+:is(.workshop, .workshop-component) *::before,
+:is(.workshop, .workshop-component) *::after {
   box-sizing: border-box;
 }
 
-.workshop :where([hidden]) { display: none !important; }
+:is(.workshop, .workshop-component) :where([hidden]) { display: none !important; }
 
-.workshop :focus-visible {
+:is(.workshop, .workshop-component) :focus-visible {
   outline: 3px solid var(--workshop-accent);
   outline-offset: 3px;
 }
@@ -74,8 +76,7 @@
   text-decoration: none;
 }
 
-.workshop-sections,
-.workshop-actions {
+.workshop-sections {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -83,8 +84,7 @@
 }
 
 .workshop-sections a,
-.workshop-link-button,
-.workshop [data-workshop-open] {
+.workshop-link-button {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
@@ -107,9 +107,8 @@
   font-size: .92rem;
 }
 
-.workshop [data-workshop-open] { cursor: pointer; }
-
 .workshop .workshop-primary {
+  gap: .5em;
   border-color: var(--workshop-accent);
   background: var(--workshop-accent);
   color: var(--workshop-on-accent);
@@ -215,57 +214,214 @@
   font-variant-numeric: tabular-nums;
 }
 
-.workshop-demo {
-  min-width: 0;
+.workshop-symbols { position: absolute; }
+
+.workshop-link-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.workshop-frame-region {
+.workshop .workshop-primary:hover {
+  background: color-mix(in srgb, var(--workshop-accent) 90%, var(--workshop-on-accent));
+}
+
+.workshop [data-lesson-slide][data-lesson-slide-layout="workspace"] > article.workshop-demo-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas: "demo info";
+  align-content: start;
+  align-items: start;
+  gap: clamp(18px, 3vw, 42px);
+  padding: clamp(12px, 2.4vw, 32px);
+}
+
+.workshop-demo-info {
+  grid-area: info;
+  min-width: 0;
+  padding-block: 4px;
+}
+
+.workshop-demo-info h2 { margin-block-end: .45em; }
+
+.workshop-demo-info > p:not(.workshop-kicker) {
+  max-inline-size: 32em;
+  font-size: clamp(1rem, .8rem + .56vw, 1.3rem);
+  line-height: 1.75;
+}
+
+.workshop-related {
+  margin-block-start: clamp(16px, 3vw, 36px);
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--workshop-rule);
+}
+
+.workshop .workshop-related h3 { font-size: 1rem; }
+.workshop-related ul { margin: 0; padding: 0; list-style: none; }
+
+.workshop-related a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--workshop-accent);
+  font-weight: 650;
+  text-underline-offset: .18em;
+  overflow-wrap: anywhere;
+}
+
+.workshop-panel {
+  grid-area: demo;
   position: relative;
   min-width: 0;
-  margin-top: 12px;
-}
-
-.workshop-frame-region [data-workshop-status] {
-  margin: 0 0 8px;
-  color: var(--workshop-muted);
-}
-
-.workshop-frame-region [data-workshop-status]:empty { display: none; }
-
-.workshop-frame-region iframe {
-  display: block;
-  width: 100%;
-  height: clamp(360px, 59dvh, 650px);
   border: 1px solid var(--workshop-rule);
   border-radius: 12px;
-  background: var(--workshop-paper);
+  background: var(--workshop-bg);
 }
 
-.workshop-frame-region iframe[data-workshop-loading] {
+.workshop-embed iframe {
+  display: block;
+  width: 100%;
+  min-height: 140px;
+  border: 0;
+  border-radius: inherit;
+}
+
+.workshop-embed iframe[data-workshop-loading] {
   position: absolute;
-  top: 0;
-  left: 0;
-  opacity: 0;
+  inset: 0 auto auto 0;
+  height: 240px;
+  visibility: hidden;
   pointer-events: none;
 }
 
-.workshop-columns,
-.workshop-process {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+.workshop .workshop-embed-status {
+  min-height: 76px;
+  margin: 0;
+  padding: 16px;
+  color: var(--workshop-muted);
 }
 
-.workshop-columns > section,
+.workshop-embed-status:empty,
+.workshop-demo-feedback:empty { display: none; }
+
+.workshop-inline {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  padding: clamp(12px, 2vw, 22px);
+}
+
+.workshop-inline label { font-weight: 700; }
+
+.workshop-inline :is(textarea, input[type="text"]) {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--workshop-rule);
+  border-radius: 8px;
+  background: var(--workshop-paper);
+  color: var(--workshop-ink);
+  font: 1rem/1.45 ui-monospace, monospace;
+}
+
+.workshop-html-demo textarea { resize: vertical; }
+
+.workshop-html-demo h3 {
+  margin: 4px 0 0;
+  font-size: 1rem;
+}
+
+.workshop-html-demo iframe {
+  width: 100%;
+  height: 148px;
+  border: 1px solid var(--workshop-rule);
+  border-radius: 8px;
+  background: #fff;
+  color-scheme: light;
+}
+
+.workshop-typing-target {
+  display: grid;
+  justify-items: center;
+  gap: .24em;
+  padding: clamp(18px, 3vw, 32px) 8px;
+  border: 1px solid var(--workshop-rule);
+  border-radius: 8px;
+  background: var(--workshop-paper);
+  font-size: clamp(1.4rem, 2.8vw, 2.5rem);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.workshop-typing-target code {
+  color: var(--workshop-muted);
+  font-family: ui-monospace, monospace;
+}
+
+.workshop-typing-target [data-typing-matched] {
+  color: var(--workshop-accent);
+  text-decoration: underline;
+}
+
+.workshop-typing-demo input { min-height: 44px; }
+
+.workshop-typing-demo input[aria-invalid="true"] {
+  border-color: var(--workshop-error);
+}
+
+.workshop-typing-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.workshop-typing-controls button:enabled { cursor: pointer; }
+.workshop-typing-controls button:disabled { opacity: .65; }
+.workshop p.workshop-demo-feedback { margin: 0; }
+
+.workshop-molecule-demo figure { margin: 0; }
+
+.workshop-molecule-demo canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--workshop-rule);
+  border-radius: 8px;
+  background: var(--workshop-paper);
+}
+
+.workshop-molecule-demo figcaption {
+  margin-top: 4px;
+  color: var(--workshop-muted);
+  text-align: center;
+}
+
+.workshop-molecule-demo input {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  accent-color: var(--workshop-accent);
+}
+
+.workshop-process {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
 .workshop-process > li {
   padding: clamp(12px, 2vw, 20px);
   border-top: 2px solid var(--workshop-accent);
   background: var(--workshop-bg);
-}
-
-.workshop-process {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-bottom: 12px;
 }
 
 .workshop-process li span {
@@ -327,7 +483,6 @@
 
 @media (max-width: 730px) {
   .workshop-intro,
-  .workshop-columns,
   .workshop-process {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -340,78 +495,157 @@
 @media (max-width: 420px) {
   .workshop-sections { gap: 2px; }
   .workshop-sections a { padding-inline: 7px; }
-  .workshop-actions > * { max-width: 100%; }
-  .workshop-frame-region iframe { height: clamp(330px, 60dvh, 520px); }
+}
+
+@media (min-width: 781px) {
+  .workshop-demo-info {
+    position: sticky;
+    top: 12px;
+  }
+}
+
+@media (max-width: 780px) {
+  .workshop [data-lesson-slide][data-lesson-slide-layout="workspace"] > article.workshop-demo-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "info" "demo";
+  }
+
+  .workshop-related {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 12px;
+    margin-block-start: 12px;
+    padding-block-start: 4px;
+  }
+
+  .workshop-related ul {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 12px;
+  }
 }
 
 @media print {
   .workshop .workshop-header,
-  .workshop [data-workshop-open],
-  .workshop-frame-region {
-    display: none !important;
+  .workshop-panel { display: none !important; }
+
+  .workshop [data-lesson-slide][data-lesson-slide-layout="workspace"] > article.workshop-demo-layout {
+    display: block;
   }
 }
 
-/* この指定は、研修ページが選んだ操作部を表示するiframe内だけに適用する。 */
-html[data-workshop-frame] {
-  overflow: auto !important;
-  min-height: 0 !important;
+/* 元教材から取り出した操作部品を表示する小さな文書の余白と文字。 */
+.workshop-component-root {
+  color-scheme: light dark;
+  --theme-color: light-dark(#225386, #91c1ef);
 }
 
-html[data-workshop-frame] body[data-workshop-focus-path] {
-  padding: 10px !important;
+.workshop-component {
+  --font-code: ui-monospace, monospace;
+  --font-sans: system-ui, sans-serif;
+  display: flow-root;
+  padding: clamp(8px, 2vw, 16px);
+  background: var(--workshop-paper);
+  font-size: .94rem;
 }
 
-html[data-workshop-frame] [data-workshop-focus-path]:not([data-workshop-focus-target]) {
-  position: static !important;
-  display: block !important;
-  box-sizing: border-box !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  max-width: none !important;
-  height: auto !important;
-  min-height: 0 !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  overflow: visible !important;
-  border: 0 !important;
-  box-shadow: none !important;
+.workshop-component :is(button, input, select) { font: inherit; }
+.workshop-component img,
+.workshop-component svg,
+.workshop-component canvas { max-width: 100%; }
+.workshop-component figure { margin: 0; }
+
+.workshop-component :is(.im-widget, .vd-widget, .css-lab, .logic-explorer) {
+  margin: 0;
 }
 
-html[data-workshop-frame] [data-workshop-focus-path]:not([data-workshop-focus-target]) > :not([data-workshop-focus-path]) {
-  display: none !important;
+.workshop-component .dr-explorer > :is(.dr-stage-selector, .dr-selected-readout),
+.workshop-component .dr-explorer .dr-control-group--analog,
+.workshop-component .dr-control-panel--pcm .dr-control:has([id^="dr-pcm-bit-depth-"]),
+.workshop-component .dr-explorer .dr-visual__hint,
+.workshop-component .dr-explorer .dr-legend__item:last-child {
+  display: none;
 }
 
-html[data-workshop-frame] [data-workshop-focus-target] {
-  width: 100% !important;
-  min-width: 0 !important;
-  max-width: none !important;
-  min-height: 0 !important;
-  margin: 0 !important;
+.workshop-component .dr-control-panel--pcm {
+  grid-template-columns: minmax(0, 1fr);
+  margin-block: 0 12px;
 }
 
-html[data-workshop-frame="typing"] :is(
-  .layerTopPanel, #modeSel, .detailUser, .bestBox, .detailBadges,
-  #detailHistoryPanel, #historyPanel, #adminScreenPanel
-) {
-  display: none !important;
+.workshop-component .dr-explorer .dr-svg { min-width: 0; }
+.workshop-component .dr-explorer .dr-visual { margin: 0; }
+
+.workshop-component .im-comparison--explorer {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  text-align: center;
 }
 
-html[data-workshop-frame="typing"] .layerShell {
-  grid-template-columns: minmax(0, 1fr) !important;
-  grid-template-rows: auto !important;
+.workshop-component .im-comparison--explorer > div { display: none; }
+
+.workshop-component .im-comparison--explorer .im-picture {
+  width: min(100%, 214px);
+  margin-inline: auto;
 }
 
-html[data-workshop-frame="typing"] .gameDetailLayer {
-  grid-area: 1 / 1 / 2 / -1 !important;
-}
+.workshop-component .im-controls { margin-block-end: 12px; }
+.workshop-component .im-gradation { margin-block-start: 12px; }
+.workshop-component .vd-rate-controls { margin-block: 0 16px; }
 
-html[data-workshop-frame="typing"] .gameDetailPanel {
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-}
+.workshop-component .logic-explorer__grid { grid-template-columns: minmax(0, 1fr); }
+.workshop-component .logic-explorer__title { margin-block: 0 12px; }
 
-@media (max-width: 640px) {
-  html[data-workshop-frame="typing"] .gameDetailPanel {
-    grid-template-columns: minmax(0, 1fr) !important;
+@media (min-width: 450px) {
+  .workshop-component .im-controls:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 16px;
   }
+
+  .workshop-component .im-controls button { justify-self: start; }
+}
+
+@media (min-width: 500px) {
+  .workshop-component .logic-explorer__grid {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+
+  .workshop-component .logic-explorer__diagram .logic-svg { min-height: 0; }
+}
+
+.workshop-component .css-lab__controls { margin-block-end: 8px; padding: 8px; }
+
+.workshop-component .css-lab__control {
+  grid-template-columns: minmax(8em, .85fr) minmax(0, 1.15fr);
+  gap: 2px 8px;
+  min-width: 0;
+  padding: 5px 8px;
+}
+
+.workshop-component .css-lab__input-row {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+
+.workshop-component .css-lab__control input { min-height: 44px; }
+.workshop-component .css-lab__reset { min-height: 44px; }
+.workshop-component .css-lab__stage { padding: 8px; }
+.workshop-component .css-lab__code { margin-block-start: 8px; }
+
+@media (max-width: 440px) {
+  .workshop-component .css-lab__control { grid-template-columns: minmax(0, 1fr); }
+}
+
+:root[data-theme="dark"] .workshop-component .css-lab,
+:root[data-theme="light"] .workshop-component .css-lab {
+  --css-lab-border: var(--workshop-rule);
+  --css-lab-panel: var(--workshop-paper);
+  --css-lab-control: var(--workshop-bg);
+  --css-lab-stage: var(--workshop-bg);
+  --css-lab-grid: var(--workshop-rule);
+  --css-lab-text: var(--workshop-ink);
+  --css-lab-muted: var(--workshop-muted);
+  --css-lab-accent: var(--workshop-accent);
+  --css-lab-focus: var(--workshop-accent);
 }
