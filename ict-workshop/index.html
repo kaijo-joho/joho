@@ -6,12 +6,11 @@
   <meta name="description" content="2026年12月10日、海城中学高等学校の校内ICT研修会の発表・配布資料。">
   <title>今まで諦めていたことを、AIと仕組みづくりで解決する｜校内ICT研修会</title>
   <link rel="stylesheet" href="../css/lesson-slide-deck.css">
-  <link rel="stylesheet" href="./workshop.css?v=5">
+  <link rel="stylesheet" href="./workshop.css?v=6">
   <script defer src="../js/lesson-slide-deck.js"></script>
   <script defer src="../tools/htmleditor/diagnostics.js?v=html-editor-attribute-layout-20261005"></script>
   <script defer src="../tools/htmleditor/preview.js?v=html-editor-project-preview-r1"></script>
-  <script defer src="../tools/bunshi/coords.js"></script>
-  <script defer src="./workshop.js?v=3"></script>
+  <script defer src="./workshop.js?v=4"></script>
 </head>
 <body class="workshop" data-lesson-slide-deck>
   <svg class="workshop-symbols" width="0" height="0" aria-hidden="true" focusable="false">
@@ -250,26 +249,18 @@
         <div class="workshop-demo-info">
           <p class="workshop-kicker">ウェブアプリ編</p>
           <h2 id="molecule-title">分子模型エディタ</h2>
-          <p>エチレングリコールの分子模型を回し、見る角度によって原子の重なり方や結合の向きがどう見えるかを確かめます。</p>
+          <p>エチレングリコール（C₂H₆O₂）の模型をドラッグして回転させます。球棒・棒・空間充填を切り替え、原子の並びや結合の向きを見比べます。</p>
           <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/tools/bunshi/index.html" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
           <div class="workshop-related">
             <h3>関連資料</h3>
             <ul>
               <li><a href="https://joho.kaijo.ed.jp/tools/kouzoushiki/index.html" target="_blank" rel="noopener">構造式エディタ</a></li>
             </ul>
+            <small>模型の座標はPubChemの計算モデル（CID 174）を使用。</small>
           </div>
         </div>
-        <div class="workshop-panel workshop-inline workshop-molecule-demo" data-workshop-molecule data-lesson-slide-navigation-lock>
-          <figure>
-            <canvas width="780" height="460" role="img" aria-label="エチレングリコールの分子模型。炭素2個、酸素2個、水素6個を結合でつないだ図。">エチレングリコールの分子模型</canvas>
-            <figcaption>エチレングリコール C₂H₆O₂　座標：PubChemの計算モデル</figcaption>
-          </figure>
-          <label for="molecule-horizontal">横に回転</label>
-          <input id="molecule-horizontal" type="range" min="-180" max="180" value="25" disabled>
-          <label for="molecule-vertical">縦に回転</label>
-          <input id="molecule-vertical" type="range" min="-90" max="90" value="15" disabled>
-          <p class="workshop-demo-feedback" data-molecule-feedback role="status"></p>
-          <noscript><p>模型は別タブの分子模型エディタで回せます。</p></noscript>
+        <div class="workshop-panel workshop-embed workshop-molecule-view" data-workshop-embed="molecule" data-lesson-slide-navigation-lock hidden>
+          <p class="workshop-embed-status" role="status"></p>
         </div>
       </article>
     </section>

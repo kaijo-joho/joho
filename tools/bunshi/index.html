@@ -281,6 +281,16 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-w
 @media (max-width:760px){.prevbody{flex-direction:column}.prevside{width:auto}}
 #busyBar{height:100%;width:0;background:var(--accent);transition:width .15s}
 #busyBox .sbtn{align-self:flex-end}
+/* 発表スライド内で使う、模型と視点操作の表示 */
+[data-embed="workshop"] #app{grid-template:"top" auto "canvas" minmax(0,1fr) "info" auto / minmax(0,1fr)}
+[data-embed="workshop"] :is(.top .row > :not(#modeSeg), .tools, .side, .info > :not(.zoom), #tgAxes, .zoom .sepv){display:none}
+[data-embed="workshop"] .top .row{justify-content:center;overflow:visible}
+[data-embed="workshop"] .info{justify-content:center;overflow:visible}
+[data-embed="workshop"] .zoom{justify-content:center;flex-wrap:wrap;margin:0}
+[data-embed="workshop"] :is(#modeSeg button, .zoom button){min-width:44px;min-height:44px}
+[data-embed="workshop"] #modeSeg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:700}
+[data-embed="workshop"] :is(#modeSeg button, .zoom button, #gl):focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+[data-embed="workshop"] #hint{right:auto;max-width:calc(100% - 20px);font-size:12px}
 </style>
 </head>
 <body>
@@ -315,7 +325,7 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-w
       <button data-world="xtal" title="結晶格子（金属・イオン・共有結合の結晶）">結晶</button>
     </div>
     <div class="sep"></div>
-    <div class="seg" id="modeSeg">
+    <div class="seg" id="modeSeg" role="group" aria-label="模型の表示形式">
       <button data-mode="ballstick" title="球棒モデル (1)：原子を小さな球、結合を棒で表す">球棒</button>
       <button data-mode="stick" title="棒モデル (2)：結合だけを太い棒で表す">棒</button>
       <button data-mode="spacefill" title="空間充填モデル (3)：原子を実際の大きさ（ファンデルワールス半径）の球で表す">空間充填</button>
@@ -424,7 +434,7 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-w
 
   <main id="wrap">
     <canvas id="gl"></canvas>
-    <canvas id="ov"></canvas>
+    <canvas id="ov" aria-hidden="true"></canvas>
     <div class="fmtbar" id="selBar" hidden>
       <b id="selName"></b>
       <label class="pivrow" id="selPivRow" hidden>回転の中心<select id="selPiv" title="この分子を回すときの中心にする不斉炭素（番号は図の中の数字）"></select></label>
@@ -476,9 +486,9 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-w
       <button class="vb" id="btnResetView" title="はじめの向きに戻す (R)"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 102.4-5.7"/><path d="M4 4v4.5h4.5"/></svg>はじめの向き</button>
       <button class="vb" id="tgAxes" title="軸の表示：原点を通る x・y・z 軸を表示する（x 赤・y 緑・z 青）"><svg viewBox="0 0 24 24"><path d="M7 17V4M7 17h13M7 17l-4 4"/></svg>軸</button>
       <span class="sepv"></span>
-      <button id="zOut" title="縮小">−</button>
+      <button id="zOut" aria-label="縮小" title="縮小">−</button>
       <span id="zLabel">100%</span>
-      <button id="zIn" title="拡大">＋</button>
+      <button id="zIn" aria-label="拡大" title="拡大">＋</button>
     </div>
   </footer>
 
@@ -3475,6 +3485,8 @@ function pp3mfRead(u8){
 // ===== 化学 ここまで =====
 
 const $ = id => document.getElementById(id);
+const workshopView = window.parent !== window && new URLSearchParams(location.search).get('embed') === 'workshop';
+if (workshopView) document.documentElement.dataset.embed = 'workshop';
 
 // ===== 画面の状態 =====
 // doc = {atoms:{id:原子}, bonds:{id:結合}, objs:{id:鏡など}, meas:[{id, atoms:[id]}], nid}
@@ -4825,6 +4837,10 @@ function setTool(t){
   requestDraw();
 }
 function updateHint(){
+  if (workshopView) {
+    $('hint').textContent = 'ドラッグまたは矢印キーで回転';
+    return;
+  }
   const t = state.tool;
   $('hint').textContent = state.world === 'xtal' ? (xtPlaneMode ? `断面が通る原子を 3 つクリックしてください（${xtPlanePick.length}/3）。回転はドラッグで`
       : 'ドラッグで回転　⇧+ドラッグで移動　⌘+ホイール・ピンチで拡大　原子をクリックで配位を表示　左のパネルで格子・断面を選ぶ')
@@ -4832,7 +4848,12 @@ function updateHint(){
 }
 function setMode(m){
   state.mode = m;
-  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  document.querySelectorAll('#modeSeg button').forEach(b => {
+    const selected = b.dataset.mode === m;
+    b.classList.toggle('on', selected);
+    b.setAttribute('aria-pressed', String(selected));
+  });
+  if (workshopView && autoFit) fitView();
   requestDraw(true); autosave();
 }
 function syncToggles(){
@@ -4961,6 +4982,7 @@ glc.addEventListener('pointercancel', endDrag);
 glc.addEventListener('pointerleave', () => { if (hoverAtom != null || hoverBond != null) { hoverAtom = hoverBond = null; requestDraw(); } });
 window.addEventListener('blur', () => { spaceDown = false; });   // Space を押したままウィンドウの外に出ても、押しっぱなしにならないように
 function clickAction(hit, mx, my){
+  if (workshopView) return;
   if (state.world === 'xtal') { xtPickAt(mx, my); return; }
   if (state.tool === 'rotate'){ sel = hit != null ? new Set(compOf(hit)) : null; editMeas = null; renderInfo(); renderSel(); requestDraw(true); return; }
   if (state.tool === 'add' || state.tool === 'erase' || state.tool.startsWith('bond')) { buildClick(hit, mx, my); return; }
@@ -4994,21 +5016,23 @@ window.addEventListener('keydown', e => {
   const tag = (e.target.tagName || '').toLowerCase();
   if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
   const k = e.key, mod = e.metaKey || e.ctrlKey;
+  if (workshopView && (mod || e.target !== glc)) return;
   if (mod && k.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && k.toLowerCase() === 's') { e.preventDefault(); saveJSON(); return; }
   if (mod && k.toLowerCase() === 'o') { e.preventDefault(); openWithGuard(() => $('fileInput').click()); return; }
   if (mod) return;
   if (k === ' ') { spaceDown = true; e.preventDefault(); return; }
-  const map = {v:'rotate', d:'dist', a:'angle', t:'dihedral', e:'erase'};
-  if (map[k.toLowerCase()]) { if (state.world === 'mol') setTool(map[k.toLowerCase()]); return; }   // 結晶モードにツールはない
   if (k === '1' || k === '2' || k === '3') { setMode(['ballstick', 'stick', 'spacefill'][+k - 1]); return; }
   if (k.toLowerCase() === 'f') { fitView(); return; }
   if (k.toLowerCase() === 'r') { fitView(false); return; }
+  const arrows = {ArrowLeft:[-1, 0], ArrowRight:[1, 0], ArrowUp:[0, -1], ArrowDown:[0, 1]};
+  if (arrows[k]) { e.preventDefault(); rotateView(arrows[k][0]*8.73, arrows[k][1]*8.73); return; }
+  if (workshopView) return;
+  const map = {v:'rotate', d:'dist', a:'angle', t:'dihedral', e:'erase'};
+  if (map[k.toLowerCase()]) { if (state.world === 'mol') setTool(map[k.toLowerCase()]); return; }   // 結晶モードにツールはない
   if (k === '?') { openModal(); return; }
   if (k === 'Escape') { picking = []; sel = null; editMeas = null; closeModals(); renderInfo(); renderSel(); requestDraw(true); return; }
-  if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); deleteSelection(); return; }
-  const arrows = {ArrowLeft:[-1, 0], ArrowRight:[1, 0], ArrowUp:[0, -1], ArrowDown:[0, 1]};
-  if (arrows[k]) { e.preventDefault(); rotateView(arrows[k][0]*8.73, arrows[k][1]*8.73); }
+  if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); deleteSelection(); }
 });
 window.addEventListener('keyup', e => { if (e.key === ' ') spaceDown = false; });
 
@@ -5392,6 +5416,7 @@ const viewState = () => ({R:view.R, s:view.s, pan:view.pan, center:view.center})
 const fileData = () => JSON.stringify({app:'bunshi', version:1, name:save.name, savedAt:Date.now(),
   doc, view:viewState(), state:uiState()});
 function autosave(){
+  if (workshopView) return;
   save.at = Date.now(); save.dirty = JSON.stringify(doc) !== save.mark;
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify({doc, view:viewState(), state:uiState(), name:save.name, at:save.at}));
@@ -5792,39 +5817,59 @@ document.addEventListener('mouseout', e => { const el = e.target.closest && e.ta
 document.addEventListener('pointerdown', () => tipEl.classList.remove('show'), true);
 try { $('favicon').href = 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString($('appIcon'))); } catch {}
 
+function startWorkshopView(hasWebGL){
+  glc.tabIndex = 0;
+  glc.setAttribute('role', 'img');
+  glc.setAttribute('aria-label', 'エチレングリコールの3D模型');
+  glc.setAttribute('aria-describedby', 'hint');
+  state.formula = false;
+
+  let ready = false;
+  try {
+    if (hasWebGL) ready = addMolecule(buildCached('OCCO'), true, false);  } catch (error) { console.error(error); }
+  requestAnimationFrame(() => {
+    window.parent.postMessage({ type:'joho:bunshi-workshop', ready }, location.origin);
+  });
+}
+
 // ===== 初期化 =====
-initGL();
-const restored = restore();
+const hasWebGL = initGL();
+const restored = !workshopView && restore();
 // テーマ（自動・ライト・ダーク）と文字サイズは共通部品（../shared/ui-kit.js）。読めなくても本体は動く
 try {
   if (window.JohoUI && JohoUI.theme) {
-    JohoUI.theme({storageKey:'bunshi-view', themeSelect:$('themeSel'), sizeSelect:$('textSizeSel'), onChange:() => { syncToggles(); requestDraw(true); }});
+    JohoUI.theme({storageKey:workshopView ? '' : 'bunshi-view', themeSelect:$('themeSel'), sizeSelect:$('textSizeSel'), onChange:() => { syncToggles(); requestDraw(true); }});
     // テーマを選び直したら、キャンバスの背景も「自動」に戻してテーマと一緒に変える（作成者の希望、2026-09-17）。
     // 共通部品のリスナーが先に登録されているので、ここではテーマはもう切り替わっている
     $('themeSel').addEventListener('change', () => { if (state.bg !== 'auto'){ state.bg = 'auto'; syncToggles(); requestDraw(true); autosave(); } });
   }
   else { $('themeSel').disabled = $('textSizeSel').disabled = true; $('themeSel').title = $('textSizeSel').title = '共通部品（../shared/ui-kit.js）を読み込めませんでした'; }
 } catch (e) { console.error(e); }
-syncToggles(); setMode(state.mode); setTool('rotate'); renderLibrary(); setWorld(state.world, true);
-try { const w = +localStorage.getItem(SIDEW_KEY); if (w) setSideW(w); } catch {}
-let savedPane = 'lib'; try { const p = localStorage.getItem(SIDE_KEY); if (p !== null) savedPane = p; } catch {}
-if (['lib', 'exp', 'mo'].includes(savedPane)) openSide(savedPane);
-analyze(); renderInfo(); renderSel(); syncUndo(); syncSaveStatus();
-if (!restored) { try { addMolecule(buildCached('CCO'), true); hist.undo = []; syncUndo(); } catch (e) { console.error(e); } }
-requestAnimationFrame(() => { if (!restored) fitView(); requestDraw(true); });
-setTimeout(() => { try { localStorage.removeItem(BOOT_KEY); } catch {} }, 1500);   // ここまで動いたので、起動の印を消す
-if (bootNote) setTimeout(() => toast(bootNote), 300);
+syncToggles(); setMode(state.mode); setTool('rotate');
+if (workshopView) {
+  startWorkshopView(hasWebGL);
+} else {
+  renderLibrary(); setWorld(state.world, true);
+  try { const w = +localStorage.getItem(SIDEW_KEY); if (w) setSideW(w); } catch {}
+  let savedPane = 'lib'; try { const p = localStorage.getItem(SIDE_KEY); if (p !== null) savedPane = p; } catch {}
+  if (['lib', 'exp', 'mo'].includes(savedPane)) openSide(savedPane);
+  analyze(); renderInfo(); renderSel(); syncUndo(); syncSaveStatus();
+  if (!restored) { try { addMolecule(buildCached('CCO'), true); hist.undo = []; syncUndo(); } catch (e) { console.error(e); } }
+  requestAnimationFrame(() => { if (!restored) fitView(); requestDraw(true); });
+  setTimeout(() => { try { localStorage.removeItem(BOOT_KEY); } catch {} }, 1500);   // ここまで動いたので、起動の印を消す
+  if (bootNote) setTimeout(() => toast(bootNote), 300);
 
-// 構造式エディタの「3D で見る」から来たとき（../bunshi/?import=kouzoushiki）は、そのまま取り込む。
-// 読み込み直しで二重に取り込まないよう、済んだらアドレスの ?import= を消す
-try {
-  const qs = new URLSearchParams(location.search);
-  if (qs.get('import') === 'kouzoushiki'){
-    kzFromSend = qs.get('src') === 'send';
-    history.replaceState(null, '', location.pathname + location.hash);
-    requestAnimationFrame(() => setTimeout(() => $('kzImport').click(), 0));   // 操作バーを先に描いてから始める
-  }
-} catch (e) { console.error(e); }
+  // 構造式エディタの「3D で見る」から来たとき（../bunshi/?import=kouzoushiki）は、そのまま取り込む。
+  // 読み込み直しで二重に取り込まないよう、済んだらアドレスの ?import= を消す
+  try {
+    const qs = new URLSearchParams(location.search);
+    if (qs.get('import') === 'kouzoushiki'){
+      kzFromSend = qs.get('src') === 'send';
+      history.replaceState(null, '', location.pathname + location.hash);
+      requestAnimationFrame(() => setTimeout(() => $('kzImport').click(), 0));   // 操作バーを先に描いてから始める
+    }
+  } catch (e) { console.error(e); }
+}
 
 // 検証用
 window.__bunshi = {get doc(){ return doc; }, get sel(){ return sel; }, set sel(v){ sel = v; }, renderSel, state, view, makeMolecule, addMolecule, buildCached, fitView, setMode, toggleMirror, changed, renderImage, LIB, info:() => info};

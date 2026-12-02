@@ -305,6 +305,7 @@
 .workshop-embed iframe {
   display: block;
   width: 100%;
+  height: var(--workshop-frame-height, 240px);
   min-height: 140px;
   border: 0;
   border-radius: inherit;
@@ -313,7 +314,6 @@
 .workshop-embed iframe[data-workshop-loading] {
   position: absolute;
   inset: 0 auto auto 0;
-  height: 240px;
   visibility: hidden;
   pointer-events: none;
 }
@@ -325,8 +325,11 @@
   color: var(--workshop-muted);
 }
 
-.workshop-embed-status:empty,
-.workshop-demo-feedback:empty { display: none; }
+.workshop-embed-status:empty { display: none; }
+
+.workshop-molecule-view {
+  --workshop-frame-height: clamp(330px, 63vh, 520px);
+}
 
 .workshop-inline {
   display: grid;
@@ -361,32 +364,6 @@
   border-radius: 8px;
   background: #fff;
   color-scheme: light;
-}
-
-.workshop p.workshop-demo-feedback { margin: 0; }
-
-.workshop-molecule-demo figure { margin: 0; }
-
-.workshop-molecule-demo canvas {
-  display: block;
-  width: 100%;
-  height: auto;
-  border: 1px solid var(--workshop-rule);
-  border-radius: 8px;
-  background: var(--workshop-paper);
-}
-
-.workshop-molecule-demo figcaption {
-  margin-top: 4px;
-  color: var(--workshop-muted);
-  text-align: center;
-}
-
-.workshop-molecule-demo input {
-  width: 100%;
-  min-height: 44px;
-  margin: 0;
-  accent-color: var(--workshop-accent);
 }
 
 .workshop-process {
@@ -483,6 +460,8 @@
 }
 
 @media (max-width: 780px) {
+  .workshop-molecule-view { --workshop-frame-height: clamp(310px, 52vh, 420px); }
+
   .workshop [data-lesson-slide][data-lesson-slide-layout="workspace"] > article.workshop-demo-layout {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "info" "demo";

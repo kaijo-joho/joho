@@ -43,6 +43,10 @@
       title: '複合回路と真理値表の操作',
       styles: ['logic-circuits'],
       scripts: ['logic-core', 'logic-renderer', 'logic-widgets', 'logic-lessons']
+    },
+    molecule: {
+      frameUrl: '/tools/bunshi/?embed=workshop',
+      title: '分子模型エディタの3D模型'
     }
   };
 
@@ -107,7 +111,7 @@
     return '<!doctype html>\n' + doc.documentElement.outerHTML;
   }
 
-  function waitForControls(frame, region, selector, signal) {
+  function waitForControls(frame, region, spec, signal) {
     return new Promise((resolve, reject) => {
       let observer;
 
@@ -115,6 +119,7 @@
         observer?.disconnect();
         signal.removeEventListener('abort', abort);
         frame.removeEventListener('load', loaded);
+        window.removeEventListener('message', receiveViewerStatus);
       }
 
       function abort() {
@@ -126,7 +131,7 @@
         const doc = frame.contentDocument;
         if (!doc?.body?.matches('.workshop-component')) return;
         function check() {
-          if (!doc.querySelector(selector)?.getClientRects().length) return;
+          if (!doc.querySelector(spec.ready)?.getClientRects().length) return;
           cleanup();
           resolve(doc);
         }
@@ -135,12 +140,21 @@
         check();
       }
 
+      function receiveViewerStatus(event) {
+        if (event.source !== frame.contentWindow || event.origin !== 'null') return;
+        if (event.data?.type !== 'joho:bunshi-workshop') return;
+        cleanup();
+        if (event.data.ready === true) resolve(null);
+        else reject(new Error('3D表示を初期化できませんでした。'));
+      }
+
       if (signal.aborted) {
         abort();
         return;
       }
       signal.addEventListener('abort', abort, { once: true });
-      frame.addEventListener('load', loaded);
+      if (spec.frameUrl) window.addEventListener('message', receiveViewerStatus);
+      else frame.addEventListener('load', loaded);
       region.append(frame);
     });
   }
@@ -163,8 +177,8 @@
     currentComponent = component;
     frame.title = spec.title;
     frame.referrerPolicy = 'no-referrer';
-    // 同一出所は画像のCanvas処理と表示サイズの計測に使う。
-    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+    // 教材部品はCanvas処理とサイズ計測に同一出所が必要。分子模型は別出所として動かす。
+    frame.setAttribute('sandbox', spec.frameUrl ? 'allow-scripts' : 'allow-scripts allow-same-origin');
     frame.setAttribute('aria-hidden', 'true');
     frame.tabIndex = -1;
     frame.dataset.workshopLoading = '';
@@ -173,24 +187,28 @@
 
     const timeout = setTimeout(() => controller.abort(), 12000);
     try {
-      frame.srcdoc = await componentDocument(region, spec, signal);
-      const doc = await waitForControls(frame, region, spec.ready, signal);
+      if (spec.frameUrl) frame.src = spec.frameUrl;
+      else frame.srcdoc = await componentDocument(region, spec, signal);
+      const doc = await waitForControls(frame, region, spec, signal);
       if (signal.aborted) return;
-      const measure = () => {
-        if (signal.aborted) return;
-        const height = Math.ceil(doc.body.getBoundingClientRect().height) + 'px';
-        if (frame.style.height === height) return;
-        frame.style.height = height;
-        notifyResize();
-      };
-      const observer = new ResizeObserver(measure);
-      observer.observe(doc.body);
-      signal.addEventListener('abort', () => observer.disconnect(), { once: true });
       status.textContent = '';
       delete frame.dataset.workshopLoading;
       frame.removeAttribute('aria-hidden');
       frame.removeAttribute('tabindex');
-      measure();
+
+      if (doc) {
+        const measure = () => {
+          if (signal.aborted) return;
+          const height = Math.ceil(doc.body.getBoundingClientRect().height) + 'px';
+          if (frame.style.height === height) return;
+          frame.style.height = height;
+          notifyResize();
+        };
+        const observer = new ResizeObserver(measure);
+        observer.observe(doc.body);
+        signal.addEventListener('abort', () => observer.disconnect(), { once: true });
+        measure();
+      } else notifyResize();
     } catch (error) {
       if (currentComponent !== component) return;
       frame.remove();
@@ -223,78 +241,8 @@
     };
   }
 
-  function setupMoleculeDemo(root) {
-    const canvas = root.querySelector('canvas');
-    const context = canvas.getContext('2d');
-    const model = window.BUNSHI_COORDS?.OCCO;
-    if (!context || !model) {
-      root.querySelector('[data-molecule-feedback]').textContent = '模型を表示できませんでした。「別タブで開く」から確認できます。';
-      return;
-    }
-
-    const [horizontal, vertical] = root.querySelectorAll('input[type="range"]');
-    const { width, height } = canvas;
-    const center = [0, 1, 2].map(axis =>
-      model.a.reduce((total, atom) => total + atom[axis + 1], 0) / model.a.length);
-    const atoms = model.a.map(([element, ...xyz]) => ({
-      element,
-      xyz: xyz.map((value, axis) => value - center[axis])
-    }));
-    const scale = (Math.min(width, height) / 2 - 65) / Math.max(...atoms.map(atom => Math.hypot(...atom.xyz)));
-    const colors = { C: '#384452', O: '#bd3638', H: '#edf1f3' };
-
-    function draw() {
-      const yaw = Number(horizontal.value) * Math.PI / 180;
-      const pitch = Number(vertical.value) * Math.PI / 180;
-      horizontal.setAttribute('aria-valuetext', horizontal.value + '度');
-      vertical.setAttribute('aria-valuetext', vertical.value + '度');
-
-      const positions = atoms.map(({ element, xyz: [x, y, z] }) => {
-        const zRotated = z * Math.cos(yaw) - x * Math.sin(yaw);
-        return {
-          element,
-          x: width / 2 + (x * Math.cos(yaw) + z * Math.sin(yaw)) * scale,
-          y: height / 2 - (y * Math.cos(pitch) - zRotated * Math.sin(pitch)) * scale,
-          depth: y * Math.sin(pitch) + zRotated * Math.cos(pitch)
-        };
-      });
-
-      context.clearRect(0, 0, width, height);
-      context.lineCap = 'round';
-      context.lineWidth = 13;
-      context.strokeStyle = '#87939b';
-      for (const [start, end] of model.b) {
-        context.beginPath();
-        context.moveTo(positions[start].x, positions[start].y);
-        context.lineTo(positions[end].x, positions[end].y);
-        context.stroke();
-      }
-
-      context.font = 'bold 22px system-ui, sans-serif';
-      context.textAlign = 'center';
-      context.textBaseline = 'middle';
-      context.lineWidth = 2;
-      for (const { x, y, element } of positions.sort((a, b) => a.depth - b.depth)) {
-        context.beginPath();
-        context.arc(x, y, element === 'H' ? 17 : 24, 0, Math.PI * 2);
-        context.fillStyle = colors[element];
-        context.fill();
-        context.stroke();
-        context.fillStyle = element === 'H' ? '#25323c' : '#fff';
-        context.fillText(element, x, y);
-      }
-    }
-
-    for (const input of [horizontal, vertical]) {
-      input.disabled = false;
-      input.addEventListener('input', draw);
-    }
-    draw();
-  }
-
   const htmlContainer = document.querySelector('[data-workshop-html]');
   const showHtmlPreview = setupHtmlDemo(htmlContainer);
-  setupMoleculeDemo(document.querySelector('[data-workshop-molecule]'));
 
   document.addEventListener('joho:lesson-slide-change', event => {
     const slide = event.detail?.slide;
