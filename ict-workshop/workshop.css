@@ -109,6 +109,10 @@
   background: var(--workshop-selected);
 }
 
+.workshop.lesson-slide-page--intro .lesson-slide-deck__chooser {
+  visibility: hidden;
+}
+
 .workshop .lesson-slide-deck__choices {
   justify-content: center;
 }
