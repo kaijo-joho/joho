@@ -51,7 +51,7 @@
   };
 
   const stylesheetUrl = document.querySelector('link[href^="./workshop.css"]').href;
-  const sectionLinks = document.querySelectorAll('[data-workshop-section]');
+  const sectionLinks = document.querySelectorAll('.workshop-sections a');
   const canLoadComponents = ['http:', 'https:'].includes(location.protocol);
   let currentComponent = null;
 
@@ -247,9 +247,9 @@
   document.addEventListener('joho:lesson-slide-change', event => {
     const slide = event.detail?.slide;
     if (!slide) return;
-    const group = slide.dataset.workshopGroup || 'main';
+    const group = slide.dataset.lessonSlideGroup;
     sectionLinks.forEach(link => {
-      if (link.dataset.workshopSection === group) link.setAttribute('aria-current', 'location');
+      if (link.hash === `#${group}`) link.setAttribute('aria-current', 'location');
       else link.removeAttribute('aria-current');
     });
 

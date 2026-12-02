@@ -55,31 +55,15 @@
   background: var(--workshop-paper);
 }
 
-.workshop-header__inner {
-  display: flex;
-  width: min(96vw, 1480px);
-  min-height: 58px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 2px 14px;
-  margin-inline: auto;
-  padding: 6px 8px;
-}
-
-.workshop-brand {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  color: var(--workshop-ink);
-  font-weight: 750;
-  text-decoration: none;
-}
-
 .workshop-sections {
   display: flex;
+  width: min(96vw, 1480px);
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  gap: 4px 8px;
+  margin-inline: auto;
+  padding: 4px 8px;
 }
 
 .workshop-sections a,
@@ -113,11 +97,56 @@
   color: var(--workshop-on-accent);
 }
 
-.workshop-sections a[aria-current="location"],
+.workshop-sections a[aria-current="location"] {
+  border-color: var(--workshop-accent);
+  background: var(--workshop-selected);
+  box-shadow: inset 0 -3px 0 var(--workshop-accent);
+}
+
 .workshop-sections a:hover,
 .workshop-link-button:not(.workshop-primary):hover {
   border-color: var(--workshop-rule);
   background: var(--workshop-selected);
+}
+
+.workshop .lesson-slide-deck__choices {
+  justify-content: center;
+}
+
+.workshop .lesson-slide-deck__choice {
+  flex-grow: 0;
+}
+
+.workshop-footer {
+  display: flex;
+  width: min(96vw, 1480px);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 16px;
+  margin-inline: auto;
+  color: var(--workshop-muted);
+  font-size: .9rem;
+}
+
+body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
+
+.workshop-footer__title {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.workshop-footer__title span { text-wrap: balance; }
+
+.workshop-footer a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--workshop-accent);
+  font-weight: 650;
+  text-underline-offset: .18em;
 }
 
 .workshop:not(.lesson-slide-ready) main {
@@ -480,10 +509,6 @@
   .workshop-cases {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .workshop-header__inner {
-    flex-wrap: wrap;
-  }
 }
 
 @media (max-width: 560px) {
@@ -503,6 +528,20 @@
   .workshop-demo-info {
     position: sticky;
     top: 12px;
+  }
+
+  .workshop .lesson-slide-deck.is-height-compact #worksheets > article {
+    padding-block: 12px;
+  }
+
+  .is-height-compact .workshop-worksheet-story { gap: 6px; }
+
+  .is-height-compact .workshop-worksheet-story .workshop-case {
+    padding-block: 6px;
+  }
+
+  .is-height-compact #worksheets .workshop-demo-info h2 {
+    margin-block-end: .2em;
   }
 }
 
@@ -532,6 +571,7 @@
 
 @media print {
   .workshop .workshop-header,
+  .workshop .workshop-footer,
   .workshop-panel { display: none !important; }
 
   .workshop [data-lesson-slide][data-lesson-slide-layout="workspace"] > article.workshop-demo-layout {

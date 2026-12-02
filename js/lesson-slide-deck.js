@@ -220,11 +220,12 @@
         this.cover = null;
       }
       this.firstSlideNumber = this.cover ? 0 : 1;
-      this.lastSlideNumber = this.slides.length - 1 + this.firstSlideNumber;
-
       this.id = `lesson-slide-deck-${++deckSequence}`;
       this.currentIndex = 0;
       this.titles = this.slides.map(titleForSlide);
+      this.groupedNavigation = this.slides.some(slide => slide.dataset.lessonSlideGroup);
+      this.navigationItems = this.makeNavigationItems();
+      this.currentNavigationGroup = null;
       this.nextLesson = nextLesson(page);
       this.resizeFrame = 0;
       this.resizeObserver = null;
@@ -243,8 +244,34 @@
       this.scheduleMeasure();
     }
 
+    makeNavigationItems() {
+      const groups = new Map();
+      return this.slides.map((slide, index) => {
+        const key = slide.dataset.lessonSlideGroup?.trim() || '';
+        if (!groups.has(key)) {
+          groups.set(key, { indices: [], firstNumber: key ? 1 : this.firstSlideNumber, numberedCount: 0 });
+        }
+        const group = groups.get(key);
+        group.indices.push(index);
+
+        let number = null;
+        if (!slide.hasAttribute('data-lesson-slide-unnumbered')) {
+          number = group.firstNumber + group.numberedCount;
+          group.numberedCount += 1;
+        }
+        const title = slide.dataset.lessonSlideNavTitle?.trim() || this.titles[index];
+        return { group, number, title };
+      });
+    }
+
     slidePosition(index) {
-      return `${index + this.firstSlideNumber} / ${this.lastSlideNumber}`;
+      const { group, number } = this.navigationItems[index];
+      return number === null ? '' : `${number} / ${group.firstNumber + group.numberedCount - 1}`;
+    }
+
+    slideLabel(index, title = this.titles[index]) {
+      const position = this.slidePosition(index);
+      return position ? `${position}：${title}` : title;
     }
 
     build() {
@@ -267,7 +294,7 @@
         slide.dataset.lessonSlideIndex = String(index);
         slide.setAttribute('role', 'group');
         slide.setAttribute('aria-roledescription', 'スライド');
-        slide.setAttribute('aria-label', `${this.slidePosition(index)}：${this.titles[index]}`);
+        slide.setAttribute('aria-label', this.slideLabel(index));
         slide.hidden = true;
         if (heading && !heading.hasAttribute('tabindex')) heading.tabIndex = -1;
         this.viewport.appendChild(slide);
@@ -288,22 +315,22 @@
       this.chooser = createElement('div', 'lesson-slide-deck__chooser');
       this.slideChoices = createElement('div', 'lesson-slide-deck__choices');
       this.slideChoices.hidden = true;
-      this.choiceButtons = this.slides.map((slide, index) => {
+      this.choiceButtons = this.navigationItems.map(({ number, title }, index) => {
         const button = createElement('button', 'lesson-slide-deck__choice');
         button.type = 'button';
-        button.setAttribute('aria-label', `${this.slidePosition(index)}：${this.titles[index]}`);
+        button.setAttribute('aria-label', this.slideLabel(index, title));
         button.setAttribute('aria-controls', this.viewport.id);
-        button.title = `${index + this.firstSlideNumber}：${this.titles[index]}`;
-        button.append(
-          createElement('span', 'lesson-slide-deck__choice-number', String(index + this.firstSlideNumber)),
-          createElement('span', 'lesson-slide-deck__choice-title', this.titles[index])
-        );
-        this.slideChoices.appendChild(button);
+        button.title = number === null ? title : `${number}：${title}`;
+        if (number !== null) {
+          button.appendChild(createElement('span', 'lesson-slide-deck__choice-number', String(number)));
+        }
+        button.appendChild(createElement('span', 'lesson-slide-deck__choice-title', title));
         return button;
       });
 
       // 非表示の計測用コピーで、選択中のボタンやフォーカスを動かさず全文の幅を測る。
-      this.choiceMeasurements = this.slideChoices.cloneNode(true);
+      this.measureChoices = this.choiceButtons.map(button => button.cloneNode(true));
+      this.choiceMeasurements = this.slideChoices.cloneNode();
       this.choiceMeasurements.classList.add('lesson-slide-deck__choices--measure');
       this.choiceMeasurements.hidden = false;
       this.choiceMeasurements.inert = true;
@@ -312,10 +339,11 @@
       this.slideSelect = createElement('select', 'lesson-slide-deck__select');
       this.slideSelect.setAttribute('aria-label', 'スライドを選択');
       this.slideSelect.setAttribute('aria-controls', this.viewport.id);
-      this.slides.forEach((slide, index) => {
-        const option = createElement('option', '', `${this.slidePosition(index)}　${this.titles[index]}`);
+      this.slideOptions = this.navigationItems.map(({ title }, index) => {
+        const position = this.slidePosition(index);
+        const option = createElement('option', '', position ? `${position}　${title}` : title);
         option.value = String(index);
-        this.slideSelect.appendChild(option);
+        return option;
       });
 
       this.status = createElement('output', 'lesson-slide-deck__status');
@@ -330,6 +358,17 @@
       this.siteFooter = document.getElementById('site-footer');
       if (this.siteHeader) this.siteHeader.after(this.navigation);
       else this.deck.before(this.navigation);
+    }
+
+    showNavigationGroup(index) {
+      const { group } = this.navigationItems[index];
+      if (group === this.currentNavigationGroup) return;
+      this.currentNavigationGroup = group;
+      const choiceHadFocus = this.slideChoices.contains(document.activeElement);
+      this.slideChoices.replaceChildren(...group.indices.map(i => this.choiceButtons[i]));
+      this.choiceMeasurements.replaceChildren(...group.indices.map(i => this.measureChoices[i]));
+      this.slideSelect.replaceChildren(...group.indices.map(i => this.slideOptions[i]));
+      if (choiceHadFocus) this.choiceButtons[index].focus({ preventScroll: true });
     }
 
     makeNavigationButton(direction, symbol, label) {
@@ -564,12 +603,13 @@
         slide.classList.toggle('is-current', active);
         if (active) slide.scrollTop = 0;
       });
+      this.showNavigationGroup(nextIndex);
       this.slideSelect.value = String(nextIndex);
       this.choiceButtons.forEach((button, index) => {
         if (index === nextIndex) button.setAttribute('aria-current', 'step');
         else button.removeAttribute('aria-current');
       });
-      this.status.value = `スライド ${this.slidePosition(nextIndex)}：${this.titles[nextIndex]}`;
+      this.status.value = `スライド ${this.slideLabel(nextIndex)}`;
       this.previousButton.disabled = nextIndex === 0;
 
       const last = nextIndex === this.slides.length - 1;
@@ -613,17 +653,23 @@
       const gap = parseFloat(getComputedStyle(this.slideChoices).columnGap) || 0;
       const widths = Array.from(this.choiceMeasurements.children, button => {
         const style = getComputedStyle(button);
-        const numberWidth = button.querySelector('.lesson-slide-deck__choice-number').getBoundingClientRect().width;
+        const number = button.querySelector('.lesson-slide-deck__choice-number');
+        const numberWidth = number?.getBoundingClientRect().width ?? 0;
         const compact = Math.max(parseFloat(style.minWidth), numberWidth
           + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
           + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth));
         return { full: button.getBoundingClientRect().width, compact };
       });
-      const titleModes = [
-        { name: 'all', visible: widths.map(() => true) },
-        { name: 'nearby', visible: widths.map((_, index) => index === this.currentIndex || index === this.currentIndex + 1) },
-        { name: 'current', visible: widths.map((_, index) => index === this.currentIndex) }
-      ];
+      const indices = this.currentNavigationGroup.indices;
+      const titleModes = [{ name: 'all', visible: widths.map(() => true) }];
+      if (!this.groupedNavigation) {
+        const showTitle = (index, offset) => this.navigationItems[index].number === null
+          || index === this.currentIndex || index === this.currentIndex + offset;
+        titleModes.push(
+          { name: 'nearby', visible: indices.map(index => showTitle(index, 1)) },
+          { name: 'current', visible: indices.map(index => showTitle(index, 0)) }
+        );
+      }
       const fits = (mode, available) => widths.reduce((total, width, index) =>
         total + (mode.visible[index] ? width.full : width.compact), gap * (widths.length - 1)) <= available - 1;
 
@@ -642,8 +688,8 @@
       if (selectHadFocus && this.preserveSelectFocus) mode = null;
 
       this.navigation.dataset.lessonSlideNavigation = mode?.name || 'select';
-      this.choiceButtons.forEach((button, index) => {
-        button.classList.toggle('is-number-only', Boolean(mode && !mode.visible[index]));
+      indices.forEach((index, position) => {
+        this.choiceButtons[index].classList.toggle('is-number-only', Boolean(mode && !mode.visible[position]));
       });
       this.slideChoices.hidden = !mode;
       this.slideSelect.hidden = Boolean(mode);

@@ -6,11 +6,11 @@
   <meta name="description" content="2026年12月10日、海城中学高等学校の校内ICT研修会の発表・配布資料。">
   <title>今まで諦めていたことを、AIと仕組みづくりで解決する｜校内ICT研修会</title>
   <link rel="stylesheet" href="../css/lesson-slide-deck.css">
-  <link rel="stylesheet" href="./workshop.css?v=9">
-  <script defer src="../js/lesson-slide-deck.js"></script>
+  <link rel="stylesheet" href="./workshop.css?v=10">
+  <script defer src="../js/lesson-slide-deck.js?v=grouped-navigation"></script>
   <script defer src="../tools/htmleditor/diagnostics.js?v=html-editor-attribute-layout-20261005"></script>
   <script defer src="../tools/htmleditor/preview.js?v=html-editor-project-preview-r1"></script>
-  <script defer src="./workshop.js?v=5"></script>
+  <script defer src="./workshop.js?v=6"></script>
 </head>
 <body class="workshop" data-lesson-slide-deck>
   <svg class="workshop-symbols" width="0" height="0" aria-hidden="true" focusable="false">
@@ -20,18 +20,17 @@
   </svg>
   <a class="workshop-skip" href="#main-content">本文へスキップ</a>
   <header class="workshop-header" id="site-header">
-    <div class="workshop-header__inner">
-      <a class="workshop-brand" href="#program">校内ICT研修会</a>
-      <nav class="workshop-sections" aria-label="資料の区分">
-        <a href="#program" data-workshop-section="main" aria-current="location">当日の本編</a>
-        <a href="#supplement" data-workshop-section="supplement">あとで見る補足</a>
-        <a href="#participants" data-workshop-section="participants">参加者限定資料</a>
-      </nav>
-    </div>
+    <nav class="workshop-sections" aria-label="発表のセクション">
+      <a href="#lecture">座学ウェブページ編</a>
+      <a href="#web-apps">ウェブアプリ編</a>
+      <a href="#inquiry">高3探究編</a>
+      <a href="#office">校務事例編</a>
+      <a href="#supplement">資料</a>
+    </nav>
   </header>
 
   <main id="main-content" tabindex="-1">
-    <section id="program" data-lesson-slide data-lesson-slide-title="当日の本編">
+    <section id="program" data-lesson-slide data-lesson-slide-title="表紙" data-lesson-slide-unnumbered>
       <article class="workshop-intro">
         <div>
           <h1 id="title">今まで諦めていたことを、<br>AIと仕組みづくりで解決する</h1>
@@ -40,7 +39,7 @@
       </article>
     </section>
 
-    <section id="lecture" data-lesson-slide data-lesson-slide-title="座学ウェブページ編">
+    <section id="lecture" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-nav-title="はじめに" data-lesson-slide-unnumbered data-lesson-slide-title="座学ウェブページ編">
       <article>
         <p class="workshop-kicker">座学ウェブページ編</p>
         <h2>操作しながら、しくみを学ぶ</h2>
@@ -62,7 +61,7 @@
       </article>
     </section>
 
-    <section id="sound" data-lesson-slide data-lesson-slide-title="音のデジタル表現" data-lesson-slide-layout="workspace">
+    <section id="sound" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-title="音のデジタル表現" data-lesson-slide-layout="workspace">
       <article class="workshop-demo-layout">
         <div class="workshop-demo-info">
           <p class="workshop-kicker">座学ウェブページ編</p>
@@ -83,7 +82,7 @@
       </article>
     </section>
 
-    <section id="image" data-lesson-slide data-lesson-slide-title="画像のデジタル表現" data-lesson-slide-layout="workspace">
+    <section id="image" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-title="画像のデジタル表現" data-lesson-slide-layout="workspace">
       <article class="workshop-demo-layout">
         <div class="workshop-demo-info">
           <p class="workshop-kicker">座学ウェブページ編</p>
@@ -103,7 +102,7 @@
       </article>
     </section>
 
-    <section id="video" data-lesson-slide data-lesson-slide-title="動画のデジタル表現" data-lesson-slide-layout="workspace">
+    <section id="video" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-title="動画のデジタル表現" data-lesson-slide-layout="workspace">
       <article class="workshop-demo-layout">
         <div class="workshop-demo-info">
           <p class="workshop-kicker">座学ウェブページ編</p>
@@ -124,7 +123,7 @@
       </article>
     </section>
 
-    <section id="web-apps" data-lesson-slide data-lesson-slide-title="ウェブアプリ編">
+    <section id="web-apps" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-nav-title="はじめに" data-lesson-slide-unnumbered data-lesson-slide-title="ウェブアプリ編">
       <article>
         <p class="workshop-kicker">ウェブアプリ編</p>
         <h2>必要なものは自分で作ればいい</h2>
@@ -149,7 +148,7 @@
       </article>
     </section>
 
-    <section id="html-editor" data-lesson-slide data-lesson-slide-title="HTMLエディタ" data-lesson-slide-layout="workspace">
+    <section id="html-editor" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="HTMLエディタ" data-lesson-slide-layout="workspace">
       <article class="workshop-demo-layout">
         <div class="workshop-demo-info">
           <p class="workshop-kicker">ウェブアプリ編</p>
@@ -181,7 +180,7 @@
       </article>
     </section>
 
-    <section id="css-lab" data-lesson-slide data-lesson-slide-title="CSS実習" data-lesson-slide-layout="workspace">
+    <section id="css-lab" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="CSS実習" data-lesson-slide-layout="workspace">
       <article class="workshop-demo-layout">
         <div class="workshop-demo-info">
           <p class="workshop-kicker">ウェブアプリ編</p>
@@ -202,7 +201,7 @@
       </article>
     </section>
 
-    <section id="typing" data-lesson-slide data-lesson-slide-title="Typing Quest">
+    <section id="typing" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="Typing Quest">
       <article>
         <p class="workshop-kicker">ウェブアプリ編</p>
         <h2 id="typing-title">Typing Quest</h2>
@@ -221,7 +220,7 @@
       </article>
     </section>
 
-    <section id="web-tools" data-lesson-slide data-lesson-slide-title="論理回路エディタ" data-lesson-slide-layout="workspace">
+    <section id="web-tools" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="論理回路エディタ" data-lesson-slide-layout="workspace">
       <article class="workshop-demo-layout">
         <div class="workshop-demo-info">
           <p class="workshop-kicker">ウェブアプリ編</p>
@@ -244,7 +243,7 @@
       </article>
     </section>
 
-    <section id="molecule" data-lesson-slide data-lesson-slide-title="分子模型エディタ" data-lesson-slide-layout="workspace">
+    <section id="molecule" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="分子模型エディタ" data-lesson-slide-layout="workspace">
       <article class="workshop-demo-layout">
         <div class="workshop-demo-info">
           <p class="workshop-kicker">ウェブアプリ編</p>
@@ -265,7 +264,7 @@
       </article>
     </section>
 
-    <section id="worksheets" data-lesson-slide data-lesson-slide-title="AIで紙の提出を仕組み化" data-lesson-slide-layout="workspace">
+    <section id="worksheets" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="AIで紙の提出を仕組み化" data-lesson-slide-layout="workspace">
       <article class="workshop-demo-layout">
         <div class="workshop-demo-info">
           <p class="workshop-kicker">ウェブアプリ編</p>
@@ -314,7 +313,7 @@
       </article>
     </section>
 
-    <section id="inquiry" data-lesson-slide data-lesson-slide-title="高3探究編">
+    <section id="inquiry" data-lesson-slide data-lesson-slide-group="inquiry" data-lesson-slide-nav-title="はじめに" data-lesson-slide-unnumbered data-lesson-slide-title="高3探究編">
       <article class="workshop-intro">
         <div>
           <p class="workshop-kicker">高3探究編</p>
@@ -324,7 +323,7 @@
       </article>
     </section>
 
-    <section id="office" data-lesson-slide data-lesson-slide-title="校務事例編（当日のみ）">
+    <section id="office" data-lesson-slide data-lesson-slide-group="office" data-lesson-slide-nav-title="はじめに" data-lesson-slide-unnumbered data-lesson-slide-title="校務事例編（当日のみ）">
       <article class="workshop-intro">
         <div>
           <p class="workshop-kicker">校務事例編（当日のみ）</p>
@@ -334,7 +333,7 @@
       </article>
     </section>
 
-    <section id="supplement" data-lesson-slide data-lesson-slide-title="あとで見る補足" data-workshop-group="supplement">
+    <section id="supplement" data-lesson-slide data-lesson-slide-group="supplement" data-lesson-slide-unnumbered data-lesson-slide-title="あとで見る補足">
       <article>
         <h2>あとで見る補足</h2>
         <ul class="workshop-resources">
@@ -347,7 +346,7 @@
       </article>
     </section>
 
-    <section id="participants" data-lesson-slide data-lesson-slide-title="参加者限定資料" data-workshop-group="participants">
+    <section id="participants" data-lesson-slide data-lesson-slide-group="supplement" data-lesson-slide-unnumbered data-lesson-slide-title="参加者限定資料">
       <article>
         <h2>参加者限定資料</h2>
         <p>学校のGoogleアカウントで開く</p>
@@ -355,5 +354,12 @@
       </article>
     </section>
   </main>
+  <footer class="workshop-footer" id="site-footer">
+    <div class="workshop-footer__title">
+      <strong>校内ICT研修会</strong>
+      <span>今まで諦めていたことを、AIと仕組みづくりで解決する</span>
+    </div>
+    <a href="#program">当日の本編へ</a>
+  </footer>
 </body>
 </html>
