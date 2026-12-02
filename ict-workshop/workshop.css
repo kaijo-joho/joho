@@ -126,8 +126,7 @@
   width: min(96vw, 1480px);
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0 16px;
+  gap: 0 12px;
   margin-inline: auto;
   color: var(--workshop-muted);
   font-size: .9rem;
@@ -135,23 +134,7 @@
 
 body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
 
-.workshop-footer__title {
-  display: flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  gap: 0 12px;
-}
-
-.workshop-footer__title span { text-wrap: balance; }
-
-.workshop-footer a {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  color: var(--workshop-accent);
-  font-weight: 650;
-  text-underline-offset: .18em;
-}
+.workshop-footer span { text-wrap: balance; }
 
 .workshop:not(.lesson-slide-ready) main {
   width: min(96vw, 1480px);
