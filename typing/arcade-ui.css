@@ -1,0 +1,121 @@
+/* Public Arcade uses the selection and result layouts of the school app. */
+.headerBrand{display:flex;align-items:center;gap:10px;min-width:0}
+.tqBrandIcon{display:block;flex:0 0 auto;width:40px;height:40px}
+.openingBranding{display:grid;justify-items:center;gap:20px;padding:24px 0}
+.tqOpeningLogo{display:block;width:min(100%,360px)}
+.tqOpeningLogo img{display:block;width:100%;height:auto}
+.openingLogoStatus{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.85rem;line-height:1.6}
+.openingLogoStatus::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);animation:arcadeLoadingPulse 1.2s ease-in-out infinite}
+@keyframes arcadeLoadingPulse{0%,100%{opacity:.32}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.openingLogoStatus::before{animation:none}}
+.loginButton,.arcadeHelpBtn{min-height:44px}
+.arcadeHelpBtn{position:relative;width:44px;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--panel);color:var(--fg)}
+.arcadeHelpIcon{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.arcadeHelpTip{position:absolute;z-index:10;top:calc(100% + 5px);left:50%;transform:translateX(-50%);padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--fg);white-space:nowrap;font-size:.75rem;pointer-events:none;visibility:hidden}
+.arcadeHelpBtn:is(:hover,:focus-visible) .arcadeHelpTip{visibility:visible}
+body:is([data-screen-state="opening"],[data-screen-state="countdown"],[data-screen-state="playing"],[data-screen-state="timeUpGrace"]) .arcadeHelpBtn{display:none}
+.arcadeHelpDialog{width:min(560px,calc(100% - 28px));max-height:min(560px,85dvh);border:1px solid var(--line);border-radius:16px;padding:20px;background:var(--panel);color:var(--fg);overflow:auto;line-height:1.65}
+.arcadeHelpDialog::backdrop{background:rgba(15,23,42,.64)}
+.arcadeHelpHead{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.arcadeHelpHead h2{margin:0;font-size:1.15rem}
+.arcadeHelpHead button{min-height:44px}
+
+body:is([data-screen-state="setup"],[data-screen-state="ready"]) #setupPanel{height:100%;min-height:0;overflow:hidden}
+#setupShell.layerShell{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%;min-height:0;gap:14px;overflow:hidden}
+.arcadeSelectionToolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:4px 2px;min-width:0}
+.arcadeSelectionToolbar strong{font-size:1rem}
+#arcadeBreadcrumb{color:var(--muted);font-weight:800;font-size:.86rem;overflow-wrap:anywhere}
+.arcadeLocalBadge{margin-left:auto;border:1px solid var(--line);border-radius:999px;padding:5px 10px;color:var(--muted);font-size:.75rem;font-weight:750;white-space:nowrap}
+.arcadeSelectionColumns{display:grid;grid-template-columns:minmax(160px,210px) minmax(185px,260px) minmax(0,1fr);gap:14px;min-width:0;min-height:0}
+.arcadeSelectionColumns>.arcadeColumn{display:block;min-width:0;min-height:0;padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:auto;overscroll-behavior-y:contain}
+.arcadeColumnTitle{margin:0 0 12px;color:var(--fg);font-size:.95rem;font-weight:900}
+.arcadeSelectionColumns #ancestorLayers{display:block}
+.arcadeChoiceList{display:grid;gap:8px;min-width:0}
+.arcadeChoice{display:grid;gap:4px;width:100%;min-height:56px;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(100,116,139,.065);color:var(--fg);text-align:left;overflow-wrap:anywhere}
+.arcadeChoice:hover{border-color:var(--accent)}
+.arcadeChoice[aria-pressed="true"]{box-shadow:inset 3px 0 var(--accent);border-color:var(--accent);background:rgba(37,99,235,.105)}
+.arcadeChoice strong{font-size:.9rem}
+.arcadeChoice small{color:var(--muted);font-size:.74rem;line-height:1.4}
+.arcadeChoice .bestMini{color:var(--accent);font-size:.73rem}
+.arcadeSelectionColumns .gameDetailLayer>.modeDetailPanel{height:auto;display:block;margin:0}
+.arcadeSelectedGame{display:grid;gap:14px;min-width:0}
+.arcadeSelectedGame h2{margin:0;font-size:clamp(1.2rem,2.1vw,1.55rem);overflow-wrap:anywhere}
+.arcadeSelectedGame .detailHero{display:grid;gap:6px;min-width:0}
+.arcadeSelectedGame p{margin:0;overflow-wrap:anywhere}
+.arcadeSelectedGame .detailGrid{grid-template-columns:minmax(0,1fr)}
+.arcadeSelectedGame .detailAction{display:grid;gap:8px;margin:0;border:0;background:none;padding:0;overflow:visible}
+.arcadeSelectedGame .detailAction h3{margin:0;font-size:.96rem}
+.arcadeSelectedGame .detailStartBtn{min-height:54px}
+.arcadeSelectedGame .bestBox{height:auto;min-width:0}
+.arcadeSelectedGame .deviceHistoryPanel{height:auto;min-height:0;overflow:auto}
+.arcadeSelectedGame .deviceHistoryPanel h3{margin:0}
+.arcadeSelectedGame .detailTimeBtn{min-height:44px}
+.arcadeSelectedGame .customCsvPanel{min-width:0}
+#setupShell :is(button,a,input,summary):focus-visible,.arcadeResultLayout :is(button,summary):focus-visible,
+.arcadeHelpBtn:focus-visible,.loginButton:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.workshopArcade .arcadeSelectionColumns{grid-template-columns:minmax(0,1fr);width:min(100%,800px);justify-self:center}
+.workshopArcade :is(.arcadeCourseColumn,.arcadeGameColumn){display:none}
+
+body:is([data-screen-state="result"],[data-screen-state="saving"]) #resultPanel{display:block;min-height:0;height:100%;width:min(100%,1080px);overflow:hidden}
+.arcadeResultLayout{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:12px;height:100%;min-height:0}
+.arcadeResultHeading{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0;flex-wrap:wrap}
+.arcadeStageInfo{position:relative;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.arcadeStageInfo summary{font-size:1.05rem;font-weight:900;cursor:pointer;text-decoration:underline dotted;text-underline-offset:4px}
+.arcadeStageInfo p{position:absolute;z-index:3;right:0;width:min(340px,calc(100vw - 40px));max-height:40vh;overflow:auto;white-space:pre-line;margin:.3rem 0 0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--muted);box-shadow:var(--shadow);font-size:.84rem}
+.arcadeResultTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;border-bottom:1px solid var(--line)}
+.arcadeResultTabs button{min-height:44px;min-width:0;border:0;border-bottom:3px solid transparent;border-radius:8px 8px 0 0;color:var(--muted);background:transparent;padding:8px 4px;white-space:normal}
+.arcadeResultTabs [aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent);background:rgba(59,130,246,.075)}
+.arcadeResultViews{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 2px 4px}
+.arcadeResultView{border:1px solid var(--line);border-radius:16px;background:var(--panel);min-width:0}
+.arcadeResultHero{display:grid;justify-items:center;gap:10px;padding:12px 22px 14px;text-align:center}
+.arcadeResultHero .scoreHero{display:grid;justify-items:center;gap:3px;margin:0;padding:0}
+.arcadeResultHero .scoreHero>.value{font-size:clamp(4.5rem,14vh,8.5rem);line-height:1.05;letter-spacing:-.04em}
+.arcadeResultHero .resultStatus{font-size:1.3rem;margin:0}
+.arcadeResultHero .resultBestLine{font-size:.78rem;margin:0}
+.arcadeResultMetrics,.arcadeDetailedMetrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:min(100%,540px);margin:0}
+.arcadeResultMetrics>div+div{border-left:1px solid var(--line)}
+.arcadeResultMetrics dt,.arcadeDetailedMetrics dt{color:var(--muted);font-size:.75rem;font-weight:800}
+.arcadeResultMetrics dd,.arcadeDetailedMetrics dd{margin:2px 0 0;font-size:1.35rem;font-weight:900;font-variant-numeric:tabular-nums}
+.arcadeResultMetrics dd small{font-size:.72rem;color:var(--muted);overflow-wrap:anywhere}
+.arcadeResultHero .resultSave:has(.saveStatus:empty):not(:has(.saveRetry:not(.hidden))){display:none}
+.arcadeResultPoints{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;border-top:1px solid var(--line);padding:16px 20px}
+.arcadeResultPoints h3{color:var(--muted);font-size:.78rem;margin:0 0 6px}
+.arcadeResultPoints p{margin:0;line-height:1.55;overflow-wrap:anywhere;font-size:.9rem;font-weight:800}
+.arcadeResultPoints #rNextGoal{color:var(--accent)}
+.arcadeResultPoints .arcadeReviewLink{background:transparent;border:0;color:var(--accent);min-height:44px;padding:4px 0;font-size:.79rem}
+.arcadeReviewView{padding:16px 20px}
+.arcadeReviewView h3{margin:6px 0 10px;font-size:.93rem}
+.arcadeReviewView :is(.phraseList,.analysisList,.historyList){max-height:none;overflow:visible}
+.arcadeReviewView .resultCardHeader{background:transparent;padding:0 0 12px;border:0}
+.arcadeReviewView .resultCardHeader button{min-height:44px}
+.arcadeResultExtra{border-top:1px solid var(--line);padding-top:10px}
+.arcadeResultExtra summary{min-height:44px;cursor:pointer}
+.arcadeDetailedMetrics dd{font-size:1rem}
+.arcadeResultActions{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.arcadeResultActions button{min-height:44px}
+.arcadeResultActions .retryLarge{min-width:0;font-size:.98rem;padding:10px 20px}
+.arcadeResultActions .modeSelectBtn{border-color:var(--line);color:var(--fg)}
+body[data-screen-state="countdown"] #kanaText{font-weight:800}
+body[data-screen-state="countdown"] #romajiText{font-family:inherit;font-size:.85rem;color:var(--muted)}
+
+@media(max-width:900px){
+  .arcadeSelectionColumns{grid-template-columns:140px minmax(155px,200px) minmax(0,1fr);gap:10px}
+  .arcadeSelectionColumns>.arcadeColumn{padding:10px}
+}
+@media(max-width:670px){
+  .headerBrand{gap:6px}.tqBrandIcon{width:30px;height:30px}
+  header{gap:6px;padding:7px 10px}
+  header h1{font-size:clamp(.9rem,5vw,1.45rem)}
+  .headerActions{gap:5px}.loginButton{min-width:0;padding:6px 8px;font-size:.74rem}
+  body:is([data-screen-state="setup"],[data-screen-state="ready"]) #setupPanel{overflow:auto}
+  #setupShell.layerShell{height:auto;grid-template-rows:auto auto;overflow:visible;gap:8px}
+  .arcadeSelectionColumns{grid-template-columns:minmax(0,1fr)}
+  .arcadeCourseColumn .arcadeChoiceList{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .arcadeGameColumn .arcadeChoiceList{max-height:30vh;overflow:auto;padding:3px;scroll-padding:5px}
+  .arcadeResultLayout{gap:8px}
+  .arcadeResultHero{padding:10px 12px}
+  .arcadeResultHero .scoreHero>.value{font-size:clamp(4rem,18vw,6rem)}
+  .arcadeResultPoints{grid-template-columns:minmax(0,1fr);gap:12px;padding:16px}
+  .arcadeResultTabs button{font-size:.77rem}
+  .arcadeReviewView{padding:12px}
+}
