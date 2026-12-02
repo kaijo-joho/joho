@@ -176,11 +176,16 @@
   min-height: 44px;
   padding-block: .4em;
   color: var(--workshop-accent);
-  font-size: clamp(1rem, 2vw, 1.6rem);
-  line-height: 1.5;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: clamp(1.125rem, 3.5vw, 3.25rem);
+  font-weight: 700;
+  font-variant-ligatures: none;
+  line-height: 1.35;
   overflow-wrap: anywhere;
   text-underline-offset: .2em;
 }
+
+.workshop-address-path { white-space: nowrap; }
 
 .workshop-cases {
   display: grid;
