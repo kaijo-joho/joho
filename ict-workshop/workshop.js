@@ -289,27 +289,140 @@
     };
   }
 
-  function setupLineDemo(root) {
+  function setupQuadraticDemo(root) {
     const fields = root.querySelector('fieldset');
-    const [slope, intercept] = fields.querySelectorAll('input');
-    const [slopeValue, interceptValue] = fields.querySelectorAll('[data-workshop-coefficient]');
+    const [opening, horizontal, vertical] = fields.querySelectorAll('input');
+    const [openingValue, horizontalValue, verticalValue] = fields.querySelectorAll('[data-workshop-coefficient]');
     const equation = root.querySelector('output');
-    const plot = root.querySelector('.workshop-line-plot');
+    const plot = root.querySelector('.workshop-quadratic-plot');
+    const curve = plot.querySelector('path');
+    const vertex = plot.querySelector('circle');
+    const position = root.querySelector('[data-workshop-vertex-position]');
+    const coefficients = [-2, -1.5, -1, -0.5, 0.5, 1, 1.5, 2];
+    const format = value => String(value).replace('-', '−');
 
     const update = () => {
-      const a = slope.valueAsNumber;
-      const b = intercept.valueAsNumber;
-      slopeValue.textContent = a;
-      interceptValue.textContent = b;
-      equation.value = `y = ${a}x ${b < 0 ? '−' : '+'} ${Math.abs(b)}`;
-      plot.style.setProperty('--workshop-slope-angle', `${-Math.atan(a) * 180 / Math.PI}deg`);
-      plot.style.setProperty('--workshop-intercept-offset', `${b * 100 / 6}%`);
-      plot.setAttribute('aria-label', `傾き${a}、y切片${b}の直線`);
+      const a = coefficients[opening.valueAsNumber];
+      const h = horizontal.valueAsNumber;
+      const k = vertical.valueAsNumber;
+      const coefficient = a === 1 ? '' : a === -1 ? '−' : format(a);
+      const xTerm = h ? `(x ${h > 0 ? '−' : '+'} ${Math.abs(h)})` : 'x';
+      const constant = k ? ` ${k > 0 ? '+' : '−'} ${Math.abs(k)}` : '';
+      const coordinates = `(${format(h)}, ${format(k)})`;
+      openingValue.textContent = format(a);
+      horizontalValue.textContent = format(h);
+      verticalValue.textContent = format(k);
+      opening.setAttribute('aria-valuetext', `係数${a}、${a > 0 ? '上' : '下'}に開く`);
+      equation.value = `y = ${coefficient}${xTerm}²${constant}`;
+      position.textContent = `頂点 ${coordinates}`;
+      plot.setAttribute('aria-label', `係数${a}、頂点が ${coordinates} の放物線`);
+
+      // SVGの座標範囲を x = -6〜6、y = -4〜4 とし、二次ベジェ曲線で厳密に描く。
+      const svgY = x => 4 - (a * (x - h) ** 2 + k);
+      const left = svgY(-6);
+      const right = svgY(6);
+      const control = 2 * svgY(0) - (left + right) / 2;
+      curve.setAttribute('d', `M0 ${left} Q6 ${control} 12 ${right}`);
+      vertex.setAttribute('cx', h + 6);
+      vertex.setAttribute('cy', 4 - k);
     };
 
     fields.addEventListener('input', update);
     update();
     fields.disabled = false;
+  }
+
+  function renderWardMap(root, { viewBox, wards }) {
+    const metric = root.querySelector('#workshop-map-metric');
+    const wardSelect = root.querySelector('#workshop-map-ward');
+    const legend = root.querySelector('.workshop-map-legend');
+    const map = root.querySelector('svg');
+    const shapes = map.querySelector('[data-workshop-ward-shapes]');
+    const name = root.querySelector('[data-workshop-ward-name]');
+    const population = root.querySelector('[data-workshop-ward-population]');
+    const area = root.querySelector('[data-workshop-ward-area]');
+    const density = root.querySelector('[data-workshop-ward-density]');
+    const densityFormat = new Intl.NumberFormat('ja-JP', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const areaFormat = new Intl.NumberFormat('ja-JP', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const scales = {
+      population: {
+        unit: '人', limits: [200000, 400000, 600000, Infinity],
+        labels: ['20万未満', '20万以上40万未満', '40万以上60万未満', '60万以上']
+      },
+      density: {
+        unit: '人/km²', limits: [10000, 15000, 20000, Infinity],
+        labels: ['1万未満', '1万以上1.5万未満', '1.5万以上2万未満', '2万以上']
+      }
+    };
+
+    map.setAttribute('viewBox', viewBox);
+    const entries = new Map();
+    for (const ward of wards) {
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', ward.path);
+      path.dataset.wardCode = ward.code;
+      const title = document.createElementNS(path.namespaceURI, 'title');
+      title.textContent = ward.name;
+      path.append(title);
+      shapes.append(path);
+      wardSelect.add(new Option(ward.name, ward.code));
+      entries.set(ward.code, { ward, path });
+    }
+
+    const recolor = () => {
+      const key = metric.value;
+      const { unit, limits, labels } = scales[key];
+      for (const { ward, path } of entries.values()) {
+        path.dataset.tone = limits.findIndex(limit => ward[key] < limit);
+      }
+      legend.replaceChildren(...labels.map((label, index) => {
+        const item = document.createElement('li');
+        item.dataset.tone = index;
+        item.textContent = label;
+        return item;
+      }));
+      legend.setAttribute('aria-label', `${metric.selectedOptions[0].textContent}の凡例（${unit}）`);
+    };
+
+    const selectWard = () => {
+      const { ward, path } = entries.get(wardSelect.value);
+      shapes.querySelector('.is-selected')?.classList.remove('is-selected');
+      path.classList.add('is-selected');
+      shapes.append(path);
+      name.textContent = ward.name;
+      population.textContent = `${ward.population.toLocaleString('ja-JP')}人`;
+      area.textContent = `${areaFormat.format(ward.area)}km²`;
+      density.textContent = `${densityFormat.format(ward.density)}人/km²`;
+    };
+
+    metric.addEventListener('change', recolor);
+    wardSelect.addEventListener('change', selectWard);
+    shapes.addEventListener('click', event => {
+      const path = event.target.closest('[data-ward-code]');
+      if (!path) return;
+      wardSelect.value = path.dataset.wardCode;
+      selectWard();
+    });
+
+    wardSelect.value = '13104'; // 会場と同じ新宿区から始める。
+    recolor();
+    selectWard();
+  }
+
+  async function setupWardMap(root) {
+    const status = root.querySelector('[data-workshop-map-status]');
+    status.textContent = '地図を読み込んでいます。';
+    try {
+      const response = await fetch(root.dataset.workshopMapSource, { mode: 'same-origin' });
+      if (!response.ok) throw new Error('東京23区の地図データを取得できませんでした。');
+      renderWardMap(root, await response.json());
+      root.querySelector('[data-workshop-map-content]').hidden = false;
+      status.textContent = '';
+      notifyResize();
+    } catch (error) {
+      status.textContent = '地図を読み込めませんでした。ページを再読み込みしてください。';
+      console.error('[ict-workshop] 地図を読み込めませんでした。', error);
+    }
   }
 
   function setupCountDemo(root) {
@@ -357,9 +470,11 @@
 
   const htmlContainer = document.querySelector('[data-workshop-html]');
   const showHtmlPreview = setupHtmlDemo(htmlContainer);
-  const lineDemo = document.querySelector('[data-workshop-line]');
+  const quadraticDemo = document.querySelector('[data-workshop-quadratic]');
+  const mapDemo = document.querySelector('[data-workshop-map-source]');
   const countDemo = document.querySelector('[data-workshop-counts]');
-  if (lineDemo) setupLineDemo(lineDemo);
+  if (quadraticDemo) setupQuadraticDemo(quadraticDemo);
+  if (mapDemo) setupWardMap(mapDemo);
   if (countDemo) setupCountDemo(countDemo);
 
   document.addEventListener('joho:lesson-slide-change', event => {

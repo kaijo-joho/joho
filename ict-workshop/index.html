@@ -8,11 +8,11 @@
   <link rel="icon" type="image/png" sizes="48x48" href="../img/favicon.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="./icon.svg">
   <link rel="stylesheet" href="../css/lesson-slide-deck.css">
-  <link rel="stylesheet" href="./workshop.css?v=15">
+  <link rel="stylesheet" href="./workshop.css?v=16">
   <script defer src="../js/lesson-slide-deck.js?v=grouped-navigation"></script>
   <script defer src="../tools/htmleditor/diagnostics.js?v=html-editor-attribute-layout-20261005"></script>
   <script defer src="../tools/htmleditor/preview.js?v=html-editor-project-preview-r1"></script>
-  <script defer src="./workshop.js?v=9"></script>
+  <script defer src="./workshop.js?v=10"></script>
 </head>
 <body class="workshop" data-lesson-slide-deck>
   <svg class="workshop-symbols" width="0" height="0" aria-hidden="true" focusable="false">
@@ -152,12 +152,12 @@
     <section id="lecture-summary" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-nav-title="まとめ" data-lesson-slide-title="ウェブ教材のまとめ" data-lesson-slide-layout="workspace">
       <article class="workshop-demo-layout">
         <div class="workshop-demo-info">
-          <h2>ウェブ教材のまとめ</h2>
+          <h2 id="lecture-summary-title">ウェブ教材のまとめ</h2>
           <p>変える条件と観察する結果を決めてAIと試作します。授業では、予想してから操作し、起きた変化を説明します。</p>
           <dl class="workshop-summary-ideas">
             <div>
-              <dt>数学｜一次関数</dt>
-              <dd>係数を一つずつ変え、直線の傾きと、<var>y</var>軸との交点がどう変わるかを確かめる。</dd>
+              <dt>数学｜二次関数</dt>
+              <dd>放物線の開き方と頂点の座標を一つずつ変え、形と位置の変化を確かめる。</dd>
             </div>
             <div>
               <dt>理科｜光の反射</dt>
@@ -165,33 +165,76 @@
             </div>
             <div>
               <dt>地理｜人口と人口密度</dt>
-              <dd>同じ地域の地図を人口と人口密度で塗り分け、分布の見え方を比べる。</dd>
+              <dd>東京23区の地図を塗り替え、人口の多い区と人口密度の高い区を比べる。</dd>
             </div>
           </dl>
         </div>
-        <div class="workshop-panel workshop-inline workshop-summary-demo" data-workshop-line>
-          <h3>直線の傾きと切片を変える</h3>
-          <p>スライダーを一つずつ動かして、直線と丸印（<var>y</var>軸との交点）の変化を比べます。</p>
-          <div class="workshop-plot-readout">
-            <output for="workshop-line-slope workshop-line-intercept" class="workshop-plot-equation">y = 1x + 0</output>
-            <span>1目盛り＝1</span>
+        <div class="workshop-summary-demos" data-lesson-view-group data-lesson-default-view="math">
+          <div data-lesson-view-controls aria-label="ウェブ教材の実演を選ぶ">
+            <button class="workshop-link-button" type="button" data-lesson-view="math">数学・二次関数</button>
+            <button class="workshop-link-button" type="button" data-lesson-view="geography">地理・東京23区</button>
           </div>
-          <div class="workshop-line-plot" role="img" aria-label="傾き1、y切片0の直線">
-            <span class="workshop-plot-line"></span>
-            <span class="workshop-plot-intersection"></span>
-            <span class="workshop-plot-x" aria-hidden="true">x</span>
-            <span class="workshop-plot-y" aria-hidden="true">y</span>
+          <div class="workshop-panel workshop-inline workshop-summary-demo" id="workshop-quadratic" data-lesson-view-panel="math" data-workshop-quadratic>
+            <h3>放物線の頂点と開き方を変える</h3>
+            <p>係数 <var>a</var> と頂点の座標を一つずつ動かし、丸印の位置や曲線の形を比べます。</p>
+            <div class="workshop-plot-readout">
+              <output for="workshop-quadratic-a workshop-quadratic-h workshop-quadratic-k" class="workshop-plot-equation">y = x²</output>
+              <span data-workshop-vertex-position>頂点 (0, 0)</span>
+            </div>
+            <div class="workshop-quadratic-plot" role="img" aria-label="係数1、頂点が (0, 0) の放物線">
+              <svg viewBox="0 0 12 8" aria-hidden="true" focusable="false">
+                <path d="M0 -32 Q6 40 12 -32" class="workshop-plot-curve"></path>
+                <circle cx="6" cy="4" r=".11" class="workshop-plot-vertex"></circle>
+              </svg>
+              <span class="workshop-plot-x" aria-hidden="true">x</span>
+              <span class="workshop-plot-y" aria-hidden="true">y</span>
+            </div>
+            <fieldset class="workshop-demo-fields workshop-plot-controls" aria-label="二次関数の係数と頂点" disabled>
+              <label for="workshop-quadratic-a">
+                <span>開き方 <var>a</var></span><span data-workshop-coefficient aria-hidden="true">1</span>
+                <input id="workshop-quadratic-a" type="range" min="0" max="7" step="1" value="5" aria-valuetext="係数1、上に開く">
+              </label>
+              <label for="workshop-quadratic-h">
+                <span>頂点の <var>x</var></span><span data-workshop-coefficient aria-hidden="true">0</span>
+                <input id="workshop-quadratic-h" type="range" min="-2" max="2" step="0.5" value="0">
+              </label>
+              <label for="workshop-quadratic-k">
+                <span>頂点の <var>y</var></span><span data-workshop-coefficient aria-hidden="true">0</span>
+                <input id="workshop-quadratic-k" type="range" min="-2" max="2" step="0.5" value="0">
+              </label>
+            </fieldset>
           </div>
-          <fieldset class="workshop-demo-fields workshop-line-controls" aria-label="直線の係数" disabled>
-            <label for="workshop-line-slope">
-              <span>傾き <var>a</var></span><span data-workshop-coefficient aria-hidden="true">1</span>
-              <input id="workshop-line-slope" type="range" min="-2" max="2" step="0.5" value="1">
-            </label>
-            <label for="workshop-line-intercept">
-              <span>切片 <var>b</var></span><span data-workshop-coefficient aria-hidden="true">0</span>
-              <input id="workshop-line-intercept" type="range" min="-2" max="2" step="0.5" value="0">
-            </label>
-          </fieldset>
+          <div class="workshop-panel workshop-inline workshop-summary-demo" id="workshop-tokyo-map" data-lesson-view-panel="geography" data-workshop-map-source="./data/tokyo-wards-2020.json">
+            <h3>東京23区の人口と人口密度</h3>
+            <p>色分けを切り替え、地図か一覧で区を選びます。</p>
+            <p class="workshop-map-status" role="status" data-workshop-map-status></p>
+            <noscript><p>JavaScriptを有効にすると地図を操作できます。</p></noscript>
+            <div class="workshop-map" data-workshop-map-content hidden>
+              <fieldset class="workshop-demo-fields workshop-map-controls" aria-label="地図の表示を選ぶ">
+                <label for="workshop-map-metric">色分け
+                  <select id="workshop-map-metric">
+                    <option value="population">人口</option>
+                    <option value="density">人口密度</option>
+                  </select>
+                </label>
+                <label for="workshop-map-ward">区を選ぶ
+                  <select id="workshop-map-ward"></select>
+                </label>
+              </fieldset>
+              <output class="workshop-map-readout" for="workshop-map-metric workshop-map-ward">
+                <strong data-workshop-ward-name></strong>
+                <span>人口 <b data-workshop-ward-population></b></span>
+                <span>面積 <b data-workshop-ward-area></b></span>
+                <span>人口密度 <b data-workshop-ward-density></b></span>
+              </output>
+              <ul class="workshop-map-legend" aria-label="地図の凡例"></ul>
+              <svg class="workshop-map-graphic" role="img" aria-label="東京23区の行政区分図"><g data-workshop-ward-shapes></g></svg>
+            </div>
+            <div class="workshop-map-sources">
+              <p>統計は2020年10月1日の23区を抜粋。<a href="https://www.toukei.metro.tokyo.lg.jp/kokutyo/2020/kt-20index1.htm" target="_blank" rel="noopener">東京都「令和2年国勢調査」第6表</a>（<a href="https://creativecommons.org/licenses/by/4.0/deed.ja" target="_blank" rel="noopener">CC BY 4.0</a>）</p>
+              <p>境界は2020年1月1日版から23区を抽出し、表示用に加工。<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2020.html" target="_blank" rel="noopener">国土交通省「国土数値情報（行政区域データ）」</a></p>
+            </div>
+          </div>
         </div>
       </article>
     </section>
