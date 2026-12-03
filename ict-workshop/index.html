@@ -8,11 +8,11 @@
   <link rel="icon" type="image/png" sizes="48x48" href="../img/favicon.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="./icon.svg">
   <link rel="stylesheet" href="../css/lesson-slide-deck.css">
-  <link rel="stylesheet" href="./workshop.css?v=14">
+  <link rel="stylesheet" href="./workshop.css?v=15">
   <script defer src="../js/lesson-slide-deck.js?v=grouped-navigation"></script>
   <script defer src="../tools/htmleditor/diagnostics.js?v=html-editor-attribute-layout-20261005"></script>
   <script defer src="../tools/htmleditor/preview.js?v=html-editor-project-preview-r1"></script>
-  <script defer src="./workshop.js?v=8"></script>
+  <script defer src="./workshop.js?v=9"></script>
 </head>
 <body class="workshop" data-lesson-slide-deck>
   <svg class="workshop-symbols" width="0" height="0" aria-hidden="true" focusable="false">
@@ -61,6 +61,7 @@
           <a class="workshop-link-button" href="#image">画像のデジタル表現</a>
           <a class="workshop-link-button" href="#video">動画のデジタル表現</a>
           <a class="workshop-link-button" href="#css-lab">CSS実習</a>
+          <a class="workshop-link-button" href="#lecture-summary">まとめ</a>
         </nav>
       </article>
     </section>
@@ -148,6 +149,53 @@
       </article>
     </section>
 
+    <section id="lecture-summary" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-nav-title="まとめ" data-lesson-slide-title="ウェブ教材のまとめ" data-lesson-slide-layout="workspace">
+      <article class="workshop-demo-layout">
+        <div class="workshop-demo-info">
+          <h2>ウェブ教材のまとめ</h2>
+          <p>変える条件と観察する結果を決めてAIと試作します。授業では、予想してから操作し、起きた変化を説明します。</p>
+          <dl class="workshop-summary-ideas">
+            <div>
+              <dt>数学｜一次関数</dt>
+              <dd>係数を一つずつ変え、直線の傾きと、<var>y</var>軸との交点がどう変わるかを確かめる。</dd>
+            </div>
+            <div>
+              <dt>理科｜光の反射</dt>
+              <dd>鏡に光を当てる向きを変え、法線から測った入射角と反射角を比べる。</dd>
+            </div>
+            <div>
+              <dt>地理｜人口と人口密度</dt>
+              <dd>同じ地域の地図を人口と人口密度で塗り分け、分布の見え方を比べる。</dd>
+            </div>
+          </dl>
+        </div>
+        <div class="workshop-panel workshop-inline workshop-summary-demo" data-workshop-line>
+          <h3>直線の傾きと切片を変える</h3>
+          <p>スライダーを一つずつ動かして、直線と丸印（<var>y</var>軸との交点）の変化を比べます。</p>
+          <div class="workshop-plot-readout">
+            <output for="workshop-line-slope workshop-line-intercept" class="workshop-plot-equation">y = 1x + 0</output>
+            <span>1目盛り＝1</span>
+          </div>
+          <div class="workshop-line-plot" role="img" aria-label="傾き1、y切片0の直線">
+            <span class="workshop-plot-line"></span>
+            <span class="workshop-plot-intersection"></span>
+            <span class="workshop-plot-x" aria-hidden="true">x</span>
+            <span class="workshop-plot-y" aria-hidden="true">y</span>
+          </div>
+          <fieldset class="workshop-demo-fields workshop-line-controls" aria-label="直線の係数" disabled>
+            <label for="workshop-line-slope">
+              <span>傾き <var>a</var></span><span data-workshop-coefficient aria-hidden="true">1</span>
+              <input id="workshop-line-slope" type="range" min="-2" max="2" step="0.5" value="1">
+            </label>
+            <label for="workshop-line-intercept">
+              <span>切片 <var>b</var></span><span data-workshop-coefficient aria-hidden="true">0</span>
+              <input id="workshop-line-intercept" type="range" min="-2" max="2" step="0.5" value="0">
+            </label>
+          </fieldset>
+        </div>
+      </article>
+    </section>
+
     <section id="web-apps" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-nav-title="はじめに" data-lesson-slide-unnumbered data-lesson-slide-title="ウェブアプリ編">
       <article>
         <p class="workshop-kicker">ウェブアプリ編</p>
@@ -170,6 +218,7 @@
           <a class="workshop-link-button" href="#web-tools">論理回路エディタ</a>
           <a class="workshop-link-button" href="#molecule">分子模型エディタ</a>
           <a class="workshop-link-button" href="#worksheets">ワークシートの集計</a>
+          <a class="workshop-link-button" href="#web-apps-summary">まとめ</a>
         </nav>
       </article>
     </section>
@@ -357,6 +406,55 @@
             </div>
           </div>
         </figure>
+      </article>
+    </section>
+
+    <section id="web-apps-summary" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-nav-title="まとめ" data-lesson-slide-title="ウェブアプリのまとめ" data-lesson-slide-layout="workspace">
+      <article class="workshop-demo-layout">
+        <div class="workshop-demo-info">
+          <h2>ウェブアプリのまとめ</h2>
+          <p>授業で繰り返す作業を一つ選び、何を入力して、どんな結果がほしいかをAIに伝えて試作します。</p>
+          <dl class="workshop-summary-ideas">
+            <div>
+              <dt>理科｜実験結果の集計</dt>
+              <dd>班ごとの測定値から棒グラフと平均を出し、授業中に結果の考察に進む。</dd>
+            </div>
+            <div>
+              <dt>英語｜ペア会話カード</dt>
+              <dd>その日の文型に合う話題と質問を組み合わせ、ペア練習に使うカードを作る。</dd>
+            </div>
+            <div>
+              <dt>国語｜意見カードの整理</dt>
+              <dd>意見カードを論点ごとに並べ替え、主張と根拠を見比べる。</dd>
+            </div>
+          </dl>
+        </div>
+        <div class="workshop-panel workshop-inline workshop-summary-demo" data-workshop-counts>
+          <h3>班別の実験結果を集計</h3>
+          <p>振り子が30秒間に往復した回数の例です。架空の値を変えると、棒と平均が更新されます。</p>
+          <p class="workshop-count-range" id="workshop-count-range">0〜30回の整数を入力</p>
+          <fieldset class="workshop-demo-fields" aria-label="班ごとの往復回数" disabled>
+            <div class="workshop-count-row">
+              <label for="workshop-count-1">1班</label>
+              <input id="workshop-count-1" type="number" min="0" max="30" step="1" value="12" inputmode="numeric" aria-describedby="workshop-count-range">
+              <div class="workshop-count-bar" style="--workshop-count: 12" aria-hidden="true"></div>
+            </div>
+            <div class="workshop-count-row">
+              <label for="workshop-count-2">2班</label>
+              <input id="workshop-count-2" type="number" min="0" max="30" step="1" value="15" inputmode="numeric" aria-describedby="workshop-count-range">
+              <div class="workshop-count-bar" style="--workshop-count: 15" aria-hidden="true"></div>
+            </div>
+            <div class="workshop-count-row">
+              <label for="workshop-count-3">3班</label>
+              <input id="workshop-count-3" type="number" min="0" max="30" step="1" value="18" inputmode="numeric" aria-describedby="workshop-count-range">
+              <div class="workshop-count-bar" style="--workshop-count: 18" aria-hidden="true"></div>
+            </div>
+            <div class="workshop-count-result">
+              <output for="workshop-count-1 workshop-count-2 workshop-count-3"><span>3班の平均</span> <strong>15回</strong></output>
+              <button class="workshop-link-button" type="button">例の値に戻す</button>
+            </div>
+          </fieldset>
+        </div>
       </article>
     </section>
 

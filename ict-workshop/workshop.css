@@ -386,6 +386,188 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
   color-scheme: light;
 }
 
+.workshop-summary-ideas {
+  display: grid;
+  gap: .65em;
+  margin: 0;
+}
+
+.workshop-summary-ideas > div {
+  padding-block-start: .5em;
+  border-block-start: 1px solid var(--workshop-rule);
+}
+
+.workshop-summary-ideas dt {
+  margin-block-end: .15em;
+  color: var(--workshop-accent);
+  font-size: clamp(1rem, .88rem + .45vw, 1.2rem);
+  font-weight: 750;
+}
+
+.workshop-summary-ideas dd { margin: 0; }
+
+.workshop .workshop-summary-demo > :is(h3, p) { margin: 0; }
+
+.workshop-demo-fields {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.workshop-demo-fields input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  color: var(--workshop-ink);
+  font: inherit;
+  accent-color: var(--workshop-accent);
+}
+
+.workshop-plot-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .35em .8em;
+  color: var(--workshop-muted);
+  font-size: .88em;
+}
+
+.workshop-plot-equation {
+  color: var(--workshop-ink);
+  font: 700 1.15rem/1.4 ui-monospace, monospace;
+}
+
+.workshop-line-plot {
+  --workshop-plot-y: calc(50% - var(--workshop-intercept-offset, 0%));
+  position: relative;
+  aspect-ratio: 2 / 1;
+  overflow: hidden;
+  border-radius: 8px;
+  background-color: var(--workshop-paper);
+  background-image:
+    linear-gradient(to right, var(--workshop-rule) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--workshop-rule) 1px, transparent 1px);
+  background-size: calc(100% / 12) calc(100% / 6);
+  box-shadow: inset 0 0 0 1px var(--workshop-rule);
+}
+
+.workshop-line-plot::before,
+.workshop-line-plot::after {
+  position: absolute;
+  background: var(--workshop-muted);
+  content: "";
+}
+
+.workshop-line-plot::before { inset: 50% 0 auto; height: 1px; }
+.workshop-line-plot::after { inset: 0 auto 0 50%; width: 1px; }
+
+.workshop-line-plot > span { position: absolute; z-index: 1; }
+
+.workshop-plot-line,
+.workshop-plot-intersection {
+  inset: var(--workshop-plot-y) auto auto 50%;
+  background: var(--workshop-accent);
+  transform: translate(-50%, -50%);
+}
+
+.workshop-plot-line {
+  width: 250%;
+  height: 3px;
+  transform: translate(-50%, -50%) rotate(var(--workshop-slope-angle, -45deg));
+}
+
+.workshop-plot-intersection {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--workshop-accent);
+  border-radius: 50%;
+  background: var(--workshop-paper);
+}
+
+.workshop-plot-x,
+.workshop-plot-y {
+  padding-inline: 3px;
+  background: var(--workshop-paper);
+  color: var(--workshop-ink);
+  font: italic 700 .9rem/1.2 ui-monospace, monospace;
+}
+
+.workshop-plot-x { inset: calc(50% + 3px) 3px auto auto; }
+.workshop-plot-y { inset: 3px auto auto calc(50% + 3px); }
+
+.workshop-line-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(12px, 2vw, 24px);
+}
+
+.workshop-line-controls label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 4px;
+}
+
+.workshop-line-controls input { grid-column: 1 / -1; }
+.workshop-line-controls [data-workshop-coefficient] { font-variant-numeric: tabular-nums; }
+
+.workshop-count-range { color: var(--workshop-muted); }
+.workshop-count-range.has-error { color: var(--workshop-ink); font-weight: 700; }
+
+.workshop-count-row {
+  display: grid;
+  grid-template-columns: max-content 4.5em minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(8px, 1vw, 14px);
+}
+
+.workshop-count-row + .workshop-count-row { margin-block-start: 8px; }
+
+.workshop-count-row input {
+  padding: 6px 8px;
+  border: 1px solid var(--workshop-rule);
+  border-radius: 8px;
+  background: var(--workshop-paper);
+  font-variant-numeric: tabular-nums;
+}
+
+.workshop-count-row input[aria-invalid="true"] { border-color: var(--workshop-ink); }
+
+.workshop-count-bar {
+  height: 14px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--workshop-rule);
+}
+
+.workshop-count-bar::before {
+  display: block;
+  width: calc(var(--workshop-count) * 100% / 30);
+  height: 100%;
+  background: var(--workshop-accent);
+  content: "";
+}
+
+.workshop-count-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-start: 12px;
+}
+
+.workshop-count-result output {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--workshop-selected);
+  font-variant-numeric: tabular-nums;
+}
+
+.workshop-count-result strong { margin-inline-start: .25em; font-size: 1.2em; }
+
 .workshop-worksheet-story {
   display: grid;
   gap: 10px;
