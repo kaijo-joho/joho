@@ -24,7 +24,7 @@
   <header class="workshop-header" id="site-header">
     <nav class="workshop-sections" aria-label="発表のセクション">
       <a href="#program">タイトル</a>
-      <a href="#lecture">座学ウェブページ編</a>
+      <a href="#lecture">ウェブ教材</a>
       <a href="#web-apps">ウェブアプリ編</a>
       <a href="#inquiry">高３探究編</a>
       <a href="#office">学内限定</a>
@@ -42,9 +42,9 @@
       </article>
     </section>
 
-    <section id="lecture" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-nav-title="はじめに" data-lesson-slide-unnumbered data-lesson-slide-title="座学ウェブページ編">
+    <section id="lecture" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-nav-title="はじめに" data-lesson-slide-unnumbered data-lesson-slide-title="ウェブ教材">
       <article>
-        <p class="workshop-kicker">座学ウェブページ編</p>
+        <p class="workshop-kicker">ウェブ教材</p>
         <h2>操作しながら、しくみを学ぶ</h2>
         <dl class="workshop-cases">
           <div class="workshop-case">
@@ -53,13 +53,14 @@
           </div>
           <div class="workshop-case workshop-case--solution">
             <dt>解決方法</dt>
-            <dd>生徒が条件を変え、結果を見比べながら、音・画像・動画をデジタルで表すしくみを学べるウェブ教材を作りました。</dd>
+            <dd>スライダーなどで値を変え、その場で変化を確かめられるウェブ教材を作りました。波形、画像の細かさ、動画のなめらかさ、ページの余白などを自分で見比べられます。</dd>
           </div>
         </dl>
-        <nav class="workshop-lesson-links" aria-label="座学ウェブページ編の実演">
+        <nav class="workshop-lesson-links" aria-label="ウェブ教材の実演">
           <a class="workshop-link-button" href="#sound">音のデジタル表現</a>
           <a class="workshop-link-button" href="#image">画像のデジタル表現</a>
           <a class="workshop-link-button" href="#video">動画のデジタル表現</a>
+          <a class="workshop-link-button" href="#css-lab">CSS実習</a>
         </nav>
       </article>
     </section>
@@ -67,7 +68,7 @@
     <section id="sound" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-title="音のデジタル表現" data-lesson-slide-layout="workspace">
       <article class="workshop-demo-layout">
         <div class="workshop-demo-info">
-          <p class="workshop-kicker">座学ウェブページ編</p>
+          <p class="workshop-kicker">ウェブ教材</p>
           <h2 id="sound-title">音のデジタル表現</h2>
           <p>標本化周波数を動かします。1秒あたりに値を読み取る回数を変えると、波形上の点の数と間隔が変わります。</p>
           <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/dr31.html#headline_3" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
@@ -88,7 +89,7 @@
     <section id="image" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-title="画像のデジタル表現" data-lesson-slide-layout="workspace">
       <article class="workshop-demo-layout">
         <div class="workshop-demo-info">
-          <p class="workshop-kicker">座学ウェブページ編</p>
+          <p class="workshop-kicker">ウェブ教材</p>
           <h2 id="image-title">画像のデジタル表現</h2>
           <p>気球の画像の解像度と各色の階調を一つずつ変えます。輪郭の細かさと、色の変化のなめらかさを見比べられます。</p>
           <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/dr41.html#headline_2" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
@@ -108,7 +109,7 @@
     <section id="video" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-title="動画のデジタル表現" data-lesson-slide-layout="workspace">
       <article class="workshop-demo-layout">
         <div class="workshop-demo-info">
-          <p class="workshop-kicker">座学ウェブページ編</p>
+          <p class="workshop-kicker">ウェブ教材</p>
           <h2 id="video-title">動画のデジタル表現</h2>
           <p>同じ速さで動くボールを、異なるフレームレートで同時に再生します。1秒あたりのコマ数を変えて、動きのなめらかさを見比べます。</p>
           <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/dr42.html#headline_2" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
@@ -121,6 +122,27 @@
           </div>
         </div>
         <div class="workshop-panel workshop-embed" id="video-demo" data-workshop-embed="video" data-lesson-slide-navigation-lock hidden>
+          <p class="workshop-embed-status" role="status"></p>
+        </div>
+      </article>
+    </section>
+
+    <section id="css-lab" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-title="CSS実習" data-lesson-slide-layout="workspace">
+      <article class="workshop-demo-layout">
+        <div class="workshop-demo-info">
+          <p class="workshop-kicker">ウェブ教材</p>
+          <h2 id="css-lab-title">CSS実習</h2>
+          <p>スライダーでページの最大幅や内側の余白を変えます。画面の変化と、対応するCSSの指定を見比べます。</p>
+          <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/html26.html#headline_2" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
+          <div class="workshop-related">
+            <h3>関連資料</h3>
+            <ul>
+              <li><a href="https://joho.kaijo.ed.jp/html24.html#headline_2" target="_blank" rel="noopener">ブロック要素のスタイル</a></li>
+              <li><a href="#html-editor">HTMLエディタの実演</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="workshop-panel workshop-embed" id="css-demo" data-workshop-embed="css" data-lesson-slide-navigation-lock hidden>
           <p class="workshop-embed-status" role="status"></p>
         </div>
       </article>
@@ -142,7 +164,6 @@
         </dl>
         <nav class="workshop-lesson-links" aria-label="ウェブアプリ編の実演と事例">
           <a class="workshop-link-button" href="#html-editor">HTMLエディタ</a>
-          <a class="workshop-link-button" href="#css-lab">CSS実習</a>
           <a class="workshop-link-button" href="#help-desk">情報科ヘルプデスク</a>
           <a class="workshop-link-button" href="#python-error">Pythonエラー相談室</a>
           <a class="workshop-link-button" href="#typing">Typing Quest</a>
@@ -181,27 +202,6 @@
           <h3>プレビュー</h3>
           <iframe title="編集中のHTMLのプレビュー" sandbox="" referrerpolicy="no-referrer"></iframe>
           <noscript><p>プレビューは別タブのHTMLエディタで確認できます。</p></noscript>
-        </div>
-      </article>
-    </section>
-
-    <section id="css-lab" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="CSS実習" data-lesson-slide-layout="workspace">
-      <article class="workshop-demo-layout">
-        <div class="workshop-demo-info">
-          <p class="workshop-kicker">ウェブアプリ編</p>
-          <h2 id="css-lab-title">CSS実習</h2>
-          <p>ページの最大幅と内側の余白を変えます。枠と文字の位置を見ながら、下に表示されるCSSの指定と結び付けます。</p>
-          <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/html26.html#headline_2" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
-          <div class="workshop-related">
-            <h3>関連資料</h3>
-            <ul>
-              <li><a href="https://joho.kaijo.ed.jp/html24.html#headline_2" target="_blank" rel="noopener">ブロック要素のスタイル</a></li>
-              <li><a href="#html-editor">HTMLエディタの実演</a></li>
-            </ul>
-          </div>
-        </div>
-        <div class="workshop-panel workshop-embed" id="css-demo" data-workshop-embed="css" data-lesson-slide-navigation-lock hidden>
-          <p class="workshop-embed-status" role="status"></p>
         </div>
       </article>
     </section>
