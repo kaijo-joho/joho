@@ -628,8 +628,20 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
   display: none;
 }
 
-.workshop-logic-demo .logic-editor__actions { display: flex; }
-.workshop-logic-demo .logic-editor__actions button { min-width: 44px; min-height: 44px; }
+.workshop-logic-demo .logic-editor__toolbar { overflow-x: auto; }
+
+.workshop-logic-demo .logic-editor__actions {
+  display: flex;
+  flex-wrap: nowrap;
+}
+
+.workshop-logic-demo .logic-editor__actions > button {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 44px;
+  min-height: 44px;
+  white-space: nowrap;
+}
 
 .workshop-component .workshop-logic-demo .logic-editor__canvas {
   width: 100%;
@@ -657,6 +669,12 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
 
 @media (max-width: 500px) {
   .workshop-component .workshop-logic-demo .logic-editor__scroll-hint { display: block; }
+}
+
+@media (max-width: 320px) {
+  .workshop-logic-demo .logic-editor__toolbar { padding-inline: 6px; }
+  .workshop-logic-demo .logic-editor__actions { gap: 4px; }
+  .workshop-logic-demo .logic-editor__actions > button { padding-inline: 4px; }
 }
 
 @media (min-width: 450px) {

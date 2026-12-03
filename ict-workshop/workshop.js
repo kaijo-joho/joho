@@ -40,7 +40,7 @@
     },
     logic: {
       ready: '.logic-editor-port',
-      title: '論理回路の配線実習',
+      title: '半加算回路の配線実習',
       styles: ['logic-circuits'],
       scripts: ['logic-core', 'logic-renderer', 'logic-editor'],
       initialize: initializeLogicDemo
@@ -62,26 +62,32 @@
       inputValues: { A: 0, B: 0 },
       graph: {
         nodes: [
-          { id: 'input-A', type: 'input', name: 'A', x: 112, y: 150 },
-          { id: 'input-B', type: 'input', name: 'B', x: 112, y: 360 },
-          { id: 'gate-and', type: 'AND', x: 406, y: 106 },
-          { id: 'gate-or', type: 'OR', x: 406, y: 260 },
-          { id: 'gate-not', type: 'NOT', x: 406, y: 414 },
-          { id: 'output-F', type: 'output', name: 'F', x: 723, y: 260 }
+          { id: 'input-A', type: 'input', name: 'A', x: 110, y: 165 },
+          { id: 'input-B', type: 'input', name: 'B', x: 110, y: 350 },
+          { id: 'gate-or', type: 'OR', x: 324, y: 132 },
+          { id: 'gate-carry', type: 'AND', x: 324, y: 350 },
+          { id: 'gate-not', type: 'NOT', x: 503, y: 265 },
+          { id: 'gate-sum', type: 'AND', x: 654, y: 156 },
+          { id: 'output-sum', type: 'output', x: 802, y: 156 },
+          { id: 'output-carry', type: 'output', x: 802, y: 350 }
         ],
-        wires: []
+        wires: [
+          { id: 'preset-a', from: 'input-A', to: 'gate-carry', port: 0 },
+          { id: 'preset-b', from: 'input-B', to: 'gate-carry', port: 1 }
+        ]
       }
     };
     const editor = new doc.defaultView.LogicEditor(doc.querySelector('.workshop-logic-demo'), {
       allowMousePan: true,
+      allowMultipleOutputs: true,
       onClearRequest: () => {
         editor.restore(starter);
-        editor.commit('最初の配置に戻しました。');
+        editor.commit('最初の状態に戻しました。');
       },
       onRender(instance, analysis) {
         instance.status.textContent = instance.notice || (analysis.valid
-          ? '入力A・Bを切り替えて、出力Fを確かめましょう。'
-          : 'まず、配線を始める側の出力端子（●）を選びます。');
+          ? '入力A・Bを切り替えて、和（F₁）と桁上がり（F₂）を確かめましょう。'
+          : '出力側の端子（●）から、残りの配線を始めます。');
       }
     });
     editor.clearButton.textContent = '最初に戻す';
