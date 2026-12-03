@@ -88,7 +88,7 @@
       this.onNavigate = options.onNavigate;
       this.onNotice = options.onNotice || (() => {});
       this.onTitle = options.onTitle || (() => {});
-      this.onDiagnostics = options.onDiagnostics || (() => {});
+      this.onDiagnostics = typeof options.onDiagnostics === 'function' ? options.onDiagnostics : null;
       this.projectView = options.projectView === true;
       this.renderedHtml = ''; this.basePath = ''; this.fragment = ''; this.linked = false; this.revision = 0;
       this.localLinks = new Map();
@@ -155,9 +155,11 @@
     }
     showBlocked() { this.revision++; this.releaseStylesheets(); this.renderedHtml = this.blocked(); if (this.iframe) this.iframe.srcdoc = this.renderedHtml; }
     transform(source) {
-      const result = diagnostics.check(source, {supports:typeof CSS === 'undefined' ? null : (name, value) => CSS.supports(name, value),
+      // 行番号のヒントを出せる編集画面でだけ追加で検査する。
+      const result = diagnostics.check(source, {attributeSpacing:this.onDiagnostics !== null && !this.linked,
+        supports:typeof CSS === 'undefined' ? null : (name, value) => CSS.supports(name, value),
         selector:value => { try { document.createDocumentFragment().querySelector(value); return true; } catch { return false; } }});
-      if (!this.linked) this.onDiagnostics(result);
+      if (!this.linked) this.onDiagnostics?.(result);
       if (!result.valid) return this.blocked();
       // DOMParserの入力時点から通信禁止の方針を先頭へ置く。生徒のCSP等は後で除去する。
       const doc = new DOMParser().parseFromString('<meta http-equiv="Content-Security-Policy" content="' + CSP + '">' + source, 'text/html');

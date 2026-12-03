@@ -40,12 +40,12 @@ const now=Date.parse('2026-11-06T00:00:00.000Z');
 const token=protocol.issueIdentity({codec,config:()=>({enabled:true,activeKeyId:'synthetic-key',allowedKeyIds:['synthetic-key'],epoch:1,lifetimeMs:90*86400000,revokedProofIds:[]}),
  now:()=>now,currentEmail:()=> 'synthetic-student@gfe.kaijo.ed.jp',readRoster:()=>[['userId','年'],['synthetic-student@gfe.kaijo.ed.jp',3]],
  key:()=> 'k'.repeat(43),hmac:(s,k)=>createHmac('sha256',k).update(s).digest('base64url'),randomId:()=> 'a'.repeat(32)}).token;
-function fixture(padding=0,id='b'){
+function fixture(padding=0,id='b',body='<imgg></imgg>'){
  const source='<!doctype html>\n<html lang="ja">\n<head>\n<meta charset="utf-8">\n<title>行番号の検証</title>\n</head>\n<body>\n'+
-  '\n'.repeat(padding)+'<imgg></imgg>\n</body>\n</html>';
+  '\n'.repeat(padding)+body+'\n</body>\n</html>';
  const template={assignmentId:'html12-01',fileName:'html12-01.html',templateVersion:'synthetic-v1',templateSha256:codec.hash(source),source,editableRegions:['document']};
  const html=protocol.generate(token,template,id.repeat(32),codec);
- const errors=diagnostics.check(html,{mode:'html'}).errors;
+ const errors=diagnostics.check(html,{mode:'html',attributeSpacing:true}).errors;
  assert(errors.length>0);return {html,lines:[...new Set(errors.map(e=>e.line))]};
 }
 const usage=()=>page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('joho.htmleditor.hints.v1:')).map(k=>JSON.parse(localStorage.getItem(k))));
@@ -157,6 +157,26 @@ try{
   await page.screenshot({path:resolve(evidence,`hints-${width}-${scale}-${theme}.png`)});
  }
  check('1440/390px・100/150%・ライト/ダークでヒント番号の表示を確認');
+ await page.setViewportSize({width:1440,height:950});
+ const attributeGap=fixture(0,'e','<img alt="sample"width="20">');
+ await upload(attributeGap);
+ const gapState=await codeState();
+ await showHints();
+ const gapLine=attributeGap.lines[0];
+ const gapHint=await scrollToHint(gapLine);
+ await gapHint.click();
+ await page.getByText('タグの属性と属性の間に半角スペースが必要です。',{exact:true}).waitFor();
+ await page.locator('[data-choice="close"]').click();
+ assert.deepEqual(await codeState(),gapState);
+ await page.evaluate(line=>{
+  const cm=document.querySelector('.CodeMirror').CodeMirror;
+  cm.replaceRange(' ',{line,ch:cm.getLine(line).indexOf('width=')});
+ },gapLine-1);
+ await page.locator('#runBtn').click();
+ await page.waitForFunction(()=>document.getElementById('findErrorsBtn').hidden &&
+  document.getElementById('previewIframe').srcdoc.includes('width="20"'));
+ assert.equal(await page.locator('.error-hint-marker').count(),0);
+ check('属性間の空白抜けを該当行で案内し、修正・プレビュー更新でヒントが消える');
  assert.equal(report.errors.length,0);assert.equal(report.externalRequests.filter(url=>url.includes('script.google')).length,0);
  check('ページ例外とGAS通信は0件');
 }catch(error){

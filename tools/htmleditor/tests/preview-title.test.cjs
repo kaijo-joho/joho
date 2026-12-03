@@ -52,6 +52,23 @@ test('構造が不足したHTMLは題名を消して警告し、title未設定�
   assert.deepEqual(empty.calls.titles, ['']);
 });
 
+test('属性間の空白不足は編集中のファイルだけでヒントを出し、共有プレビューは従来どおり表示する', () => {
+  const html = '<html><body>\n<img alt="sample"width="20">\n</body></html>';
+  const h = setup();
+  h.preview.update(html, 'lesson.html');
+  assert.deepEqual(h.calls.diagnostics[0].errors.map(error => [error.code, error.line]), [['html-attribute-space', 2]]);
+  assert.match(h.iframe.srcdoc, /エラーを探す/);
+  assert.equal(h.calls.parsed.length, 0);
+
+  h.preview.update(html, 'linked.html', '', true);
+  assert.equal(h.calls.diagnostics.length, 1);
+  assert.equal(h.calls.parsed.length, 1);
+
+  const demo = setup('', {onDiagnostics:undefined});
+  demo.preview.update(html, 'demo.html');
+  assert.equal(demo.calls.parsed.length, 1);
+});
+
 test('作品プレビューはリンク移動と構文エラーでエディタ専用の操作を案内しない', () => {
   const h = setup('作品', {projectView:true});
   h.preview.update('<html><body>リンク先</body></html>', 'second.html', '', true);

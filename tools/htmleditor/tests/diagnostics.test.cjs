@@ -14,7 +14,7 @@ const fixtureIds = [
 test('配付原本12件は通過し、意図的に空欄のhtml12-01は文書構成不足として案内する', () => {
   for (const id of fixtureIds) {
     const file = path.join(repo, 'html/templates/v3', id, '2026-10-local-1.html');
-    const result = diagnostics.check(fs.readFileSync(file, 'utf8'));
+    const result = diagnostics.check(fs.readFileSync(file, 'utf8'), {attributeSpacing:true});
     if (id === 'html12-01') {
       assert.deepEqual(result.errors.map(error => error.code).sort(), ['html-required-body', 'html-required-html']);
       assert.equal(result.valid, false);
@@ -112,6 +112,37 @@ test('上限超過と極端に深いCSS入れ子を安全に処理する', () =>
 });
 
 const page = body => '<!doctype html><html><head><title>検査</title></head><body>' + body + '</body></html>';
+test('引用符の直後に属性が続くと、その位置を行ごとのヒントにする', () => {
+  const tags = [
+    ['<img alt="sample"width="20"height="20">', 'width'],
+    ["<input value='sample'disabled>", 'disabled'],
+    ['<x-card data-one="a"data-two="b"></x-card>', 'data-two'],
+    ['<svg><rect width="20"height="10"/></svg>', 'height'],
+    ['<img alt="sample"\u3000width="20">', '\u3000'],
+    ['<img alt="sample"\u00a0width="20">', '\u00a0']
+  ];
+  const source = page('\n' + tags.map(([tag]) => tag).join('\n') + '\n');
+  const result = diagnostics.check(source, {attributeSpacing:true});
+  assert.equal(result.valid, false);
+  assert.deepEqual(result.errors, tags.map(([tag, boundary], i) => ({
+    line:i + 2, column:tag.indexOf(boundary) + 1, code:'html-attribute-space',
+    message:'タグの属性と属性の間に半角スペースが必要です。'
+  })));
+  assert.deepEqual(diagnostics.check(source).errors, [], 'ヒントのない共有プレビューでは従来の診断を維持する');
+});
+
+test('属性間のHTMLの空白やタグの終わりと、値・コメント・本文中の文字列を誤検知しない', () => {
+  const source = page([
+    ...[' ', '\t', '\n', '\f', '\r\n'].map(space => '<img alt="sample"' + space + 'width="20">'),
+    '<img alt="sample"/>',
+    '<input value=sample placeholder="例" disabled>',
+    "<img alt='sample\"width=\"20'/>",
+    '<!-- <img alt="sample"width="20"> -->',
+    '<textarea><img alt="sample"width="20"></textarea>'
+  ].join('\n'));
+  assert.deepEqual(diagnostics.check(source, {attributeSpacing:true}).errors, []);
+});
+
 for (const [label, source] of [
   ['classの欠落', page('<p clas="sample">本文</p>')],
   ['classの余分な文字', page('<p classs="sample">本文</p>')],

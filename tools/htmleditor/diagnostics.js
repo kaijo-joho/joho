@@ -107,7 +107,8 @@
       } else {
         // 属性名と値の位置を分ける。raw text要素の属性も、本文を読み飛ばす前に調べる。
         const attrBase = offset + token[0].length;
-        const attrs = attributes(text.slice(attrBase, end));
+        const attrs = attributes(text.slice(attrBase, end), options.attributeSpacing ? at =>
+          add(attrBase + at, 'html-attribute-space', 'タグの属性と属性の間に半角スペースが必要です。') : null);
         if (!foreign) for (const attr of attrs) {
           if (!ownForeign && TAGS.has(tag) && !KNOWN_ATTRIBUTES.has(attr.name) && !/^(?:data-|aria-|on)/.test(attr.name) && /^[a-z][a-z0-9-]*$/.test(attr.name) &&
               COMMON_ATTRIBUTES.some(name => distanceOne(name, attr.name))) {
@@ -181,7 +182,7 @@
     }
     if (tag === 'form' && stack.some(item => item.tag === 'form')) warn('formを重ねて囲んでいないか確認してください。');
   }
-  function attributes(text) {
+  function attributes(text, missingSpace) {
     const result = []; let i = 0;
     while (i < text.length) {
       while (/\s/.test(text[i] || '') || text[i] === '/') i++;
@@ -196,7 +197,11 @@
       if (quote) { while (i < text.length && text[i] !== quote) i++; }
       else { while (i < text.length && !/\s/.test(text[i])) i++; }
       result.push({name, nameAt, value:text.slice(at, i), at, hasValue:true});
-      if (quote) i++;
+      if (quote && text[i] === quote) {
+        i++;
+        // 引用符の直後は、HTMLの空白・タグの終わり・自己終了の / のいずれか。
+        if (missingSpace && i < text.length && text[i] !== '/' && !/[\t\n\f\r ]/.test(text[i])) missingSpace(i);
+      }
     }
     return result;
   }
