@@ -8,11 +8,11 @@
   <link rel="icon" type="image/png" sizes="48x48" href="../img/favicon.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="./icon.svg">
   <link rel="stylesheet" href="../css/lesson-slide-deck.css">
-  <link rel="stylesheet" href="./workshop.css?v=12">
+  <link rel="stylesheet" href="./workshop.css?v=13">
   <script defer src="../js/lesson-slide-deck.js?v=grouped-navigation"></script>
   <script defer src="../tools/htmleditor/diagnostics.js?v=html-editor-attribute-layout-20261005"></script>
   <script defer src="../tools/htmleditor/preview.js?v=html-editor-project-preview-r1"></script>
-  <script defer src="./workshop.js?v=6"></script>
+  <script defer src="./workshop.js?v=7"></script>
 </head>
 <body class="workshop" data-lesson-slide-deck>
   <svg class="workshop-symbols" width="0" height="0" aria-hidden="true" focusable="false">
@@ -271,7 +271,7 @@
         <div class="workshop-demo-info">
           <p class="workshop-kicker">ウェブアプリ編</p>
           <h2 id="web-tools-title">論理回路エディタ</h2>
-          <p>A・B・Cの入力を0と1で切り替え、回路の信号と真理値表を見比べます。論理回路エディタでは、ゲートを置いて自分の回路を組み立てられます。</p>
+          <p>出力側の端子（●）から入力側の端子へ、順に選ぶかドラッグして配線します。A・Bの箱を押して0と1を切り替え、出力Fを確かめます。</p>
           <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/tools/logic/index.html" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
           <div class="workshop-related">
             <h3>関連資料</h3>
@@ -283,7 +283,7 @@
         <div class="workshop-panel workshop-embed" data-workshop-embed="logic" data-lesson-slide-navigation-lock hidden>
           <p class="workshop-embed-status" role="status"></p>
           <template>
-            <div data-logic-explorer data-expression="(A-B)_C" data-title="複合回路：(A ∧ B) ∨ C"></div>
+            <div class="workshop-logic-demo"></div>
           </template>
         </div>
       </article>
@@ -387,6 +387,8 @@
           <li><a href="https://joho.kaijo.ed.jp/dr32.html" target="_blank" rel="noopener">音のデジタル表現 問題演習</a><p>モノラル・ステレオや音声データ量の計算を復習できます。</p></li>
           <li><a href="https://joho.kaijo.ed.jp/dr43.html" target="_blank" rel="noopener">ディスプレイとプリンタ</a><p>画素や発色の仕組みを図で確認できます。</p></li>
           <li><a href="https://joho.kaijo.ed.jp/tools/flowchart/index.html" target="_blank" rel="noopener">フローチャートエディタ</a><p>授業で手順や条件分岐を図にして説明する活動に使えます。</p></li>
+          <li><a href="https://joho.kaijo.ed.jp/tools/graph/" target="_blank" rel="noopener">グラフエディタ</a><p>数式や実験データをグラフにし、係数を変えたり近似曲線を重ねたりできます。</p></li>
+          <li><a href="https://joho.kaijo.ed.jp/tools/illustslide/" target="_blank" rel="noopener">イラストスライド</a><p>図に動きや表示順を付け、ブラウザーで再生できる教材を作れます。</p></li>
           <li><a href="https://joho.kaijo.ed.jp/html26.html" target="_blank" rel="noopener">CSSの応用</a><p>余白や画像の見せ方を変え、画面とCSSの指定を見比べられます。</p></li>
           <li><a href="#worksheets">AIで紙の提出を仕組み化</a><p>授業用原本を見ながら、紙面設計と読み取りアプリをどうつないだかを確認できます。</p></li>
         </ul>

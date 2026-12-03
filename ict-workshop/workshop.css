@@ -587,7 +587,7 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
 .workshop-component canvas { max-width: 100%; }
 .workshop-component figure { margin: 0; }
 
-.workshop-component :is(.im-widget, .vd-widget, .css-lab, .logic-explorer) {
+.workshop-component :is(.im-widget, .vd-widget, .css-lab, .workshop-logic-demo) {
   margin: 0;
 }
 
@@ -623,8 +623,41 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
 .workshop-component .im-gradation { margin-block-start: 12px; }
 .workshop-component .vd-rate-controls { margin-block: 0 16px; }
 
-.workshop-component .logic-explorer__grid { grid-template-columns: minmax(0, 1fr); }
-.workshop-component .logic-explorer__title { margin-block: 0 12px; }
+.workshop-logic-demo :is(.logic-editor__palette, .logic-editor__swap-button, .logic-editor__help),
+.workshop-component .workshop-logic-demo .logic-editor__scroll-hint {
+  display: none;
+}
+
+.workshop-logic-demo .logic-editor__actions { display: flex; }
+.workshop-logic-demo .logic-editor__actions button { min-width: 44px; min-height: 44px; }
+
+.workshop-component .workshop-logic-demo .logic-editor__canvas {
+  width: 100%;
+  min-width: 480px;
+  max-width: none;
+}
+
+.workshop-logic-demo .logic-editor-port__dot { r: 7px; }
+
+.workshop-logic-demo :is(.logic-editor-node__label, .logic-editor-node__bit, .logic-editor-node__gate-name, .logic-editor-node__gate-value) {
+  font-size: 22px;
+}
+
+.workshop-logic-demo .logic-editor__status {
+  position: static;
+  width: auto;
+  max-width: none;
+  transform: none;
+  border: 0;
+  border-top: 1px solid var(--logic-border);
+  border-radius: 0;
+  box-shadow: none;
+  text-align: left;
+}
+
+@media (max-width: 500px) {
+  .workshop-component .workshop-logic-demo .logic-editor__scroll-hint { display: block; }
+}
 
 @media (min-width: 450px) {
   .workshop-component .im-controls:not([hidden]) {
@@ -634,14 +667,6 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
   }
 
   .workshop-component .im-controls button { justify-self: start; }
-}
-
-@media (min-width: 500px) {
-  .workshop-component .logic-explorer__grid {
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-  }
-
-  .workshop-component .logic-explorer__diagram .logic-svg { min-height: 0; }
 }
 
 .workshop-component .css-lab__controls { margin-block-end: 8px; padding: 8px; }

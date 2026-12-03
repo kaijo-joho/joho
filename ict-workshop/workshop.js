@@ -39,10 +39,11 @@
       omit: '.css-lab__search'
     },
     logic: {
-      ready: '.logic-input-controls button',
-      title: '複合回路と真理値表の操作',
+      ready: '.logic-editor-port',
+      title: '論理回路の配線実習',
       styles: ['logic-circuits'],
-      scripts: ['logic-core', 'logic-renderer', 'logic-widgets', 'logic-lessons']
+      scripts: ['logic-core', 'logic-renderer', 'logic-editor'],
+      initialize: initializeLogicDemo
     },
     molecule: {
       frameUrl: '../tools/bunshi/index.html?embed=workshop&v=2',
@@ -54,6 +55,40 @@
   const sectionLinks = document.querySelectorAll('.workshop-sections a');
   const canLoadComponents = ['http:', 'https:'].includes(location.protocol);
   let currentComponent = null;
+
+  function initializeLogicDemo(doc) {
+    const starter = {
+      inputNames: ['A', 'B'],
+      inputValues: { A: 0, B: 0 },
+      graph: {
+        nodes: [
+          { id: 'input-A', type: 'input', name: 'A', x: 112, y: 150 },
+          { id: 'input-B', type: 'input', name: 'B', x: 112, y: 360 },
+          { id: 'gate-and', type: 'AND', x: 406, y: 106 },
+          { id: 'gate-or', type: 'OR', x: 406, y: 260 },
+          { id: 'gate-not', type: 'NOT', x: 406, y: 414 },
+          { id: 'output-F', type: 'output', name: 'F', x: 723, y: 260 }
+        ],
+        wires: []
+      }
+    };
+    const editor = new doc.defaultView.LogicEditor(doc.querySelector('.workshop-logic-demo'), {
+      allowMousePan: true,
+      onClearRequest: () => {
+        editor.restore(starter);
+        editor.commit('最初の配置に戻しました。');
+      },
+      onRender(instance, analysis) {
+        instance.status.textContent = instance.notice || (analysis.valid
+          ? '入力A・Bを切り替えて、出力Fを確かめましょう。'
+          : 'まず、配線を始める側の出力端子（●）を選びます。');
+      }
+    });
+    editor.clearButton.textContent = '最初に戻す';
+    editor.clearButton.classList.remove('logic-editor__action-button--danger');
+    editor.restore(starter);
+    editor.resetHistory();
+  }
 
   async function getComponent(region, spec, signal) {
     if (!spec.source) return region.querySelector('template').content.firstElementChild.cloneNode(true);
@@ -130,6 +165,13 @@
       function loaded() {
         const doc = frame.contentDocument;
         if (!doc?.body?.matches('.workshop-component')) return;
+        try {
+          spec.initialize?.(doc);
+        } catch (error) {
+          cleanup();
+          reject(error);
+          return;
+        }
         function check() {
           if (!doc.querySelector(spec.ready)?.getClientRects().length) return;
           cleanup();
