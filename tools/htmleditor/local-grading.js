@@ -102,7 +102,7 @@
     }
     return Object.freeze({grade});
   }
-  function panel(container, {grader,input,isCurrent,onReason,document = globalThis.document,timers = globalThis}) {
+  function panel(container, {grader,input,isCurrent,onReason,reasonNote,document = globalThis.document,timers = globalThis}) {
     const controller = new AbortController(); let disposed = false, finishDelay, gradingReady = false, displayedTable = null, completeResult = false, presentedResult = false;
     // 採点・GASフォームの準備はすぐ始め、結果の表示だけを最低5秒待つ。
     const delay = new Promise(resolve => { finishDelay = resolve; });
@@ -149,7 +149,9 @@
         }
         table.append(body);
       }
-      section.insertBefore(table,note);displayedTable=table;presentedResult=true;
+      section.insertBefore(table,note);
+      if (reason && reasonNote) section.insertBefore(reasonNote,note);
+      displayedTable=table;presentedResult=true;
     }
     const completed = Promise.resolve().then(() => grader.grade({...input,signal:controller.signal})).then(async value => {
       gradingReady = true;

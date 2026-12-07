@@ -126,11 +126,23 @@
       localFeedback?.dispose();
       if(!localHost)localHost=node(container, '', 'div', 'submission-local-results');
       localHost.replaceChildren();
+      reasonNote = null;
+      if (review && !manual) {
+        reasonNote = node(localHost,'','div','grading-review-selection');
+        reasonNote.hidden = true;
+        node(reasonNote,'☆を押すと判定理由を確認できます。調査対象にした項目は、提出後に受領画面から申請できます。','p','note');
+        const selection = node(reasonNote,'','div');
+        selectionText = node(selection,'','span'); selectionText.setAttribute('role','status');
+        clearSelection = node(selection,'調査対象の選択を取り消す','button','btn');
+        clearSelection.type = 'button';
+        clearSelection.addEventListener('click',() => { selectedCheck = null; syncSelection(); });
+        syncSelection();
+      }
       try {
         if(!root.HtmlEditorLocalGrading || !proof)throw Error('local_display_unavailable');
         localGrader ||= root.HtmlEditorLocalGrading.create();
         localFeedback = root.HtmlEditorLocalGrading.panel(localHost, {grader:file && !manual ? localGrader : {grade:async()=>({status:'unavailable'})},
-          input:{source:file && !manual ? file.text : null,fileName:targetId+'.html',proof},isCurrent,onReason:review && !manual ? openReason : undefined});
+          input:{source:file && !manual ? file.text : null,fileName:targetId+'.html',proof},isCurrent,reasonNote,onReason:reasonNote ? openReason : undefined});
       } catch {
         // 任意機能が読めない場合も、表示形式と未確定の意味を維持する。
         const table=node(localHost,'','table','html-grade-table'), head=node(table,'','thead'), headings=node(head,'','tr');
@@ -139,18 +151,6 @@
         node(row,'確認待ち','td');
         node(localHost,'この画面では内容を自動確認できません。確認待ちのまま提出できます。','p','note');
         localFeedback={completed:Promise.resolve(),hasCompleteResult:()=>false,dispose(){localHost.replaceChildren();}};
-      }
-      reasonNote = null;
-      if (review && !manual) {
-        reasonNote = node(localHost,'','div','grading-review-selection');
-        reasonNote.hidden = true;
-        node(reasonNote,'☆を押すと判定理由を確認できます。','p','note');
-        const selection = node(reasonNote,'','div');
-        selectionText = node(selection,'','span'); selectionText.setAttribute('role','status');
-        clearSelection = node(selection,'調査対象の選択を取り消す','button','btn');
-        clearSelection.type = 'button';
-        clearSelection.addEventListener('click',() => { selectedCheck = null; syncSelection(); });
-        syncSelection();
       }
       localFeedback.completed.then(() => {
         if(disposed || localEpoch!==epoch || !isCurrent())return;
