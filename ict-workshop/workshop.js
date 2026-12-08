@@ -348,6 +348,49 @@
     fields.disabled = false;
   }
 
+  function setupReflectionDemo(root) {
+    const fields = root.querySelector('fieldset');
+    const slider = fields.querySelector('input');
+    const diagram = root.querySelector('svg');
+    const description = diagram.querySelector('desc');
+    const incidentRay = diagram.querySelector('[data-workshop-incident-ray]');
+    const reflectedRay = diagram.querySelector('[data-workshop-reflected-ray]');
+    const incidentArc = diagram.querySelector('[data-workshop-incident-arc]');
+    const reflectedArc = diagram.querySelector('[data-workshop-reflected-arc]');
+    const incidentAngle = root.querySelector('[data-workshop-incident-angle]');
+    const reflectedAngle = root.querySelector('[data-workshop-reflected-angle]');
+    const mirrorX = 220;
+    const mirrorY = 210;
+    const rayLength = 176;
+    const arcRadius = 52;
+    const origin = `${mirrorX} ${mirrorY}`;
+
+    const update = () => {
+      const angle = slider.valueAsNumber;
+      const radians = angle * Math.PI / 180;
+      const sine = Math.sin(radians);
+      const cosine = Math.cos(radians);
+      const point = (side, distance) => `${mirrorX + side * distance * sine} ${mirrorY - distance * cosine}`;
+      const arcStart = `M${mirrorX} ${mirrorY - arcRadius}A${arcRadius} ${arcRadius} 0 0`;
+
+      incidentRay.setAttribute('points', `${point(-1, rayLength)} ${point(-1, rayLength * .55)} ${origin}`);
+      reflectedRay.setAttribute('points', `${origin} ${point(1, rayLength * .72)} ${point(1, rayLength)}`);
+      incidentArc.setAttribute('d', `${arcStart} 0 ${point(-1, arcRadius)}`);
+      reflectedArc.setAttribute('d', `${arcStart} 1 ${point(1, arcRadius)}`);
+      diagram.classList.toggle('is-normal-incidence', angle === 0);
+      incidentAngle.textContent = `${angle}°`;
+      reflectedAngle.textContent = incidentAngle.textContent;
+      slider.setAttribute('aria-valuetext', `${angle}度`);
+      description.textContent = angle === 0
+        ? '入射角と反射角はともに0度です。光は法線に沿って来た方向へ戻ります。'
+        : `法線を挟み、入射角と反射角がいずれも${angle}度です。`;
+    };
+
+    slider.addEventListener('input', update);
+    update();
+    fields.disabled = false;
+  }
+
   function renderWardMap(root, { viewBox, wards }) {
     const metric = root.querySelector('#workshop-map-metric');
     const wardSelect = root.querySelector('#workshop-map-ward');
@@ -487,9 +530,11 @@
   const htmlContainer = document.querySelector('[data-workshop-html]');
   const showHtmlPreview = setupHtmlDemo(htmlContainer);
   const quadraticDemo = document.querySelector('[data-workshop-quadratic]');
+  const reflectionDemo = document.querySelector('[data-workshop-reflection]');
   const mapDemo = document.querySelector('[data-workshop-map-source]');
   const countDemo = document.querySelector('[data-workshop-counts]');
   if (quadraticDemo) setupQuadraticDemo(quadraticDemo);
+  if (reflectionDemo) setupReflectionDemo(reflectionDemo);
   if (mapDemo) setupWardMap(mapDemo);
   if (countDemo) setupCountDemo(countDemo);
 

@@ -406,14 +406,39 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
 
 .workshop-summary-ideas dd { margin: 0; }
 
-.workshop-summary-demos {
+.workshop-proposal-tabs {
   --theme-color: var(--workshop-accent);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(6px, 1vw, 14px);
+}
+
+.workshop-proposal-tabs h4 { margin: 0 0 .4em; }
+
+.workshop-proposal-tabs .workshop-link-button {
+  display: grid;
+  width: 100%;
+  min-height: 68px;
+  align-content: center;
+  gap: 2px;
+  padding: 6px 4px;
+}
+
+.workshop-proposal-topic {
+  color: var(--workshop-muted);
+  font-size: .82em;
+}
+
+.workshop .workshop-proposal-tabs p {
+  margin: 0;
+  font-size: .9em;
+  line-height: 1.55;
+}
+
+.workshop-summary-demos {
   grid-area: demo;
   min-width: 0;
 }
-
-.workshop-summary-demos [data-lesson-view-controls] { margin-block-end: 8px; }
-.workshop-summary-demos [data-lesson-view] { padding-inline: clamp(5px, 1.15vw, 12px); }
 
 .workshop .workshop-summary-demo > :is(h3, p) { margin: 0; }
 
@@ -521,6 +546,67 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
 .workshop-plot-controls input { grid-column: 1 / -1; }
 .workshop-plot-controls [data-workshop-coefficient] { font-variant-numeric: tabular-nums; }
 
+.workshop-reflection { --workshop-reflection-color: light-dark(#945522, #ffd08b); }
+.workshop-incident { color: var(--workshop-accent); }
+.workshop-reflected { color: var(--workshop-reflection-color); }
+
+.workshop-reflection-angles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.workshop-reflection-angles > span {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 5px 8px;
+  border-block-start: 2px solid currentColor;
+  border-radius: 6px;
+  background: var(--workshop-paper);
+}
+
+.workshop-reflection-angles strong {
+  font-size: 1.15em;
+  font-variant-numeric: tabular-nums;
+}
+
+.workshop-reflection-diagram {
+  display: block;
+  width: min(100%, 480px);
+  height: auto;
+  margin-inline: auto;
+  border: 1px solid var(--workshop-rule);
+  border-radius: 8px;
+  background: var(--workshop-paper);
+}
+
+.workshop-reflection-diagram text {
+  fill: var(--workshop-ink);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.workshop-reflection-surface,
+.workshop-reflection-normal,
+.workshop-reflection-ray,
+.workshop-reflection-arc {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.workshop-reflection-mirror { fill: var(--workshop-rule); }
+.workshop-reflection-point { fill: var(--workshop-ink); }
+.workshop-reflection-surface { stroke: var(--workshop-ink); stroke-width: 2; }
+.workshop-reflection-normal { stroke: var(--workshop-muted); stroke-dasharray: 5 6; }
+.workshop-reflection-ray { stroke: currentColor; stroke-width: 3; }
+.workshop-reflection-arc { stroke: currentColor; stroke-width: 2; }
+.workshop-incident-arrow { fill: var(--workshop-accent); }
+.workshop-reflected-arrow { fill: var(--workshop-reflection-color); }
+.is-normal-incidence .workshop-reflection-ray.workshop-reflected { stroke-dasharray: 6 5; }
+
 .workshop-map-status:empty { display: none; }
 
 .workshop-map { display: grid; gap: 8px; }
@@ -610,6 +696,7 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
 .workshop-map-sources a { color: var(--workshop-accent); }
 
 @media (min-width: 781px) and (max-height: 800px) {
+  .workshop-quadratic-plot { max-width: clamp(300px, 58vh, 460px); }
   .workshop-map-graphic { height: clamp(190px, 32vh, 256px); }
 }
 

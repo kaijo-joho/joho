@@ -8,11 +8,11 @@
   <link rel="icon" type="image/png" sizes="48x48" href="../img/favicon.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="./icon.svg">
   <link rel="stylesheet" href="../css/lesson-slide-deck.css">
-  <link rel="stylesheet" href="./workshop.css?v=17">
+  <link rel="stylesheet" href="./workshop.css?v=18">
   <script defer src="../js/lesson-slide-deck.js?v=grouped-navigation"></script>
   <script defer src="../tools/htmleditor/diagnostics.js?v=html-editor-attribute-layout-20261005"></script>
   <script defer src="../tools/htmleditor/preview.js?v=html-editor-project-preview-r1"></script>
-  <script defer src="./workshop.js?v=11"></script>
+  <script defer src="./workshop.js?v=12"></script>
 </head>
 <body class="workshop" data-lesson-slide-deck>
   <svg class="workshop-symbols" width="0" height="0" aria-hidden="true" focusable="false">
@@ -151,30 +151,33 @@
     </section>
 
     <section id="lecture-summary" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-nav-title="まとめ" data-lesson-slide-title="ウェブ教材のまとめ" data-lesson-slide-layout="workspace">
-      <article class="workshop-demo-layout">
+      <article class="workshop-demo-layout" data-lesson-view-group data-lesson-default-view="math">
         <div class="workshop-demo-info">
           <h2 id="lecture-summary-title">ウェブ教材のまとめ</h2>
           <p>変える条件と観察する結果を決めてAIと試作します。授業では、予想してから操作し、起きた変化を説明します。</p>
-          <dl class="workshop-summary-ideas">
+          <h3 id="workshop-other-subjects">他教科への提案</h3>
+          <div class="workshop-proposal-tabs" role="tablist" aria-labelledby="workshop-other-subjects">
             <div>
-              <dt>数学｜二次関数</dt>
-              <dd>放物線の開き方と頂点の座標を一つずつ変え、形と位置の変化を確かめる。</dd>
+              <h4><button class="workshop-link-button" type="button" data-lesson-view="math" aria-describedby="workshop-math-proposal">
+                数学<span class="workshop-proposal-topic">二次関数</span>
+              </button></h4>
+              <p id="workshop-math-proposal">頂点や開き方を変え、放物線を見比べる。</p>
             </div>
             <div>
-              <dt>理科｜光の反射</dt>
-              <dd>鏡に光を当てる向きを変え、法線から測った入射角と反射角を比べる。</dd>
+              <h4><button class="workshop-link-button" type="button" data-lesson-view="physics" aria-describedby="workshop-physics-proposal">
+                物理<span class="workshop-proposal-topic">光の反射</span>
+              </button></h4>
+              <p id="workshop-physics-proposal">光を当てる向きを変え、入射角と反射角を比べる。</p>
             </div>
             <div>
-              <dt>地理｜人口と人口密度</dt>
-              <dd>東京23区の地図を塗り替え、人口の多い区と人口密度の高い区を比べる。</dd>
+              <h4><button class="workshop-link-button" type="button" data-lesson-view="geography" aria-describedby="workshop-geography-proposal">
+                地理<span class="workshop-proposal-topic">人口と人口密度</span>
+              </button></h4>
+              <p id="workshop-geography-proposal">東京23区の地図を人口と人口密度で塗り替える。</p>
             </div>
-          </dl>
-        </div>
-        <div class="workshop-summary-demos" data-lesson-view-group data-lesson-default-view="math">
-          <div data-lesson-view-controls aria-label="ウェブ教材の実演を選ぶ">
-            <button class="workshop-link-button" type="button" data-lesson-view="math">数学・二次関数</button>
-            <button class="workshop-link-button" type="button" data-lesson-view="geography">地理・東京23区</button>
           </div>
+        </div>
+        <div class="workshop-summary-demos">
           <div class="workshop-panel workshop-inline workshop-summary-demo" id="workshop-quadratic" data-lesson-view-panel="math" data-workshop-quadratic>
             <h3>放物線の頂点と開き方を変える</h3>
             <p>係数 <var>a</var> と頂点の座標を一つずつ動かし、丸印の位置や曲線の形を比べます。</p>
@@ -202,6 +205,41 @@
               <label for="workshop-quadratic-k">
                 <span>頂点の <var>y</var></span><span data-workshop-coefficient aria-hidden="true">0</span>
                 <input id="workshop-quadratic-k" type="range" min="-2" max="2" step="0.5" value="0">
+              </label>
+            </fieldset>
+          </div>
+          <div class="workshop-panel workshop-inline workshop-summary-demo workshop-reflection" id="workshop-reflection" data-lesson-view-panel="physics" data-workshop-reflection>
+            <h3>平面鏡での光の反射</h3>
+            <p>角度は、鏡に垂直な線（法線）から測ります。</p>
+            <output class="workshop-reflection-angles" for="workshop-reflection-angle">
+              <span class="workshop-incident">入射角 <strong data-workshop-incident-angle>35°</strong></span>
+              <span class="workshop-reflected">反射角 <strong data-workshop-reflected-angle>35°</strong></span>
+            </output>
+            <svg class="workshop-reflection-diagram" viewBox="0 0 440 258" role="img" aria-labelledby="workshop-reflection-diagram-title workshop-reflection-diagram-description">
+              <title id="workshop-reflection-diagram-title">平面鏡に当たる光と反射する光</title>
+              <desc id="workshop-reflection-diagram-description">法線を挟み、入射角と反射角がいずれも35度です。</desc>
+              <defs>
+                <marker id="workshop-incident-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto">
+                  <path class="workshop-incident-arrow" d="M0 0L10 5L0 10L2 5Z"/>
+                </marker>
+                <marker id="workshop-reflected-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto">
+                  <path class="workshop-reflected-arrow" d="M0 0L10 5L0 10L2 5Z"/>
+                </marker>
+              </defs>
+              <rect class="workshop-reflection-mirror" x="30" y="210" width="380" height="16"/>
+              <path class="workshop-reflection-surface" d="M30 210H410"/>
+              <path class="workshop-reflection-normal" d="M220 33V210"/>
+              <text x="220" y="25" text-anchor="middle">法線</text>
+              <text x="220" y="247" text-anchor="middle">鏡</text>
+              <path class="workshop-reflection-arc workshop-incident" data-workshop-incident-arc d="M220 158A52 52 0 0 0 190.17 167.40"/>
+              <path class="workshop-reflection-arc workshop-reflected" data-workshop-reflected-arc d="M220 158A52 52 0 0 1 249.83 167.40"/>
+              <polyline class="workshop-reflection-ray workshop-incident" data-workshop-incident-ray marker-mid="url(#workshop-incident-arrow)" points="119.05 65.83 164.48 130.71 220 210"/>
+              <polyline class="workshop-reflection-ray workshop-reflected" data-workshop-reflected-ray marker-mid="url(#workshop-reflected-arrow)" points="220 210 292.68 106.20 320.95 65.83"/>
+              <circle class="workshop-reflection-point" cx="220" cy="210" r="4"/>
+            </svg>
+            <fieldset class="workshop-demo-fields" disabled>
+              <label for="workshop-reflection-angle">入射角を変える
+                <input id="workshop-reflection-angle" type="range" min="0" max="80" step="1" value="35" aria-valuetext="35度">
               </label>
             </fieldset>
           </div>
