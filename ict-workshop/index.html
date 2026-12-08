@@ -351,15 +351,39 @@
           </div>
         </dl>
         <nav class="workshop-lesson-links" aria-label="ウェブアプリ編の実演と事例">
-          <a class="workshop-link-button" href="#html-editor">HTMLエディタ</a>
-          <a class="workshop-link-button" href="#help-desk">情報科ヘルプデスク</a>
-          <a class="workshop-link-button" href="#python-error">Pythonエラー相談室</a>
-          <a class="workshop-link-button" href="#typing">Typing Quest</a>
           <a class="workshop-link-button" href="#web-tools">論理回路エディタ</a>
-          <a class="workshop-link-button" href="#molecule">分子模型エディタ</a>
+          <a class="workshop-link-button" href="#html-editor">HTMLエディタ</a>
+          <a class="workshop-link-button" href="#python-error">Pythonエラー相談室</a>
+          <a class="workshop-link-button" href="#help-desk">情報科ヘルプデスク</a>
+          <a class="workshop-link-button" href="#typing">Typing Quest</a>
           <a class="workshop-link-button" href="#worksheets">ワークシートの集計</a>
+          <a class="workshop-link-button" href="#molecule">分子模型エディタ</a>
           <a class="workshop-link-button" href="#web-apps-summary">まとめ</a>
         </nav>
+      </article>
+    </section>
+
+    <section id="web-tools" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="論理回路エディタ" data-lesson-slide-layout="workspace">
+      <article class="workshop-demo-layout">
+        <div class="workshop-demo-info">
+          <p class="workshop-kicker">ウェブアプリ編</p>
+          <h2 id="web-tools-title">論理回路エディタ</h2>
+          <p>AとBを足す半加算回路を組みます。A・Bから桁上がり用のANDへの2本は接続済みです。</p>
+          <p>出力側の端子（●）から入力側の端子へ、順に選ぶかドラッグして残りを配線します。A・Bの箱を押して0と1を切り替え、和（F₁）と桁上がり（F₂）を確かめます。</p>
+          <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/tools/logic/index.html" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
+          <div class="workshop-related">
+            <h3>関連資料</h3>
+            <ul>
+              <li><a href="https://joho.kaijo.ed.jp/tools/index.html#logic-title" target="_blank" rel="noopener">情報科のウェブアプリ一覧</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="workshop-panel workshop-embed" data-workshop-embed="logic" data-lesson-slide-navigation-lock hidden>
+          <p class="workshop-embed-status" role="status"></p>
+          <template>
+            <div class="workshop-logic-demo"></div>
+          </template>
+        </div>
       </article>
     </section>
 
@@ -395,24 +419,6 @@
       </article>
     </section>
 
-    <section id="help-desk" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="情報科ヘルプデスク">
-      <article>
-        <p class="workshop-kicker">ウェブアプリ編</p>
-        <h2>情報科ヘルプデスク</h2>
-        <dl class="workshop-cases">
-          <div class="workshop-case">
-            <dt>課題</dt>
-            <dd>実習中にアプリの操作でつまずくと、教員に聞けるまで作業が止まってしまう。</dd>
-          </div>
-          <div class="workshop-case workshop-case--solution">
-            <dt>解決方法</dt>
-            <dd>AIが授業ガイドをもとに操作を案内します。解決しない相談はAIエージェントが調べて回答案を作り、教員が確認して返信します。</dd>
-          </div>
-        </dl>
-        <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/help-desk/preview/" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>画面試作を別タブで開く</a>
-      </article>
-    </section>
-
     <section id="python-error" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="Pythonエラー相談室">
       <article>
         <p class="workshop-kicker">ウェブアプリ編</p>
@@ -436,6 +442,24 @@
       </article>
     </section>
 
+    <section id="help-desk" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="情報科ヘルプデスク">
+      <article>
+        <p class="workshop-kicker">ウェブアプリ編</p>
+        <h2>情報科ヘルプデスク</h2>
+        <dl class="workshop-cases">
+          <div class="workshop-case">
+            <dt>課題</dt>
+            <dd>実習中にアプリの操作でつまずくと、教員に聞けるまで作業が止まってしまう。</dd>
+          </div>
+          <div class="workshop-case workshop-case--solution">
+            <dt>解決方法</dt>
+            <dd>AIが授業ガイドをもとに操作を案内します。解決しない相談はAIエージェントが調べて回答案を作り、教員が確認して返信します。</dd>
+          </div>
+        </dl>
+        <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/help-desk/preview/" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>画面試作を別タブで開く</a>
+      </article>
+    </section>
+
     <section id="typing" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="Typing Quest">
       <article>
         <p class="workshop-kicker">ウェブアプリ編</p>
@@ -452,51 +476,6 @@
         </dl>
         <p>研修会では、ログイン不要のアーケードモードで、幅広い分野の中級フレーズに30秒間挑戦します。</p>
         <a id="typing-demo" class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/typing/?game=AR-WORKSHOP" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>研修会チャレンジを別タブで開く</a>
-      </article>
-    </section>
-
-    <section id="web-tools" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="論理回路エディタ" data-lesson-slide-layout="workspace">
-      <article class="workshop-demo-layout">
-        <div class="workshop-demo-info">
-          <p class="workshop-kicker">ウェブアプリ編</p>
-          <h2 id="web-tools-title">論理回路エディタ</h2>
-          <p>AとBを足す半加算回路を組みます。A・Bから桁上がり用のANDへの2本は接続済みです。</p>
-          <p>出力側の端子（●）から入力側の端子へ、順に選ぶかドラッグして残りを配線します。A・Bの箱を押して0と1を切り替え、和（F₁）と桁上がり（F₂）を確かめます。</p>
-          <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/tools/logic/index.html" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
-          <div class="workshop-related">
-            <h3>関連資料</h3>
-            <ul>
-              <li><a href="https://joho.kaijo.ed.jp/tools/index.html#logic-title" target="_blank" rel="noopener">情報科のウェブアプリ一覧</a></li>
-            </ul>
-          </div>
-        </div>
-        <div class="workshop-panel workshop-embed" data-workshop-embed="logic" data-lesson-slide-navigation-lock hidden>
-          <p class="workshop-embed-status" role="status"></p>
-          <template>
-            <div class="workshop-logic-demo"></div>
-          </template>
-        </div>
-      </article>
-    </section>
-
-    <section id="molecule" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="分子模型エディタ" data-lesson-slide-layout="workspace">
-      <article class="workshop-demo-layout">
-        <div class="workshop-demo-info">
-          <p class="workshop-kicker">ウェブアプリ編</p>
-          <h2 id="molecule-title">分子模型エディタ</h2>
-          <p>エチレングリコール（C₂H₆O₂）の模型をドラッグして回転させます。球棒・棒・空間充填を切り替え、原子の並びや結合の向きを見比べます。</p>
-          <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/tools/bunshi/index.html" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
-          <div class="workshop-related">
-            <h3>関連資料</h3>
-            <ul>
-              <li><a href="https://joho.kaijo.ed.jp/tools/kouzoushiki/index.html" target="_blank" rel="noopener">構造式エディタ</a></li>
-            </ul>
-            <small>模型の座標はPubChemの計算モデル（CID 174）を使用。</small>
-          </div>
-        </div>
-        <div class="workshop-panel workshop-embed workshop-molecule-view" data-workshop-embed="molecule" data-lesson-slide-navigation-lock hidden>
-          <p class="workshop-embed-status" role="status"></p>
-        </div>
       </article>
     </section>
 
@@ -549,6 +528,27 @@
       </article>
     </section>
 
+    <section id="molecule" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="分子模型エディタ" data-lesson-slide-layout="workspace">
+      <article class="workshop-demo-layout">
+        <div class="workshop-demo-info">
+          <p class="workshop-kicker">ウェブアプリ編</p>
+          <h2 id="molecule-title">分子模型エディタ</h2>
+          <p>エチレングリコール（C₂H₆O₂）の模型をドラッグして回転させます。球棒・棒・空間充填を切り替え、原子の並びや結合の向きを見比べます。</p>
+          <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/tools/bunshi/index.html" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
+          <div class="workshop-related">
+            <h3>関連資料</h3>
+            <ul>
+              <li><a href="https://joho.kaijo.ed.jp/tools/kouzoushiki/index.html" target="_blank" rel="noopener">構造式エディタ</a></li>
+            </ul>
+            <small>模型の座標はPubChemの計算モデル（CID 174）を使用。</small>
+          </div>
+        </div>
+        <div class="workshop-panel workshop-embed workshop-molecule-view" data-workshop-embed="molecule" data-lesson-slide-navigation-lock hidden>
+          <p class="workshop-embed-status" role="status"></p>
+        </div>
+      </article>
+    </section>
+
     <section id="web-apps-summary" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-nav-title="まとめ" data-lesson-slide-title="ウェブアプリのまとめ">
       <article>
         <h2>ウェブアプリのまとめ</h2>
@@ -557,12 +557,12 @@
             <h3>授業で解決したこと</h3>
             <dl class="workshop-summary-points">
               <div>
-                <dt><a href="#typing">Typing Quest</a></dt>
-                <dd>入力に時間がかかる生徒が、ゲームで繰り返しタイピングを練習できる。</dd>
-              </div>
-              <div>
                 <dt><a href="#python-error">Pythonエラー相談室</a></dt>
                 <dd>エラーの原因や見直す箇所が分かり、生徒が自分で修正を続けられる。</dd>
+              </div>
+              <div>
+                <dt><a href="#typing">Typing Quest</a></dt>
+                <dd>入力に時間がかかる生徒が、ゲームで繰り返しタイピングを練習できる。</dd>
               </div>
               <div>
                 <dt><a href="#worksheets">ワークシートの集計</a></dt>
