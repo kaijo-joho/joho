@@ -305,14 +305,64 @@
     };
   }
 
+  function setupDiagramDrag(svg, handle, onDrag) {
+    const viewBox = svg.viewBox.baseVal;
+    let drag = null;
+
+    handle.addEventListener('pointerdown', event => {
+      if (drag || !event.isPrimary || event.button !== 0) return;
+      const bounds = handle.getBoundingClientRect();
+      handle.setPointerCapture(event.pointerId);
+      drag = {
+        id: event.pointerId,
+        offsetX: event.clientX - bounds.left - bounds.width / 2,
+        offsetY: event.clientY - bounds.top - bounds.height / 2
+      };
+      handle.classList.add('is-dragging');
+      event.preventDefault();
+    });
+
+    const move = event => {
+      if (drag?.id !== event.pointerId) return;
+      const matrix = svg.getScreenCTM();
+      if (!matrix) return;
+      const point = new DOMPoint(event.clientX - drag.offsetX, event.clientY - drag.offsetY);
+      const { x, y } = point.matrixTransform(matrix.inverse());
+      if (Number.isFinite(x) && Number.isFinite(y)) onDrag(x, y);
+    };
+
+    const end = event => {
+      if (drag?.id !== event.pointerId) return;
+      drag = null;
+      handle.classList.remove('is-dragging');
+    };
+
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', event => {
+      move(event);
+      end(event);
+    });
+    handle.addEventListener('pointercancel', end);
+    handle.addEventListener('lostpointercapture', end);
+
+    return (x, y) => {
+      handle.style.left = `${(x - viewBox.x) / viewBox.width * 100}%`;
+      handle.style.top = `${(y - viewBox.y) / viewBox.height * 100}%`;
+    };
+  }
+
   function setupQuadraticDemo(root) {
     const fields = root.querySelector('fieldset');
     const [opening, horizontal, vertical] = fields.querySelectorAll('input');
     const [openingValue, horizontalValue, verticalValue] = fields.querySelectorAll('[data-workshop-coefficient]');
     const equation = root.querySelector('output');
     const plot = root.querySelector('.workshop-quadratic-plot');
-    const curve = plot.querySelector('path');
-    const vertex = plot.querySelector('circle');
+    const diagram = plot.querySelector('svg');
+    const curve = diagram.querySelector('path');
+    const vertex = plot.querySelector('[data-workshop-vertex-handle]');
+    const { width, height } = diagram.viewBox.baseVal;
+    const originX = width / 2;
+    const originY = height / 2;
     const position = root.querySelector('[data-workshop-vertex-position]');
     const coefficients = [-2, -1.5, -1, -0.5, 0.5, 1, 1.5, 2];
     const format = value => String(value).replace('-', '−');
@@ -334,16 +384,20 @@
       plot.setAttribute('aria-label', `係数${a}、頂点が ${coordinates} の放物線`);
 
       // SVGの座標範囲を x = -6〜6、y = -4〜4 とし、二次ベジェ曲線で厳密に描く。
-      const svgY = x => 4 - (a * (x - h) ** 2 + k);
-      const left = svgY(-6);
-      const right = svgY(6);
+      const svgY = x => originY - (a * (x - h) ** 2 + k);
+      const left = svgY(-originX);
+      const right = svgY(originX);
       const control = 2 * svgY(0) - (left + right) / 2;
-      curve.setAttribute('d', `M0 ${left} Q6 ${control} 12 ${right}`);
-      vertex.setAttribute('cx', h + 6);
-      vertex.setAttribute('cy', 4 - k);
+      curve.setAttribute('d', `M0 ${left} Q${originX} ${control} ${width} ${right}`);
+      placeVertex(h + originX, originY - k);
     };
 
     fields.addEventListener('input', update);
+    const placeVertex = setupDiagramDrag(diagram, vertex, (x, y) => {
+      horizontal.valueAsNumber = x - originX;
+      vertical.valueAsNumber = originY - y;
+      update();
+    });
     update();
     fields.disabled = false;
   }
@@ -354,6 +408,7 @@
     const diagram = root.querySelector('svg');
     const description = diagram.querySelector('desc');
     const incidentRay = diagram.querySelector('[data-workshop-incident-ray]');
+    const incidentHandle = root.querySelector('[data-workshop-incident-handle]');
     const reflectedRay = diagram.querySelector('[data-workshop-reflected-ray]');
     const incidentArc = diagram.querySelector('[data-workshop-incident-arc]');
     const reflectedArc = diagram.querySelector('[data-workshop-reflected-arc]');
@@ -372,11 +427,14 @@
       const cosine = Math.cos(radians);
       const point = (side, distance) => `${mirrorX + side * distance * sine} ${mirrorY - distance * cosine}`;
       const arcStart = `M${mirrorX} ${mirrorY - arcRadius}A${arcRadius} ${arcRadius} 0 0`;
+      const incidentX = mirrorX - rayLength * sine;
+      const incidentY = mirrorY - rayLength * cosine;
 
-      incidentRay.setAttribute('points', `${point(-1, rayLength)} ${point(-1, rayLength * .55)} ${origin}`);
+      incidentRay.setAttribute('points', `${incidentX} ${incidentY} ${point(-1, rayLength * .55)} ${origin}`);
       reflectedRay.setAttribute('points', `${origin} ${point(1, rayLength * .72)} ${point(1, rayLength)}`);
       incidentArc.setAttribute('d', `${arcStart} 0 ${point(-1, arcRadius)}`);
       reflectedArc.setAttribute('d', `${arcStart} 1 ${point(1, arcRadius)}`);
+      placeIncidentHandle(incidentX, incidentY);
       diagram.classList.toggle('is-normal-incidence', angle === 0);
       incidentAngle.textContent = `${angle}°`;
       reflectedAngle.textContent = incidentAngle.textContent;
@@ -387,6 +445,12 @@
     };
 
     slider.addEventListener('input', update);
+    const placeIncidentHandle = setupDiagramDrag(diagram, incidentHandle, (x, y) => {
+      const left = Math.max(0, mirrorX - x);
+      const above = Math.max(0, mirrorY - y);
+      slider.valueAsNumber = Math.atan2(left, above) * 180 / Math.PI;
+      update();
+    });
     update();
     fields.disabled = false;
   }

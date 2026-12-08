@@ -494,6 +494,7 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
   position: absolute;
   background: var(--workshop-muted);
   content: "";
+  pointer-events: none;
 }
 
 .workshop-quadratic-plot::before { inset: 50% 0 auto; height: 1px; }
@@ -506,15 +507,42 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
   height: 100%;
 }
 
-.workshop-plot-curve,
-.workshop-plot-vertex {
+.workshop-plot-curve {
+  fill: none;
   stroke: var(--workshop-accent);
   stroke-width: 2.5px;
   vector-effect: non-scaling-stroke;
 }
 
-.workshop-plot-curve { fill: none; }
-.workshop-plot-vertex { fill: var(--workshop-paper); }
+.workshop-drag-handle {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  cursor: grab;
+  touch-action: none;
+}
+
+.workshop-drag-handle.is-dragging { cursor: grabbing; }
+
+.workshop-drag-handle::before {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--workshop-accent);
+  border-radius: 50%;
+  background: var(--workshop-paper);
+  pointer-events: none;
+  content: "";
+}
+
+.workshop-drag-handle:is(:hover, .is-dragging)::before {
+  background: var(--workshop-accent);
+}
 
 .workshop-plot-x,
 .workshop-plot-y {
@@ -573,14 +601,20 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
   font-variant-numeric: tabular-nums;
 }
 
-.workshop-reflection-diagram {
-  display: block;
+.workshop-reflection-plot {
+  position: relative;
   width: min(100%, 480px);
-  height: auto;
   margin-inline: auto;
+  overflow: hidden;
   border: 1px solid var(--workshop-rule);
   border-radius: 8px;
   background: var(--workshop-paper);
+}
+
+.workshop-reflection-diagram {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 .workshop-reflection-diagram text {

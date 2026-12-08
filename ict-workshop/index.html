@@ -8,11 +8,11 @@
   <link rel="icon" type="image/png" sizes="48x48" href="../img/favicon.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="./icon.svg">
   <link rel="stylesheet" href="../css/lesson-slide-deck.css">
-  <link rel="stylesheet" href="./workshop.css?v=18">
+  <link rel="stylesheet" href="./workshop.css?v=19">
   <script defer src="../js/lesson-slide-deck.js?v=grouped-navigation"></script>
   <script defer src="../tools/htmleditor/diagnostics.js?v=html-editor-attribute-layout-20261005"></script>
   <script defer src="../tools/htmleditor/preview.js?v=html-editor-project-preview-r1"></script>
-  <script defer src="./workshop.js?v=12"></script>
+  <script defer src="./workshop.js?v=13"></script>
 </head>
 <body class="workshop" data-lesson-slide-deck>
   <svg class="workshop-symbols" width="0" height="0" aria-hidden="true" focusable="false">
@@ -180,7 +180,7 @@
         <div class="workshop-summary-demos">
           <div class="workshop-panel workshop-inline workshop-summary-demo" id="workshop-quadratic" data-lesson-view-panel="math" data-workshop-quadratic>
             <h3>放物線の頂点と開き方を変える</h3>
-            <p>係数 <var>a</var> と頂点の座標を一つずつ動かし、丸印の位置や曲線の形を比べます。</p>
+            <p>グラフの丸印をドラッグして、頂点を動かします。</p>
             <div class="workshop-plot-readout">
               <output for="workshop-quadratic-a workshop-quadratic-h workshop-quadratic-k" class="workshop-plot-equation">y = x²</output>
               <span data-workshop-vertex-position>頂点 (0, 0)</span>
@@ -188,10 +188,10 @@
             <div class="workshop-quadratic-plot" role="img" aria-label="係数1、頂点が (0, 0) の放物線">
               <svg viewBox="0 0 12 8" aria-hidden="true" focusable="false">
                 <path d="M0 -32 Q6 40 12 -32" class="workshop-plot-curve"></path>
-                <circle cx="6" cy="4" r=".11" class="workshop-plot-vertex"></circle>
               </svg>
               <span class="workshop-plot-x" aria-hidden="true">x</span>
               <span class="workshop-plot-y" aria-hidden="true">y</span>
+              <span class="workshop-drag-handle" data-workshop-vertex-handle aria-hidden="true"></span>
             </div>
             <fieldset class="workshop-demo-fields workshop-plot-controls" aria-label="二次関数の係数と頂点" disabled>
               <label for="workshop-quadratic-a">
@@ -210,33 +210,36 @@
           </div>
           <div class="workshop-panel workshop-inline workshop-summary-demo workshop-reflection" id="workshop-reflection" data-lesson-view-panel="physics" data-workshop-reflection>
             <h3>平面鏡での光の反射</h3>
-            <p>角度は、鏡に垂直な線（法線）から測ります。</p>
+            <p>入射光の丸印をドラッグ。角度は鏡に垂直な法線から測ります。</p>
             <output class="workshop-reflection-angles" for="workshop-reflection-angle">
               <span class="workshop-incident">入射角 <strong data-workshop-incident-angle>35°</strong></span>
               <span class="workshop-reflected">反射角 <strong data-workshop-reflected-angle>35°</strong></span>
             </output>
-            <svg class="workshop-reflection-diagram" viewBox="0 0 440 258" role="img" aria-labelledby="workshop-reflection-diagram-title workshop-reflection-diagram-description">
-              <title id="workshop-reflection-diagram-title">平面鏡に当たる光と反射する光</title>
-              <desc id="workshop-reflection-diagram-description">法線を挟み、入射角と反射角がいずれも35度です。</desc>
-              <defs>
-                <marker id="workshop-incident-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto">
-                  <path class="workshop-incident-arrow" d="M0 0L10 5L0 10L2 5Z"/>
-                </marker>
-                <marker id="workshop-reflected-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto">
-                  <path class="workshop-reflected-arrow" d="M0 0L10 5L0 10L2 5Z"/>
-                </marker>
-              </defs>
-              <rect class="workshop-reflection-mirror" x="30" y="210" width="380" height="16"/>
-              <path class="workshop-reflection-surface" d="M30 210H410"/>
-              <path class="workshop-reflection-normal" d="M220 33V210"/>
-              <text x="220" y="25" text-anchor="middle">法線</text>
-              <text x="220" y="247" text-anchor="middle">鏡</text>
-              <path class="workshop-reflection-arc workshop-incident" data-workshop-incident-arc d="M220 158A52 52 0 0 0 190.17 167.40"/>
-              <path class="workshop-reflection-arc workshop-reflected" data-workshop-reflected-arc d="M220 158A52 52 0 0 1 249.83 167.40"/>
-              <polyline class="workshop-reflection-ray workshop-incident" data-workshop-incident-ray marker-mid="url(#workshop-incident-arrow)" points="119.05 65.83 164.48 130.71 220 210"/>
-              <polyline class="workshop-reflection-ray workshop-reflected" data-workshop-reflected-ray marker-mid="url(#workshop-reflected-arrow)" points="220 210 292.68 106.20 320.95 65.83"/>
-              <circle class="workshop-reflection-point" cx="220" cy="210" r="4"/>
-            </svg>
+            <div class="workshop-reflection-plot">
+              <svg class="workshop-reflection-diagram" viewBox="0 0 440 258" role="img" aria-labelledby="workshop-reflection-diagram-title workshop-reflection-diagram-description">
+                <title id="workshop-reflection-diagram-title">平面鏡に当たる光と反射する光</title>
+                <desc id="workshop-reflection-diagram-description">法線を挟み、入射角と反射角がいずれも35度です。</desc>
+                <defs>
+                  <marker id="workshop-incident-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto">
+                    <path class="workshop-incident-arrow" d="M0 0L10 5L0 10L2 5Z"/>
+                  </marker>
+                  <marker id="workshop-reflected-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto">
+                    <path class="workshop-reflected-arrow" d="M0 0L10 5L0 10L2 5Z"/>
+                  </marker>
+                </defs>
+                <rect class="workshop-reflection-mirror" x="30" y="210" width="380" height="16"/>
+                <path class="workshop-reflection-surface" d="M30 210H410"/>
+                <path class="workshop-reflection-normal" d="M220 33V210"/>
+                <text x="220" y="25" text-anchor="middle">法線</text>
+                <text x="220" y="247" text-anchor="middle">鏡</text>
+                <path class="workshop-reflection-arc workshop-incident" data-workshop-incident-arc d="M220 158A52 52 0 0 0 190.17 167.40"/>
+                <path class="workshop-reflection-arc workshop-reflected" data-workshop-reflected-arc d="M220 158A52 52 0 0 1 249.83 167.40"/>
+                <polyline class="workshop-reflection-ray workshop-incident" data-workshop-incident-ray marker-mid="url(#workshop-incident-arrow)" points="119.05 65.83 164.48 130.71 220 210"/>
+                <polyline class="workshop-reflection-ray workshop-reflected" data-workshop-reflected-ray marker-mid="url(#workshop-reflected-arrow)" points="220 210 292.68 106.20 320.95 65.83"/>
+                <circle class="workshop-reflection-point" cx="220" cy="210" r="4"/>
+              </svg>
+              <span class="workshop-drag-handle" data-workshop-incident-handle style="left: 27.057%; top: 25.516%;" aria-hidden="true"></span>
+            </div>
             <fieldset class="workshop-demo-fields" disabled>
               <label for="workshop-reflection-angle">入射角を変える
                 <input id="workshop-reflection-angle" type="range" min="0" max="80" step="1" value="35" aria-valuetext="35度">
