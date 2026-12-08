@@ -305,51 +305,59 @@
     };
   }
 
-  function setupDiagramDrag(svg, handle, onDrag, readStartValue) {
-    const viewBox = svg.viewBox.baseVal;
+  function trackPointerDrag(target, onStart) {
     let drag = null;
 
-    handle.addEventListener('pointerdown', event => {
+    target.addEventListener('pointerdown', event => {
       if (drag || !event.isPrimary || event.button !== 0) return;
-      const bounds = handle.getBoundingClientRect();
-      handle.setPointerCapture(event.pointerId);
-      drag = {
-        id: event.pointerId,
-        offsetX: event.clientX - bounds.left - bounds.width / 2,
-        offsetY: event.clientY - bounds.top - bounds.height / 2,
-        startValue: readStartValue?.()
-      };
-      handle.classList.add('is-dragging');
+      const onMove = onStart(event);
+      if (!onMove) return;
+      target.setPointerCapture(event.pointerId);
+      drag = { id: event.pointerId, onMove };
+      target.classList.add('is-dragging');
       event.preventDefault();
     });
 
     const move = event => {
-      if (drag?.id !== event.pointerId) return;
-      const matrix = svg.getScreenCTM();
-      if (!matrix) return;
-      const point = new DOMPoint(event.clientX - drag.offsetX, event.clientY - drag.offsetY);
-      const { x, y } = point.matrixTransform(matrix.inverse());
-      if (Number.isFinite(x) && Number.isFinite(y)) onDrag(x, y, drag.startValue);
+      if (drag?.id === event.pointerId) drag.onMove(event);
     };
 
     const end = event => {
       if (drag?.id !== event.pointerId) return;
       drag = null;
-      handle.classList.remove('is-dragging');
+      target.classList.remove('is-dragging');
     };
 
-    handle.addEventListener('pointermove', move);
-    handle.addEventListener('pointerup', event => {
+    target.addEventListener('pointermove', move);
+    target.addEventListener('pointerup', event => {
       move(event);
       end(event);
     });
-    handle.addEventListener('pointercancel', end);
-    handle.addEventListener('lostpointercapture', end);
+    target.addEventListener('pointercancel', end);
+    target.addEventListener('lostpointercapture', end);
+  }
 
-    return (x, y) => {
-      handle.style.left = `${(x - viewBox.x) / viewBox.width * 100}%`;
-      handle.style.top = `${(y - viewBox.y) / viewBox.height * 100}%`;
+  function diagramPoint(svg, clientX, clientY) {
+    const matrix = svg.getScreenCTM();
+    if (!matrix) return null;
+    const { x, y } = new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse());
+    return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
+  }
+
+  function dragDiagramHandle(svg, handle, event, onDrag) {
+    const bounds = handle.getBoundingClientRect();
+    const offsetX = event.clientX - bounds.left - bounds.width / 2;
+    const offsetY = event.clientY - bounds.top - bounds.height / 2;
+    return move => {
+      const point = diagramPoint(svg, move.clientX - offsetX, move.clientY - offsetY);
+      if (point) onDrag(point.x, point.y);
     };
+  }
+
+  function placeDiagramHandle(svg, handle, x, y) {
+    const viewBox = svg.viewBox.baseVal;
+    handle.style.left = `${(x - viewBox.x) / viewBox.width * 100}%`;
+    handle.style.top = `${(y - viewBox.y) / viewBox.height * 100}%`;
   }
 
   function setupQuadraticDemo(root) {
@@ -365,17 +373,15 @@
     const equation = root.querySelector('.workshop-plot-equation');
     const plot = root.querySelector('.workshop-quadratic-plot');
     const diagram = plot.querySelector('svg');
-    const curve = diagram.querySelector('.workshop-plot-curve');
-    const line = diagram.querySelector('.workshop-plot-line');
+    const curve = diagram.querySelector('#workshop-parabola-shape');
+    const line = diagram.querySelector('#workshop-line-shape');
+    const lineStrokes = diagram.querySelectorAll('[data-workshop-plot-drag="line"]');
+    const lineHint = root.querySelector('#workshop-line-drag-hint');
     const vertex = plot.querySelector('[data-workshop-vertex-handle]');
-    const openingHandle = plot.querySelector('[data-workshop-opening-handle]');
     const { width, height } = diagram.viewBox.baseVal;
     const originX = width / 2;
     const originY = height / 2;
     const position = root.querySelector('[data-workshop-vertex-position]');
-    const openingDistance = 1.75;
-    const openingPointY = () => originY - vertical.valueAsNumber - opening.valueAsNumber * openingDistance ** 2;
-    const clampY = value => Math.min(height, Math.max(0, value));
     const format = value => String(value).replace('-', '−');
     const coefficient = value => value === 1 ? '' : value === -1 ? '−' : format(value);
     const signedTerm = value => value ? ` ${value > 0 ? '+' : '−'} ${Math.abs(value)}` : '';
@@ -402,16 +408,15 @@
       const right = svgY(originX);
       const control = 2 * svgY(0) - (left + right) / 2;
       curve.setAttribute('d', `M0 ${left} Q${originX} ${control} ${width} ${right}`);
-      placeVertex(h + originX, originY - k);
-      const offset = h + openingDistance > originX ? -openingDistance : openingDistance;
-      placeOpening(h + originX + offset, clampY(openingPointY()));
+      placeDiagramHandle(diagram, vertex, h + originX, originY - k);
 
       const m = slope.valueAsNumber;
       const b = intercept.valueAsNumber;
       const showLine = lineToggle.checked;
-      line.toggleAttribute('hidden', !showLine);
+      for (const stroke of lineStrokes) stroke.toggleAttribute('hidden', !showLine);
       lineInputs.hidden = !showLine;
       lineEquation.hidden = !showLine;
+      lineHint.hidden = !showLine;
       slopeValue.textContent = format(m);
       interceptValue.textContent = format(b);
       lineEquation.value = m ? `y = ${coefficient(m)}x${signedTerm(b)}` : `y = ${format(b)}`;
@@ -421,18 +426,56 @@
       plot.setAttribute('aria-label', showLine ? `${curveText} 直線 ${lineEquation.value} を表示中。` : curveText);
     };
 
-    const placeVertex = setupDiagramDrag(diagram, vertex, (x, y) => {
+    const moveVertex = (x, y) => {
       horizontal.valueAsNumber = x - originX;
       vertical.valueAsNumber = originY - y;
       update();
-    });
-    const placeOpening = setupDiagramDrag(diagram, openingHandle, (_, y, clippedOffset) => {
-      opening.valueAsNumber = (originY - y - clippedOffset - vertical.valueAsNumber) / openingDistance ** 2;
-      update();
-    }, () => {
-      // 曲線上の点が表示範囲外でも、つかんだ瞬間の係数を保つ。
-      const y = openingPointY();
-      return y - clampY(y);
+    };
+    const graphPoint = event => {
+      const point = diagramPoint(diagram, event.clientX, event.clientY);
+      return point && { x: point.x - originX, y: originY - point.y };
+    };
+    trackPointerDrag(plot, event => {
+      // タッチ時は、ブラウザーが近くの丸印に補正する前の座標で対象を選ぶ。
+      const target = event.pointerType === 'touch'
+        ? document.elementFromPoint(event.clientX, event.clientY) : event.target;
+      if (target === vertex) return dragDiagramHandle(diagram, vertex, event, moveVertex);
+      const kind = target?.closest('[data-workshop-plot-drag]')?.dataset.workshopPlotDrag;
+      const start = graphPoint(event);
+      if (!kind || !start) return null;
+
+      // 線の周囲をつかんだ場合も、つかんだ位置と線のずれを保つ。
+      let input;
+      let valueAt;
+      if (kind === 'opening') {
+        const h = horizontal.valueAsNumber;
+        const k = vertical.valueAsNumber;
+        const distance = x => Math.max(.6, Math.abs(x - h));
+        const offset = k + opening.valueAsNumber * distance(start.x) ** 2 - start.y;
+        input = opening;
+        valueAt = (x, y) => (y + offset - k) / distance(x) ** 2;
+      } else {
+        const m = slope.valueAsNumber;
+        const b = intercept.valueAsNumber;
+        const offset = m * start.x + b - start.y;
+        const distanceFromIntercept = Math.abs(start.x) * Math.hypot(1, m);
+        if (distanceFromIntercept <= 2.4) {
+          input = intercept;
+          valueAt = (x, y) => y + offset - m * x;
+        } else {
+          const side = Math.sign(start.x);
+          input = slope;
+          // 縦軸を横切っても傾きが急に反転しないよう、つかんだ側で計算する。
+          valueAt = (x, y) => (y + offset - b) / (side * Math.max(.35, x * side));
+        }
+      }
+
+      return move => {
+        const point = graphPoint(move);
+        if (!point) return;
+        input.valueAsNumber = valueAt(point.x, point.y);
+        update();
+      };
     });
     fields.addEventListener('input', update);
     update();
@@ -494,7 +537,7 @@
       reflectedRay.setAttribute('points', `${origin} ${upperPoint(1, upperLength * .72)} ${upperPoint(1, upperLength)}`);
       incidentArc.setAttribute('d', `${arcStart} 0 ${upperPoint(-1, arcRadius)}`);
       reflectedArc.setAttribute('d', `${arcStart} 1 ${upperPoint(1, arcRadius)}`);
-      placeIncidentHandle(incidentX, incidentY);
+      placeDiagramHandle(diagram, incidentHandle, incidentX, incidentY);
       diagram.classList.toggle('is-normal-incidence', angle === 0);
       reflectedRay.toggleAttribute('hidden', !showReflection);
       reflectedArc.toggleAttribute('hidden', !showReflection);
@@ -528,12 +571,13 @@
       description.textContent = `${incidentName}から${exitName}へ入射。入射角は${angle}度。${reflection}${transmitted}`;
     };
 
-    const placeIncidentHandle = setupDiagramDrag(diagram, incidentHandle, (x, y) => {
+    const moveIncidentHandle = (x, y) => {
       const left = Math.max(0, originX - x);
       const above = Math.max(0, originY - y);
       slider.valueAsNumber = Math.atan2(left, above) * 180 / Math.PI;
       update();
-    });
+    };
+    trackPointerDrag(incidentHandle, event => dragDiagramHandle(diagram, incidentHandle, event, moveIncidentHandle));
     fields.addEventListener('input', update);
     update();
     fields.disabled = false;

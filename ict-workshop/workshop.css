@@ -509,20 +509,37 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
   height: 100%;
   overflow: hidden;
   border-radius: inherit;
+  pointer-events: none;
+  touch-action: none;
+}
+
+.workshop-quadratic-plot [data-workshop-plot-drag] {
+  fill: none;
+  cursor: grab;
+  pointer-events: stroke;
+}
+
+.workshop-quadratic-plot.is-dragging,
+.workshop-quadratic-plot.is-dragging :is([data-workshop-plot-drag], .workshop-drag-handle) { cursor: grabbing; }
+
+.workshop-plot-grip {
+  stroke: transparent;
+  stroke-width: 18px;
+}
+
+@media (any-pointer: coarse) {
+  .workshop-plot-grip { stroke-width: 32px; }
 }
 
 .workshop-plot-curve {
-  fill: none;
   stroke: var(--workshop-accent);
   stroke-width: 2.5px;
-  vector-effect: non-scaling-stroke;
 }
 
 .workshop-plot-line {
   stroke: var(--workshop-line-color);
   stroke-width: 2.25px;
   stroke-dasharray: 7 5;
-  vector-effect: non-scaling-stroke;
 }
 
 .workshop-drag-handle {
@@ -555,13 +572,6 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
   background: var(--workshop-accent);
 }
 
-.workshop-opening-handle::before {
-  width: 13px;
-  height: 13px;
-  border-radius: 2px;
-  transform: rotate(45deg);
-}
-
 .workshop-plot-x,
 .workshop-plot-y {
   position: absolute;
@@ -569,6 +579,7 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
   background: var(--workshop-paper);
   color: var(--workshop-ink);
   font: italic 700 .9rem/1.2 ui-monospace, monospace;
+  pointer-events: none;
 }
 
 .workshop-plot-x { inset: calc(50% + 3px) 3px auto auto; }
@@ -605,6 +616,13 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
 }
 
 .workshop-line-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+#workshop-line-drag-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--workshop-muted);
+  font-size: .82em;
+}
 
 .workshop-line-switch {
   display: flex;
@@ -811,7 +829,7 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
 .workshop-map-sources a { color: var(--workshop-accent); }
 
 @media (min-width: 781px) and (max-height: 800px) {
-  .workshop-quadratic-plot { max-width: clamp(260px, 48vh, 460px); }
+  .workshop-quadratic-plot { max-width: clamp(260px, 43vh, 460px); }
   .workshop-reflection-plot { max-width: clamp(280px, 57vh, 430px); }
   .workshop-map-graphic { height: clamp(190px, 32vh, 256px); }
 }

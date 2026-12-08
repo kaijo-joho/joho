@@ -8,11 +8,11 @@
   <link rel="icon" type="image/png" sizes="48x48" href="../img/favicon.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="./icon.svg">
   <link rel="stylesheet" href="../css/lesson-slide-deck.css">
-  <link rel="stylesheet" href="./workshop.css?v=20">
+  <link rel="stylesheet" href="./workshop.css?v=21">
   <script defer src="../js/lesson-slide-deck.js?v=grouped-navigation"></script>
   <script defer src="../tools/htmleditor/diagnostics.js?v=html-editor-attribute-layout-20261005"></script>
   <script defer src="../tools/htmleditor/preview.js?v=html-editor-project-preview-r1"></script>
-  <script defer src="./workshop.js?v=14"></script>
+  <script defer src="./workshop.js?v=15"></script>
 </head>
 <body class="workshop" data-lesson-slide-deck>
   <svg class="workshop-symbols" width="0" height="0" aria-hidden="true" focusable="false">
@@ -180,20 +180,25 @@
         <div class="workshop-summary-demos">
           <div class="workshop-panel workshop-inline workshop-summary-demo" id="workshop-quadratic" data-lesson-view-panel="math" data-workshop-quadratic>
             <h3>放物線の頂点と開き方を変える</h3>
-            <p>丸印を動かすと頂点、ひし形を動かすと開き方が変わります。</p>
+            <p>頂点の丸印と放物線をドラッグして、位置と開き方を変えます。</p>
             <div class="workshop-plot-readout">
               <output for="workshop-quadratic-a workshop-quadratic-h workshop-quadratic-k" class="workshop-plot-equation">y = x²</output>
               <span data-workshop-vertex-position>頂点 (0, 0)</span>
             </div>
             <div class="workshop-quadratic-plot" role="img" aria-label="係数1、頂点が (0, 0) の放物線">
               <svg viewBox="0 0 12 8" aria-hidden="true" focusable="false">
-                <path d="M0 -32 Q6 40 12 -32" class="workshop-plot-curve"></path>
-                <line class="workshop-plot-line" x1="0" y1="10" x2="12" y2="-2" hidden></line>
+                <defs>
+                  <path id="workshop-parabola-shape" d="M0 -32 Q6 40 12 -32" vector-effect="non-scaling-stroke"></path>
+                  <line id="workshop-line-shape" x1="0" y1="10" x2="12" y2="-2" vector-effect="non-scaling-stroke"></line>
+                </defs>
+                <use href="#workshop-parabola-shape" class="workshop-plot-grip" data-workshop-plot-drag="opening"></use>
+                <use href="#workshop-line-shape" class="workshop-plot-grip" data-workshop-plot-drag="line" hidden></use>
+                <use href="#workshop-parabola-shape" class="workshop-plot-curve" data-workshop-plot-drag="opening"></use>
+                <use href="#workshop-line-shape" class="workshop-plot-line" data-workshop-plot-drag="line" hidden></use>
               </svg>
               <span class="workshop-plot-x" aria-hidden="true">x</span>
               <span class="workshop-plot-y" aria-hidden="true">y</span>
               <span class="workshop-drag-handle" data-workshop-vertex-handle aria-hidden="true"></span>
-              <span class="workshop-drag-handle workshop-opening-handle" data-workshop-opening-handle style="left: 64.58%; top: 11.72%;" aria-hidden="true"></span>
             </div>
             <fieldset class="workshop-demo-fields workshop-quadratic-fields" aria-label="放物線と直線の設定" disabled>
               <div class="workshop-plot-controls">
@@ -213,7 +218,7 @@
               <div class="workshop-line-settings">
                 <div>
                   <label class="workshop-line-switch" for="workshop-line-visible">
-                    <input id="workshop-line-visible" type="checkbox" aria-controls="workshop-line-values">直線を表示
+                    <input id="workshop-line-visible" type="checkbox" aria-controls="workshop-line-values workshop-line-drag-hint">直線を表示
                   </label>
                   <output class="workshop-line-equation" for="workshop-line-slope workshop-line-intercept" hidden>y = x</output>
                 </div>
@@ -227,6 +232,7 @@
                     <input id="workshop-line-intercept" type="range" min="-4" max="4" step="0.1" value="0">
                   </label>
                 </div>
+                <p id="workshop-line-drag-hint" hidden>直線は縦軸との交点付近で切片、離れた位置で傾きを変えられます。</p>
               </div>
             </fieldset>
           </div>
