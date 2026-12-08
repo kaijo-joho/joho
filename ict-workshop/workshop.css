@@ -203,6 +203,42 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
 
 .workshop-address-path { white-space: nowrap; }
 
+.workshop [data-lesson-slide] > article.workshop-restricted-presentation {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: clamp(10px, 1.8vmin, 20px);
+  text-align: center;
+}
+
+.workshop .workshop-restricted-presentation .workshop-kicker { margin: 0 0 .15em; }
+.workshop .workshop-restricted-presentation h2 { margin: 0; }
+
+.workshop-presentation-preview {
+  display: block;
+  width: min(100%, 960px, max(320px, calc((var(--lesson-slide-deck-height, 680px) - 190px) * 16 / 9)));
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--workshop-rule);
+  border-radius: 8px;
+  background: var(--workshop-bg);
+}
+
+.workshop-presentation-preview:not([src]) { display: none; }
+
+.workshop-presentation-access {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.workshop .workshop-presentation-access p {
+  margin: 0;
+  color: var(--workshop-muted);
+  font-size: .92rem;
+}
+
 .workshop-cases {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1031,7 +1067,8 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
 @media print {
   .workshop .workshop-header,
   .workshop .workshop-footer,
-  .workshop-panel { display: none !important; }
+  .workshop-panel,
+  .workshop-presentation-preview { display: none !important; }
 
   .workshop [data-lesson-slide][data-lesson-slide-layout="workspace"] > article.workshop-demo-layout {
     display: block;

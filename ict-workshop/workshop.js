@@ -695,6 +695,9 @@
     });
 
     if (slide.contains(htmlContainer)) showHtmlPreview?.();
+    const preview = slide.querySelector('iframe[data-workshop-slide-preview]:not([src])');
+    if (preview) preview.src = preview.dataset.workshopSlidePreview;
+
     const region = slide.querySelector('[data-workshop-embed]');
     if (region === currentComponent?.region) return;
     closeComponent();
