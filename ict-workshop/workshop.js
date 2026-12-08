@@ -5,8 +5,8 @@
     sound: {
       source: '/dr31.html',
       selector: '[data-sound-pcm][data-stage="1"]',
-      ready: '[id^="dr-pcm-sample-rate-"]',
-      title: '標本化周波数と波形の操作',
+      ready: '.dr-stage-button[aria-pressed="true"]',
+      title: '標本化・量子化・符号化の操作',
       attributes: { 'data-stage': '2' },
       styles: ['digital-representation'],
       scripts: ['sound-core', 'sound-renderer', 'sound-widgets', 'sound-lessons']
@@ -22,12 +22,15 @@
     },
     video: {
       source: '/dr42.html',
-      selector: '[data-video-rate]',
-      ready: '[data-video-rate-input]',
-      title: '動画のフレームレートの比較',
+      selector: '[data-video-size]',
+      ready: '[data-video-size-fps]',
+      title: '動画のフレームレート・解像度・色数の操作',
+      svgDefinitions: '.vd-compression-defs',
+      blobImages: true,
       styles: ['digital-representation', 'video-representation'],
-      scripts: ['image-core', 'video-core', 'bird-frames', 'video-lessons'],
-      omit: '.vd-observation, :scope > .vd-hint'
+      scripts: ['image-core', 'video-core', 'bird-frames', 'video-size-preview', 'video-lessons'],
+      omit: '.vd-observation',
+      initialize: initializeVideoDemo
     },
     css: {
       source: '/html26.html',
@@ -55,6 +58,12 @@
   const sectionLinks = document.querySelectorAll('.workshop-sections a');
   const canLoadComponents = ['http:', 'https:'].includes(location.protocol);
   let currentComponent = null;
+
+  function initializeVideoDemo(doc) {
+    const fps = doc.querySelector('label[for="vd-size-fps"]');
+    fps.parentElement.prepend(fps);
+    doc.querySelector('label[for="vd-size-bits"] > span').textContent = '色数';
+  }
 
   function initializeLogicDemo(doc) {
     const starter = {
@@ -106,6 +115,11 @@
     template.innerHTML = await response.text();
     const part = template.content.querySelector(spec.selector);
     if (!part) throw new Error('操作部品が見つかりませんでした。');
+    if (spec.svgDefinitions) {
+      const definitions = template.content.querySelector(spec.svgDefinitions);
+      if (!definitions) throw new Error('描画に使う図形が見つかりませんでした。');
+      part.prepend(definitions);
+    }
     if (spec.omit) part.querySelectorAll(spec.omit).forEach(element => element.remove());
     for (const [name, value] of Object.entries(spec.attributes || {})) part.setAttribute(name, value);
     for (const image of part.querySelectorAll('img[src]')) {
@@ -126,7 +140,9 @@
     viewport.content = 'width=device-width, initial-scale=1';
     const policy = doc.createElement('meta');
     policy.httpEquiv = 'Content-Security-Policy';
-    policy.content = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'";
+    // 動画は元教材のSVGから一時画像を作って、フレームを描画する。
+    const imageSources = spec.blobImages ? "'self' data: blob:" : "'self' data:";
+    policy.content = `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src ${imageSources}; base-uri 'none'; form-action 'none'`;
     doc.head.prepend(meta, viewport, policy);
 
     for (const href of [...spec.styles.map(name => '/css/' + name + '.css'), stylesheetUrl]) {

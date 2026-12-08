@@ -8,11 +8,11 @@
   <link rel="icon" type="image/png" sizes="48x48" href="../img/favicon.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="./icon.svg">
   <link rel="stylesheet" href="../css/lesson-slide-deck.css">
-  <link rel="stylesheet" href="./workshop.css?v=16">
+  <link rel="stylesheet" href="./workshop.css?v=17">
   <script defer src="../js/lesson-slide-deck.js?v=grouped-navigation"></script>
   <script defer src="../tools/htmleditor/diagnostics.js?v=html-editor-attribute-layout-20261005"></script>
   <script defer src="../tools/htmleditor/preview.js?v=html-editor-project-preview-r1"></script>
-  <script defer src="./workshop.js?v=10"></script>
+  <script defer src="./workshop.js?v=11"></script>
 </head>
 <body class="workshop" data-lesson-slide-deck>
   <svg class="workshop-symbols" width="0" height="0" aria-hidden="true" focusable="false">
@@ -53,37 +53,16 @@
           </div>
           <div class="workshop-case workshop-case--solution">
             <dt>解決方法</dt>
-            <dd>スライダーなどで値を変え、その場で変化を確かめられるウェブ教材を作りました。波形、画像の細かさ、動画のなめらかさ、ページの余白などを自分で見比べられます。</dd>
+            <dd>スライダーなどで値を変え、その場で変化を確かめられるウェブ教材を作りました。画像の細かさ、動画のなめらかさ、音の波形、ページの余白などを自分で見比べられます。</dd>
           </div>
         </dl>
         <nav class="workshop-lesson-links" aria-label="ウェブ教材の実演">
-          <a class="workshop-link-button" href="#sound">音のデジタル表現</a>
           <a class="workshop-link-button" href="#image">画像のデジタル表現</a>
           <a class="workshop-link-button" href="#video">動画のデジタル表現</a>
+          <a class="workshop-link-button" href="#sound">音のデジタル表現</a>
           <a class="workshop-link-button" href="#css-lab">CSS実習</a>
           <a class="workshop-link-button" href="#lecture-summary">まとめ</a>
         </nav>
-      </article>
-    </section>
-
-    <section id="sound" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-title="音のデジタル表現" data-lesson-slide-layout="workspace">
-      <article class="workshop-demo-layout">
-        <div class="workshop-demo-info">
-          <p class="workshop-kicker">ウェブ教材</p>
-          <h2 id="sound-title">音のデジタル表現</h2>
-          <p>標本化周波数を動かします。1秒あたりに値を読み取る回数を変えると、波形上の点の数と間隔が変わります。</p>
-          <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/dr31.html#headline_3" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
-          <div class="workshop-related">
-            <h3>関連資料</h3>
-            <ul>
-              <li><a href="https://joho.kaijo.ed.jp/dr31.html#headline_4" target="_blank" rel="noopener">標本化定理</a></li>
-              <li><a href="https://joho.kaijo.ed.jp/dr32.html" target="_blank" rel="noopener">音声データ量の問題演習</a></li>
-            </ul>
-          </div>
-        </div>
-        <div class="workshop-panel workshop-embed" id="sound-demo" data-workshop-embed="sound" data-lesson-slide-navigation-lock hidden>
-          <p class="workshop-embed-status" role="status"></p>
-        </div>
       </article>
     </section>
 
@@ -112,8 +91,8 @@
         <div class="workshop-demo-info">
           <p class="workshop-kicker">ウェブ教材</p>
           <h2 id="video-title">動画のデジタル表現</h2>
-          <p>同じ速さで動くボールを、異なるフレームレートで同時に再生します。1秒あたりのコマ数を変えて、動きのなめらかさを見比べます。</p>
-          <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/dr42.html#headline_2" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
+          <p>鳥が飛ぶ動画を、フレームレート・解像度・色数を変えて再生します。条件を一つずつ変え、動きのなめらかさ、輪郭の細かさ、色の違いを見比べます。</p>
+          <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/dr42.html#headline_4" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
           <div class="workshop-related">
             <h3>関連資料</h3>
             <ul>
@@ -123,6 +102,28 @@
           </div>
         </div>
         <div class="workshop-panel workshop-embed" id="video-demo" data-workshop-embed="video" data-lesson-slide-navigation-lock hidden>
+          <p class="workshop-embed-status" role="status"></p>
+        </div>
+      </article>
+    </section>
+
+    <section id="sound" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-title="音のデジタル表現" data-lesson-slide-layout="workspace">
+      <article class="workshop-demo-layout">
+        <div class="workshop-demo-info">
+          <p class="workshop-kicker">ウェブ教材</p>
+          <h2 id="sound-title">音のデジタル表現</h2>
+          <p><strong>標本化 → 量子化 → 符号化</strong>の順に、波形から取り出した値を段階値にそろえ、2進数で表します。工程を切り替え、標本化周波数や量子化ビット数を変えて確かめます。</p>
+          <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/dr31.html#headline_3" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
+          <div class="workshop-related">
+            <h3>関連資料</h3>
+            <ul>
+              <li><a href="https://joho.kaijo.ed.jp/dr31.html#headline_2" target="_blank" rel="noopener">標本化・量子化・符号化の解説</a></li>
+              <li><a href="https://joho.kaijo.ed.jp/dr31.html#headline_4" target="_blank" rel="noopener">標本化定理</a></li>
+              <li><a href="https://joho.kaijo.ed.jp/dr32.html" target="_blank" rel="noopener">音声データ量の問題演習</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="workshop-panel workshop-embed" id="sound-demo" data-workshop-embed="sound" data-lesson-slide-navigation-lock hidden>
           <p class="workshop-embed-status" role="status"></p>
         </div>
       </article>

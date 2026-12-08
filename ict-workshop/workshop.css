@@ -869,25 +869,44 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
 .workshop-component canvas { max-width: 100%; }
 .workshop-component figure { margin: 0; }
 
-.workshop-component :is(.im-widget, .vd-widget, .css-lab, .workshop-logic-demo) {
+.workshop-component :is(.dr-explorer, .im-widget, .vd-widget, .css-lab, .workshop-logic-demo) {
   margin: 0;
 }
 
-.workshop-component .dr-explorer > :is(.dr-stage-selector, .dr-selected-readout),
-.workshop-component .dr-explorer .dr-control-group--analog,
-.workshop-component .dr-control-panel--pcm .dr-control:has([id^="dr-pcm-bit-depth-"]),
-.workshop-component .dr-explorer .dr-visual__hint,
-.workshop-component .dr-explorer .dr-legend__item:last-child {
+.workshop-component .dr-explorer :is(.dr-control-group--analog, .dr-control__description, .dr-control__metrics, .dr-visual__hint),
+.workshop-component .dr-explorer:not(:has(.dr-stage-button[data-stage="2"].is-complete)) .dr-legend__item:nth-child(2),
+.workshop-component .dr-explorer:not(:has(.dr-stage-button[data-stage="3"].is-complete)) .dr-legend__item:last-child {
   display: none;
 }
 
 .workshop-component .dr-control-panel--pcm {
-  grid-template-columns: minmax(0, 1fr);
-  margin-block: 0 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-block: 0 8px;
+  padding: 8px;
 }
 
-.workshop-component .dr-explorer .dr-svg { min-width: 0; }
+.workshop-component .dr-explorer .dr-stage-selector { margin-block-end: 8px; }
+.workshop-component .dr-explorer .dr-stage-button { padding: 6px 4px; }
+.workshop-component .dr-explorer .dr-selected-readout { margin-block: 6px; padding: 7px 9px; }
 .workshop-component .dr-explorer .dr-visual { margin: 0; }
+
+.workshop-component .dr-explorer .dr-svg--pcm {
+  width: 100%;
+  min-width: 500px;
+  max-width: none;
+}
+
+.workshop-component .dr-explorer .dr-svg__binary-label { font-size: 16px; }
+
+@media (max-width: 550px) {
+  .workshop-component .dr-explorer .dr-visual__hint { display: block; }
+}
+
+@media (min-width: 470px) {
+  .workshop-component .dr-explorer .dr-stage-selector { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .workshop-component .dr-explorer .dr-stage-button:nth-of-type(2)::after { content: "→"; }
+}
 
 .workshop-component .im-comparison--explorer {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -903,7 +922,45 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
 
 .workshop-component .im-controls { margin-block-end: 12px; }
 .workshop-component .im-gradation { margin-block-start: 12px; }
-.workshop-component .vd-rate-controls { margin-block: 0 16px; }
+
+.workshop-component [data-video-size] :is(.vd-resolution-stage, #vd-resolution-help, .vd-scale, .vd-metrics, [data-video-size-reset]),
+.workshop-component [data-video-size] label:has([data-video-size-seconds]),
+.workshop-component [data-video-size] > .vd-hint,
+.workshop-component .vd-size-preview > :is(h3, .vd-hint, progress) {
+  display: none;
+}
+
+.workshop-component .vd-size-lab,
+.workshop-component .vd-size-controls {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.workshop-component .vd-size-lab { gap: 10px; }
+.workshop-component .vd-size-controls { gap: 4px; }
+.workshop-component .vd-size-resolution { grid-row: auto; }
+
+.workshop-component .vd-size-controls .vd-slider {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 8px;
+}
+
+@media (min-width: 440px) {
+  .workshop-component .vd-size-controls .vd-slider {
+    grid-template-columns: 7.5em minmax(0, 1fr) auto;
+  }
+
+  .workshop-component .vd-size-controls .vd-slider input { grid-area: 1 / 2; }
+  .workshop-component .vd-size-controls .vd-slider output { grid-area: 1 / 3; }
+}
+
+.workshop-component .vd-size-preview-window {
+  width: min(100%, 360px);
+  margin-inline: auto;
+}
+
+.workshop-component .vd-preview-actions { margin-block: 8px 4px; }
+.workshop-component .vd-preview-progress { margin: 0; }
 
 .workshop-logic-demo :is(.logic-editor__palette, .logic-editor__swap-button, .logic-editor__help),
 .workshop-component .workshop-logic-demo .logic-editor__scroll-hint {
