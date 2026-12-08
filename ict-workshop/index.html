@@ -8,11 +8,11 @@
   <link rel="icon" type="image/png" sizes="48x48" href="../img/favicon.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="./icon.svg">
   <link rel="stylesheet" href="../css/lesson-slide-deck.css">
-  <link rel="stylesheet" href="./workshop.css?v=21">
+  <link rel="stylesheet" href="./workshop.css?v=22">
   <script defer src="../js/lesson-slide-deck.js?v=grouped-navigation"></script>
   <script defer src="../tools/htmleditor/diagnostics.js?v=html-editor-attribute-layout-20261005"></script>
   <script defer src="../tools/htmleditor/preview.js?v=html-editor-project-preview-r1"></script>
-  <script defer src="./workshop.js?v=15"></script>
+  <script defer src="./workshop.js?v=16"></script>
 </head>
 <body class="workshop" data-lesson-slide-deck>
   <svg class="workshop-symbols" width="0" height="0" aria-hidden="true" focusable="false">
@@ -549,51 +549,44 @@
       </article>
     </section>
 
-    <section id="web-apps-summary" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-nav-title="まとめ" data-lesson-slide-title="ウェブアプリのまとめ" data-lesson-slide-layout="workspace">
-      <article class="workshop-demo-layout">
-        <div class="workshop-demo-info">
-          <h2>ウェブアプリのまとめ</h2>
-          <p>授業で繰り返す作業を一つ選び、何を入力して、どんな結果がほしいかをAIに伝えて試作します。</p>
-          <dl class="workshop-summary-ideas">
-            <div>
-              <dt>理科｜実験結果の集計</dt>
-              <dd>班ごとの測定値から棒グラフと平均を出し、授業中に結果の考察に進む。</dd>
-            </div>
-            <div>
-              <dt>英語｜ペア会話カード</dt>
-              <dd>その日の文型に合う話題と質問を組み合わせ、ペア練習に使うカードを作る。</dd>
-            </div>
-            <div>
-              <dt>国語｜意見カードの整理</dt>
-              <dd>意見カードを論点ごとに並べ替え、主張と根拠を見比べる。</dd>
-            </div>
-          </dl>
-        </div>
-        <div class="workshop-panel workshop-inline workshop-summary-demo" data-workshop-counts>
-          <h3>班別の実験結果を集計</h3>
-          <p>振り子が30秒間に往復した回数の例です。架空の値を変えると、棒と平均が更新されます。</p>
-          <p class="workshop-count-range" id="workshop-count-range">0〜30回の整数を入力</p>
-          <fieldset class="workshop-demo-fields" aria-label="班ごとの往復回数" disabled>
-            <div class="workshop-count-row">
-              <label for="workshop-count-1">1班</label>
-              <input id="workshop-count-1" type="number" min="0" max="30" step="1" value="12" inputmode="numeric" aria-describedby="workshop-count-range">
-              <div class="workshop-count-bar" style="--workshop-count: 12" aria-hidden="true"></div>
-            </div>
-            <div class="workshop-count-row">
-              <label for="workshop-count-2">2班</label>
-              <input id="workshop-count-2" type="number" min="0" max="30" step="1" value="15" inputmode="numeric" aria-describedby="workshop-count-range">
-              <div class="workshop-count-bar" style="--workshop-count: 15" aria-hidden="true"></div>
-            </div>
-            <div class="workshop-count-row">
-              <label for="workshop-count-3">3班</label>
-              <input id="workshop-count-3" type="number" min="0" max="30" step="1" value="18" inputmode="numeric" aria-describedby="workshop-count-range">
-              <div class="workshop-count-bar" style="--workshop-count: 18" aria-hidden="true"></div>
-            </div>
-            <div class="workshop-count-result">
-              <output for="workshop-count-1 workshop-count-2 workshop-count-3"><span>3班の平均</span> <strong>15回</strong></output>
-              <button class="workshop-link-button" type="button">例の値に戻す</button>
-            </div>
-          </fieldset>
+    <section id="web-apps-summary" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-nav-title="まとめ" data-lesson-slide-title="ウェブアプリのまとめ">
+      <article>
+        <h2>ウェブアプリのまとめ</h2>
+        <div class="workshop-cases workshop-summary-columns">
+          <div class="workshop-case">
+            <h3>授業で解決したこと</h3>
+            <dl class="workshop-summary-points">
+              <div>
+                <dt><a href="#typing">Typing Quest</a></dt>
+                <dd>入力に時間がかかる生徒が、ゲームで繰り返しタイピングを練習できる。</dd>
+              </div>
+              <div>
+                <dt><a href="#python-error">Pythonエラー相談室</a></dt>
+                <dd>エラーの原因や見直す箇所が分かり、生徒が自分で修正を続けられる。</dd>
+              </div>
+              <div>
+                <dt><a href="#worksheets">ワークシートの集計</a></dt>
+                <dd>紙の提出から読み取り・集計までをつなぎ、1学年分の学習状況を確認できる。</dd>
+              </div>
+            </dl>
+          </div>
+          <div class="workshop-case workshop-case--solution">
+            <h3>自分の授業で作るなら</h3>
+            <dl class="workshop-summary-points">
+              <div>
+                <dt>困る場面を一つ決める</dt>
+                <dd>誰が、授業のどの作業で困っているかを具体的にする。</dd>
+              </div>
+              <div>
+                <dt>入力と結果を決める</dt>
+                <dd>何を入力し、何が返れば次の作業に進めるかを書く。</dd>
+              </div>
+              <div>
+                <dt>AIと試作し、授業の手順で試す</dt>
+                <dd>必要な機能に絞って作り、使う場面に合わせて調整する。</dd>
+              </div>
+            </dl>
+          </div>
         </div>
       </article>
     </section>

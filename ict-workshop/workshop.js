@@ -676,59 +676,14 @@
     }
   }
 
-  function setupCountDemo(root) {
-    const fields = root.querySelector('fieldset');
-    const rows = Array.from(fields.querySelectorAll('.workshop-count-row'), row => ({
-      input: row.querySelector('input'),
-      bar: row.querySelector('.workshop-count-bar')
-    }));
-    const guide = root.querySelector('.workshop-count-range');
-    const averageLabel = fields.querySelector('output span');
-    const averageValue = fields.querySelector('output strong');
-    const format = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 1 });
-    const rangeText = guide.textContent;
-
-    const update = () => {
-      let count = 0;
-      let total = 0;
-      let hasError = false;
-      for (const { input, bar } of rows) {
-        const invalid = !input.validity.valid;
-        const value = input.valueAsNumber;
-        const included = !invalid && Number.isFinite(value);
-        input.setAttribute('aria-invalid', String(invalid));
-        bar.style.setProperty('--workshop-count', included ? value : 0);
-        hasError ||= invalid;
-        if (included) {
-          count += 1;
-          total += value;
-        }
-      }
-      guide.textContent = hasError ? '0〜30回の整数を入力してください。' : rangeText;
-      guide.classList.toggle('has-error', hasError);
-      averageLabel.textContent = count ? `${count}班の平均` : '集計できる値を入力';
-      averageValue.textContent = count ? `${format.format(total / count)}回` : '—';
-    };
-
-    fields.addEventListener('input', update);
-    fields.querySelector('button').addEventListener('click', () => {
-      for (const { input } of rows) input.value = input.defaultValue;
-      update();
-    });
-    update();
-    fields.disabled = false;
-  }
-
   const htmlContainer = document.querySelector('[data-workshop-html]');
   const showHtmlPreview = setupHtmlDemo(htmlContainer);
   const quadraticDemo = document.querySelector('[data-workshop-quadratic]');
   const reflectionDemo = document.querySelector('[data-workshop-reflection]');
   const mapDemo = document.querySelector('[data-workshop-map-source]');
-  const countDemo = document.querySelector('[data-workshop-counts]');
   if (quadraticDemo) setupQuadraticDemo(quadraticDemo);
   if (reflectionDemo) setupReflectionDemo(reflectionDemo);
   if (mapDemo) setupWardMap(mapDemo);
-  if (countDemo) setupCountDemo(countDemo);
 
   document.addEventListener('joho:lesson-slide-change', event => {
     const slide = event.detail?.slide;

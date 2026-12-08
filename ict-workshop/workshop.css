@@ -386,25 +386,38 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
   color-scheme: light;
 }
 
-.workshop-summary-ideas {
+.workshop-summary-columns { margin-block: clamp(14px, 2vw, 24px) 0; }
+
+.workshop-summary-points {
   display: grid;
   gap: .65em;
   margin: 0;
 }
 
-.workshop-summary-ideas > div {
+.workshop-summary-points > div {
   padding-block-start: .5em;
   border-block-start: 1px solid var(--workshop-rule);
 }
 
-.workshop-summary-ideas dt {
+.workshop-summary-points dt {
   margin-block-end: .15em;
   color: var(--workshop-accent);
   font-size: clamp(1rem, .88rem + .45vw, 1.2rem);
   font-weight: 750;
 }
 
-.workshop-summary-ideas dd { margin: 0; }
+.workshop-summary-points dd {
+  font-size: clamp(1rem, .78rem + .5vw, 1.25rem);
+  line-height: 1.5;
+}
+
+.workshop-summary-points a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: inherit;
+  text-underline-offset: .2em;
+}
 
 .workshop-proposal-tabs {
   --theme-color: var(--workshop-accent);
@@ -844,61 +857,6 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
 @media (max-width: 500px) {
   .workshop-line-settings { grid-template-columns: minmax(0, 1fr); }
 }
-
-.workshop-count-range { color: var(--workshop-muted); }
-.workshop-count-range.has-error { color: var(--workshop-ink); font-weight: 700; }
-
-.workshop-count-row {
-  display: grid;
-  grid-template-columns: max-content 4.5em minmax(0, 1fr);
-  align-items: center;
-  gap: clamp(8px, 1vw, 14px);
-}
-
-.workshop-count-row + .workshop-count-row { margin-block-start: 8px; }
-
-.workshop-count-row input {
-  padding: 6px 8px;
-  border: 1px solid var(--workshop-rule);
-  border-radius: 8px;
-  background: var(--workshop-paper);
-  font-variant-numeric: tabular-nums;
-}
-
-.workshop-count-row input[aria-invalid="true"] { border-color: var(--workshop-ink); }
-
-.workshop-count-bar {
-  height: 14px;
-  overflow: hidden;
-  border-radius: 4px;
-  background: var(--workshop-rule);
-}
-
-.workshop-count-bar::before {
-  display: block;
-  width: calc(var(--workshop-count) * 100% / 30);
-  height: 100%;
-  background: var(--workshop-accent);
-  content: "";
-}
-
-.workshop-count-result {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-block-start: 12px;
-}
-
-.workshop-count-result output {
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: var(--workshop-selected);
-  font-variant-numeric: tabular-nums;
-}
-
-.workshop-count-result strong { margin-inline-start: .25em; font-size: 1.2em; }
 
 .workshop-worksheet-story {
   display: grid;
