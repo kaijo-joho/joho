@@ -330,6 +330,29 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
   line-height: 1.75;
 }
 
+.workshop-demo-cases {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-block: 12px;
+}
+
+.workshop-demo-cases .workshop-case { padding: 10px 14px; }
+.workshop-demo-cases dt {
+  margin-block-end: .25em;
+  font-size: clamp(1.04rem, .9rem + .48vw, 1.25rem);
+}
+.workshop-demo-cases dd {
+  font-size: clamp(1rem, .9rem + .38vw, 1.15rem);
+  line-height: 1.5;
+}
+
+.workshop-molecule-examples {
+  margin: 12px 0;
+  padding-inline-start: 1.35em;
+}
+
+.workshop-molecule-examples li + li { margin-block-start: .4em; }
+
 .workshop-related {
   margin-block-start: clamp(16px, 3vw, 36px);
   padding-block-start: 12px;
@@ -387,6 +410,10 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
   --workshop-frame-height: clamp(330px, 63vh, 520px);
 }
 
+.workshop-app-view {
+  --workshop-frame-height: clamp(450px, 76svh, 620px);
+}
+
 .workshop-inline {
   display: grid;
   min-width: 0;
@@ -412,6 +439,15 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
   margin: 4px 0 0;
   font-size: 1rem;
 }
+
+.workshop-html-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.workshop-html-actions small { color: var(--workshop-muted); }
 
 .workshop-html-demo iframe {
   width: 100%;
@@ -955,8 +991,8 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
 
 .workshop-worksheet-visual {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
   gap: clamp(10px, 1.4vw, 20px);
 }
 
@@ -968,6 +1004,12 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
   border-radius: 4px;
   background: #fff;
 }
+
+.workshop-worksheet-visual > img {
+  width: min(100%, clamp(340px, 56svh, 535px));
+}
+
+.workshop-worksheet-detail { width: min(100%, 24rem); }
 
 .workshop .workshop-worksheet-detail p {
   margin: 6px 0 0;
@@ -1003,14 +1045,6 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
 @media (max-width: 730px) {
   .workshop-cases {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 560px) {
-  .workshop-worksheet-visual {
-    grid-template-columns: minmax(0, 1fr);
-    max-inline-size: 350px;
-    margin-inline: auto;
   }
 }
 

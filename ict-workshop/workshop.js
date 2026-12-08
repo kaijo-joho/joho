@@ -49,8 +49,16 @@
       initialize: initializeLogicDemo
     },
     molecule: {
-      frameUrl: '../tools/bunshi/index.html?embed=workshop&v=2',
+      makeFrame: () => ({
+        url: '../tools/bunshi/index.html?embed=workshop&v=3',
+        ready: ({ data }) => data?.type === 'joho:bunshi-workshop' ? data.ready === true : undefined
+      }),
       title: '分子模型エディタの3D模型'
+    },
+    helpDesk: {
+      makeFrame: helpDeskFrame,
+      sandbox: 'allow-scripts allow-popups allow-popups-to-escape-sandbox',
+      title: 'HTMLエディタのヘルプ（実習モード）'
     }
   };
 
@@ -168,7 +176,30 @@
     return '<!doctype html>\n' + doc.documentElement.outerHTML;
   }
 
-  function waitForControls(frame, region, spec, signal) {
+  function helpDeskFrame(region, signal) {
+    const context = { app: 'htmleditor', mode: 'practice', appVersion: '0.11.4', guideRevision: 3 };
+    const token = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+    const url = new URL('../help-desk/preview/embed.html', location.href);
+    url.search = new URLSearchParams(context);
+    url.hash = token;
+    return {
+      url: url.href,
+      ready({ data, ports }) {
+        if (data?.type !== 'joho-help-desk-embed-v1' || data.token !== token || data.appId !== context.app ||
+          data.mode !== context.mode || data.appVersion !== context.appVersion || data.guideRevision !== context.guideRevision) return;
+        if (data.state === 'unavailable') return false;
+        if (data.state !== 'ready' || ports.length !== 1) return;
+        const [port] = ports;
+        port.onmessage = ({ data: message }) => {
+          if (message?.type === 'close') region.closest('section').querySelector('h2').focus();
+        };
+        signal.addEventListener('abort', () => port.close(), { once: true });
+        return true;
+      }
+    };
+  }
+
+  function waitForControls(frame, region, spec, signal, embeddedFrame) {
     return new Promise((resolve, reject) => {
       let observer;
 
@@ -206,10 +237,11 @@
 
       function receiveViewerStatus(event) {
         if (event.source !== frame.contentWindow || event.origin !== 'null') return;
-        if (event.data?.type !== 'joho:bunshi-workshop') return;
+        const ready = embeddedFrame.ready(event);
+        if (ready === undefined) return;
         cleanup();
-        if (event.data.ready === true) resolve(null);
-        else reject(new Error('3D表示を初期化できませんでした。'));
+        if (ready) resolve(null);
+        else reject(new Error('埋め込みを初期化できませんでした。'));
       }
 
       if (signal.aborted) {
@@ -217,7 +249,7 @@
         return;
       }
       signal.addEventListener('abort', abort, { once: true });
-      if (spec.frameUrl) window.addEventListener('message', receiveViewerStatus);
+      if (embeddedFrame) window.addEventListener('message', receiveViewerStatus);
       else frame.addEventListener('load', loaded);
       region.append(frame);
     });
@@ -241,8 +273,8 @@
     currentComponent = component;
     frame.title = spec.title;
     frame.referrerPolicy = 'no-referrer';
-    // 教材部品はCanvas処理とサイズ計測に同一出所が必要。分子模型は別出所として動かす。
-    frame.setAttribute('sandbox', spec.frameUrl ? 'allow-scripts' : 'allow-scripts allow-same-origin');
+    // 教材部品はCanvas処理とサイズ計測に同一出所が必要。専用の埋め込みは別出所として動かす。
+    frame.setAttribute('sandbox', spec.sandbox || (spec.makeFrame ? 'allow-scripts' : 'allow-scripts allow-same-origin'));
     frame.setAttribute('aria-hidden', 'true');
     frame.tabIndex = -1;
     frame.dataset.workshopLoading = '';
@@ -251,9 +283,10 @@
 
     const timeout = setTimeout(() => controller.abort(), 12000);
     try {
-      if (spec.frameUrl) frame.src = spec.frameUrl;
+      const embeddedFrame = spec.makeFrame?.(region, signal);
+      if (embeddedFrame) frame.src = embeddedFrame.url;
       else frame.srcdoc = await componentDocument(region, spec, signal);
-      const doc = await waitForControls(frame, region, spec, signal);
+      const doc = await waitForControls(frame, region, spec, signal, embeddedFrame);
       if (signal.aborted) return;
       status.textContent = '';
       delete frame.dataset.workshopLoading;
@@ -292,17 +325,67 @@
     const input = root.querySelector('textarea');
     const iframe = root.querySelector('iframe');
     if (!window.HtmlPreview) return;
+    const slide = root.closest('[data-lesson-slide]');
+    const button = root.querySelector('[data-workshop-html-apply]');
+    const status = root.querySelector('[data-workshop-html-status]');
     const preview = new window.HtmlPreview({ iframe });
-    let updateTimer = 0;
-    const update = () => preview.update(input.value);
+    let appliedSource = input.value;
+    const render = () => {
+      preview.update(input.value);
+      appliedSource = input.value;
+    };
+    const apply = () => {
+      render();
+      status.textContent = 'プレビューに反映しました。';
+    };
 
-    input.addEventListener('input', event => {
-      clearTimeout(updateTimer);
-      if (!event.isComposing) updateTimer = setTimeout(update, 180);
+    input.addEventListener('input', () => {
+      status.textContent = input.value === appliedSource ? '' : 'プレビューに未反映です。';
+    });
+    button.addEventListener('click', apply);
+    document.addEventListener('keydown', event => {
+      if (slide.hidden || event.defaultPrevented || event.isComposing || event.keyCode === 229 ||
+        !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 's') return;
+      event.preventDefault();
+      if (!event.repeat) apply();
     });
     return () => {
-      if (!iframe.hasAttribute('srcdoc')) update();
+      if (!iframe.hasAttribute('srcdoc')) render();
     };
+  }
+
+  function loadArcade(slide) {
+    const frame = slide.querySelector('iframe[data-workshop-arcade]:not([src])');
+    if (!frame) return;
+    const startup = new AbortController();
+    const { signal } = startup;
+    const finishStartup = () => startup.abort();
+    const timeout = setTimeout(finishStartup, 12000);
+    signal.addEventListener('abort', () => clearTimeout(timeout), { once: true });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Tab') finishStartup();
+    }, { capture: true, signal });
+    const restoreSlideFocus = () => {
+      finishStartup();
+      if (!slide.hidden && document.activeElement === frame) {
+        slide.querySelector('h2').focus({ preventScroll: true });
+      }
+    };
+    frame.addEventListener('load', () => {
+      // プレイ画面と操作は元のアプリを使い、研修スライドと重複するヘッダーとフッターを省く。
+      const doc = frame.contentDocument;
+      if (!doc?.getElementById('setupPanel')) return;
+      const style = doc.createElement('style');
+      style.textContent = 'body[data-screen-state] { grid-template-rows: minmax(0, 1fr); } body > header, body > footer { display: none; }';
+      doc.head.append(style);
+      if (signal.aborted) return;
+      // 起動時の自動フォーカスだけを戻し、クリックやTabで入ったあとの操作はゲームに任せる。
+      doc.addEventListener('pointerdown', finishStartup, { capture: true, signal });
+      doc.addEventListener('focusin', restoreSlideFocus, { signal });
+      if (document.activeElement === frame) restoreSlideFocus();
+    });
+    frame.src = slide.querySelector('#typing-demo').href;
+    frame.parentElement.hidden = false;
   }
 
   function trackPointerDrag(target, onStart) {
@@ -695,6 +778,7 @@
     });
 
     if (slide.contains(htmlContainer)) showHtmlPreview?.();
+    loadArcade(slide);
     const preview = slide.querySelector('iframe[data-workshop-slide-preview]:not([src])');
     if (preview) preview.src = preview.dataset.workshopSlidePreview;
 

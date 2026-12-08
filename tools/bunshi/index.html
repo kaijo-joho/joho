@@ -283,13 +283,14 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-w
 #busyBox .sbtn{align-self:flex-end}
 /* 発表スライド内で使う、模型と視点操作の表示 */
 [data-embed="workshop"] #app{grid-template:"top" auto "canvas" minmax(0,1fr) "info" auto / minmax(0,1fr)}
-[data-embed="workshop"] :is(.top .row > :not(#modeSeg), .tools, .side, .info > :not(.zoom), #tgAxes, .zoom .sepv){display:none}
+[data-embed="workshop"] :is(.top .row > :not(.workshop-molecule-picker), .tools, .side, .info > :not(.zoom), #tgAxes, .zoom .sepv){display:none}
 [data-embed="workshop"] .top .row{justify-content:center;overflow:visible}
+[data-embed="workshop"] .workshop-molecule-picker{display:flex;align-items:center;gap:8px;max-inline-size:100%;font-weight:700}
+[data-embed="workshop"] .workshop-molecule-picker select{min-width:0;min-height:44px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font:inherit}
 [data-embed="workshop"] .info{justify-content:center;overflow:visible}
 [data-embed="workshop"] .zoom{justify-content:center;flex-wrap:wrap;margin:0}
-[data-embed="workshop"] :is(#modeSeg button, .zoom button){min-width:44px;min-height:44px}
-[data-embed="workshop"] #modeSeg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:700}
-[data-embed="workshop"] :is(#modeSeg button, .zoom button, #gl):focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+[data-embed="workshop"] .zoom button{min-width:44px;min-height:44px}
+[data-embed="workshop"] :is(.workshop-molecule-picker select, .zoom button, #gl):focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
 [data-embed="workshop"] #hint{right:auto;max-width:calc(100% - 20px);font-size:12px}
 </style>
 </head>
@@ -5874,16 +5875,42 @@ document.addEventListener('pointerdown', () => tipEl.classList.remove('show'), t
 try { $('favicon').href = 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString($('appIcon'))); } catch {}
 
 function startWorkshopView(){
+  const choices = [
+    ['OCCO', 'エチレングリコール（C₂H₆O₂）'],
+    ['C', 'メタン（CH₄）'],
+    ['@C60', 'フラーレン（C₆₀）'],
+    ['@acx', 'α-シクロデキストリン（C₃₆H₆₀O₃₀）']
+  ];
+  const picker = document.createElement('label');
+  picker.className = 'workshop-molecule-picker';
+  const select = document.createElement('select');
+  choices.forEach(([key, title]) => select.add(new Option(title, key)));
+  picker.append('分子', select);
+  $('modeSeg').after(picker);
+
   glc.tabIndex = 0;
   glc.setAttribute('role', 'img');
-  glc.setAttribute('aria-label', 'エチレングリコールの3D模型');
   glc.setAttribute('aria-describedby', 'hint');
   state.formula = false;
 
-  let ready = false;
-  try {
-    if (R3 || ctx) ready = addMolecule(buildCached('OCCO'), true, false);
-  } catch (error) { console.error(error); }
+  let displayed = select.value;
+  function showSelectedMolecule(){
+    try {
+      if (!addMolecule(buildCached(select.value), true, false)) return false;
+      displayed = select.value;
+      glc.setAttribute('aria-label', select.selectedOptions[0].text + 'の3D模型');
+      return true;
+    } catch (error) {
+      console.error(error);
+      return false;
+    }
+  }
+  const ready = Boolean((R3 || ctx) && showSelectedMolecule());
+  select.addEventListener('change', () => {
+    if (showSelectedMolecule()) return;
+    select.value = displayed;
+    toast('この分子を表示できませんでした。');
+  });
   if (ctx) glc.addEventListener('webglcontextlost', () => {
     R3 = null;
     requestDraw();

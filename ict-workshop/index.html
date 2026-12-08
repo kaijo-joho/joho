@@ -8,11 +8,11 @@
   <link rel="icon" type="image/png" sizes="48x48" href="../img/favicon.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="./icon.svg">
   <link rel="stylesheet" href="../css/lesson-slide-deck.css">
-  <link rel="stylesheet" href="./workshop.css?v=23">
+  <link rel="stylesheet" href="./workshop.css?v=24">
   <script defer src="../js/lesson-slide-deck.js?v=grouped-navigation"></script>
   <script defer src="../tools/htmleditor/diagnostics.js?v=html-editor-attribute-layout-20261005"></script>
   <script defer src="../tools/htmleditor/preview.js?v=html-editor-project-preview-r1"></script>
-  <script defer src="./workshop.js?v=17"></script>
+  <script defer src="./workshop.js?v=18"></script>
 </head>
 <body class="workshop" data-lesson-slide-deck>
   <svg class="workshop-symbols" width="0" height="0" aria-hidden="true" focusable="false">
@@ -392,7 +392,8 @@
         <div class="workshop-demo-info">
           <p class="workshop-kicker">ウェブアプリ編</p>
           <h2 id="html-editor-title">HTMLエディタ</h2>
-          <p>見出しの文字や色を書き換えると、プレビューに反映されます。授業では、コードのどこを変えると表示のどこが変わるのかを確かめながら制作できます。</p>
+          <p><strong>見出し（<code>h1</code>）の文字色をトマト色に変えよう。</strong></p>
+          <p><code>color: teal</code> の <code>teal</code> を <code>tomato</code> に書き換え、「保存・プレビュー」か <kbd>⌘S</kbd> で表示を確かめます。</p>
           <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/tools/htmleditor/index.html" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
           <div class="workshop-related">
             <h3>関連資料</h3>
@@ -412,6 +413,10 @@
   &lt;p&gt;文字や色を変えてみよう。&lt;/p&gt;
 &lt;/body&gt;
 &lt;/html&gt;</textarea>
+          <div class="workshop-html-actions">
+            <button class="workshop-link-button workshop-primary" type="button" data-workshop-html-apply aria-keyshortcuts="Meta+S Control+S">保存・プレビュー</button>
+            <small role="status" data-workshop-html-status></small>
+          </div>
           <h3>プレビュー</h3>
           <iframe title="編集中のHTMLのプレビュー" sandbox="" referrerpolicy="no-referrer"></iframe>
           <noscript><p>プレビューは別タブのHTMLエディタで確認できます。</p></noscript>
@@ -430,9 +435,10 @@
           </div>
           <div class="workshop-case workshop-case--solution">
             <dt>解決方法</dt>
-            <dd>コードとエラーメッセージをもとに、AIが原因と確認すべき箇所を示します。生徒はヒントを手がかりに、自分でコードを直します。</dd>
+            <dd>エラーの原因や確認すべき箇所をヒントで示し、生徒が自分でコードを直せるようにします。</dd>
           </div>
         </dl>
+        <p class="workshop-note"><strong>AI APIの活用</strong>　アプリからコードとエラーメッセージを送り、原因の候補と見直す箇所を受け取ります。</p>
         <p><strong>他教科での応用</strong>　作文の主張と根拠、数学の途中式など、教科ごとの観点で見直す箇所と次のヒントを返す添削にも応用できます。</p>
         <p class="workshop-note">相談室は学校のGoogleアカウントで利用できます。</p>
         <div class="workshop-lesson-links">
@@ -442,40 +448,51 @@
       </article>
     </section>
 
-    <section id="help-desk" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="情報科ヘルプデスク">
-      <article>
-        <p class="workshop-kicker">ウェブアプリ編</p>
-        <h2>情報科ヘルプデスク</h2>
-        <dl class="workshop-cases">
-          <div class="workshop-case">
-            <dt>課題</dt>
-            <dd>実習中にアプリの操作でつまずくと、教員に聞けるまで作業が止まってしまう。</dd>
-          </div>
-          <div class="workshop-case workshop-case--solution">
-            <dt>解決方法</dt>
-            <dd>AIが授業ガイドをもとに操作を案内します。解決しない相談はAIエージェントが調べて回答案を作り、教員が確認して返信します。</dd>
-          </div>
-        </dl>
-        <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/help-desk/preview/" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>画面試作を別タブで開く</a>
+    <section id="help-desk" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="情報科ヘルプデスク" data-lesson-slide-layout="workspace">
+      <article class="workshop-demo-layout">
+        <div class="workshop-demo-info">
+          <p class="workshop-kicker">ウェブアプリ編</p>
+          <h2>情報科ヘルプデスク</h2>
+          <dl class="workshop-cases workshop-demo-cases">
+            <div class="workshop-case">
+              <dt>課題</dt>
+              <dd>実習中に操作でつまずくと、教員に聞けるまで作業が止まってしまう。</dd>
+            </div>
+            <div class="workshop-case workshop-case--solution">
+              <dt>解決方法</dt>
+              <dd>操作ガイドと選択式の質問で、つまずいた箇所を切り分けます。ここではHTMLエディタの実習モードで使うヘルプを表示します。</dd>
+            </div>
+          </dl>
+          <p class="workshop-note"><strong>AI APIの活用</strong>　相談画面では、AI APIが質問とガイドをもとに回答を提案します。解決しない相談はAIエージェントが調べて回答案を作り、教員が確認して返信します。</p>
+          <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/help-desk/preview/?app=htmleditor" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>HTMLエディタのヘルプを別タブで開く</a>
+        </div>
+        <div class="workshop-panel workshop-embed workshop-app-view" data-workshop-embed="helpDesk" data-lesson-slide-navigation-lock hidden>
+          <p class="workshop-embed-status" role="status"></p>
+        </div>
       </article>
     </section>
 
-    <section id="typing" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="Typing Quest">
-      <article>
-        <p class="workshop-kicker">ウェブアプリ編</p>
-        <h2 id="typing-title">Typing Quest</h2>
-        <dl class="workshop-cases">
-          <div class="workshop-case">
-            <dt>課題</dt>
-            <dd>実習で文字入力に時間がかかり、授業時間内に課題を終えられない生徒がいる。</dd>
-          </div>
-          <div class="workshop-case workshop-case--solution">
-            <dt>解決方法</dt>
-            <dd>ゲーム形式で楽しく練習できるアプリを作りました。スコアを競う場や自己ベストへの挑戦を用意し、繰り返し練習するきっかけにします。</dd>
-          </div>
-        </dl>
-        <p>研修会では、ログイン不要のアーケードモードで、幅広い分野の中級フレーズに30秒間挑戦します。</p>
-        <a id="typing-demo" class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/typing/?game=AR-WORKSHOP" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>研修会チャレンジを別タブで開く</a>
+    <section id="typing" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="Typing Quest" data-lesson-slide-layout="workspace">
+      <article class="workshop-demo-layout">
+        <div class="workshop-demo-info">
+          <p class="workshop-kicker">ウェブアプリ編</p>
+          <h2 id="typing-title">Typing Quest</h2>
+          <dl class="workshop-cases workshop-demo-cases">
+            <div class="workshop-case">
+              <dt>課題</dt>
+              <dd>実習で文字入力に時間がかかり、授業時間内に課題を終えられない生徒がいる。</dd>
+            </div>
+            <div class="workshop-case workshop-case--solution">
+              <dt>解決方法</dt>
+              <dd>ゲームで楽しく練習でき、スコアや自己ベストへの挑戦が練習を続けるきっかけになります。</dd>
+            </div>
+          </dl>
+          <p>研修会では、ログイン不要のアーケードモードで、幅広い分野の中級フレーズに30秒間挑戦します。</p>
+          <a id="typing-demo" class="workshop-link-button workshop-primary" href="../typing/?game=AR-WORKSHOP" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>研修会チャレンジを別タブで開く</a>
+        </div>
+        <div class="workshop-panel workshop-embed workshop-app-view" data-lesson-slide-navigation-lock hidden>
+          <iframe title="Typing Questの研修会チャレンジ" data-workshop-arcade referrerpolicy="no-referrer"></iframe>
+        </div>
       </article>
     </section>
 
@@ -533,14 +550,20 @@
         <div class="workshop-demo-info">
           <p class="workshop-kicker">ウェブアプリ編</p>
           <h2 id="molecule-title">分子模型エディタ</h2>
-          <p>エチレングリコール（C₂H₆O₂）の模型をドラッグして回転させます。球棒・棒・空間充填を切り替え、原子の並びや結合の向きを見比べます。</p>
+          <p>分子を選び、模型をドラッグして回転させます。</p>
+          <ul class="workshop-molecule-examples">
+            <li><strong>エチレングリコール</strong>　原子の並びのねじれ</li>
+            <li><strong>メタン</strong>　正四面体の頂点へ伸びる４本の結合</li>
+            <li><strong>フラーレン C₆₀</strong>　五角形と六角形でできた球状のかご</li>
+            <li><strong>α-シクロデキストリン</strong>　グルコース６個がつくる輪と中央の穴</li>
+          </ul>
           <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/tools/bunshi/index.html" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
           <div class="workshop-related">
             <h3>関連資料</h3>
             <ul>
               <li><a href="https://joho.kaijo.ed.jp/tools/kouzoushiki/index.html" target="_blank" rel="noopener">構造式エディタ</a></li>
             </ul>
-            <small>模型の座標はPubChemの計算モデル（CID 174）を使用。</small>
+            <small>座標出典　エチレングリコールはPubChem（CID 174）、α-シクロデキストリンはRCSB PDB（ACX）。</small>
           </div>
         </div>
         <div class="workshop-panel workshop-embed workshop-molecule-view" data-workshop-embed="molecule" data-lesson-slide-navigation-lock hidden>
