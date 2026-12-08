@@ -8,11 +8,11 @@
   <link rel="icon" type="image/png" sizes="48x48" href="../img/favicon.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="./icon.svg">
   <link rel="stylesheet" href="../css/lesson-slide-deck.css">
-  <link rel="stylesheet" href="./workshop.css?v=19">
+  <link rel="stylesheet" href="./workshop.css?v=20">
   <script defer src="../js/lesson-slide-deck.js?v=grouped-navigation"></script>
   <script defer src="../tools/htmleditor/diagnostics.js?v=html-editor-attribute-layout-20261005"></script>
   <script defer src="../tools/htmleditor/preview.js?v=html-editor-project-preview-r1"></script>
-  <script defer src="./workshop.js?v=13"></script>
+  <script defer src="./workshop.js?v=14"></script>
 </head>
 <body class="workshop" data-lesson-slide-deck>
   <svg class="workshop-symbols" width="0" height="0" aria-hidden="true" focusable="false">
@@ -161,13 +161,13 @@
               <h4><button class="workshop-link-button" type="button" data-lesson-view="math" aria-describedby="workshop-math-proposal">
                 数学<span class="workshop-proposal-topic">二次関数</span>
               </button></h4>
-              <p id="workshop-math-proposal">頂点や開き方を変え、放物線を見比べる。</p>
+              <p id="workshop-math-proposal">頂点や開き方を変え、直線と重ねて比べる。</p>
             </div>
             <div>
               <h4><button class="workshop-link-button" type="button" data-lesson-view="physics" aria-describedby="workshop-physics-proposal">
-                物理<span class="workshop-proposal-topic">光の反射</span>
+                物理<span class="workshop-proposal-topic">反射と屈折</span>
               </button></h4>
-              <p id="workshop-physics-proposal">光を当てる向きを変え、入射角と反射角を比べる。</p>
+              <p id="workshop-physics-proposal">入射角と媒質を変え、屈折や全反射を確かめる。</p>
             </div>
             <div>
               <h4><button class="workshop-link-button" type="button" data-lesson-view="geography" aria-describedby="workshop-geography-proposal">
@@ -180,7 +180,7 @@
         <div class="workshop-summary-demos">
           <div class="workshop-panel workshop-inline workshop-summary-demo" id="workshop-quadratic" data-lesson-view-panel="math" data-workshop-quadratic>
             <h3>放物線の頂点と開き方を変える</h3>
-            <p>グラフの丸印をドラッグして、頂点を動かします。</p>
+            <p>丸印を動かすと頂点、ひし形を動かすと開き方が変わります。</p>
             <div class="workshop-plot-readout">
               <output for="workshop-quadratic-a workshop-quadratic-h workshop-quadratic-k" class="workshop-plot-equation">y = x²</output>
               <span data-workshop-vertex-position>頂点 (0, 0)</span>
@@ -188,37 +188,60 @@
             <div class="workshop-quadratic-plot" role="img" aria-label="係数1、頂点が (0, 0) の放物線">
               <svg viewBox="0 0 12 8" aria-hidden="true" focusable="false">
                 <path d="M0 -32 Q6 40 12 -32" class="workshop-plot-curve"></path>
+                <line class="workshop-plot-line" x1="0" y1="10" x2="12" y2="-2" hidden></line>
               </svg>
               <span class="workshop-plot-x" aria-hidden="true">x</span>
               <span class="workshop-plot-y" aria-hidden="true">y</span>
               <span class="workshop-drag-handle" data-workshop-vertex-handle aria-hidden="true"></span>
+              <span class="workshop-drag-handle workshop-opening-handle" data-workshop-opening-handle style="left: 64.58%; top: 11.72%;" aria-hidden="true"></span>
             </div>
-            <fieldset class="workshop-demo-fields workshop-plot-controls" aria-label="二次関数の係数と頂点" disabled>
-              <label for="workshop-quadratic-a">
-                <span>開き方 <var>a</var></span><span data-workshop-coefficient aria-hidden="true">1</span>
-                <input id="workshop-quadratic-a" type="range" min="0" max="7" step="1" value="5" aria-valuetext="係数1、上に開く">
-              </label>
-              <label for="workshop-quadratic-h">
-                <span>頂点の <var>x</var></span><span data-workshop-coefficient aria-hidden="true">0</span>
-                <input id="workshop-quadratic-h" type="range" min="-2" max="2" step="0.5" value="0">
-              </label>
-              <label for="workshop-quadratic-k">
-                <span>頂点の <var>y</var></span><span data-workshop-coefficient aria-hidden="true">0</span>
-                <input id="workshop-quadratic-k" type="range" min="-2" max="2" step="0.5" value="0">
-              </label>
+            <fieldset class="workshop-demo-fields workshop-quadratic-fields" aria-label="放物線と直線の設定" disabled>
+              <div class="workshop-plot-controls">
+                <label for="workshop-quadratic-a">
+                  <span>開き方 <var>a</var></span><span data-workshop-coefficient aria-hidden="true">1</span>
+                  <input id="workshop-quadratic-a" type="range" min="-2" max="2" step="0.01" value="1" aria-valuetext="係数1、上に開く">
+                </label>
+                <label for="workshop-quadratic-h">
+                  <span><span data-workshop-point-name>頂点</span>の <var>x</var></span><span data-workshop-coefficient aria-hidden="true">0</span>
+                  <input id="workshop-quadratic-h" type="range" min="-6" max="6" step="0.1" value="0">
+                </label>
+                <label for="workshop-quadratic-k">
+                  <span><span data-workshop-point-name>頂点</span>の <var>y</var></span><span data-workshop-coefficient aria-hidden="true">0</span>
+                  <input id="workshop-quadratic-k" type="range" min="-4" max="4" step="0.1" value="0">
+                </label>
+              </div>
+              <div class="workshop-line-settings">
+                <div>
+                  <label class="workshop-line-switch" for="workshop-line-visible">
+                    <input id="workshop-line-visible" type="checkbox" aria-controls="workshop-line-values">直線を表示
+                  </label>
+                  <output class="workshop-line-equation" for="workshop-line-slope workshop-line-intercept" hidden>y = x</output>
+                </div>
+                <div class="workshop-plot-controls workshop-line-values" id="workshop-line-values" hidden>
+                  <label for="workshop-line-slope">
+                    <span>傾き <var>m</var></span><span data-workshop-line-value aria-hidden="true">1</span>
+                    <input id="workshop-line-slope" type="range" min="-3" max="3" step="0.1" value="1">
+                  </label>
+                  <label for="workshop-line-intercept">
+                    <span><var>y</var> 切片 <var>b</var></span><span data-workshop-line-value aria-hidden="true">0</span>
+                    <input id="workshop-line-intercept" type="range" min="-4" max="4" step="0.1" value="0">
+                  </label>
+                </div>
+              </div>
             </fieldset>
           </div>
           <div class="workshop-panel workshop-inline workshop-summary-demo workshop-reflection" id="workshop-reflection" data-lesson-view-panel="physics" data-workshop-reflection>
-            <h3>平面鏡での光の反射</h3>
-            <p>入射光の丸印をドラッグ。角度は鏡に垂直な法線から測ります。</p>
-            <output class="workshop-reflection-angles" for="workshop-reflection-angle">
+            <h3>光の反射と屈折</h3>
+            <p>丸印で入射角を変更。角度は境界に垂直な法線から測ります。</p>
+            <output class="workshop-reflection-angles" for="workshop-incident-medium workshop-exit-medium workshop-reflection-angle">
               <span class="workshop-incident">入射角 <strong data-workshop-incident-angle>35°</strong></span>
               <span class="workshop-reflected">反射角 <strong data-workshop-reflected-angle>35°</strong></span>
+              <span class="workshop-refracted">屈折角 <strong data-workshop-refracted-angle>25.5°</strong></span>
             </output>
             <div class="workshop-reflection-plot">
-              <svg class="workshop-reflection-diagram" viewBox="0 0 440 258" role="img" aria-labelledby="workshop-reflection-diagram-title workshop-reflection-diagram-description">
-                <title id="workshop-reflection-diagram-title">平面鏡に当たる光と反射する光</title>
-                <desc id="workshop-reflection-diagram-description">法線を挟み、入射角と反射角がいずれも35度です。</desc>
+              <svg class="workshop-reflection-diagram" viewBox="0 0 440 232" role="img" aria-labelledby="workshop-reflection-diagram-title workshop-reflection-diagram-description">
+                <title id="workshop-reflection-diagram-title">境界に当たる光と、反射・屈折する光</title>
+                <desc id="workshop-reflection-diagram-description">空気から水へ入射。入射角と反射角は35度、屈折角は25.5度です。</desc>
                 <defs>
                   <marker id="workshop-incident-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto">
                     <path class="workshop-incident-arrow" d="M0 0L10 5L0 10L2 5Z"/>
@@ -226,25 +249,51 @@
                   <marker id="workshop-reflected-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto">
                     <path class="workshop-reflected-arrow" d="M0 0L10 5L0 10L2 5Z"/>
                   </marker>
+                  <marker id="workshop-refracted-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto">
+                    <path class="workshop-refracted-arrow" d="M0 0L10 5L0 10L2 5Z"/>
+                  </marker>
                 </defs>
-                <rect class="workshop-reflection-mirror" x="30" y="210" width="380" height="16"/>
-                <path class="workshop-reflection-surface" d="M30 210H410"/>
-                <path class="workshop-reflection-normal" d="M220 33V210"/>
-                <text x="220" y="25" text-anchor="middle">法線</text>
-                <text x="220" y="247" text-anchor="middle">鏡</text>
-                <path class="workshop-reflection-arc workshop-incident" data-workshop-incident-arc d="M220 158A52 52 0 0 0 190.17 167.40"/>
-                <path class="workshop-reflection-arc workshop-reflected" data-workshop-reflected-arc d="M220 158A52 52 0 0 1 249.83 167.40"/>
-                <polyline class="workshop-reflection-ray workshop-incident" data-workshop-incident-ray marker-mid="url(#workshop-incident-arrow)" points="119.05 65.83 164.48 130.71 220 210"/>
-                <polyline class="workshop-reflection-ray workshop-reflected" data-workshop-reflected-ray marker-mid="url(#workshop-reflected-arrow)" points="220 210 292.68 106.20 320.95 65.83"/>
-                <circle class="workshop-reflection-point" cx="220" cy="210" r="4"/>
+                <rect class="workshop-refraction-region" y="116" width="440" height="116"/>
+                <rect class="workshop-reflection-mirror" data-workshop-mirror y="116" width="440" height="8" hidden/>
+                <path class="workshop-reflection-surface" d="M0 116H440"/>
+                <path class="workshop-reflection-normal" data-workshop-normal d="M220 18V214"/>
+                <text x="234" y="22">法線</text>
+                <text x="424" y="20" text-anchor="end" data-workshop-incident-label>空気 n=1.00</text>
+                <text x="16" y="213" data-workshop-exit-label>水 n=1.33</text>
+                <path class="workshop-reflection-arc workshop-incident" data-workshop-incident-arc d="M220 74A42 42 0 0 0 195.91 81.60"/>
+                <path class="workshop-reflection-arc workshop-reflected" data-workshop-reflected-arc d="M220 74A42 42 0 0 1 244.09 81.60"/>
+                <path class="workshop-reflection-arc workshop-refracted" data-workshop-refracted-arc d="M220 158A42 42 0 0 0 238.11 153.89"/>
+                <polyline class="workshop-reflection-ray workshop-incident" data-workshop-incident-ray marker-mid="url(#workshop-incident-arrow)" points="156.98 26 185.34 66.50 220 116"/>
+                <polyline class="workshop-reflection-ray workshop-reflected" data-workshop-reflected-ray marker-mid="url(#workshop-reflected-arrow)" points="220 116 265.37 51.20 283.02 26"/>
+                <polyline class="workshop-reflection-ray workshop-refracted" data-workshop-refracted-ray marker-mid="url(#workshop-refracted-arrow)" points="220 116 243.66 165.50 263.02 206"/>
+                <circle class="workshop-reflection-point" cx="220" cy="116" r="4"/>
               </svg>
-              <span class="workshop-drag-handle" data-workshop-incident-handle style="left: 27.057%; top: 25.516%;" aria-hidden="true"></span>
+              <span class="workshop-drag-handle" data-workshop-incident-handle style="left: 35.68%; top: 11.21%;" aria-hidden="true"></span>
             </div>
-            <fieldset class="workshop-demo-fields" disabled>
-              <label for="workshop-reflection-angle">入射角を変える
-                <input id="workshop-reflection-angle" type="range" min="0" max="80" step="1" value="35" aria-valuetext="35度">
+            <fieldset class="workshop-demo-fields workshop-optics-controls" aria-label="媒質と入射角" disabled>
+              <label for="workshop-incident-medium">入射側
+                <select id="workshop-incident-medium">
+                  <option value="1.00" selected>空気</option>
+                  <option value="1.33">水</option>
+                  <option value="1.52">ガラス</option>
+                  <option value="1.47">オリーブ油</option>
+                </select>
               </label>
+              <label for="workshop-exit-medium">境界の先
+                <select id="workshop-exit-medium">
+                  <option value="1.00">空気</option>
+                  <option value="1.33" selected>水</option>
+                  <option value="1.52">ガラス</option>
+                  <option value="1.47">オリーブ油</option>
+                  <option value="mirror">平面鏡</option>
+                </select>
+              </label>
+              <div class="workshop-optics-angle">
+                <label for="workshop-reflection-angle">入射角</label><span id="workshop-critical-angle" hidden></span>
+                <input id="workshop-reflection-angle" type="range" min="0" max="80" step="0.1" value="35" aria-valuetext="35度" aria-describedby="workshop-critical-angle">
+              </div>
             </fieldset>
+            <p class="workshop-optics-note">屈折率は近似値です。出典は<a href="https://openstax.org/books/college-physics-2e/pages/25-3-the-law-of-refraction" target="_blank" rel="noopener">空気・水・ガラス</a>と<a href="https://www.fao.org/4/y2774e/y2774e04.htm" target="_blank" rel="noopener">オリーブ油</a>。</p>
           </div>
           <div class="workshop-panel workshop-inline workshop-summary-demo" id="workshop-tokyo-map" data-lesson-view-panel="geography" data-workshop-map-source="./data/tokyo-wards-2020.json">
             <h3>東京23区の人口と人口密度</h3>

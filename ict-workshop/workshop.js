@@ -305,7 +305,7 @@
     };
   }
 
-  function setupDiagramDrag(svg, handle, onDrag) {
+  function setupDiagramDrag(svg, handle, onDrag, readStartValue) {
     const viewBox = svg.viewBox.baseVal;
     let drag = null;
 
@@ -316,7 +316,8 @@
       drag = {
         id: event.pointerId,
         offsetX: event.clientX - bounds.left - bounds.width / 2,
-        offsetY: event.clientY - bounds.top - bounds.height / 2
+        offsetY: event.clientY - bounds.top - bounds.height / 2,
+        startValue: readStartValue?.()
       };
       handle.classList.add('is-dragging');
       event.preventDefault();
@@ -328,7 +329,7 @@
       if (!matrix) return;
       const point = new DOMPoint(event.clientX - drag.offsetX, event.clientY - drag.offsetY);
       const { x, y } = point.matrixTransform(matrix.inverse());
-      if (Number.isFinite(x) && Number.isFinite(y)) onDrag(x, y);
+      if (Number.isFinite(x) && Number.isFinite(y)) onDrag(x, y, drag.startValue);
     };
 
     const end = event => {
@@ -353,35 +354,47 @@
 
   function setupQuadraticDemo(root) {
     const fields = root.querySelector('fieldset');
-    const [opening, horizontal, vertical] = fields.querySelectorAll('input');
+    const [opening, horizontal, vertical] = fields.querySelectorAll('.workshop-plot-controls input[type="range"]');
     const [openingValue, horizontalValue, verticalValue] = fields.querySelectorAll('[data-workshop-coefficient]');
-    const equation = root.querySelector('output');
+    const pointNames = fields.querySelectorAll('[data-workshop-point-name]');
+    const lineToggle = fields.querySelector('#workshop-line-visible');
+    const lineInputs = fields.querySelector('#workshop-line-values');
+    const [slope, intercept] = lineInputs.querySelectorAll('input');
+    const [slopeValue, interceptValue] = lineInputs.querySelectorAll('[data-workshop-line-value]');
+    const lineEquation = root.querySelector('.workshop-line-equation');
+    const equation = root.querySelector('.workshop-plot-equation');
     const plot = root.querySelector('.workshop-quadratic-plot');
     const diagram = plot.querySelector('svg');
-    const curve = diagram.querySelector('path');
+    const curve = diagram.querySelector('.workshop-plot-curve');
+    const line = diagram.querySelector('.workshop-plot-line');
     const vertex = plot.querySelector('[data-workshop-vertex-handle]');
+    const openingHandle = plot.querySelector('[data-workshop-opening-handle]');
     const { width, height } = diagram.viewBox.baseVal;
     const originX = width / 2;
     const originY = height / 2;
     const position = root.querySelector('[data-workshop-vertex-position]');
-    const coefficients = [-2, -1.5, -1, -0.5, 0.5, 1, 1.5, 2];
+    const openingDistance = 1.75;
+    const openingPointY = () => originY - vertical.valueAsNumber - opening.valueAsNumber * openingDistance ** 2;
+    const clampY = value => Math.min(height, Math.max(0, value));
     const format = value => String(value).replace('-', '−');
+    const coefficient = value => value === 1 ? '' : value === -1 ? '−' : format(value);
+    const signedTerm = value => value ? ` ${value > 0 ? '+' : '−'} ${Math.abs(value)}` : '';
 
     const update = () => {
-      const a = coefficients[opening.valueAsNumber];
+      const a = opening.valueAsNumber;
       const h = horizontal.valueAsNumber;
       const k = vertical.valueAsNumber;
-      const coefficient = a === 1 ? '' : a === -1 ? '−' : format(a);
-      const xTerm = h ? `(x ${h > 0 ? '−' : '+'} ${Math.abs(h)})` : 'x';
-      const constant = k ? ` ${k > 0 ? '+' : '−'} ${Math.abs(k)}` : '';
+      const xTerm = h ? `(x${signedTerm(-h)})` : 'x';
       const coordinates = `(${format(h)}, ${format(k)})`;
+      const pointName = a === 0 ? '基準点' : '頂点';
       openingValue.textContent = format(a);
       horizontalValue.textContent = format(h);
       verticalValue.textContent = format(k);
-      opening.setAttribute('aria-valuetext', `係数${a}、${a > 0 ? '上' : '下'}に開く`);
-      equation.value = `y = ${coefficient}${xTerm}²${constant}`;
-      position.textContent = `頂点 ${coordinates}`;
-      plot.setAttribute('aria-label', `係数${a}、頂点が ${coordinates} の放物線`);
+      for (const label of pointNames) label.textContent = pointName;
+      const openingDirection = a === 0 ? '水平な直線' : `${a > 0 ? '上' : '下'}に開く`;
+      opening.setAttribute('aria-valuetext', `係数${a}、${openingDirection}`);
+      equation.value = a ? `y = ${coefficient(a)}${xTerm}²${signedTerm(k)}` : `y = ${format(k)}`;
+      position.textContent = `${pointName} ${coordinates}`;
 
       // SVGの座標範囲を x = -6〜6、y = -4〜4 とし、二次ベジェ曲線で厳密に描く。
       const svgY = x => originY - (a * (x - h) ** 2 + k);
@@ -390,14 +403,38 @@
       const control = 2 * svgY(0) - (left + right) / 2;
       curve.setAttribute('d', `M0 ${left} Q${originX} ${control} ${width} ${right}`);
       placeVertex(h + originX, originY - k);
+      const offset = h + openingDistance > originX ? -openingDistance : openingDistance;
+      placeOpening(h + originX + offset, clampY(openingPointY()));
+
+      const m = slope.valueAsNumber;
+      const b = intercept.valueAsNumber;
+      const showLine = lineToggle.checked;
+      line.toggleAttribute('hidden', !showLine);
+      lineInputs.hidden = !showLine;
+      lineEquation.hidden = !showLine;
+      slopeValue.textContent = format(m);
+      interceptValue.textContent = format(b);
+      lineEquation.value = m ? `y = ${coefficient(m)}x${signedTerm(b)}` : `y = ${format(b)}`;
+      line.setAttribute('y1', originY - (b - m * originX));
+      line.setAttribute('y2', originY - (b + m * originX));
+      const curveText = `${equation.value}。${pointName} ${coordinates}。`;
+      plot.setAttribute('aria-label', showLine ? `${curveText} 直線 ${lineEquation.value} を表示中。` : curveText);
     };
 
-    fields.addEventListener('input', update);
     const placeVertex = setupDiagramDrag(diagram, vertex, (x, y) => {
       horizontal.valueAsNumber = x - originX;
       vertical.valueAsNumber = originY - y;
       update();
     });
+    const placeOpening = setupDiagramDrag(diagram, openingHandle, (_, y, clippedOffset) => {
+      opening.valueAsNumber = (originY - y - clippedOffset - vertical.valueAsNumber) / openingDistance ** 2;
+      update();
+    }, () => {
+      // 曲線上の点が表示範囲外でも、つかんだ瞬間の係数を保つ。
+      const y = openingPointY();
+      return y - clampY(y);
+    });
+    fields.addEventListener('input', update);
     update();
     fields.disabled = false;
   }
@@ -405,52 +442,99 @@
   function setupReflectionDemo(root) {
     const fields = root.querySelector('fieldset');
     const slider = fields.querySelector('input');
+    const incidentMedium = fields.querySelector('#workshop-incident-medium');
+    const exitMedium = fields.querySelector('#workshop-exit-medium');
+    const criticalAngle = fields.querySelector('#workshop-critical-angle');
     const diagram = root.querySelector('svg');
     const description = diagram.querySelector('desc');
+    const normal = diagram.querySelector('[data-workshop-normal]');
+    const mirror = diagram.querySelector('[data-workshop-mirror]');
     const incidentRay = diagram.querySelector('[data-workshop-incident-ray]');
     const incidentHandle = root.querySelector('[data-workshop-incident-handle]');
     const reflectedRay = diagram.querySelector('[data-workshop-reflected-ray]');
+    const refractedRay = diagram.querySelector('[data-workshop-refracted-ray]');
     const incidentArc = diagram.querySelector('[data-workshop-incident-arc]');
     const reflectedArc = diagram.querySelector('[data-workshop-reflected-arc]');
+    const refractedArc = diagram.querySelector('[data-workshop-refracted-arc]');
     const incidentAngle = root.querySelector('[data-workshop-incident-angle]');
     const reflectedAngle = root.querySelector('[data-workshop-reflected-angle]');
-    const mirrorX = 220;
-    const mirrorY = 210;
-    const rayLength = 176;
-    const arcRadius = 52;
-    const origin = `${mirrorX} ${mirrorY}`;
+    const refractedAngle = root.querySelector('[data-workshop-refracted-angle]');
+    const incidentLabel = diagram.querySelector('[data-workshop-incident-label]');
+    const exitLabel = diagram.querySelector('[data-workshop-exit-label]');
+    const originX = 220;
+    const originY = 116;
+    const arcRadius = 42;
+    const origin = `${originX} ${originY}`;
+    const degrees = (radians, decimals = 1) => Number((radians * 180 / Math.PI).toFixed(decimals));
+    const rayLength = cosine => Math.min(152, 90 / cosine);
 
     const update = () => {
       const angle = slider.valueAsNumber;
       const radians = angle * Math.PI / 180;
       const sine = Math.sin(radians);
       const cosine = Math.cos(radians);
-      const point = (side, distance) => `${mirrorX + side * distance * sine} ${mirrorY - distance * cosine}`;
-      const arcStart = `M${mirrorX} ${mirrorY - arcRadius}A${arcRadius} ${arcRadius} 0 0`;
-      const incidentX = mirrorX - rayLength * sine;
-      const incidentY = mirrorY - rayLength * cosine;
+      const upperLength = rayLength(cosine);
+      const upperPoint = (side, distance) => `${originX + side * distance * sine} ${originY - distance * cosine}`;
+      const arcStart = `M${originX} ${originY - arcRadius}A${arcRadius} ${arcRadius} 0 0`;
+      const incidentX = originX - upperLength * sine;
+      const incidentY = originY - upperLength * cosine;
 
-      incidentRay.setAttribute('points', `${incidentX} ${incidentY} ${point(-1, rayLength * .55)} ${origin}`);
-      reflectedRay.setAttribute('points', `${origin} ${point(1, rayLength * .72)} ${point(1, rayLength)}`);
-      incidentArc.setAttribute('d', `${arcStart} 0 ${point(-1, arcRadius)}`);
-      reflectedArc.setAttribute('d', `${arcStart} 1 ${point(1, arcRadius)}`);
+      const isMirror = exitMedium.value === 'mirror';
+      const n1 = Number(incidentMedium.value);
+      const n2 = Number(exitMedium.value);
+      const showReflection = isMirror || n1 !== n2;
+      const critical = !isMirror && n1 > n2 ? Math.asin(n2 / n1) : null;
+      const refractedSine = isMirror ? 0 : n1 * sine / n2;
+      const isTotalReflection = refractedSine > 1 + Number.EPSILON * 4;
+      const showRefraction = !isMirror && !isTotalReflection;
+      const incidentName = incidentMedium.selectedOptions[0].label;
+      const exitName = exitMedium.selectedOptions[0].label;
+
+      incidentRay.setAttribute('points', `${incidentX} ${incidentY} ${upperPoint(-1, upperLength * .55)} ${origin}`);
+      reflectedRay.setAttribute('points', `${origin} ${upperPoint(1, upperLength * .72)} ${upperPoint(1, upperLength)}`);
+      incidentArc.setAttribute('d', `${arcStart} 0 ${upperPoint(-1, arcRadius)}`);
+      reflectedArc.setAttribute('d', `${arcStart} 1 ${upperPoint(1, arcRadius)}`);
       placeIncidentHandle(incidentX, incidentY);
       diagram.classList.toggle('is-normal-incidence', angle === 0);
+      reflectedRay.toggleAttribute('hidden', !showReflection);
+      reflectedArc.toggleAttribute('hidden', !showReflection);
+      refractedRay.toggleAttribute('hidden', !showRefraction);
+      refractedArc.toggleAttribute('hidden', !showRefraction);
+      mirror.toggleAttribute('hidden', !isMirror);
+      normal.setAttribute('d', `M${originX} 18V${isMirror ? originY : 214}`);
+      incidentLabel.textContent = `${incidentName} n=${incidentMedium.value}`;
+      exitLabel.textContent = isMirror ? exitName : `${exitName} n=${exitMedium.value}`;
+
       incidentAngle.textContent = `${angle}°`;
-      reflectedAngle.textContent = incidentAngle.textContent;
+      reflectedAngle.textContent = showReflection ? `${angle}°` : '—';
       slider.setAttribute('aria-valuetext', `${angle}度`);
-      description.textContent = angle === 0
-        ? '入射角と反射角はともに0度です。光は法線に沿って来た方向へ戻ります。'
-        : `法線を挟み、入射角と反射角がいずれも${angle}度です。`;
+      criticalAngle.hidden = critical === null;
+      criticalAngle.textContent = critical === null ? '' : `臨界角 ${degrees(critical, 2)}°`;
+      let transmitted = isTotalReflection ? '全反射し、屈折光はありません。' : '平面鏡で反射します。';
+      if (showRefraction) {
+        const refraction = Math.asin(Math.min(1, refractedSine));
+        const refractionDegrees = degrees(refraction);
+        const refractedCosine = Math.cos(refraction);
+        const lowerLength = rayLength(refractedCosine);
+        const lowerPoint = distance => `${originX + distance * refractedSine} ${originY + distance * refractedCosine}`;
+        refractedRay.setAttribute('points', `${origin} ${lowerPoint(lowerLength * .55)} ${lowerPoint(lowerLength)}`);
+        refractedArc.setAttribute('d', `M${originX} ${originY + arcRadius}A${arcRadius} ${arcRadius} 0 0 0 ${lowerPoint(arcRadius)}`);
+        refractedAngle.textContent = `${refractionDegrees}°`;
+        transmitted = showReflection ? `屈折角は${refractionDegrees}度です。` : '同じ媒質を光が直進します。';
+      } else {
+        refractedAngle.textContent = isTotalReflection ? '全反射' : '—';
+      }
+      const reflection = showReflection ? `反射角は${angle}度。` : '';
+      description.textContent = `${incidentName}から${exitName}へ入射。入射角は${angle}度。${reflection}${transmitted}`;
     };
 
-    slider.addEventListener('input', update);
     const placeIncidentHandle = setupDiagramDrag(diagram, incidentHandle, (x, y) => {
-      const left = Math.max(0, mirrorX - x);
-      const above = Math.max(0, mirrorY - y);
+      const left = Math.max(0, originX - x);
+      const above = Math.max(0, originY - y);
       slider.valueAsNumber = Math.atan2(left, above) * 180 / Math.PI;
       update();
     });
+    fields.addEventListener('input', update);
     update();
     fields.disabled = false;
   }
