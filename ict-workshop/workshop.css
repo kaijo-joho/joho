@@ -1130,9 +1130,11 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
 .workshop-component canvas { max-width: 100%; }
 .workshop-component figure { margin: 0; }
 
-.workshop-component :is(.dr-explorer, .im-widget, .vd-widget, .css-lab, .workshop-logic-demo) {
+.workshop-component :is(.dr-explorer, .im-widget, .vd-widget, .css-lab, .algorithm-demo, .workshop-logic-demo) {
   margin: 0;
 }
+
+.workshop-component .algorithm-demo :is(button, input) { min-height: 44px; }
 
 .workshop-component .dr-explorer :is(.dr-control-group--analog, .dr-control__description, .dr-control__metrics, .dr-visual__hint),
 .workshop-component .dr-explorer:not(:has(.dr-stage-button[data-stage="2"].is-complete)) .dr-legend__item:nth-child(2),

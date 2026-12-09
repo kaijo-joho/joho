@@ -41,6 +41,14 @@
       scripts: ['html25'],
       omit: '.css-lab__search'
     },
+    sort: {
+      source: '/py43.html',
+      selector: '#bubble-sort',
+      ready: '#arycontainer .divValue',
+      title: 'バブルソートのデモンストレーション',
+      styles: ['sort'],
+      scripts: ['algorithm_demo', 'bubble-sort-demo']
+    },
     logic: {
       ready: '.logic-editor-port',
       title: '半加算回路の配線実習',

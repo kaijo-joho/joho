@@ -8,11 +8,11 @@
   <link rel="icon" type="image/png" sizes="48x48" href="../img/favicon.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="./icon.svg">
   <link rel="stylesheet" href="../css/lesson-slide-deck.css">
-  <link rel="stylesheet" href="./workshop.css?v=24">
+  <link rel="stylesheet" href="./workshop.css?v=25">
   <script defer src="../js/lesson-slide-deck.js?v=grouped-navigation"></script>
   <script defer src="../tools/htmleditor/diagnostics.js?v=html-editor-attribute-layout-20261005"></script>
   <script defer src="../tools/htmleditor/preview.js?v=html-editor-project-preview-r1"></script>
-  <script defer src="./workshop.js?v=18"></script>
+  <script defer src="./workshop.js?v=19"></script>
 </head>
 <body class="workshop" data-lesson-slide-deck>
   <svg class="workshop-symbols" width="0" height="0" aria-hidden="true" focusable="false">
@@ -53,7 +53,7 @@
           </div>
           <div class="workshop-case workshop-case--solution">
             <dt>解決方法</dt>
-            <dd>スライダーなどで値を変え、その場で変化を確かめられるウェブ教材を作りました。画像の細かさ、動画のなめらかさ、音の波形、ページの余白などを自分で見比べられます。</dd>
+            <dd>値を変えたり、手順を１つずつ進めたりできるウェブ教材を作りました。画像の細かさ、動画のなめらかさ、音の波形、ページの余白、並べ替えの手順を自分で確かめられます。</dd>
           </div>
         </dl>
         <nav class="workshop-lesson-links" aria-label="ウェブ教材の実演">
@@ -61,6 +61,7 @@
           <a class="workshop-link-button" href="#video">動画のデジタル表現</a>
           <a class="workshop-link-button" href="#sound">音のデジタル表現</a>
           <a class="workshop-link-button" href="#css-lab">CSS実習</a>
+          <a class="workshop-link-button" href="#python-sort">Python講座のソート</a>
           <a class="workshop-link-button" href="#lecture-summary">まとめ</a>
         </nav>
       </article>
@@ -145,6 +146,27 @@
           </div>
         </div>
         <div class="workshop-panel workshop-embed" id="css-demo" data-workshop-embed="css" data-lesson-slide-navigation-lock hidden>
+          <p class="workshop-embed-status" role="status"></p>
+        </div>
+      </article>
+    </section>
+
+    <section id="python-sort" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-title="Python講座のソート" data-lesson-slide-layout="workspace">
+      <article class="workshop-demo-layout">
+        <div class="workshop-demo-info">
+          <p class="workshop-kicker">ウェブ教材</p>
+          <h2 id="python-sort-title">Python講座のソート</h2>
+          <p>バブルソートでは、隣り合う値を比較し、左の値が大きければ交換します。「次へ」で１手ずつ進め、値の並びや比較・交換の回数を確かめます。</p>
+          <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/py43.html#bubble-sort" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>別タブで開く</a>
+          <div class="workshop-related">
+            <h3>関連資料</h3>
+            <ul>
+              <li><a href="https://joho.kaijo.ed.jp/py44.html#selection-sort" target="_blank" rel="noopener">4-4. 選択ソート</a></li>
+              <li><a href="https://joho.kaijo.ed.jp/py45.html#insertion-sort" target="_blank" rel="noopener">4-5. 挿入ソート</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="workshop-panel workshop-embed" id="python-sort-demo" data-workshop-embed="sort" data-lesson-slide-navigation-lock hidden>
           <p class="workshop-embed-status" role="status"></p>
         </div>
       </article>
