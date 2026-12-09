@@ -8,11 +8,11 @@
   <link rel="icon" type="image/png" sizes="48x48" href="../img/favicon.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="./icon.svg">
   <link rel="stylesheet" href="../css/lesson-slide-deck.css">
-  <link rel="stylesheet" href="./workshop.css?v=25">
+  <link rel="stylesheet" href="./workshop.css?v=26">
   <script defer src="../js/lesson-slide-deck.js?v=grouped-navigation"></script>
   <script defer src="../tools/htmleditor/diagnostics.js?v=html-editor-attribute-layout-20261005"></script>
   <script defer src="../tools/htmleditor/preview.js?v=html-editor-project-preview-r1"></script>
-  <script defer src="./workshop.js?v=19"></script>
+  <script defer src="./workshop.js?v=20"></script>
 </head>
 <body class="workshop" data-lesson-slide-deck>
   <svg class="workshop-symbols" width="0" height="0" aria-hidden="true" focusable="false">
@@ -198,6 +198,44 @@
               <p id="workshop-geography-proposal">東京23区の地図を人口と人口密度で塗り替える。</p>
             </div>
           </div>
+          <button class="workshop-link-button workshop-prompt-trigger" type="button" data-lesson-supplement-open="workshop-creation-prompt">HTML1ファイルで作るプロンプト</button>
+          <dialog class="lesson-supplement-dialog workshop-prompt-dialog" id="workshop-creation-prompt" data-lesson-supplement-dialog aria-labelledby="workshop-prompt-title">
+            <div class="lesson-supplement-dialog__header">
+              <h3 id="workshop-prompt-title">二次関数の作成用プロンプト</h3>
+              <button class="workshop-link-button" type="button" data-lesson-supplement-close>閉じる</button>
+            </div>
+            <div class="lesson-supplement-dialog__body">
+              <div class="workshop-prompt-actions">
+                <button class="workshop-link-button workshop-primary" type="button" data-workshop-prompt-copy>プロンプトをコピー</button>
+                <p class="workshop-prompt-status" role="status" data-workshop-prompt-status></p>
+              </div>
+              <pre class="workshop-prompt-text" tabindex="0" data-workshop-prompt="math" data-workshop-prompt-title="二次関数の作成用プロンプト">高校数学で使う、二次関数のグラフを操作できる教材をHTML1ファイルで作ってください。
+
+・座標平面は x＝−6〜6、y＝−4〜4 を表示し、y＝a(x−h)²＋k のグラフ、式、頂点 (h, k) を表示してください。
+・頂点の丸印をドラッグして、表示範囲の端まで頂点を移動できるようにしてください。放物線そのものをドラッグすると、頂点を固定して開き方 a が変わるようにしてください。
+・a、h、k はスライダーでも調整でき、ドラッグした値と同期するようにしてください。a は −2〜2 を0.01刻みで動かし、0を通過できるようにしてください。a＝0では水平な直線 y＝k を表示してください。
+・直線 y＝mx＋b を重ねて表示するチェック欄を付け、傾きと切片もスライダーで調整できるようにしてください。直線そのものをドラッグしたときは、y軸との交点付近で切片を、それ以外の場所で切片を固定したまま傾きを変えてください。
+
+CSSとJavaScript、必要なデータをすべてHTML内に含め、保存したファイルをオフラインで開いて操作できるようにしてください。パソコンとスマホで使え、各入力欄にはラベルを付けてください。完成したHTML全文を1つのコードブロックで示してください。</pre>
+              <pre class="workshop-prompt-text" tabindex="0" data-workshop-prompt="physics" data-workshop-prompt-title="光の反射と屈折の作成用プロンプト" hidden>高校物理で使う、光の反射・屈折・全反射を観察できる教材をHTML1ファイルで作ってください。
+
+・水平な境界面と法線を描き、入射光・反射光・屈折光を色とラベルで区別してください。入射角・反射角・屈折角は法線から測り、度数をリアルタイムで表示してください。
+・入射角は0〜80°のスライダーと、入射光の丸印のドラッグの両方で変えられるようにしてください。
+・入射側と境界の先は、空気（1.00）、水（1.33）、ガラス（1.52）、オリーブ油（1.47）から選べるようにしてください。境界の先に平面鏡も選べるようにし、その場合は反射だけを表示してください。
+・反射角は入射角と等しくし、屈折角はスネルの法則 n₁ sin θ₁＝n₂ sin θ₂ で求めてください。入射側の屈折率が大きいときは臨界角を示し、入射角が臨界角を超えると屈折光を消して「全反射」と表示してください。同じ媒質を選んだ場合は直進を表示してください。
+
+CSSとJavaScript、必要なデータをすべてHTML内に含め、保存したファイルをオフラインで開いて操作できるようにしてください。パソコンとスマホで使え、各入力欄にはラベルを付けてください。完成したHTML全文を1つのコードブロックで示してください。</pre>
+              <pre class="workshop-prompt-text" tabindex="0" data-workshop-prompt="geography" data-workshop-prompt-title="東京23区の人口と人口密度の作成用プロンプト" hidden>地理の授業で使う、東京23区の人口と人口密度を見比べる教材をHTML1ファイルで作ってください。
+
+・作成時に次の公開JSONを取得し、2020年の実データと地図境界をHTMLに埋め込んでください。URLを取得できない環境では、このJSONファイルの添付を求めてください。
+https://joho.kaijo.ed.jp/ict-workshop/data/tokyo-wards-2020.json
+・JSONの viewBox と wards の各 path を使って、23区の境界をSVGで描いてください。色分けを「人口」と「人口密度」で切り替え、選択に合わせて単位と凡例も変更してください。
+・地図のクリックやタップ、または区名の選択欄から区を選び、区名・人口（人）・面積（km²）・人口密度（人/km²）を表示してください。選択した区を強調し、新宿区から始めてください。
+・統計と境界の出典、利用条件、加工内容をJSONの statisticsSource と boundarySource から引き継いで表示してください。
+
+CSSとJavaScript、必要なデータをすべてHTML内に含め、保存したファイルをオフラインで開いて操作できるようにしてください。パソコンとスマホで使え、各入力欄にはラベルを付けてください。完成したHTML全文を1つのコードブロックで示してください。</pre>
+            </div>
+          </dialog>
         </div>
         <div class="workshop-summary-demos">
           <div class="workshop-panel workshop-inline workshop-summary-demo" id="workshop-quadratic" data-lesson-view-panel="math" data-workshop-quadratic>

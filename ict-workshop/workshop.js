@@ -767,6 +767,44 @@
     }
   }
 
+  function setupCreationPrompt(dialog) {
+    const group = dialog.closest('[data-lesson-view-group]');
+    const title = dialog.querySelector('#workshop-prompt-title');
+    const prompts = Array.from(dialog.querySelectorAll('[data-workshop-prompt]'));
+    const status = dialog.querySelector('[data-workshop-prompt-status]');
+
+    function showPrompt(view) {
+      const selected = prompts.find(prompt => prompt.dataset.workshopPrompt === view);
+      if (!selected) return;
+      title.textContent = selected.dataset.workshopPromptTitle;
+      prompts.forEach(prompt => { prompt.hidden = prompt !== selected; });
+      status.textContent = '';
+    }
+
+    showPrompt(group.dataset.lessonCurrentView || group.dataset.lessonDefaultView);
+    document.addEventListener('joho:lesson-view-change', ({ detail }) => {
+      if (detail.group === group) showPrompt(detail.value);
+    });
+
+    dialog.querySelector('[data-workshop-prompt-copy]').addEventListener('click', async () => {
+      const selected = prompts.find(prompt => !prompt.hidden);
+      try {
+        await navigator.clipboard.writeText(selected.textContent.trim());
+        if (dialog.open && !selected.hidden) status.textContent = 'プロンプトをコピーしました。';
+      } catch {
+        if (!dialog.open || selected.hidden) return;
+        const range = document.createRange();
+        range.selectNodeContents(selected);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        status.textContent = '本文を選択しました。端末のコピー操作を使ってください。';
+      }
+    });
+
+    dialog.addEventListener('close', () => { status.textContent = ''; });
+  }
+
   const htmlContainer = document.querySelector('[data-workshop-html]');
   const showHtmlPreview = setupHtmlDemo(htmlContainer);
   const quadraticDemo = document.querySelector('[data-workshop-quadratic]');
@@ -775,6 +813,8 @@
   if (quadraticDemo) setupQuadraticDemo(quadraticDemo);
   if (reflectionDemo) setupReflectionDemo(reflectionDemo);
   if (mapDemo) setupWardMap(mapDemo);
+  const creationPrompt = document.querySelector('#workshop-creation-prompt');
+  if (creationPrompt) setupCreationPrompt(creationPrompt);
 
   document.addEventListener('joho:lesson-slide-change', event => {
     const slide = event.detail?.slide;

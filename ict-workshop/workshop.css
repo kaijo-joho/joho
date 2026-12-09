@@ -520,6 +520,42 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
   line-height: 1.55;
 }
 
+.workshop-prompt-trigger { margin-block-start: .9em; }
+
+.workshop-prompt-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.workshop-prompt-dialog .lesson-supplement-dialog__header button { flex-shrink: 0; }
+.workshop-prompt-dialog .lesson-supplement-dialog__body { min-height: 0; max-height: none; }
+
+.workshop-prompt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-block-end: .75rem;
+}
+
+.workshop .workshop-prompt-status {
+  margin: 0;
+  color: var(--workshop-muted);
+  font-size: .9em;
+}
+
+.workshop-prompt-text {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--workshop-rule);
+  border-radius: 8px;
+  background: var(--workshop-bg);
+  font: inherit;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .workshop-summary-demos {
   grid-area: demo;
   min-width: 0;
