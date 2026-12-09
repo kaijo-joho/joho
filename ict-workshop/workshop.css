@@ -530,6 +530,23 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
 .workshop-prompt-dialog .lesson-supplement-dialog__header button { flex-shrink: 0; }
 .workshop-prompt-dialog .lesson-supplement-dialog__body { min-height: 0; max-height: none; }
 
+.workshop-prompt-conversation {
+  margin-block-end: 1em;
+  padding: .65em .85em;
+  border-inline-start: 3px solid var(--workshop-accent);
+  border-radius: 6px;
+  background: var(--workshop-selected);
+}
+
+.workshop .workshop-prompt-conversation h4,
+.workshop .workshop-prompt-detail-title {
+  margin: 0 0 .35em;
+  font-size: 1em;
+}
+
+.workshop-prompt-conversation blockquote { margin: 0; }
+.workshop .workshop-prompt-conversation p { margin: .55em 0 0; }
+
 .workshop-prompt-actions {
   display: flex;
   flex-wrap: wrap;

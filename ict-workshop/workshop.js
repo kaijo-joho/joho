@@ -770,6 +770,8 @@
   function setupCreationPrompt(dialog) {
     const group = dialog.closest('[data-lesson-view-group]');
     const title = dialog.querySelector('#workshop-prompt-title');
+    const starter = dialog.querySelector('[data-workshop-prompt-starter]');
+    const decision = dialog.querySelector('[data-workshop-prompt-decision]');
     const prompts = Array.from(dialog.querySelectorAll('[data-workshop-prompt]'));
     const status = dialog.querySelector('[data-workshop-prompt-status]');
 
@@ -777,6 +779,8 @@
       const selected = prompts.find(prompt => prompt.dataset.workshopPrompt === view);
       if (!selected) return;
       title.textContent = selected.dataset.workshopPromptTitle;
+      starter.textContent = selected.dataset.workshopPromptQuestion;
+      decision.textContent = selected.dataset.workshopPromptRequirement;
       prompts.forEach(prompt => { prompt.hidden = prompt !== selected; });
       status.textContent = '';
     }

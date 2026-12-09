@@ -8,11 +8,11 @@
   <link rel="icon" type="image/png" sizes="48x48" href="../img/favicon.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="./icon.svg">
   <link rel="stylesheet" href="../css/lesson-slide-deck.css">
-  <link rel="stylesheet" href="./workshop.css?v=26">
+  <link rel="stylesheet" href="./workshop.css?v=27">
   <script defer src="../js/lesson-slide-deck.js?v=grouped-navigation"></script>
   <script defer src="../tools/htmleditor/diagnostics.js?v=html-editor-attribute-layout-20261005"></script>
   <script defer src="../tools/htmleditor/preview.js?v=html-editor-project-preview-r1"></script>
-  <script defer src="./workshop.js?v=20"></script>
+  <script defer src="./workshop.js?v=21"></script>
 </head>
 <body class="workshop" data-lesson-slide-deck>
   <svg class="workshop-symbols" width="0" height="0" aria-hidden="true" focusable="false">
@@ -176,7 +176,8 @@
       <article class="workshop-demo-layout" data-lesson-view-group data-lesson-default-view="math">
         <div class="workshop-demo-info">
           <h2 id="lecture-summary-title">ウェブ教材のまとめ</h2>
-          <p>変える条件と観察する結果を決めてAIと試作します。授業では、予想してから操作し、起きた変化を説明します。</p>
+          <p><strong>相談 → 要件を整理 → 試作・改善</strong><br>まず、授業でやりたいことをAIに一言伝えます。対話で何を操作し、何を比べるかを決めて、試作を触りながら調整します。</p>
+          <p>授業では、予想してから操作し、起きた変化を説明します。</p>
           <h3 id="workshop-other-subjects">他教科への提案</h3>
           <div class="workshop-proposal-tabs" role="tablist" aria-labelledby="workshop-other-subjects">
             <div>
@@ -205,11 +206,17 @@
               <button class="workshop-link-button" type="button" data-lesson-supplement-close>閉じる</button>
             </div>
             <div class="lesson-supplement-dialog__body">
+              <div class="workshop-prompt-conversation">
+                <h4>最初の相談例</h4>
+                <blockquote data-workshop-prompt-starter></blockquote>
+                <p><strong>対話で決める要件の例</strong> <span data-workshop-prompt-decision></span></p>
+              </div>
+              <h4 class="workshop-prompt-detail-title">要件をまとめたプロンプト</h4>
               <div class="workshop-prompt-actions">
                 <button class="workshop-link-button workshop-primary" type="button" data-workshop-prompt-copy>プロンプトをコピー</button>
                 <p class="workshop-prompt-status" role="status" data-workshop-prompt-status></p>
               </div>
-              <pre class="workshop-prompt-text" tabindex="0" data-workshop-prompt="math" data-workshop-prompt-title="二次関数の作成用プロンプト">高校数学で使う、二次関数のグラフを操作できる教材をHTML1ファイルで作ってください。
+              <pre class="workshop-prompt-text" tabindex="0" data-workshop-prompt="math" data-workshop-prompt-question="放物線を動かして、頂点や開き方の変化を生徒に見せたいです。どんな操作があると分かりやすいですか？" data-workshop-prompt-requirement="頂点はドラッグで移動し、開き方はスライダーでも変えられるようにする。" data-workshop-prompt-title="二次関数の作成用プロンプト">高校数学で使う、二次関数のグラフを操作できる教材をHTML1ファイルで作ってください。
 
 ・座標平面は x＝−6〜6、y＝−4〜4 を表示し、y＝a(x−h)²＋k のグラフ、式、頂点 (h, k) を表示してください。
 ・頂点の丸印をドラッグして、表示範囲の端まで頂点を移動できるようにしてください。放物線そのものをドラッグすると、頂点を固定して開き方 a が変わるようにしてください。
@@ -217,7 +224,7 @@
 ・直線 y＝mx＋b を重ねて表示するチェック欄を付け、傾きと切片もスライダーで調整できるようにしてください。直線そのものをドラッグしたときは、y軸との交点付近で切片を、それ以外の場所で切片を固定したまま傾きを変えてください。
 
 CSSとJavaScript、必要なデータをすべてHTML内に含め、保存したファイルをオフラインで開いて操作できるようにしてください。パソコンとスマホで使え、各入力欄にはラベルを付けてください。完成したHTML全文を1つのコードブロックで示してください。</pre>
-              <pre class="workshop-prompt-text" tabindex="0" data-workshop-prompt="physics" data-workshop-prompt-title="光の反射と屈折の作成用プロンプト" hidden>高校物理で使う、光の反射・屈折・全反射を観察できる教材をHTML1ファイルで作ってください。
+              <pre class="workshop-prompt-text" tabindex="0" data-workshop-prompt="physics" data-workshop-prompt-question="水やガラスに入る光の曲がり方を、生徒が操作して比べられる教材にしたいです。どんな条件を変えると学びやすいですか？" data-workshop-prompt-requirement="入射角と媒質を変え、屈折角や全反射が起きる条件を比べられるようにする。" data-workshop-prompt-title="光の反射と屈折の作成用プロンプト" hidden>高校物理で使う、光の反射・屈折・全反射を観察できる教材をHTML1ファイルで作ってください。
 
 ・水平な境界面と法線を描き、入射光・反射光・屈折光を色とラベルで区別してください。入射角・反射角・屈折角は法線から測り、度数をリアルタイムで表示してください。
 ・入射角は0〜80°のスライダーと、入射光の丸印のドラッグの両方で変えられるようにしてください。
@@ -225,7 +232,7 @@ CSSとJavaScript、必要なデータをすべてHTML内に含め、保存した
 ・反射角は入射角と等しくし、屈折角はスネルの法則 n₁ sin θ₁＝n₂ sin θ₂ で求めてください。入射側の屈折率が大きいときは臨界角を示し、入射角が臨界角を超えると屈折光を消して「全反射」と表示してください。同じ媒質を選んだ場合は直進を表示してください。
 
 CSSとJavaScript、必要なデータをすべてHTML内に含め、保存したファイルをオフラインで開いて操作できるようにしてください。パソコンとスマホで使え、各入力欄にはラベルを付けてください。完成したHTML全文を1つのコードブロックで示してください。</pre>
-              <pre class="workshop-prompt-text" tabindex="0" data-workshop-prompt="geography" data-workshop-prompt-title="東京23区の人口と人口密度の作成用プロンプト" hidden>地理の授業で使う、東京23区の人口と人口密度を見比べる教材をHTML1ファイルで作ってください。
+              <pre class="workshop-prompt-text" tabindex="0" data-workshop-prompt="geography" data-workshop-prompt-question="東京23区の地図で、人口の多い区と人口密度の高い区を生徒に比べてほしいです。どんな見せ方がよさそうですか？" data-workshop-prompt-requirement="同じ地図を人口と人口密度で塗り分け、区を選ぶと実際の数値が見えるようにする。" data-workshop-prompt-title="東京23区の人口と人口密度の作成用プロンプト" hidden>地理の授業で使う、東京23区の人口と人口密度を見比べる教材をHTML1ファイルで作ってください。
 
 ・作成時に次の公開JSONを取得し、2020年の実データと地図境界をHTMLに埋め込んでください。URLを取得できない環境では、このJSONファイルの添付を求めてください。
 https://joho.kaijo.ed.jp/ict-workshop/data/tokyo-wards-2020.json
