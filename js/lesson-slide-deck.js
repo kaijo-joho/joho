@@ -382,45 +382,57 @@
     }
 
     initializeFullscreen() {
+      const directButton = this.siteHeader?.querySelector('[data-lesson-fullscreen-toggle]');
       const controls = this.siteHeader?.querySelector('.site-preference-controls');
+      if (!directButton && (!controls || !window.siteHeaderMenus)) return;
+
       // 文書全体を対象にし、教材内の補足dialogと背景も維持する。
       const target = document.documentElement;
       const useStandard = typeof target.requestFullscreen === 'function' && document.fullscreenEnabled !== false;
       const request = useStandard ? target.requestFullscreen
         : document.webkitFullscreenEnabled !== false && target.webkitRequestFullscreen;
       const exit = useStandard ? document.exitFullscreen : document.webkitExitFullscreen;
-      if (!controls || !window.siteHeaderMenus || typeof request !== 'function' || typeof exit !== 'function') return;
+      if (typeof request !== 'function' || typeof exit !== 'function') return;
 
-      const menu = createElement('div', 'site-header-menu');
-      const button = createElement('button', 'site-header-button lesson-slide-deck__fullscreen');
-      button.type = 'button';
-      button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path></path></svg>';
-      const icon = button.querySelector('path');
-      const panel = createElement('div', 'site-header-panel lesson-slide-deck__fullscreen-menu');
-      panel.id = `${this.deck.id}-fullscreen-options`;
-      panel.setAttribute('role', 'group');
-      panel.setAttribute('aria-label', '全画面表示');
-      const start = createElement('button', 'site-header-panel__action', 'スライドを全画面表示');
-      start.type = 'button';
-      panel.appendChild(start);
-      menu.append(button, panel);
+      const button = directButton || createElement('button', 'site-header-button lesson-slide-deck__fullscreen');
+      const buttonText = directButton?.querySelector('[data-lesson-fullscreen-label]');
+      let menu, panel, start, icon;
+      if (!directButton) {
+        menu = createElement('div', 'site-header-menu');
+        button.type = 'button';
+        button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path></path></svg>';
+        icon = button.querySelector('path');
+        panel = createElement('div', 'site-header-panel lesson-slide-deck__fullscreen-menu');
+        panel.id = `${this.deck.id}-fullscreen-options`;
+        panel.setAttribute('role', 'group');
+        panel.setAttribute('aria-label', '全画面表示');
+        start = createElement('button', 'site-header-panel__action', 'スライドを全画面表示');
+        start.type = 'button';
+        panel.appendChild(start);
+        menu.append(button, panel);
+        controls.appendChild(menu);
+      }
       const message = createElement('p', 'lesson-slide-deck__fullscreen-error');
       message.hidden = true;
       message.setAttribute('role', 'status');
       this.chooser.appendChild(message);
-      controls.appendChild(menu);
 
       let active = false;
       let pending = false;
-      window.siteHeaderMenus.bind({ root: menu, trigger: button, panel, enabled: () => !active && !pending });
+      if (menu) window.siteHeaderMenus.bind({ root: menu, trigger: button, panel, enabled: () => !active && !pending });
+
+      const enterLabel = directButton ? '全画面表示' : '全画面表示メニューを開く';
       const updateButton = () => {
-        const label = active ? '全画面表示を終了' : '全画面表示メニューを開く';
+        const label = active ? '全画面表示を終了' : enterLabel;
         button.setAttribute('aria-label', label);
         button.setAttribute('aria-pressed', String(active));
-        button.setAttribute('aria-controls', active ? this.deck.id : panel.id);
+        button.setAttribute('aria-controls', panel && !active ? panel.id : this.deck.id);
+        button.title = active ? `${label}（Esc）` : label;
+        if (buttonText) buttonText.textContent = label;
+        if (!panel) return;
+
         if (active) button.removeAttribute('aria-expanded');
         else button.setAttribute('aria-expanded', 'false');
-        button.title = active ? `${label}（Esc）` : label;
         icon.setAttribute('d', active
           ? 'M3 8h5V3M21 8h-5V3M16 21v-5h5M8 21v-5H3'
           : 'M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5');
@@ -428,7 +440,7 @@
       const finishRequest = () => {
         pending = false;
         button.removeAttribute('aria-disabled');
-        start.removeAttribute('aria-disabled');
+        start?.removeAttribute('aria-disabled');
       };
       const closeOverlays = () => {
         document.dispatchEvent(new CustomEvent(OVERLAY_OPEN_EVENT, {
@@ -443,9 +455,11 @@
         message.hidden = true;
         closeOverlays();
         document.body.classList.toggle('is-lesson-fullscreen', active);
-        // 同じボタンを移動し、ヘッダーを隠した全画面内にも終了操作を残す。
-        if (active) this.navigation.appendChild(button);
-        else menu.insertBefore(button, panel);
+        if (menu) {
+          // 共通ヘッダーを隠す教材では、全画面中だけ終了を移動バーに置く。
+          if (active) this.navigation.appendChild(button);
+          else menu.insertBefore(button, panel);
+        }
         updateButton();
         button.focus({ preventScroll: true });
         this.preserveSelectFocus = false;
@@ -463,7 +477,7 @@
         if (pending) return;
         pending = true;
         button.setAttribute('aria-disabled', 'true');
-        start.setAttribute('aria-disabled', 'true');
+        start?.setAttribute('aria-disabled', 'true');
         message.hidden = true;
         closeOverlays();
         try {
@@ -475,16 +489,16 @@
           finishRequest();
         }
       };
-      start.addEventListener('click', toggleFullscreen);
+      start?.addEventListener('click', toggleFullscreen);
       button.addEventListener('click', () => {
-        // 通常時は共通メニューが開くだけ。全画面中は1クリックで終了する。
-        if (active) toggleFullscreen();
+        if (directButton || active) toggleFullscreen();
       });
       document.addEventListener('fullscreenchange', sync);
       document.addEventListener('webkitfullscreenchange', sync);
       target.addEventListener('fullscreenerror', showError);
       target.addEventListener('webkitfullscreenerror', showError);
       updateButton();
+      button.hidden = false;
     }
 
     bind() {

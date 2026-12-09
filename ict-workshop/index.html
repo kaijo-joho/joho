@@ -8,8 +8,8 @@
   <link rel="icon" type="image/png" sizes="48x48" href="../img/favicon.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="./icon.svg">
   <link rel="stylesheet" href="../css/lesson-slide-deck.css">
-  <link rel="stylesheet" href="./workshop.css?v=27">
-  <script defer src="../js/lesson-slide-deck.js?v=grouped-navigation"></script>
+  <link rel="stylesheet" href="./workshop.css?v=28">
+  <script defer src="../js/lesson-slide-deck.js?v=workshop-fullscreen"></script>
   <script defer src="../tools/htmleditor/diagnostics.js?v=html-editor-attribute-layout-20261005"></script>
   <script defer src="../tools/htmleditor/preview.js?v=html-editor-project-preview-r1"></script>
   <script defer src="./workshop.js?v=21"></script>
@@ -29,6 +29,13 @@
       <a href="#inquiry">高３探究編</a>
       <a href="#office">学内限定</a>
       <a href="#supplement">資料</a>
+      <button class="workshop-fullscreen-toggle" type="button" data-lesson-fullscreen-toggle aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <use class="workshop-fullscreen-enter" href="../tools/shared/ui-icons.svg#fullscreen-enter"></use>
+          <use class="workshop-fullscreen-exit" href="../tools/shared/ui-icons.svg#fullscreen-exit"></use>
+        </svg>
+        <span data-lesson-fullscreen-label>全画面表示</span>
+      </button>
     </nav>
   </header>
 
