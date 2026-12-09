@@ -7,6 +7,7 @@ function resetPairConnection(){
   for(const p of pairPending.values()){clearTimeout(p.timer);p.reject(Error('NETWORK_RETRYABLE'));}pairPending.clear();
 }
 let frame,popup,peer,peerOrigin,channel,readyPromise,readyResolve,readyTimer;const pending=new Map();
+const schoolRequestTimeout=60000;
 export const isNativeGas=!!globalThis.google?.script?.run;
 const googleOrigin=value=>{try{const u=new URL(value);return u.protocol==='https:'&&(u.hostname==='script.googleusercontent.com'||/^[a-z0-9-]+-script\.googleusercontent\.com$/.test(u.hostname));}catch{return false;}};
 // Google can relay replies through another sandbox window in WebKit. Pin the
@@ -32,7 +33,8 @@ window.addEventListener('message',event=>{
   if(!v.result?.ok){const error=Error(v.result?.code||'HOME_UNAVAILABLE');error.status=error.message==='NOT_FOUND'?404:error.message==='HOME_FORBIDDEN'?403:400;entry.reject(error);}else entry.resolve(v.result.data||v.result);
 });
 async function ready(){
-  if(peer)return;
+  if(peer&&(frame?.isConnected||popup&&!popup.closed))return;
+  if(peer)resetConnection();
   if(location.origin!=='https://joho.kaijo.ed.jp')throw Error('HOME_ORIGIN_REQUIRED');
   if(popup&&!popup.closed){if(!readyPromise)readyPromise=new Promise((resolve,reject)=>{readyResolve=resolve;readyTimer=setTimeout(()=>{readyPromise=null;reject(Error('AUTH_REQUIRED'));},30000);});return readyPromise;}
   if(!readyPromise){channel=crypto.randomUUID();readyPromise=new Promise((resolve,reject)=>{
@@ -44,9 +46,16 @@ async function ready(){
 export async function api(path,body,pairing=null){
   if(pairing||path==='/api/pairs/claim')return pairApi(path,body,pairing);
   if(!/^\/api\/(me|pairs(?:\/[a-f0-9-]{36}\/(?:status|approve|cancel))?|submissions(?:\/(?:by-request\/)?(?:home-)?[a-f0-9-]{36}(?:\/cancel)?)?)$/.test(path))throw Error('HOME_INVALID');
-  if(isNativeGas)return new Promise((resolve,reject)=>google.script.run.withSuccessHandler(r=>{if(r?.ok)resolve(r.data||r);else {const e=Error(r?.code||'HOME_UNAVAILABLE');e.status=e.message==='NOT_FOUND'?404:e.message==='HOME_FORBIDDEN'?403:400;reject(e);}}).withFailureHandler(()=>reject(Error('NETWORK_RETRYABLE'))).worksheetHomeRpc(path,body));
+  if(isNativeGas)return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error('NETWORK_RETRYABLE')),schoolRequestTimeout);
+    google.script.run.withSuccessHandler(r=>{
+      clearTimeout(timer);
+      if(r?.ok)resolve(r.data||r);
+      else {const e=Error(r?.code||'HOME_UNAVAILABLE');e.status=e.message==='NOT_FOUND'?404:e.message==='HOME_FORBIDDEN'?403:400;reject(e);}
+    }).withFailureHandler(()=>{clearTimeout(timer);reject(Error('NETWORK_RETRYABLE'));}).worksheetHomeRpc(path,body);
+  });
   await ready();const id=crypto.randomUUID();return new Promise((resolve,reject)=>{
-    const timer=setTimeout(()=>{pending.delete(id);reject(Error('NETWORK_RETRYABLE'));},60000);pending.set(id,{resolve,reject,timer});
+    const timer=setTimeout(()=>{pending.delete(id);reject(Error('NETWORK_RETRYABLE'));},schoolRequestTimeout);pending.set(id,{resolve,reject,timer});
     peer.postMessage({type:'WS_HOME_REQUEST',channel,id,path,body},peerOrigin);
   });
 }

@@ -1,8 +1,10 @@
 import {newDraft, editedDraft, checkPages, randomId, stateLabel, timeLabel, hashBlob, parsePairingQr} from './10_model.mjs?v=20261016-ocr1';
 import {processImage, processPairedImage, loadImage, detectMarkers, layouts} from './11_vision.mjs?v=20261113-dr43-1';
 import {getDraft, saveDraft, probeStorage, deviceId} from './12_store.mjs';
-import {api, config, blobBase64, messageFor, loginUrl, openConnection, isNativeGas} from './13_api.mjs?v=20261016-6';
+import {api, config, blobBase64, messageFor, loginUrl, openConnection, isNativeGas} from './13_api.mjs?v=20261209-receipt-1';
 const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+const retryableReceiptErrors = new Set(['NETWORK_RETRYABLE','BUSY','HOME_UNAVAILABLE']);
+const maxAutomaticReceiptChecks = 3;
 const reasonText = {
   WORKSHEET_MISMATCH:'表裏のWS識別QRが一致しません。', STUDENT_MARK_MISMATCH:'表裏の組・番号が一致しません。',
   BACK_OMR_REQUIRED:'裏面にも組・番号のマークが必要です。', QR_OMR_REVIEW:'画像のQRまたはマークを再確認できません。',
@@ -56,6 +58,7 @@ export async function mountCapture(root, {mode = 'phone', owner = null, onSubmit
   const sources = {}, urls = {}, previewBlobs = {}, manuals = {}, manualPoints = {}, manualSuggestions = {}, cleanup = [];
   let stopPairCamera=()=>{},lastPairCheck=0,selectedRoute=null,pairView=null,pairBusy=false,pairMessage='',pollTimer,pollRunning=false,pendingPairClaim=null;
   let saveQueue=Promise.resolve(),activeStep=1,stepBusy=false;
+  let automaticLookups=0,lastRecoveryCheck=0;
   const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('worksheet-home-drafts-v1') : null;
   root.innerHTML = '<div id="stage-tabs" class="capture-stage-tabs" role="tablist" aria-label="撮影から提出までの手順"><button id="stage-tab-1" type="button" role="tab" data-step="1" aria-controls="photo-step" aria-selected="true">写真</button><button id="stage-tab-2" type="button" role="tab" data-step="2" aria-controls="review-step" aria-selected="false" tabindex="-1" disabled>確認</button><button id="stage-tab-3" type="button" role="tab" data-step="3" aria-controls="routes" aria-selected="false" tabindex="-1" disabled>提出</button></div><div id="capture-busy" class="capture-busy" role="status"><span class="ws-spinner" aria-hidden="true"></span><span id="busy-label">撮影画面を準備しています…</span></div><p id="storage-message" class="notice warning" role="status" hidden></p><p id="capture-message" class="muted" role="status"></p>' +
     '<section id="photo-step" class="card capture-step photo-picker" role="tabpanel" aria-labelledby="stage-tab-1"><h2 id="photo-picker-title" tabindex="-1">①写真を2枚追加</h2>' +
@@ -90,6 +93,9 @@ export async function mountCapture(root, {mode = 'phone', owner = null, onSubmit
     const active = sessionStorage.getItem(key), saved = active && await getDraft(active);
     if (saved && saved.owner === owner) draft = saved;
   } catch (e) {storeOk = false; storageWarning('撮影内容を再表示できません。写真を選び直してください。');}
+  if(draft.requestId&&!draft.receipt&&draft.state==='SENDING'){
+    draft.state='RETRYABLE';draft.errorCode='NETWORK_RETRYABLE';
+  }
   activeStep=[1,2,3].includes(draft.captureStep)?draft.captureStep:draft.confirmed?3:1;
   try {
     pendingPairClaim=JSON.parse(sessionStorage.getItem('ws-home-pair-claim')||'null');
@@ -117,6 +123,10 @@ export async function mountCapture(root, {mode = 'phone', owner = null, onSubmit
     saveQueue=result;return result;
   }
   function submissionPending(){return !!draft.requestId&&!['ACCEPTED','RESUBMIT_REQUIRED','CANCELLED'].includes(draft.receipt?.state);}
+  function canCheckReceipt(){
+    return !!draft.requestId&&!draft.receipt&&draft.state==='RETRYABLE'&&retryableReceiptErrors.has(draft.errorCode)&&
+      (draft.route!=='pair'||!!pairing)&&!conflict&&automaticLookups<maxAutomaticReceiptChecks;
+  }
   function updateStepButtons(){
     const ready=!readingSlot&&checkPages(draft.pages).ok,blocked=busy||stepBusy||pairBusy||conflict||submissionPending();
     q('#photo-next').disabled=blocked||!ready;
@@ -201,12 +211,14 @@ export async function mountCapture(root, {mode = 'phone', owner = null, onSubmit
       q('#checks').append(element('p', '提出対象かどうかと本人の名簿との照合は、ログイン／Mac接続後に行います。', 'muted'));
     }
     q('#confirmed').disabled = !reviewReady || busy || stepBusy || conflict || pending; q('#confirmed').checked = !!draft.confirmed && reviewReady;
-    q('#send-state').textContent = draft.state==='RETRYABLE'?(draft.errorCode==='NETWORK_RETRYABLE'?'通信が途切れました・送信結果は未確認':'送信結果を確認してください'):stateLabel(draft.state);
+    const verifying=['RECEIVED','VERIFYING'].includes(draft.state);
+    q('#send-state').textContent=draft.state==='RETRYABLE'?(canCheckReceipt()&&navigator.onLine?'受付結果を確認中':'受付結果は未確認'):
+      verifying?'画像は受信済み・提出を確認中':stateLabel(draft.state);
     q('#send-state').className = 'state ' + draft.state;
     q('#lookup').hidden = !draft.requestId; q('#lookup').disabled = busy || conflict;
     q('#cancel-send').hidden = draft.receipt?.state==='ACCEPTED'||!draft.receipt&&!pairing;
     q('#cancel-send').disabled = busy;
-    q('#send-progress').hidden=!busy&&!['RECEIVED','VERIFYING'].includes(draft.state);
+    q('#send-progress').hidden=!busy&&!verifying&&!(canCheckReceipt()&&navigator.onLine);
     for (const side of ['F', 'B']) {
       const section = q('[data-side="' + side + '"]'), p = draft.pages[side], result = section.querySelector('.result');
       const detected=p?.reading?.qr?.side, title='写真'+photoNumber(side)+(detected==='F'?'（表面）':detected==='B'?'（裏面）':'');
@@ -475,21 +487,36 @@ export async function mountCapture(root, {mode = 'phone', owner = null, onSubmit
     })).then(pages=>({requestId:draft.requestId,route,pages,confirmed:true}));
   }
   function receiptMessage(receipt){
-    return receipt.state==='ACCEPTED'?'提出を受理しました。Mac側の一覧でも確認できます。':receipt.state==='RESUBMIT_REQUIRED'?'再提出が必要です。下の理由を確認してください。':receipt.state==='CANCELLED'?'提出は取り消されています。':'画像を受信しました。画像の再読取と本人照合を待っています。';
+    return receipt.state==='ACCEPTED'?'提出が完了しました。自分の提出状況でも確認できます。':receipt.state==='RESUBMIT_REQUIRED'?'再提出が必要です。下の理由を確認してください。':receipt.state==='CANCELLED'?'提出は取り消されています。':'画像を受信しました。提出の確認が済むと、この画面の表示が更新されます。';
   }
   async function receiveReceipt(result){
     const receipt=result?.receipt||result;if(!receipt?.receiptId)throw Error('NETWORK_RETRYABLE');
     draft.receipt=receipt;draft.state=receipt.state;draft.errorCode=null;await persist();render();message(receiptMessage(receipt));onSubmitted(receipt);
   }
   async function recoverReceipt(){
-    try{await receiveReceipt(await api('/api/submissions/by-request/'+draft.requestId,undefined,draft.route==='pair'?pairing:null));return true;}
+    const requestId=draft.requestId;
+    try{
+      const result=await api('/api/submissions/by-request/'+requestId,undefined,draft.route==='pair'?pairing:null);
+      if(stopped||conflict||draft.requestId!==requestId)return false;
+      await receiveReceipt(result);return true;
+    }
     catch(e){if(e.status===404)return false;throw e;}
   }
-  let automaticLookups=0,lastRecoveryCheck=0;
+  async function checkUncertainReceipt(){
+    automaticLookups++;lastRecoveryCheck=Date.now();busy=true;
+    message('同じ提出の受付結果を確認しています…');render();
+    try{if(await recoverReceipt())return;}
+    catch(e){
+      if(!retryableReceiptErrors.has(e.message)){
+        automaticLookups=maxAutomaticReceiptChecks;message(messageFor(e.message));return;
+      }
+    }finally{busy=false;render();}
+    message(canCheckReceipt()?'同じ提出の受付結果をもう一度確認します。':'受付結果を確認できていません。「受付結果を確認して再試行」で同じ提出を確認できます。');
+  }
   async function submit(route) {
-    if(busy||stepBusy||pairBusy||conflict||!draft.confirmed||!checkPages(draft.pages).ok)return;
+    if(stopped||busy||stepBusy||pairBusy||conflict||!draft.confirmed||!checkPages(draft.pages).ok)return;
     if(draft.requestId&&draft.route&&draft.route!==route){message('別の提出方法で送信を開始しています。先に受付結果を確認してください。');return;}
-    busy=true;draft.route=draft.route||route;draft.requestId=draft.requestId||randomId();draft.state='SENDING';draft.errorCode=null;automaticLookups=0;render();
+    busy=true;draft.route=draft.route||route;draft.requestId=draft.requestId||randomId();draft.state='SENDING';draft.errorCode=null;automaticLookups=0;lastRecoveryCheck=0;render();
     message('接続と受付状況を確認しています…');reveal(q('#receipt-card'));await nextFrame();
     try {
       let authContext=null;
@@ -500,17 +527,14 @@ export async function mountCapture(root, {mode = 'phone', owner = null, onSubmit
       }
       await persist();
       if(await recoverReceipt())return;
+      if(stopped||conflict)return;
       message('提出画像を準備しています…');await nextFrame();
       const body=await frozenPayload(draft.route);if(authContext)body.expectedAuth=authContext;
       message('画像を送信しています。この画面を開いたままお待ちください。');await nextFrame();
       await receiveReceipt(await api('/api/submissions',body,route==='pair'?pairing:null));
     }catch(e){
-      draft.state='RETRYABLE';draft.errorCode=e.message;await persist();render();message(messageFor(e.message));
-      if(route==='pair'&&['NETWORK_RETRYABLE','BUSY'].includes(e.message)){
-        message('送信の応答が途切れたため、同じ提出の受付結果を確認しています…');
-        try{if(!await recoverReceipt())message('送信結果はまだ確認できません。画像は保持しています。「受付結果を確認して再試行」で同じ提出を確認できます。');}
-        catch{message('受付結果を確認できませんでした。画像は保持しています。通信が戻ったら「受付結果を確認して再試行」を押してください。');}
-      }
+      draft.state='RETRYABLE';draft.errorCode=e.message;await persist();render();
+      message(canCheckReceipt()?'通信が戻ると、同じ提出の受付結果を自動で確認します。':messageFor(e.message));
     }finally{busy=false;render();}
   }
   q('#lookup').addEventListener('click',async()=>{
@@ -538,7 +562,7 @@ export async function mountCapture(root, {mode = 'phone', owner = null, onSubmit
   const routeHandlers=new Map();
   function chooseRoute(kind,focus=true){
     if(activeStep!==3||busy||stepBusy||(pairBusy&&kind!=='pair')||conflict||!draft.confirmed||!checkPages(draft.pages).ok)return;
-    stopPairCamera();selectedRoute=kind;pairView=null;q('#route-detail').replaceChildren();message('');render();routeHandlers.get(kind)?.();
+    stopPairCamera();selectedRoute=kind;pairView=null;q('#route-detail').replaceChildren();message('');render();routeHandlers.get(kind)?.(focus);
     if(focus)reveal(q('#route-detail'));
   }
   q('#change-route').addEventListener('click',()=>{
@@ -549,10 +573,10 @@ export async function mountCapture(root, {mode = 'phone', owner = null, onSubmit
   function addRoute(kind,label,description,handler,iconName='send') {
     routeHandlers.set(kind,handler);const b=element('button'),title=element('strong',label);b.dataset.route=kind;setIcon(title,iconName);b.append(title,element('span',description));b.addEventListener('click',()=>chooseRoute(kind));q('#route-buttons').append(b);
   }
-  if(mode==='mac')addRoute('mac','このMacから提出','ログイン済みの本人と画像の組・番号を照合して受け付けます。',()=>submit('mac'),'laptop');
+  if(mode==='mac')addRoute('mac','このMacから提出','ログイン済みの本人と画像の組・番号を照合して受け付けます。',clicked=>{if(clicked)submit('mac');},'laptop');
   else {
-    addRoute('phone','スマホでログインして送信','撮影内容を保持したまま学校アカウントでログインします。',async()=>{
-      if(isNativeGas){await submit('phone');return;}
+    addRoute('phone','スマホでログインして送信','撮影内容を保持したまま学校アカウントでログインします。',async clicked=>{
+      if(isNativeGas){if(clicked)await submit('phone');return;}
       const detail=q('#route-detail');detail.replaceChildren(element('p','学校アカウントで接続を確認し、元の撮影タブへ戻って送信します。画像はこのタブに保持しています。'));
       const link=element('a','学校アカウントでログイン・接続確認','button');setIcon(link,'login');link.href=loginUrl;link.target='_blank';link.rel='noopener';detail.append(link);
       link.addEventListener('click',event=>{event.preventDefault();if(!openConnection())message('接続画面を開けません。ブラウザーのポップアップを確認してください。');});
@@ -660,18 +684,25 @@ export async function mountCapture(root, {mode = 'phone', owner = null, onSubmit
         if(draft.receipt&&['RECEIVED','VERIFYING'].includes(draft.receipt.state)&&!busy&&!conflict){
           const previousId=draft.id,previousReceipt=draft.receipt.receiptId,result=await api('/api/submissions/'+draft.receipt.receiptId,undefined,draft.route==='pair'?pairing:null);
           if(draft.id===previousId&&draft.receipt?.receiptId===previousReceipt&&result.state!==draft.receipt.state)await receiveReceipt(result);
-        }else if(draft.requestId&&!draft.receipt&&draft.state==='RETRYABLE'&&draft.route==='pair'&&!busy&&!pairBusy&&automaticLookups<3&&Date.now()-lastRecoveryCheck>10000){automaticLookups++;lastRecoveryCheck=Date.now();await recoverReceipt();}
+        }else if(canCheckReceipt()&&navigator.onLine&&!busy&&!pairBusy&&Date.now()-lastRecoveryCheck>=10000){await checkUncertainReceipt();}
       }
     }catch(e){if(e.status===401||e.status===403)message('受付結果の確認には再ログインまたは接続の確認が必要です。画像は保持しています。');}
     finally{pollRunning=false;if(!stopped)pollTimer=setTimeout(poll,2500);}
   }
   const resume=()=>{if(!document.hidden){lastPairCheck=0;poll();}};document.addEventListener('visibilitychange',resume);
+  const reconnect=()=>{if(draft.state==='RETRYABLE'&&!busy){automaticLookups=0;lastRecoveryCheck=0;render();}resume();};
+  window.addEventListener('online',reconnect);
+  window.addEventListener('offline',render);
   const leave=()=>stopPairCamera();window.addEventListener('pagehide',leave);
-  cleanup.push(()=>{clearTimeout(pollTimer);document.removeEventListener('visibilitychange',resume);window.removeEventListener('pagehide',leave);});
+  cleanup.push(()=>{clearTimeout(pollTimer);document.removeEventListener('visibilitychange',resume);window.removeEventListener('online',reconnect);window.removeEventListener('offline',render);window.removeEventListener('pagehide',leave);});
   local=false;
   for(const side of ['F','B'])if(draft.pages[side]){try{sources[side]=await loadImage(draft.pages[side].originalBlob,draft.pages[side].options?.turns || 0);drawSource(side);}catch(e){if(!draft.pages[side].reading?.pending)draft.pages[side].reading={status:'REVIEW',message:'原画像を復元できません。保持された補正画像を保存して退避してください。'};}}
   activeSlot=slots.find(slot=>draft.pages[slot]?.originalBlob)||'F';
   render();updatePairBanner();await readPendingPages();if(activeStep===3&&draft.confirmed&&(draft.route||pairing))chooseRoute(draft.route||(pairing?'pair':null),false);
-  if(pairing?.status==='CONNECTING')pairMessage='前回の接続結果を確認できていません。「接続状態を確認」を押してください。';updatePairControls();poll();
+  if(pairing?.status==='CONNECTING')pairMessage='前回の接続結果を確認できていません。「接続状態を確認」を押してください。';
+  updatePairControls();
+  if(draft.receipt)message(receiptMessage(draft.receipt));
+  else if(canCheckReceipt())message('同じ提出の受付結果を自動で確認します。');
+  poll();
   return {claimPair,dispose(){stopped=true;stopPairCamera();cleanup.forEach(f=>f());channel?.close();for(const side of ['F','B'])clearPreview(side);}};
 }
