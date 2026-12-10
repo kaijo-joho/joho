@@ -62,7 +62,7 @@
   z-index: 21;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
+  align-items: center;
   column-gap: 8px;
   padding: 4px clamp(8px, 2vw, 24px);
   border-bottom: 1px solid var(--workshop-rule);
@@ -74,13 +74,47 @@ body.workshop.lesson-slide-ready.is-lesson-fullscreen #site-header {
 }
 
 .workshop-sections {
+  position: relative;
   display: flex;
-  width: min(100%, 1480px);
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 4px 8px;
-  margin-inline: auto;
+  gap: 2px 4px;
+}
+
+.workshop-section-menu {
+  position: relative;
+  flex: none;
+}
+
+.workshop-section-pages {
+  position: absolute;
+  z-index: 4;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-start: 0;
+  display: grid;
+  width: max-content;
+  max-width: min(18rem, calc(100vw - 16px));
+  max-height: min(55dvh, 27rem);
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--workshop-control-rule);
+  border-radius: 10px;
+  background: var(--workshop-paper);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 18%);
+}
+
+.workshop-section-menu:last-child .workshop-section-pages {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}
+
+@media (max-width: 660px) {
+  .workshop-section-menu { position: static; }
+
+  .workshop-sections .workshop-section-menu:last-child .workshop-section-pages {
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+  }
 }
 
 .workshop-header-actions {
@@ -90,7 +124,7 @@ body.workshop.lesson-slide-ready.is-lesson-fullscreen #site-header {
   gap: 4px;
 }
 
-.workshop-sections a,
+.workshop-sections :is(a, summary),
 .workshop-theme-toggle,
 .workshop-theme-options button,
 .workshop-fullscreen-toggle,
@@ -112,9 +146,51 @@ body.workshop.lesson-slide-ready.is-lesson-fullscreen #site-header {
   overflow-wrap: anywhere;
 }
 
-.workshop-sections a {
+.workshop-sections :is(a, summary) {
+  min-width: 44px;
+  padding-inline: 8px;
   border-color: transparent;
   font-size: .92rem;
+}
+
+.workshop-sections > a,
+.workshop-section-menu > summary {
+  flex: none;
+  white-space: nowrap;
+}
+
+.workshop-section-menu > summary {
+  gap: 5px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.workshop-section-menu > summary::-webkit-details-marker { display: none; }
+
+.workshop-section-menu > summary::after {
+  width: .48em;
+  height: .48em;
+  border-right: solid 1.5px currentColor;
+  border-bottom: solid 1.5px currentColor;
+  transform: translateY(-.1em) rotate(45deg);
+  content: "";
+}
+
+.workshop-section-menu[open] > summary::after { transform: translateY(.15em) rotate(225deg); }
+
+@media (max-width: 840px) {
+  .workshop-sections { column-gap: 2px; }
+
+  .workshop-sections > a,
+  .workshop-section-menu > summary {
+    padding-inline: 5px;
+    font-size: .85rem;
+  }
+}
+
+.workshop-section-pages a {
+  justify-content: start;
+  text-align: start;
 }
 
 .workshop-theme-picker { position: relative; }
@@ -174,16 +250,19 @@ body.workshop.lesson-slide-ready.is-lesson-fullscreen #site-header {
   border: 1px solid var(--workshop-rule);
   border-radius: 6px;
   background: var(--workshop-paper);
+  color: var(--workshop-ink);
   font-size: .84rem;
   pointer-events: none;
 }
 
-:is(.workshop-theme-picker:not([open]) > summary, .workshop-fullscreen-toggle):focus-visible .workshop-icon-tooltip {
+:is(.workshop-theme-picker:not([open]) > summary, .workshop-fullscreen-toggle,
+  .workshop-header-actions .lesson-slide-deck__button:not(:disabled)):focus-visible .workshop-icon-tooltip {
   display: block;
 }
 
 @media (hover: hover) {
-  :is(.workshop-theme-picker:not([open]) > summary, .workshop-fullscreen-toggle):hover .workshop-icon-tooltip {
+  :is(.workshop-theme-picker:not([open]) > summary, .workshop-fullscreen-toggle,
+    .workshop-header-actions .lesson-slide-deck__button:not(:disabled)):hover .workshop-icon-tooltip {
     display: block;
   }
 }
@@ -211,13 +290,14 @@ body.workshop.lesson-slide-ready.is-lesson-fullscreen #site-header {
   color: var(--workshop-on-accent);
 }
 
-.workshop-sections a[aria-current="location"] {
+.workshop-sections [aria-current] {
   border-color: var(--workshop-accent);
   background: var(--workshop-selected);
   box-shadow: inset 0 -3px 0 var(--workshop-accent);
 }
 
-.workshop-sections a:hover,
+.workshop-sections :is(a, summary):hover,
+.workshop-section-menu[open] > summary,
 .workshop-theme-toggle:hover,
 .workshop-theme-picker[open] > summary,
 .workshop-theme-options button:hover,
@@ -227,20 +307,47 @@ body.workshop.lesson-slide-ready.is-lesson-fullscreen #site-header {
   background: var(--workshop-selected);
 }
 
-.workshop.lesson-slide-page--intro :is(.lesson-slide-deck__choices, .lesson-slide-deck__select) {
-  visibility: hidden;
+.workshop-header-actions .lesson-slide-deck__navigation {
+  position: relative;
+  top: auto;
+  display: flex;
+  width: auto;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
-.workshop .lesson-slide-deck__choices {
-  justify-content: center;
+.workshop-header-actions .lesson-slide-deck__chooser :is(.lesson-slide-deck__choices, .lesson-slide-deck__select) {
+  display: none;
 }
 
-.workshop .lesson-slide-deck__choice {
-  flex-grow: 0;
+.workshop-header-actions .lesson-slide-deck__chooser {
+  position: absolute;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-end: 0;
 }
 
-.workshop :is(.lesson-slide-deck__button--next, .lesson-slide-deck__choice[aria-current="step"] .lesson-slide-deck__choice-number) {
-  color: var(--workshop-on-accent);
+.workshop-header-actions .lesson-slide-deck__fullscreen-error {
+  width: min(212px, 52vw);
+}
+
+.workshop-header-actions .lesson-slide-deck__navigation .lesson-slide-deck__button {
+  position: relative;
+  padding-inline: 4px;
+}
+
+.workshop .lesson-slide-deck__button--next { color: var(--workshop-on-accent); }
+
+@media (max-width: 660px) {
+  .workshop.lesson-slide-ready .workshop-header-actions {
+    display: grid;
+    grid-template-columns: repeat(2, 44px);
+  }
+
+  .workshop-header-actions .lesson-slide-deck__navigation { grid-column: 1 / -1; }
 }
 
 .workshop-footer {
@@ -1159,19 +1266,6 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px 4px; }
 @media (max-width: 730px) {
   .workshop-cases {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 480px) {
-  .workshop-sections {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 2px;
-  }
-
-  .workshop-sections a {
-    padding-inline: 3px;
-    font-size: .82rem;
   }
 }
 

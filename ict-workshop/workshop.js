@@ -71,14 +71,107 @@
   };
 
   const stylesheetUrl = document.querySelector('link[href^="./workshop.css"]').href;
-  const sectionLinks = document.querySelectorAll('.workshop-sections a');
   const canLoadComponents = ['http:', 'https:'].includes(location.protocol);
   let currentComponent = null;
+  let updateSectionNavigation;
 
   function applyComponentTheme(root) {
     const theme = document.documentElement.dataset.theme;
     if (theme) root.dataset.theme = theme;
     else delete root.dataset.theme;
+  }
+
+  function closeHeaderMenu(menu) {
+    menu.open = false;
+    menu.querySelector('summary').focus({ preventScroll: true });
+  }
+
+  function setupHeaderMenus() {
+    const header = document.getElementById('site-header');
+    const closeOtherMenus = keep => {
+      header.querySelectorAll('details[open]').forEach(menu => {
+        if (menu !== keep) menu.open = false;
+      });
+    };
+    const closeOutside = event => closeOtherMenus(event.target.closest?.('details'));
+
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('focusin', closeOutside);
+    header.addEventListener('toggle', event => {
+      if (event.target.matches('details[open]')) {
+        document.dispatchEvent(new CustomEvent('joho:overlay-open', { detail: { source: event.target.id } }));
+      }
+    }, true);
+    document.addEventListener('joho:overlay-open', event => {
+      closeOtherMenus(document.getElementById(event.detail?.source || ''));
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      const menu = header.querySelector('details[open]');
+      if (!menu) return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeHeaderMenu(menu);
+    });
+  }
+
+  function setupSectionNavigation(deck) {
+    const navigation = document.querySelector('.workshop-sections');
+    document.querySelector('.workshop-header-actions').prepend(deck.navigation);
+    deck.navigation.querySelectorAll('.lesson-slide-deck__button-label').forEach(label => {
+      label.classList.add('workshop-icon-tooltip');
+    });
+
+    const groups = new Map();
+    deck.slides.forEach((slide, index) => {
+      const group = slide.dataset.lessonSlideGroup;
+      const { number, title } = deck.navigationItems[index];
+      if (!groups.has(group)) groups.set(group, []);
+      groups.get(group).push({ id: slide.id, number, title });
+    });
+
+    const pageLinks = new Map();
+    const sectionTriggers = Array.from(navigation.querySelectorAll('a'), link => {
+      const group = link.hash.slice(1);
+      const pages = groups.get(group) || [];
+      if (pages.length < 2) return { group, trigger: link };
+
+      const menu = document.createElement('details');
+      menu.id = 'workshop-section-' + group;
+      menu.className = 'workshop-section-menu';
+      const trigger = document.createElement('summary');
+      trigger.textContent = link.textContent;
+      const panel = document.createElement('div');
+      panel.className = 'workshop-section-pages';
+      pages.forEach(({ id, number, title }) => {
+        const pageLink = document.createElement('a');
+        pageLink.href = '#' + id;
+        pageLink.textContent = number === null ? title : number + '　' + title;
+        panel.appendChild(pageLink);
+        pageLinks.set(id, pageLink);
+      });
+      menu.append(trigger, panel);
+      link.replaceWith(menu);
+
+      return { group, trigger };
+    });
+
+    navigation.addEventListener('click', event => {
+      const link = event.target.closest('.workshop-section-pages a');
+      if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      closeHeaderMenu(link.closest('details'));
+    });
+
+    return slide => {
+      sectionTriggers.forEach(({ group, trigger }) => {
+        if (group === slide.dataset.lessonSlideGroup) trigger.setAttribute('aria-current', 'location');
+        else trigger.removeAttribute('aria-current');
+      });
+      pageLinks.forEach((link, id) => {
+        if (id === slide.id) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+      });
+    };
   }
 
   function setupThemeMenu() {
@@ -105,34 +198,12 @@
       }
     }
 
-    function closeAndFocus() {
-      picker.open = false;
-      trigger.focus({ preventScroll: true });
-    }
-
     picker.addEventListener('click', event => {
       const option = event.target.closest('[data-workshop-theme]');
       if (!option) return;
       theme.setPreference(option.dataset.workshopTheme);
-      closeAndFocus();
+      closeHeaderMenu(picker);
     });
-    document.addEventListener('keydown', event => {
-      if (event.key !== 'Escape' || !picker.open) return;
-      event.preventDefault();
-      event.stopPropagation();
-      closeAndFocus();
-    });
-    picker.addEventListener('toggle', () => {
-      if (picker.open) document.dispatchEvent(new CustomEvent('joho:overlay-open', { detail: { source: picker.id } }));
-    });
-    document.addEventListener('joho:overlay-open', event => {
-      if (event.detail?.source !== picker.id) picker.open = false;
-    });
-    const closeOutside = event => {
-      if (picker.open && !picker.contains(event.target)) picker.open = false;
-    };
-    document.addEventListener('pointerdown', closeOutside);
-    document.addEventListener('focusin', closeOutside);
     document.addEventListener('joho:theme-change', update);
     update();
     picker.hidden = false;
@@ -880,6 +951,7 @@
     dialog.addEventListener('close', () => { status.textContent = ''; });
   }
 
+  setupHeaderMenus();
   setupThemeMenu();
   const htmlContainer = document.querySelector('[data-workshop-html]');
   const showHtmlPreview = setupHtmlDemo(htmlContainer);
@@ -893,13 +965,10 @@
   if (creationPrompt) setupCreationPrompt(creationPrompt);
 
   document.addEventListener('joho:lesson-slide-change', event => {
-    const slide = event.detail?.slide;
-    if (!slide) return;
-    const group = slide.dataset.lessonSlideGroup;
-    sectionLinks.forEach(link => {
-      if (link.hash === `#${group}`) link.setAttribute('aria-current', 'location');
-      else link.removeAttribute('aria-current');
-    });
+    const { deck, slide } = event.detail || {};
+    if (!deck || !slide) return;
+    updateSectionNavigation ??= setupSectionNavigation(deck);
+    updateSectionNavigation(slide);
 
     if (slide.contains(htmlContainer)) showHtmlPreview?.();
     loadArcade(slide);
