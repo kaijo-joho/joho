@@ -41,6 +41,7 @@ const publicTargets = [
 ];
 const main = document.querySelector('#main');
 let embedConnection;
+let replyTimer;
 const state = {
   view: LIVE_DESK ? 'public' : new URL(location.href).searchParams.get('view') || 'public',
   publicTarget: '', targetPickerOpen: false, publicMode: 'home', browseCategory: '', browseAllOpen: false, browseItem: null, browseFaq: null, schoolUrl: '',
@@ -86,11 +87,12 @@ function showView(view) {
   history.pushState(null, '', url);
   render(true);
 }
-function render(focus = false) {
+function render(focus = false, beforeReply = null) {
+  clearTimeout(replyTimer);
   if (embedded) {
     if (!embedding) return;
     const subject = targetDetails();
-    main.replaceChildren(el('h1', { class: 'desk-frame-title' }, subject.label + 'のヘルプ（' + embedding.modeLabel + '）'), ...publicHelp(subject));
+    main.replaceChildren(el('h1', { class: 'desk-frame-title' }, subject.label + 'のヘルプ（' + embedding.modeLabel + '）'), ...publicHelp(subject, beforeReply));
     main.setAttribute('data-view', 'public');
     if (focus) (main.querySelector('[data-focus-panel]') || main).focus();
     return;
@@ -111,7 +113,7 @@ function render(focus = false) {
       button(label, () => { if (view === 'student') state.portalTab = 'cases'; showView(view); }, false,
         { 'aria-current': state.view === view && (view !== 'student' || state.portalTab === 'cases') ? 'page' : false }))),
   );
-  main.replaceChildren(...(state.view === 'public' ? publicPage() : state.view === 'student' ? studentPage() : adminPage()).filter(node => node != null));
+  main.replaceChildren(...(state.view === 'public' ? publicPage(beforeReply) : state.view === 'student' ? studentPage() : adminPage()).filter(node => node != null));
   main.setAttribute('data-view', state.view);
   if (focus) {
     const panel = main.querySelector('[data-focus-panel]') || main;
@@ -188,7 +190,7 @@ function sentQuestion() {
   return state.search ? el('div', { class: 'answer-bubble desk-query', role: 'group', 'aria-label': '自分の発言' }, p(state.search)) : null;
 }
 
-function publicPage() {
+function publicPage(beforeReply) {
   if (state.schoolUrl) return publicHelp(targetDetails());
   const target = targetDetails();
   const pickerOpen = !target || state.targetPickerOpen;
@@ -215,10 +217,27 @@ function publicPage() {
   if (noGuide) return [heading, picker, card(el('h2', {}, '困っていることを教えてください'),
     p('学校アカウント専用の相談画面で、内容を入力できます。送信前に確認できます。'),
     actions(button('文章で説明する', () => prepareConsultation({ kind: 'target', appId: target.id }), true)))];
-  return [heading, picker, ...publicHelp(target)];
+  return [heading, picker, ...publicHelp(target, beforeReply)];
 }
 
-function publicHelp(target) {
+function delayedReply(panel, beforeReply) {
+  const dots = el('span', { class: 'desk-typing-dots', 'aria-hidden': 'true' },
+    Array.from({ length: 3 }, () => el('span')));
+  const typing = focusPanel(el('div', { class: 'desk-bubble desk-typing', role: 'status', 'aria-label': '案内を確認中' }, dots));
+  const waiting = el('div', { class: 'stack' }, beforeReply, typing);
+  replyTimer = window.setTimeout(() => {
+    if (!waiting.isConnected) return;
+    const restoreFocus = document.hasFocus() && document.activeElement === typing;
+    waiting.replaceWith(panel);
+    if (restoreFocus) {
+      const focus = panel.matches('[data-focus-panel]') ? panel : panel.querySelector('[data-focus-panel]');
+      focus?.focus();
+    }
+  }, 520);
+  return waiting;
+}
+
+function publicHelp(target, beforeReply = null) {
   if (state.schoolUrl) return [el('div', { class: 'public-content stack' }, sentQuestion(), schoolAccessPanel())];
   const panel = {
     home: () => helpHome(target),
@@ -228,7 +247,8 @@ function publicHelp(target) {
   }[state.publicMode]();
   const showNewButton = state.publicMode !== 'home' &&
     !(state.publicMode === 'questions' && state.flow?.phase === 'solved');
-  const conversation = el('div', { class: 'desk-conversation' }, sentQuestion(), panel);
+  const conversation = el('div', { class: 'desk-conversation' }, sentQuestion(),
+    beforeReply === null ? panel : delayedReply(panel, beforeReply));
   if (state.publicMode === 'search' && !state.searchItem && !state.selectedFaq) {
     conversation.setAttribute('role', 'group');
     conversation.setAttribute('aria-label', '入力した内容と案内');
@@ -254,7 +274,7 @@ function helpHome(target) {
     state.publicMode = 'questions';
     state.courseAnswers = [unit.value];
     state.courseLimit = 15;
-    render(true);
+    render(true, courseAnswerHistory(target));
   })) : Object.entries(guide?.nodes || {}).filter(([, node]) => node.entry)
     .map(([id, node]) => button(node.title, () => openArticle(target.id, id)));
   const count = target.id === 'htmleditor' || options.length === 5 ? 5 : 4;
@@ -289,7 +309,7 @@ function finder(target) {
     state.selectedFaq = null;
     state.faqLimit = 15;
     state.publicMode = 'search';
-    render(true);
+    render(true, []);
   }
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
@@ -372,10 +392,13 @@ function answerGuideQuestion(guide, choiceId) {
   if (next.phase === 'handoff') {
     if (LIVE_DESK) consultAboutGuide(guide, next, false, url => {
       state.flow = { ...next, consultationUrl: url };
-      render(true);
+      render(true, answerHistoryPanel());
     });
     else if (consultAboutGuide(guide, next) && !state.schoolUrl) state.flow = next;
-  } else { state.flow = next; render(true); }
+  } else {
+    state.flow = next;
+    render(true, answerHistoryPanel());
+  }
 }
 
 function operationPanel(target, item, fromSearch) {
@@ -439,12 +462,14 @@ function openArticle(appId, itemId) {
   if (state.publicTarget !== 'app:' + appId) setPublicTarget('app:' + appId);
   const guide = guideFor(appId);
   if (itemId.startsWith('tr-')) {
-    state.publicMode = 'questions'; state.flow = startFlow(guide, appId, itemId);
-  } else {
-    const item = { appId, itemId };
-    if (state.publicMode === 'search') state.searchItem = item;
-    else { state.publicMode = 'browse'; state.browseItem = item; }
+    state.publicMode = 'questions';
+    state.flow = startFlow(guide, appId, itemId);
+    render(true, answerHistoryPanel());
+    return;
   }
+  const item = { appId, itemId };
+  if (state.publicMode === 'search') state.searchItem = item;
+  else { state.publicMode = 'browse'; state.browseItem = item; }
   render(true);
 }
 
@@ -492,23 +517,29 @@ function beginCourseConsultation(target) {
   prepareConsultation({ appId: '', kind: 'course', targetLabel: checked.label, payload, summary: checked.summary });
 }
 
-function courseQuestionPanel(target) {
+function courseAnswerHistory(target) {
   const answers = state.courseAnswers;
   const available = courseFilters(legacyFaq, target.id, answers[0] || '');
-  const rows = answers.map((value, index) => ({ question: index === 0 ? '単元' : '内容の種類',
+  return historyPanel(answers.map((value, index) => ({ question: index === 0 ? '単元' : '内容の種類',
     answer: value ? index === 0 ? value : available.categories.find(item => item.value === value).label : '分からない',
-    change: () => { state.courseAnswers = answers.slice(0, index); state.courseFaq = null; state.courseLimit = 15; render(true); } }));
+    change: () => { state.courseAnswers = answers.slice(0, index); state.courseFaq = null; state.courseLimit = 15; render(true); } })));
+}
+
+function courseQuestionPanel(target) {
+  const answers = state.courseAnswers;
+  const history = courseAnswerHistory(target);
   if (state.courseFaq) {
-    return el('div', { class: 'stack' }, historyPanel(rows), faqPanel(state.courseFaq));
+    return el('div', { class: 'stack' }, history, faqPanel(state.courseFaq));
   }
   let panel;
   if (answers.length < 2) {
     const index = answers.length;
+    const available = courseFilters(legacyFaq, target.id, answers[0] || '');
     const options = index === 0 ? available.units : available.categories;
     panel = currentQuestion(card(p('いまの質問 · 確認 ' + (index + 1), 'step'),
       el('h2', { class: 'desk-bubble' }, index === 0 ? 'どの単元についてですか？' : 'どんな内容についてですか？'),
       choiceGroup(el('div', { class: 'choices' }, [...options, { value: '', label: '分からない・絞り込まずに進む' }].map(item =>
-        button(item.label, () => { state.courseAnswers = [...answers, item.value]; state.courseLimit = 15; render(true); }))),
+        button(item.label, () => { state.courseAnswers = [...answers, item.value]; state.courseLimit = 15; render(true, courseAnswerHistory(target)); }))),
       actions(button('当てはまらないので相談する', () => beginCourseConsultation(target))))));
   } else {
     const matches = findFaqs(legacyFaq, '', { course: target.id, unit: answers[0], category: answers[1] });
@@ -517,7 +548,7 @@ function courseQuestionPanel(target) {
         matches.length > state.courseLimit ? actions(button('さらに15件表示', () => { state.courseLimit += 15; render(); })) : null,
         actions(button('当てはまる説明がない', () => beginCourseConsultation(target), true)))));
   }
-  return el('div', { class: 'stack' }, historyPanel(rows), panel);
+  return el('div', { class: 'stack' }, history, panel);
 }
 
 
@@ -871,7 +902,11 @@ function browsePanel(target) {
         button('変更する', () => { state.browseCategory = ''; render(true); }, false, { class: 'quiet-button', 'aria-label': '操作のカテゴリを変更する' })),
       el('h3', { class: 'desk-bubble' }, '操作を選んでください'), choiceGroup(list(active.ids))]
     : choiceGroup(el('div', { class: 'choices category-choices' }, groups.map(group =>
-      button(group.label, () => { state.browseCategory = group.label; state.browseAllOpen = false; render(true); }))),
+      button(group.label, () => {
+        state.browseCategory = group.label;
+        state.browseAllOpen = false;
+        render(true, [question, p(group.label, 'answer-bubble')]);
+      }))),
     el('details', { class: 'all-operations', open: state.browseAllOpen,
       on: { toggle: event => { state.browseAllOpen = event.target.open; } } }, el('summary', {}, 'すべての操作を表示'), list(ids))),
     active ? null : guidePrerequisites(guideFor(target.id)), active ? null : guideReferences(guideFor(target.id))));
