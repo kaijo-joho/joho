@@ -8,11 +8,12 @@
   <link rel="icon" type="image/png" sizes="48x48" href="../img/favicon.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="./icon.svg">
   <link rel="stylesheet" href="../css/lesson-slide-deck.css">
-  <link rel="stylesheet" href="./workshop.css?v=30">
+  <link rel="stylesheet" href="./workshop.css?v=31">
+  <script defer src="../js/display_settings.js?v=display-settings-20261026"></script>
   <script defer src="../js/lesson-slide-deck.js?v=workshop-fullscreen-icon"></script>
   <script defer src="../tools/htmleditor/diagnostics.js?v=html-editor-attribute-layout-20261005"></script>
   <script defer src="../tools/htmleditor/preview.js?v=html-editor-project-preview-r1"></script>
-  <script defer src="./workshop.js?v=22"></script>
+  <script defer src="./workshop.js?v=23"></script>
 </head>
 <body class="workshop" data-lesson-slide-deck>
   <svg class="workshop-symbols" width="0" height="0" aria-hidden="true" focusable="false">
@@ -30,13 +31,36 @@
       <a href="#office">学内限定</a>
       <a href="#supplement">資料</a>
     </nav>
-    <button class="workshop-fullscreen-toggle" type="button" tabindex="0" data-lesson-fullscreen-toggle aria-label="全画面表示" aria-pressed="false" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <use class="workshop-fullscreen-enter" href="../tools/shared/ui-icons.svg#fullscreen-enter"></use>
-        <use class="workshop-fullscreen-exit" href="../tools/shared/ui-icons.svg#fullscreen-exit"></use>
-      </svg>
-      <span class="workshop-fullscreen-tooltip" data-lesson-fullscreen-label aria-hidden="true">全画面表示</span>
-    </button>
+    <div class="workshop-header-actions">
+      <details class="workshop-theme-picker" id="workshop-theme-picker" hidden>
+        <summary class="workshop-theme-toggle" aria-label="配色（自動）">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <use data-workshop-theme-icon="system" href="../tools/shared/ui-icons.svg#theme-auto"></use>
+            <use data-workshop-theme-icon="light" href="../tools/shared/ui-icons.svg#theme-light" hidden></use>
+            <use data-workshop-theme-icon="dark" href="../tools/shared/ui-icons.svg#theme-dark" hidden></use>
+          </svg>
+          <span class="workshop-icon-tooltip" aria-hidden="true">配色（自動）</span>
+        </summary>
+        <div class="workshop-theme-options" role="group" aria-label="配色">
+          <button type="button" data-workshop-theme="system" aria-pressed="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="../tools/shared/ui-icons.svg#theme-auto"></use></svg>自動
+          </button>
+          <button type="button" data-workshop-theme="light" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="../tools/shared/ui-icons.svg#theme-light"></use></svg>ライト
+          </button>
+          <button type="button" data-workshop-theme="dark" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="../tools/shared/ui-icons.svg#theme-dark"></use></svg>ダーク
+          </button>
+        </div>
+      </details>
+      <button class="workshop-fullscreen-toggle" type="button" tabindex="0" data-lesson-fullscreen-toggle aria-label="全画面表示" aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <use class="workshop-fullscreen-enter" href="../tools/shared/ui-icons.svg#fullscreen-enter"></use>
+          <use class="workshop-fullscreen-exit" href="../tools/shared/ui-icons.svg#fullscreen-exit"></use>
+        </svg>
+        <span class="workshop-icon-tooltip" data-lesson-fullscreen-label aria-hidden="true">全画面表示</span>
+      </button>
+    </div>
   </header>
 
   <main id="main-content" tabindex="-1">

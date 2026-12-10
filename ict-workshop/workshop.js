@@ -75,6 +75,69 @@
   const canLoadComponents = ['http:', 'https:'].includes(location.protocol);
   let currentComponent = null;
 
+  function applyComponentTheme(root) {
+    const theme = document.documentElement.dataset.theme;
+    if (theme) root.dataset.theme = theme;
+    else delete root.dataset.theme;
+  }
+
+  function setupThemeMenu() {
+    const picker = document.querySelector('#workshop-theme-picker');
+    const theme = window.siteTheme;
+    if (!picker || !theme) return;
+
+    const trigger = picker.querySelector('summary');
+    const icons = trigger.querySelectorAll('[data-workshop-theme-icon]');
+    const tooltip = trigger.querySelector('.workshop-icon-tooltip');
+    const options = Array.from(picker.querySelectorAll('[data-workshop-theme]'));
+
+    function update() {
+      const selected = options.find(option => option.dataset.workshopTheme === theme.preference);
+      options.forEach(option => option.setAttribute('aria-pressed', String(option === selected)));
+      const label = "配色（" + selected.textContent.trim() + "）";
+      trigger.setAttribute('aria-label', label);
+      tooltip.textContent = label;
+      icons.forEach(icon => icon.toggleAttribute('hidden', icon.dataset.workshopThemeIcon !== theme.preference));
+
+      const frame = currentComponent?.frame;
+      if (frame?.hasAttribute('srcdoc') && frame.contentDocument?.body?.matches('.workshop-component')) {
+        applyComponentTheme(frame.contentDocument.documentElement);
+      }
+    }
+
+    function closeAndFocus() {
+      picker.open = false;
+      trigger.focus({ preventScroll: true });
+    }
+
+    picker.addEventListener('click', event => {
+      const option = event.target.closest('[data-workshop-theme]');
+      if (!option) return;
+      theme.setPreference(option.dataset.workshopTheme);
+      closeAndFocus();
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !picker.open) return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeAndFocus();
+    });
+    picker.addEventListener('toggle', () => {
+      if (picker.open) document.dispatchEvent(new CustomEvent('joho:overlay-open', { detail: { source: picker.id } }));
+    });
+    document.addEventListener('joho:overlay-open', event => {
+      if (event.detail?.source !== picker.id) picker.open = false;
+    });
+    const closeOutside = event => {
+      if (picker.open && !picker.contains(event.target)) picker.open = false;
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('focusin', closeOutside);
+    document.addEventListener('joho:theme-change', update);
+    update();
+    picker.hidden = false;
+  }
+
   function initializeVideoDemo(doc) {
     const fps = doc.querySelector('label[for="vd-size-fps"]');
     fps.parentElement.prepend(fps);
@@ -148,7 +211,7 @@
     const part = await getComponent(region, spec, signal);
     const doc = document.implementation.createHTMLDocument(spec.title);
     doc.documentElement.lang = 'ja';
-    doc.documentElement.className = 'workshop-component-root';
+    applyComponentTheme(doc.documentElement);
     const meta = doc.createElement('meta');
     meta.charset = 'utf-8';
     const viewport = doc.createElement('meta');
@@ -226,6 +289,7 @@
       function loaded() {
         const doc = frame.contentDocument;
         if (!doc?.body?.matches('.workshop-component')) return;
+        applyComponentTheme(doc.documentElement);
         try {
           spec.initialize?.(doc);
         } catch (error) {
@@ -816,6 +880,7 @@
     dialog.addEventListener('close', () => { status.textContent = ''; });
   }
 
+  setupThemeMenu();
   const htmlContainer = document.querySelector('[data-workshop-html]');
   const showHtmlPreview = setupHtmlDemo(htmlContainer);
   const quadraticDemo = document.querySelector('[data-workshop-quadratic]');
