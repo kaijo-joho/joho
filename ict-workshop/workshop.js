@@ -380,11 +380,18 @@
       }
     };
     frame.addEventListener('load', () => {
-      // プレイ画面と操作は元のアプリを使い、研修スライドと重複するヘッダーとフッターを省く。
+      // 元のアプリを使い、外枠と開始前の案内幅を埋め込み用に調整する。
       const doc = frame.contentDocument;
       if (!doc?.getElementById('setupPanel')) return;
       const style = doc.createElement('style');
-      style.textContent = 'body[data-screen-state] { grid-template-rows: minmax(0, 1fr); } body > header, body > footer { display: none; }';
+      style.textContent = `
+        body[data-screen-state] { grid-template-rows: minmax(0, 1fr); }
+        body > header, body > footer { display: none; }
+        body[data-screen-state="countdown"] #romajiText {
+          width: 100%;
+          text-align: center;
+        }
+      `;
       doc.head.append(style);
       if (signal.aborted) return;
       // 起動時の自動フォーカスだけを戻し、クリックやTabで入ったあとの操作はゲームに任せる。
