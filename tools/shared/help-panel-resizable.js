@@ -34,7 +34,7 @@
     svg.append(path); node.replaceChildren(svg);
   }
 
-  function create({ root, opener, storageKey, title = '使い方', bounds, initialRight,
+  function create({ root, opener, storageKey, title = '使い方', bounds, initialRight, wideHeightRatio,
     frameResize = false, headerActions, isBusy = () => false, returnToEditor = () => opener.focus({ preventScroll: true }) }) {
     if (!root?.id || !opener) throw new Error('ヘルプの本文と開くボタンを指定してください。');
     if (instances.has(root)) return instances.get(root);
@@ -153,17 +153,21 @@
       const style = getComputedStyle(root);
       return height + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + root.clientTop * 2;
     }
+    function defaultGeometry(a) {
+      const availableHeight = a.bottom - a.top;
+      const height = wideHeightRatio ? availableHeight * wideHeightRatio : Math.min(440, availableHeight);
+      return { x: (initialRight?.() || a.right) - Math.min(400, a.right - a.left),
+        y: Math.max(a.top, a.bottom - height - 12), width: 400, height };
+    }
     function layout() {
       const a = area(), width = a.right - a.left, height = a.bottom - a.top, small = compact();
       const {minWidth, maxWidth, minHeight, maxHeight} = sizeLimits(a, small);
       root.dataset.compact = String(small); root.dataset.minimized = String(minimized);
       if (actions) actions.hidden = minimized;
-      if (!geometry) geometry = { x: (initialRight?.() || a.right) - Math.min(400, width),
-        y: Math.max(a.top, a.bottom - Math.min(440, height) - 12), width: 400, height: Math.min(440, height) };
-      const preferred = small ? compactRect : geometry;
+      const preferred = small ? compactRect : geometry || defaultGeometry(a);
       const w = preferred ? clamp(preferred.width, minWidth, maxWidth) : width;
       const h = minimized ? Math.min(minimizedHeight(), height)
-        : clamp(small ? compactHeight || height * .45 : geometry.height, minHeight, maxHeight);
+        : clamp(small ? compactHeight || height * .45 : preferred.height, minHeight, maxHeight);
       const x = preferred ? clamp(preferred.x, a.left, a.right - w) : a.left;
       const y = !preferred || small && minimized ? a.bottom - h : clamp(preferred.y, a.top, a.bottom - h);
       root.style.left = `${Math.round(x)}px`; root.style.top = `${Math.round(y)}px`;
@@ -243,7 +247,7 @@
       const { rect, kind, x, y } = drag, dx = event.clientX - x, dy = event.clientY - y, a = area(), small = compact();
       if (frameResize && (kind !== 'move' || small)) resizeFrame(rect, kind === 'move' ? 'n' : kind, dx, dy, a, small);
       else if (small) compactHeight = rect.height - dy;
-      else if (kind === 'move') geometry = { ...geometry, x: rect.x + dx, y: rect.y + dy };
+      else if (kind === 'move') geometry = { ...(geometry || defaultGeometry(area())), x: rect.x + dx, y: rect.y + dy };
       else geometry = { ...geometry, x: rect.x, y: rect.y,
         width: kind.includes('e') ? Math.min(rect.width + dx, a.right - rect.x) : rect.width,
         height: kind.includes('s') ? Math.min(rect.height + dy, a.bottom - rect.y) : rect.height };
@@ -262,7 +266,7 @@
       const dy = { ArrowUp: -step, ArrowDown: step }[event.key] || 0;
       if (frameResize && (kind !== 'move' || small)) resizeFrame(rect, kind === 'move' ? 'n' : kind, dx, dy, area(), small);
       else if (small) compactHeight = rect.height - dy;
-      else if (kind === 'move') geometry = { ...geometry, x: rect.x + dx, y: rect.y + dy };
+      else if (kind === 'move') geometry = { ...(geometry || defaultGeometry(area())), x: rect.x + dx, y: rect.y + dy };
       else { const a = area(); geometry = { ...geometry, x: rect.x, y: rect.y,
         width: Math.min(rect.width + dx, a.right - rect.x), height: Math.min(rect.height + dy, a.bottom - rect.y) }; }
       const effective = layout();

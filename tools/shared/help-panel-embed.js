@@ -130,7 +130,7 @@
     let shell;
     try {
       root.replaceChildren(topic);
-      shell = window.JohoToolHelpResizable.create({...options, title: 'ヘルプ', headerActions, frameResize: true});
+      shell = window.JohoToolHelpResizable.create({...options, title: 'ヘルプ', headerActions, frameResize: true, wideHeightRatio: .85});
     } catch (error) {
       restoreContent();
       throw error;
