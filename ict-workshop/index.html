@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" sizes="48x48" href="../img/favicon.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="./icon.svg">
   <link rel="stylesheet" href="../css/lesson-slide-deck.css">
-  <link rel="stylesheet" href="./workshop.css?v=29">
+  <link rel="stylesheet" href="./workshop.css?v=30">
   <script defer src="../js/lesson-slide-deck.js?v=workshop-fullscreen-icon"></script>
   <script defer src="../tools/htmleditor/diagnostics.js?v=html-editor-attribute-layout-20261005"></script>
   <script defer src="../tools/htmleditor/preview.js?v=html-editor-project-preview-r1"></script>
@@ -430,7 +430,6 @@ CSSとJavaScript、必要なデータをすべてHTML内に含め、保存した
           <a class="workshop-link-button" href="#python-error">Pythonエラー相談室</a>
           <a class="workshop-link-button" href="#help-desk">情報科ヘルプデスク</a>
           <a class="workshop-link-button" href="#typing">Typing Quest</a>
-          <a class="workshop-link-button" href="#worksheets">ワークシートの集計</a>
           <a class="workshop-link-button" href="#molecule">分子模型エディタ</a>
           <a class="workshop-link-button" href="#web-apps-summary">まとめ</a>
         </nav>
@@ -570,55 +569,6 @@ CSSとJavaScript、必要なデータをすべてHTML内に含め、保存した
       </article>
     </section>
 
-    <section id="worksheets" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="AIで紙の提出を仕組み化" data-lesson-slide-layout="workspace">
-      <article class="workshop-demo-layout">
-        <div class="workshop-demo-info">
-          <p class="workshop-kicker">ウェブアプリ編</p>
-          <h2>AIで紙の提出を仕組み化</h2>
-          <dl class="workshop-worksheet-story">
-            <div class="workshop-case">
-              <dt>課題</dt>
-              <dd>1学年分のワークシートを毎回一枚ずつ確認して、学習状況を把握するのは難しかった。</dd>
-            </div>
-            <div class="workshop-case workshop-case--solution">
-              <dt>解決方法</dt>
-              <dd>
-                <ul class="workshop-worksheet-steps" role="list">
-                  <li>
-                    <b>読み取れる紙面をAIで作成</b>
-                    <span>設問・図表・記入欄をレイアウトし、用紙識別用のQRコードと組・番号のマーク欄を配置。</span>
-                  </li>
-                  <li>
-                    <b>読み取りアプリをAIで開発</b>
-                    <span>QRコードとマーク欄の<strong>機械読み取り</strong>と、手書き欄の<strong>AI読み取り</strong>を併用。</span>
-                  </li>
-                </ul>
-              </dd>
-            </div>
-            <div class="workshop-worksheet-outcome">
-              <dt>できるようになったこと</dt>
-              <dd>生徒は紙に記入してスキャナで提出。毎回、<strong>1学年分の学習状況を数値で確認</strong>できるようになりました。</dd>
-            </div>
-          </dl>
-        </div>
-        <figure class="workshop-worksheet-original">
-          <figcaption>
-            <span>「ディスプレイとプリンタ」の授業用原本</span>
-            <a class="workshop-link-button" href="./images/worksheet-dr43-front.png" target="_blank" rel="noopener">
-              <svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>原本を拡大
-            </a>
-          </figcaption>
-          <div class="workshop-worksheet-visual">
-            <img src="./images/worksheet-dr43-front.png" width="1362" height="1925" alt="ディスプレイとプリンタのワークシートの表面。上部に氏名欄、組・番号のマーク欄、QRコードがあり、その下に設問、図表、未記入の回答欄が並ぶ。" loading="lazy">
-            <div class="workshop-worksheet-detail">
-              <img src="./images/worksheet-dr43-reading-fields.png" width="658" height="197" alt="" loading="lazy">
-              <p>マーク欄とQRコード（拡大）</p>
-            </div>
-          </div>
-        </figure>
-      </article>
-    </section>
-
     <section id="molecule" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="分子模型エディタ" data-lesson-slide-layout="workspace">
       <article class="workshop-demo-layout">
         <div class="workshop-demo-info">
@@ -660,10 +610,6 @@ CSSとJavaScript、必要なデータをすべてHTML内に含め、保存した
               <div>
                 <dt><a href="#typing">Typing Quest</a></dt>
                 <dd>入力に時間がかかる生徒が、ゲームで繰り返しタイピングを練習できる。</dd>
-              </div>
-              <div>
-                <dt><a href="#worksheets">ワークシートの集計</a></dt>
-                <dd>紙の提出から読み取り・集計までをつなぎ、1学年分の学習状況を確認できる。</dd>
               </div>
             </dl>
           </div>
@@ -730,7 +676,10 @@ CSSとJavaScript、必要なデータをすべてHTML内に含め、保存した
           <li><a href="https://joho.kaijo.ed.jp/tools/graph/" target="_blank" rel="noopener">グラフエディタ</a><p>数式や実験データをグラフにし、係数を変えたり近似曲線を重ねたりできます。</p></li>
           <li><a href="https://joho.kaijo.ed.jp/tools/illustslide/" target="_blank" rel="noopener">イラストスライド</a><p>図に動きや表示順を付け、ブラウザーで再生できる教材を作れます。</p></li>
           <li><a href="https://joho.kaijo.ed.jp/html26.html" target="_blank" rel="noopener">CSSの応用</a><p>余白や画像の見せ方を変え、画面とCSSの指定を見比べられます。</p></li>
-          <li><a href="#worksheets">AIで紙の提出を仕組み化</a><p>授業用原本を見ながら、紙面設計と読み取りアプリをどうつないだかを確認できます。</p></li>
+          <li id="worksheets">
+            <a href="./images/worksheet-dr43-front.png" target="_blank" rel="noopener">ワークシート原本（ディスプレイとプリンタ）</a>
+            <p>紙で提出された用紙をスキャンし、マーク欄・QRコードの機械読み取りと手書き欄のAI読み取りを組み合わせて集計します。</p>
+          </li>
         </ul>
       </article>
     </section>

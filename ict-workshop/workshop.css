@@ -1041,94 +1041,6 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
   .workshop-line-settings { grid-template-columns: minmax(0, 1fr); }
 }
 
-.workshop-worksheet-story {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-}
-
-.workshop-worksheet-story .workshop-case {
-  padding: 10px 14px;
-}
-
-.workshop-worksheet-story dt {
-  margin: 0 0 .25em;
-  font-size: clamp(1.08rem, 1.6vw, 1.32rem);
-  font-weight: 800;
-  line-height: 1.35;
-}
-
-.workshop-worksheet-story dd {
-  margin: 0;
-  font-size: clamp(1rem, .8rem + .38vw, 1.18rem);
-  line-height: 1.5;
-}
-
-.workshop-worksheet-outcome {
-  padding: 5px 14px;
-  border-inline-start: 3px solid var(--workshop-accent);
-}
-
-.workshop-worksheet-steps {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.workshop-worksheet-steps li + li {
-  margin-block-start: .7em;
-}
-
-.workshop-worksheet-steps span { display: block; }
-
-.workshop-worksheet-original {
-  grid-area: demo;
-  min-width: 0;
-  margin: 0;
-}
-
-.workshop-worksheet-original figcaption {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 12px;
-  margin-block-end: 10px;
-  color: var(--workshop-ink);
-  font-weight: 650;
-}
-
-.workshop-worksheet-original .workshop-link-button { gap: .35em; }
-
-.workshop-worksheet-visual {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: start;
-  gap: clamp(10px, 1.4vw, 20px);
-}
-
-.workshop-worksheet-visual img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border: 1px solid var(--workshop-rule);
-  border-radius: 4px;
-  background: #fff;
-}
-
-.workshop-worksheet-visual > img {
-  width: min(100%, clamp(340px, 56svh, 535px));
-}
-
-.workshop-worksheet-detail { width: min(100%, 24rem); }
-
-.workshop .workshop-worksheet-detail p {
-  margin: 6px 0 0;
-  color: var(--workshop-muted);
-  font-size: .92rem;
-  line-height: 1.45;
-}
-
 .workshop-resources li {
   padding: 10px 0;
   border-bottom: 1px solid var(--workshop-rule);
@@ -1168,20 +1080,6 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
   .workshop-demo-info {
     position: sticky;
     top: 12px;
-  }
-
-  .workshop .lesson-slide-deck.is-height-compact #worksheets > article {
-    padding-block: 12px;
-  }
-
-  .is-height-compact .workshop-worksheet-story { gap: 6px; }
-
-  .is-height-compact .workshop-worksheet-story .workshop-case {
-    padding-block: 6px;
-  }
-
-  .is-height-compact #worksheets .workshop-demo-info h2 {
-    margin-block-end: .2em;
   }
 }
 
