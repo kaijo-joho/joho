@@ -45,7 +45,7 @@ let embedConnection;
 let replyTimer;
 const state = {
   view: LIVE_DESK ? 'public' : new URL(location.href).searchParams.get('view') || 'public',
-  publicTarget: '', targetPickerOpen: false, publicMode: 'home', browseCategory: '', browseAllOpen: false, browseItem: null, browseFaq: null, schoolUrl: '',
+  publicTarget: '', targetPickerOpen: false, publicMode: 'home', browseStarted: false, browseCategory: '', browseItem: null, browseFaq: null, schoolUrl: '',
   search: '', searchDraft: '', searchItem: null,
   selectedFaq: null, courseFaq: null, courseAnswers: [], courseLimit: 15, faqPage: '', faqUnit: '', faqCategory: '', faqLimit: 15,
   flow: null, inherited: null, portalTab: 'cases', stage: 'edit',
@@ -79,6 +79,11 @@ const card = (...items) => el('section', { class: 'card' }, items);
 const pill = text => el('span', { class: 'pill' }, text);
 const summary = rows => el('ul', { class: 'summary' }, rows.map(row => el('li', {}, el('small', {}, row.question), row.answer)));
 const intro = (title, text) => el('div', { class: 'hero' }, el('h1', {}, title), p(text, 'muted'));
+const homeQuestion = '困っていることはありますか？';
+const browseAnswer = '操作を確認したい';
+const browseCategoryQuestion = 'どの種類の操作を確認したいですか？';
+const browseOperationQuestion = 'どの操作を確認したいですか？';
+const allOperations = 'すべての操作を表示';
 
 function showView(view) {
   state.view = view;
@@ -131,7 +136,7 @@ function setPublicTarget(key) {
   state.publicTarget = key;
   state.publicMode = 'home';
   state.targetPickerOpen = false;
-  state.browseCategory = ''; state.browseAllOpen = false; state.browseItem = null; state.browseFaq = null;
+  state.browseStarted = false; state.browseCategory = ''; state.browseItem = null; state.browseFaq = null;
   state.search = ''; state.searchDraft = ''; state.searchItem = null; state.selectedFaq = null; state.courseFaq = null;
   state.flow = null; state.courseAnswers = []; state.courseLimit = 15;
   state.faqPage = ''; state.faqUnit = ''; state.faqCategory = ''; state.faqLimit = 15;
@@ -264,11 +269,11 @@ function helpHome(target) {
   const guide = draftGuides[target.id];
   const start = label => button(label, () => {
     state.publicMode = 'browse';
+    state.browseStarted = target.kind === 'app';
     state.browseCategory = '';
-    state.browseAllOpen = false;
     state.browseItem = state.browseFaq = null;
     state.faqLimit = 15;
-    render(true);
+    render(true, state.browseStarted ? browseHistoryPanel(target.id) : null);
   });
   const units = target.kind === 'course' ? courseFilters(legacyFaq, target.id).units : [];
   const options = target.kind === 'course' ? units.map(unit => button(unit.label, () => {
@@ -280,8 +285,8 @@ function helpHome(target) {
     .map(([id, node]) => button(node.title, () => openArticle(target.id, id)));
   const count = target.id === 'htmleditor' || options.length === 5 ? 5 : 4;
   return focusPanel(el('section', { class: 'desk-home', 'aria-labelledby': 'desk-home-question' },
-    el('h2', { id: 'desk-home-question', class: 'desk-bubble' }, '困っていることはありますか？'),
-    choiceGroup(el('div', { class: 'choices' }, start(target.kind === 'app' ? '操作を確認したい' : 'よくある質問を見る'), options.slice(0, count)),
+    el('h2', { id: 'desk-home-question', class: 'desk-bubble' }, homeQuestion),
+    choiceGroup(el('div', { class: 'choices' }, start(target.kind === 'app' ? browseAnswer : 'よくある質問を見る'), options.slice(0, count)),
       options.length > count ? el('details', { class: 'desk-more' }, el('summary', {}, 'ほかの困りごとを見る'),
         el('div', { class: 'choices' }, options.slice(count))) : null)));
 }
@@ -307,6 +312,9 @@ function finder(target) {
     state.search = query;
     state.searchDraft = '';
     state.searchItem = null;
+    state.browseStarted = false;
+    state.browseCategory = '';
+    state.browseItem = null;
     state.selectedFaq = null;
     state.faqLimit = 15;
     state.publicMode = 'search';
@@ -375,12 +383,21 @@ function operationSupplement(operation) {
     ? el('details', { class: 'operation-notes' }, el('summary', {}, '補足'), p(operation.supplement, 'prose')) : null;
 }
 
+function operationSteps(operation) {
+  return el('section', { class: 'procedure', 'aria-label': '手順' }, el('h3', {}, '手順'),
+    el('ol', { class: 'operation-steps' }, operation.steps.map(step => el('li', { class: 'prose' }, step))));
+}
+
+function operationResult(operation) {
+  return operation.expected
+    ? el('details', { class: 'operation-notes' }, el('summary', {}, 'できたときの表示・状態'), p(operation.expected, 'prose')) : null;
+}
+
 function operationContent(operation) {
   return [
     operationPrerequisites(operation),
-    el('section', { class: 'procedure', 'aria-label': '手順' }, el('h3', {}, '手順'),
-      el('ol', { class: 'operation-steps' }, operation.steps.map(step => el('li', { class: 'prose' }, step)))),
-    operation.expected ? el('details', { class: 'operation-notes' }, el('summary', {}, 'できたときの表示・状態'), p(operation.expected, 'prose')) : null,
+    operationSteps(operation),
+    operationResult(operation),
     operationSupplement(operation),
   ];
 }
@@ -415,22 +432,25 @@ function answerGuideQuestion(guide, choiceId) {
 function operationPanel(target, item, fromSearch) {
   const guide = guideFor(target.id);
   const operation = guide.operations[item.itemId];
-  const showList = () => showOperationList(target.id, item.itemId);
-  const back = () => {
-    if (fromSearch) state.searchItem = null;
-    else { showList(); return; }
+  const back = fromSearch ? () => {
+    state.searchItem = null;
     render(true);
-  };
+  } : showOperationList;
+  const outcome = solutionActions(back, () => {
+    const flow = { ...startFlow(guide, target.id), phase: 'guide', guideId: item.itemId };
+    consultAboutGuide(guide, flow, true);
+  });
+  if (item.chosen) return el('section', { class: 'desk-procedure-turn', 'aria-label': operation.title + 'の説明' },
+    focusPanel(el('div', { class: 'desk-bubble desk-operation-body' },
+      operationSteps(operation), operationResult(operation), procedureSupplement(guide, item.itemId))),
+    outcome);
   return focusPanel(card(
     articleNav(fromSearch ? backButton('検索結果に戻る', back) : null,
-      backButton('操作の説明一覧に戻る', showList)),
+      backButton('操作の説明一覧に戻る', showOperationList)),
     el('h2', {}, operation.title),
     operationContent(operation),
     guideReferences(guide),
-    solutionActions(back, () => {
-      const flow = { ...startFlow(guide, target.id), phase: 'guide', guideId: item.itemId };
-      consultAboutGuide(guide, flow, true);
-    })));
+    outcome));
 }
 
 function focusPanel(panel) {
@@ -439,7 +459,7 @@ function focusPanel(panel) {
 
 function focusHelpContent(target) {
   target.focus();
-  target.closest('.desk-procedure-turn')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  target.closest('.desk-procedure-turn, .desk-browse-turn')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 function currentQuestion(panel) {
@@ -494,10 +514,14 @@ function openArticle(appId, itemId) {
     render(true, answerHistoryPanel());
     return;
   }
-  const item = { appId, itemId };
-  if (state.publicMode === 'search') state.searchItem = item;
-  else { state.publicMode = 'browse'; state.browseItem = item; }
-  render(true);
+  if (state.publicMode === 'search') {
+    state.searchItem = { appId, itemId };
+    render(true);
+    return;
+  }
+  state.publicMode = 'browse';
+  state.browseItem = { appId, itemId, chosen: true };
+  render(true, browseHistoryPanel(appId));
 }
 
 function openFaq(id) {
@@ -956,20 +980,36 @@ const finalOperations = [
 ];
 const groupsFor = id => isFinalHelp(id) ? finalOperations : operationGroups[id] || [];
 
-function showOperationList(appId, itemId) {
-  if (state.publicMode !== 'browse' || (!state.browseCategory && !state.browseAllOpen)) {
-    const category = groupsFor(appId).find(([, keys]) => keys.split(' ').includes(itemId?.slice(3)));
-    state.browseCategory = category?.[0] || '';
-    state.browseAllOpen = !category;
+function showOperationList() {
+  if (state.publicMode !== 'browse') {
+    state.browseStarted = false;
+    state.browseCategory = '';
   }
   state.publicMode = 'browse';
   state.browseItem = null;
   render(true);
 }
 
+function browseHistoryPanel(appId) {
+  const rows = [];
+  if (state.browseStarted) rows.push({ question: homeQuestion, answer: browseAnswer, change: startNewHelp });
+  if (state.browseCategory) rows.push({
+    question: browseCategoryQuestion,
+    answer: state.browseCategory,
+    change: () => { state.browseCategory = ''; showOperationList(); },
+  });
+  if (state.browseItem?.chosen) rows.push({
+    question: browseOperationQuestion,
+    answer: guideFor(appId).operations[state.browseItem.itemId].title,
+    change: showOperationList,
+  });
+  return historyPanel(rows, '選んだ操作');
+}
+
 function browsePanel(target) {
   if (target.kind === 'course') return state.browseFaq ? faqPanel(state.browseFaq) : faqIndex(target);
-  if (state.browseItem) return operationPanel(target, state.browseItem, false);
+  const history = browseHistoryPanel(target.id);
+  if (state.browseItem) return el('div', { class: 'stack' }, history, operationPanel(target, state.browseItem, false));
   const guideOperations = draftGuides[target.id]?.operations || {};
   const operations = embedding
     ? Object.fromEntries([...embedding.operationIds].map(id => [id, guideOperations[id]]))
@@ -978,26 +1018,24 @@ function browsePanel(target) {
     label, ids: keys.split(' ').map(id => 'op-' + id).filter(id => Object.hasOwn(operations, id)),
   })).filter(group => group.ids.length);
   const ids = Object.keys(operations);
+  if (!ids.length) return focusPanel(p('この対象の操作説明は準備中です。', 'desk-bubble'));
   const other = ids.filter(id => !groups.some(group => group.ids.includes(id)));
-  if (other.length) groups.push({ label: groups.length ? 'その他の操作' : 'すべての操作', ids: other });
-  if (!groups.length) return focusPanel(card(p('この対象の操作説明は準備中です。')));
-  const active = groups.find(group => group.label === state.browseCategory);
-  const list = choices => el('div', { class: 'choices' }, choices.map(id =>
-    button(el('strong', {}, operations[id].title), () => openArticle(target.id, id))));
-  const question = el('h2', { class: 'desk-bubble' }, 'どの操作を確認したいですか？');
-  return focusPanel(card(question, active
-    ? [el('div', { class: 'answer-bubble browse-answer' }, p(active.label),
-        button('変更する', () => { state.browseCategory = ''; render(true); }, false, { class: 'quiet-button', 'aria-label': '操作のカテゴリを変更する' })),
-      el('h3', { class: 'desk-bubble' }, '操作を選んでください'), choiceGroup(list(active.ids))]
-    : choiceGroup(el('div', { class: 'choices category-choices' }, groups.map(group =>
-      button(group.label, () => {
-        state.browseCategory = group.label;
-        state.browseAllOpen = false;
-        render(true, [question, p(group.label, 'answer-bubble')]);
-      }))),
-    el('details', { class: 'all-operations', open: state.browseAllOpen,
-      on: { toggle: event => { state.browseAllOpen = event.target.open; } } }, el('summary', {}, 'すべての操作を表示'), list(ids))),
-    active ? null : guidePrerequisites(guideFor(target.id)), active ? null : guideReferences(guideFor(target.id))));
+  if (other.length && groups.length) groups.push({ label: 'その他の操作', ids: other });
+
+  const group = groups.find(item => item.label === state.browseCategory);
+  const active = group?.ids || (state.browseCategory === allOperations || !groups.length ? ids : null);
+  const options = active
+    ? active.map(id => button(operations[id].title, () => openArticle(target.id, id)))
+    : [...groups.map(item => item.label), allOperations].map(label => button(label, () => {
+      state.browseCategory = label;
+      render(true, browseHistoryPanel(target.id));
+    }));
+  const guide = guideFor(target.id);
+  return el('div', { class: 'stack' }, history,
+    el('section', { class: 'desk-browse-turn', 'aria-labelledby': 'desk-browse-question' },
+      focusPanel(el('h2', { class: 'desk-bubble', id: 'desk-browse-question' }, active ? browseOperationQuestion : browseCategoryQuestion)),
+      choiceGroup(el('div', { class: 'choices' }, options)),
+      active ? null : el('div', { class: 'desk-browse-notes' }, guidePrerequisites(guide), guideReferences(guide))));
 }
 
 function isSafari() {
