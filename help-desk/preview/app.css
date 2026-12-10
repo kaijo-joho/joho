@@ -58,6 +58,13 @@
 main[data-view="public"]{max-width:900px}.public-content{min-width:0}.public-content .card{width:100%}.preview-status{display:inline-block;font-size:.7em;font-weight:500;opacity:.9;margin-left:.25rem}
 
 .desk-home { padding: .25rem; }
+.desk-new-help {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: .45rem;
+}
+.desk-query { margin-bottom: .75rem; }
+.desk-query p { font-weight: inherit; white-space: pre-wrap; }
 .desk-choices { margin-block-start: .75rem; }
 .desk-home > .desk-choices:first-child { margin-block-start: 0; }
 .desk-choices .choices { justify-items: start; gap: .45rem; }

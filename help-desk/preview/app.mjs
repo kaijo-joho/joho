@@ -153,7 +153,7 @@ function applyPublicLocation(href, preserve = false) {
   state.faqPage = incoming.page;
   const query = (params.get('q') || '').trim().slice(0, 200);
   if (!sameTarget && query && !validOperation && !entry) {
-    state.search = state.searchDraft = query;
+    state.search = query;
     state.publicMode = 'search';
   }
   if (state.publicMode === 'browse') {
@@ -178,17 +178,18 @@ function addPublicRoute(url) {
   }
 }
 
-function showHelpHome() {
-  state.publicMode = 'home';
+function startNewHelp() {
+  setPublicTarget(state.publicTarget);
   state.schoolUrl = '';
-  state.flow = null;
-  state.courseAnswers = [];
-  state.courseFaq = null;
   render(true);
 }
 
+function sentQuestion() {
+  return state.search ? el('div', { class: 'answer-bubble desk-query', role: 'group', 'aria-label': '自分の発言' }, p(state.search)) : null;
+}
+
 function publicPage() {
-  if (state.schoolUrl) return [schoolAccessPanel()];
+  if (state.schoolUrl) return publicHelp(targetDetails());
   const target = targetDetails();
   const pickerOpen = !target || state.targetPickerOpen;
   const select = el('select', { id: 'public-target', on: { change: event => {
@@ -218,16 +219,24 @@ function publicPage() {
 }
 
 function publicHelp(target) {
-  if (state.schoolUrl) return [el('div', { class: 'public-content' }, schoolAccessPanel())];
+  if (state.schoolUrl) return [el('div', { class: 'public-content stack' }, sentQuestion(), schoolAccessPanel())];
   const panel = {
     home: () => helpHome(target),
     browse: () => browsePanel(target),
     search: () => searchResults(target),
     questions: () => target.kind === 'app' ? guideSessionPage() : courseQuestionPanel(target),
   }[state.publicMode]();
-  return [el('div', { class: 'public-content stack' },
-    state.publicMode === 'home' ? null : articleNav(backButton('ヘルプの最初に戻る', showHelpHome)), panel),
-    finder(target)];
+  const showNewButton = state.publicMode !== 'home' &&
+    !(state.publicMode === 'questions' && state.flow?.phase === 'solved');
+  const conversation = el('div', { class: 'desk-conversation' }, sentQuestion(), panel);
+  if (state.publicMode === 'search' && !state.searchItem && !state.selectedFaq) {
+    conversation.setAttribute('role', 'group');
+    conversation.setAttribute('aria-label', '入力した内容と案内');
+    focusPanel(conversation);
+  }
+  return [el('div', { class: 'public-content' },
+    showNewButton ? el('div', { class: 'desk-new-help' }, button('新しく聞く', startNewHelp, false, { class: 'quiet-button' })) : null,
+    conversation), finder(target)];
 }
 
 function helpHome(target) {
@@ -275,6 +284,7 @@ function finder(target) {
     const query = input.value.trim();
     if (!query) return;
     state.search = query;
+    state.searchDraft = '';
     state.searchItem = null;
     state.selectedFaq = null;
     state.faqLimit = 15;
@@ -413,7 +423,12 @@ function answerHistoryPanel() {
   if (!state.flow) return null;
   const flow = state.flow, guide = guideFor(flow.appId);
   const rows = [{ question: '困っていること', answer: guide.nodes[flow.rootId].title || guide.nodes[flow.rootId].question,
-    change: showHelpHome }];
+    change: () => {
+      if (!state.search) { startNewHelp(); return; }
+      state.publicMode = 'search';
+      state.flow = null;
+      render(true);
+    } }];
   answeredQuestions(guide, flow).forEach((row, index) => rows.push({ ...row, change: () => {
     state.flow = returnToQuestion(guide, flow, index); render(true);
   } }));
@@ -635,7 +650,7 @@ function flowPanel() {
     append(block, flow.guidance ? p(flow.guidance, 'desk-bubble') : null, schoolAccessPanel(flow.consultationUrl, true));
   } else if (flow.phase === 'solved') {
     append(block, el('h2', {}, '元の作業を続けてください。'), p('この確認だけでは相談の送信や通知は行いません。'),
-      actions(button('最初の質問一覧に戻る', showHelpHome, true)));
+      actions(button('新しく聞く', startNewHelp, true)));
   } else {
     append(block, el('h2', {}, '相談の入力画面を開きました。'),
       p('入力中の内容は、上の「自分の相談」から再開できます。'));
