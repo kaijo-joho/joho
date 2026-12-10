@@ -116,7 +116,7 @@
       frameUrl.searchParams.set('bridge', bridge);
       frameUrl.searchParams.set('parent', 'site');
       const nextFrame = node('iframe', '', 'tool-help-consultation__frame');
-      nextFrame.title = '学校用の相談フォーム';
+      nextFrame.setAttribute('aria-label', '学校用の相談フォーム');
       nextFrame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms');
       nextFrame.referrerPolicy = 'no-referrer';
       nextFrame.hidden = true;

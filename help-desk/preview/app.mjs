@@ -70,7 +70,7 @@ const p = (text, className = '') => el('p', { class: className }, text);
 const button = (text, handler, primary = false, attrs = {}) => el('button', { type: 'button', class: primary ? 'primary' : '', ...attrs, on: { click: handler } }, text);
 const backButton = (label, handler) => button([el('span', { class: 'back-arrow', 'aria-hidden': 'true' }, '←'), label],
   handler, false, { class: 'quiet-button back-button' });
-const choiceBubble = (...items) => el('div', { class: 'answer-bubble choice-bubble', role: 'group', 'aria-label': '自分の選択肢' }, items);
+const choiceGroup = (...items) => el('div', { class: 'desk-choices', role: 'group', 'aria-label': '選択肢' }, items);
 const actions = (...items) => el('div', { class: 'actions' }, items);
 const articleNav = (...items) => el('div', { class: 'actions article-nav' }, items);
 const card = (...items) => el('section', { class: 'card' }, items);
@@ -251,7 +251,7 @@ function helpHome(target) {
   const count = target.id === 'htmleditor' || options.length === 5 ? 5 : 4;
   return focusPanel(el('section', { class: 'desk-home', 'aria-labelledby': 'desk-home-question' },
     el('h2', { id: 'desk-home-question', class: 'desk-bubble' }, '困っていることはありますか？'),
-    choiceBubble(el('div', { class: 'choices' }, start(target.kind === 'app' ? '操作を確認したい' : 'よくある質問を見る'), options.slice(0, count)),
+    choiceGroup(el('div', { class: 'choices' }, start(target.kind === 'app' ? '操作を確認したい' : 'よくある質問を見る'), options.slice(0, count)),
       options.length > count ? el('details', { class: 'desk-more' }, el('summary', {}, 'ほかの困りごとを見る'),
         el('div', { class: 'choices' }, options.slice(count))) : null)));
 }
@@ -281,7 +281,16 @@ function finder(target) {
     state.publicMode = 'search';
     render(true);
   }
-  const submit = button('案内を探す', search, true, { disabled: !state.searchDraft.trim() });
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const arrow = document.createElementNS(svg.namespaceURI, 'path');
+  arrow.setAttribute('d', 'M12 19V5m-6 6 6-6 6 6');
+  svg.append(arrow);
+  const label = '案内を探す';
+  const submit = button([svg, el('span', { class: 'desk-send-tip', 'aria-hidden': 'true' }, label)], search, true,
+    { class: 'primary desk-send', 'aria-label': label, disabled: !state.searchDraft.trim() });
   return el('div', { class: 'desk-finder', role: 'search', on: { keydown: event => {
     if (event.target !== input || event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
     event.preventDefault();
@@ -309,11 +318,10 @@ function searchResults(target) {
   if (state.searchItem) return operationPanel(target, state.searchItem, true);
   const matches = searchLocally(state.search, query => findArticles(draftGuides, query, target.id).filter(item =>
     !embedding || item.kind === 'symptom' || embedding.operationIds.has(item.itemId)), item => item.itemId);
-  const label = matches.length ? '見つかった案内' : '案内が見つかりませんでした';
-  return focusPanel(card(el('h2', {}, label),
-    matches.length ? el('div', { class: 'choices' }, matches.map(item => button([
-      el('strong', {}, item.title), item.kind === 'symptom' ? el('small', { class: 'muted' }, '質問に答えて確認する') : null,
-    ], () => openArticle(target.id, item.itemId)))) : searchFallback(target)));
+  if (!matches.length) return focusPanel(card(el('h2', {}, '案内が見つかりませんでした'), searchFallback(target)));
+  const resultButtons = matches.map(item => button(item.title, () => openArticle(target.id, item.itemId)));
+  return focusPanel(el('section', { class: 'desk-home', 'aria-label': '案内の候補' },
+    choiceGroup(el('div', { class: 'choices' }, resultButtons))));
 }
 
 function searchFallback(target) {
@@ -338,7 +346,7 @@ function operationContent(operation, guidance = '') {
 }
 
 function solutionActions(onSolved, onUnsolved) {
-  return el('div', {}, choiceBubble(actions(button('解決した', onSolved, true), button('解決しない', onUnsolved))),
+  return el('div', {}, choiceGroup(actions(button('解決した', onSolved, true), button('解決しない', onUnsolved))),
     LIVE_DESK ? p('「解決しない」を選ぶと、相談への案内を表示します。', 'muted') : null);
 }
 
@@ -452,12 +460,15 @@ function faqIndex(target, query = '') {
     button('ページの絞り込みを解除', () => { state.faqPage = ''; render(); }));
   const lookup = text => findFaqs(legacyFaq, text, { course: target.id, page: state.faqPage, unit: state.faqUnit, category: state.faqCategory });
   const matches = query ? searchLocally(query, lookup, entry => entry.id) : lookup('');
-  return focusPanel(card(el('h2', {}, query ? '検索結果' : 'よくある質問'), filters, p(matches.length + '件', 'step'),
-    el('div', { class: 'choices' }, matches.slice(0, state.faqLimit).map(entry => button([
-      el('strong', {}, entry.question), el('small', { class: 'muted' }, entry.unit),
-    ], () => openFaq(entry.id)))),
-    matches.length === 0 ? (query ? searchFallback(target) : p('この条件の質問はありません。絞り込みを変更してください。')) : null,
-    matches.length > state.faqLimit ? actions(button('さらに15件表示', () => { state.faqLimit += 15; render(); })) : null));
+  const results = el('div', { class: 'choices' }, matches.slice(0, state.faqLimit).map(entry => button([
+    query ? entry.question : el('strong', {}, entry.question), query ? null : el('small', { class: 'muted' }, entry.unit),
+  ], () => openFaq(entry.id))));
+  const more = matches.length > state.faqLimit ? actions(button('さらに15件表示', () => { state.faqLimit += 15; render(); })) : null;
+  if (query && matches.length) return focusPanel(el('section', { class: 'desk-home', 'aria-label': '案内の候補' },
+    filters, choiceGroup(results), more));
+  return focusPanel(card(el('h2', {}, query ? '案内が見つかりませんでした' : 'よくある質問'), filters,
+    query ? searchFallback(target) : [p(matches.length + '件', 'step'), results,
+      matches.length ? null : p('この条件の質問はありません。絞り込みを変更してください。'), more]));
 }
 
 function beginCourseConsultation(target) {
@@ -481,13 +492,13 @@ function courseQuestionPanel(target) {
     const options = index === 0 ? available.units : available.categories;
     panel = currentQuestion(card(p('いまの質問 · 確認 ' + (index + 1), 'step'),
       el('h2', { class: 'desk-bubble' }, index === 0 ? 'どの単元についてですか？' : 'どんな内容についてですか？'),
-      choiceBubble(el('div', { class: 'choices' }, [...options, { value: '', label: '分からない・絞り込まずに進む' }].map(item =>
+      choiceGroup(el('div', { class: 'choices' }, [...options, { value: '', label: '分からない・絞り込まずに進む' }].map(item =>
         button(item.label, () => { state.courseAnswers = [...answers, item.value]; state.courseLimit = 15; render(true); }))),
       actions(button('当てはまらないので相談する', () => beginCourseConsultation(target))))));
   } else {
     const matches = findFaqs(legacyFaq, '', { course: target.id, unit: answers[0], category: answers[1] });
     panel = currentQuestion(card(p('いまの質問 · 確認 3', 'step'), el('h2', { class: 'desk-bubble' }, '近い内容はありますか？'),
-      choiceBubble(el('div', { class: 'choices' }, matches.slice(0, state.courseLimit).map(entry => button(entry.question, () => openFaq(entry.id)))),
+      choiceGroup(el('div', { class: 'choices' }, matches.slice(0, state.courseLimit).map(entry => button(entry.question, () => openFaq(entry.id)))),
         matches.length > state.courseLimit ? actions(button('さらに15件表示', () => { state.courseLimit += 15; render(); })) : null,
         actions(button('当てはまる説明がない', () => beginCourseConsultation(target), true)))));
   }
@@ -611,7 +622,7 @@ function flowPanel() {
     append(block, p(`いまの質問 · 確認 ${flow.history.length + 1}`, 'step'),
       node.conditions ? p(node.conditions, 'muted') : null, flow.guidance ? p(flow.guidance, 'note') : null,
       el('h2', { class: 'choice-title desk-bubble' }, node.question),
-      choiceBubble(el('div', { class: 'choices' }, node.choices.map(choice => button(choice.label, () => answerGuideQuestion(guide, choice.id))))));
+      choiceGroup(el('div', { class: 'choices' }, node.choices.map(choice => button(choice.label, () => answerGuideQuestion(guide, choice.id))))));
   } else if (flow.phase === 'guide') {
     const operation = guide.operations[flow.guideId];
     block.id = flow.guideId || 'inline-guidance';
@@ -843,8 +854,8 @@ function browsePanel(target) {
   return focusPanel(card(question, active
     ? [el('div', { class: 'answer-bubble browse-answer' }, p(active.label),
         button('変更する', () => { state.browseCategory = ''; render(true); }, false, { class: 'quiet-button', 'aria-label': '操作のカテゴリを変更する' })),
-      el('h3', { class: 'desk-bubble' }, '操作を選んでください'), choiceBubble(list(active.ids))]
-    : choiceBubble(el('div', { class: 'choices category-choices' }, groups.map(group =>
+      el('h3', { class: 'desk-bubble' }, '操作を選んでください'), choiceGroup(list(active.ids))]
+    : choiceGroup(el('div', { class: 'choices category-choices' }, groups.map(group =>
       button(group.label, () => { state.browseCategory = group.label; state.browseAllOpen = false; render(true); }))),
     el('details', { class: 'all-operations', open: state.browseAllOpen,
       on: { toggle: event => { state.browseAllOpen = event.target.open; } } }, el('summary', {}, 'すべての操作を表示'), list(ids))),

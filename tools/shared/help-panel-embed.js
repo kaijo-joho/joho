@@ -212,7 +212,7 @@
         url.search = new URLSearchParams({ app: appId, mode, appVersion, guideRevision });
         url.hash = token;
         const nextFrame = element('iframe', '', {
-          class: 'tool-help-desk__frame', title: title + '（情報科ヘルプデスク）', hidden: '',
+          class: 'tool-help-desk__frame', 'aria-label': title + '（情報科ヘルプデスク）', hidden: '',
           sandbox: 'allow-scripts allow-popups allow-popups-to-escape-sandbox',
           referrerpolicy: 'no-referrer', src: url.href
         });

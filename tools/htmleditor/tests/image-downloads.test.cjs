@@ -27,8 +27,8 @@ test('エディタと作品プレビューのSRIが資産の実内容と一致�
   for(const file of ['editor.css','download.js','local-downloads.js','download-availability.js'])assert(html.includes(file+'?v=html-school-login-20261120-r1'));
   assert(html.includes('editor.js?v=html-final-help-20261127-r1'));
   assert(html.includes('../shared/help-panel-resizable.js?v=html-help-height-20261210-r1'));
-  assert(html.includes('help-consultation.js?v=html-lesson-help-20261121-r1'));
-  for(const file of ['../shared/help-panel-embed.js','../shared/help-panel-embed.css'])assert(html.includes(file+'?v=help-desk-entry-20261210-r1'));
+  assert(html.includes('../shared/help-panel-embed.css?v=help-desk-entry-20261210-r1'));
+  for(const file of ['../shared/help-panel-embed.js','help-consultation.js'])assert(html.includes(file+'?v=desk-inline-choices-20261210-r1'));
   for(const file of ['feedback.css','feedback.js','grading-review.js'])assert(html.includes(file+'?v=html-grading-review-20261130-r1'));
   for(const file of ['local-grading.js','submission.js'])assert(html.includes(file+'?v=html-grading-guide-20261207-r1'));
   for(const file of ['navigation.js','layout.js'])assert(html.includes(file+'?v=html-editor-layout-20261026-r1'),'unchanged asset keeps its current cached URL: '+file);

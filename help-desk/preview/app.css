@@ -15,11 +15,6 @@
 .answer-bubble p{margin:0;font-weight:650}
 .answer-bubble button{display:block;margin-inline-start:auto}
 .browse-answer{margin-block:.7rem 1rem}
-.choice-bubble{width:min(100%,34rem);margin-block-start:.8rem}
-.choice-bubble>:is(.choices,.actions):first-child{margin-top:0}
-.choice-bubble .actions{justify-content:flex-end}
-.choice-bubble .actions>button{margin-inline-start:0}
-.choice-bubble .all-operations:last-child{margin-top:.7rem;padding-top:.35rem}
 .article-nav{margin:0 0 .65rem}
 .back-button{display:inline-flex;align-items:center;gap:.45em}
 .back-arrow{font-size:1.15em;line-height:1;flex:none}
@@ -63,7 +58,17 @@
 main[data-view="public"]{max-width:900px}.public-content{min-width:0}.public-content .card{width:100%}.preview-status{display:inline-block;font-size:.7em;font-weight:500;opacity:.9;margin-left:.25rem}
 
 .desk-home { padding: .25rem; }
-.desk-home .choice-bubble { margin-top: .75rem; }
+.desk-choices { margin-block-start: .75rem; }
+.desk-home > .desk-choices:first-child { margin-block-start: 0; }
+.desk-choices .choices { justify-items: start; gap: .45rem; }
+.desk-choices > .choices:first-child { margin-top: 0; }
+.desk-choices .choices > button {
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 999px;
+  padding: .45rem .85rem;
+}
+.desk-choices .all-operations:last-child { margin-top: .7rem; padding-top: .35rem; }
 .desk-more { padding-top: .25rem; margin-top: .5rem; }
 .desk-more > .choices { margin-top: 0; }
 .desk-finder {
@@ -73,5 +78,36 @@ main[data-view="public"]{max-width:900px}.public-content{min-width:0}.public-con
   margin-top: .75rem;
 }
 .desk-finder input { min-width: 0; }
-.desk-finder button { padding-inline: .65rem; white-space: nowrap; }
+.desk-finder .desk-send {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+.desk-send svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.desk-send-tip {
+  display: none;
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: calc(100% + .3rem);
+  z-index: 1;
+  padding: .2em .55em;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--panel);
+  color: var(--text);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.desk-send:is(:hover, :focus-visible) .desk-send-tip { display: block; }
 body[data-help-embed] .desk-finder { margin-top: 0; }
