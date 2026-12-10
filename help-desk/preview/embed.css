@@ -1,6 +1,7 @@
 :root, body { height: 100%; }
 :root { font-size: calc(12px * var(--site-text-scale, 1)); }
-body { overflow: hidden; }
+/* 埋め込みの背景には、エディタ側の小窓の色をそのまま使う。 */
+body[data-help-embed] { overflow: hidden; background: transparent; }
 body > main, main[data-view="public"] {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
@@ -29,7 +30,6 @@ main > .public-content {
 main > .desk-finder {
   padding: .5rem;
   border-top: 1px solid var(--line);
-  background: var(--panel);
 }
 .public-content .card, .procedure { padding: .75rem; }
 .public-content .choices button { padding: .55rem .65rem; }
