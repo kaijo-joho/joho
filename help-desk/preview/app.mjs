@@ -436,14 +436,22 @@ function operationPanel(target, item, fromSearch) {
     state.searchItem = null;
     render(true);
   } : showOperationList;
-  const outcome = solutionActions(back, () => {
+  const body = item.chosen ? el('div', { class: 'desk-bubble desk-operation-body' },
+    operationSteps(operation), operationResult(operation), procedureSupplement(guide, item.itemId)) : null;
+  const outcome = item.consultationUrl ? operationConsultation(item) : solutionActions(back, () => {
     const flow = { ...startFlow(guide, target.id), phase: 'guide', guideId: item.itemId };
-    consultAboutGuide(guide, flow, true);
+    consultAboutGuide(guide, flow, true, body ? url => {
+      const next = { ...item, consultationUrl: url };
+      state.browseItem = next;
+      const reply = operationConsultation(next, true);
+      body.removeAttribute('data-focus-panel');
+      body.removeAttribute('tabindex');
+      outcome.replaceWith(reply);
+      focusHelpContent(reply.querySelector('[data-focus-panel]'));
+    } : undefined);
   });
-  if (item.chosen) return el('section', { class: 'desk-procedure-turn', 'aria-label': operation.title + 'の説明' },
-    focusPanel(el('div', { class: 'desk-bubble desk-operation-body' },
-      operationSteps(operation), operationResult(operation), procedureSupplement(guide, item.itemId))),
-    outcome);
+  if (body) return el('section', { class: 'desk-procedure-turn', 'aria-label': operation.title + 'の説明' },
+    item.consultationUrl ? body : focusPanel(body), outcome);
   return focusPanel(card(
     articleNav(fromSearch ? backButton('検索結果に戻る', back) : null,
       backButton('操作の説明一覧に戻る', showOperationList)),
@@ -451,6 +459,16 @@ function operationPanel(target, item, fromSearch) {
     operationContent(operation),
     guideReferences(guide),
     outcome));
+}
+
+function operationConsultation(item, withDelay = false) {
+  const panel = schoolAccessPanel(item.consultationUrl, true);
+  return el('div', { class: 'stack desk-operation-consultation' },
+    answerBubble('解決しない', () => {
+      state.browseItem = { ...item, consultationUrl: null };
+      render(true);
+    }, '解決したかどうかの回答を変更する'),
+    withDelay ? delayedReply(panel, []) : panel);
 }
 
 function focusPanel(panel) {
@@ -474,8 +492,12 @@ function historyPanel(rows, label = 'ここまでの回答') {
   if (!rows.length) return null;
   return el('ol', { class: 'answer-history', 'aria-label': label }, rows.map(row => el('li', {},
     row.instruction || row.note ? procedureReply(row) : p(row.question, 'desk-bubble'),
-    el('div', { class: 'answer-bubble' }, p(row.answer),
-      button('変更する', row.change, false, { class: 'quiet-button', 'aria-label': (row.question || row.instruction) + 'の回答を変更する' })))));
+    answerBubble(row.answer, row.change, (row.question || row.instruction) + 'の回答を変更する'))));
+}
+
+function answerBubble(answer, change, label) {
+  return el('div', { class: 'answer-bubble' }, p(answer),
+    button('変更する', change, false, { class: 'quiet-button', 'aria-label': label }));
 }
 
 function answerHistoryPanel() {

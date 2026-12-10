@@ -26,6 +26,7 @@
 .guide-consultation>h3{margin:0}
 .desk-operation-body>.procedure{margin:0;padding:0;border:0;background:transparent}
 .desk-operation-body .procedure .operation-steps{font-size:inherit;font-weight:inherit;line-height:inherit}
+.desk-operation-consultation{margin-block-start:.75rem}
 .answer-bubble{justify-self:end;margin-inline-start:auto;background:var(--bubble-answer);border-radius:16px 16px 4px 16px}
 .answer-bubble p{margin:0;font-weight:650}
 .answer-bubble button{display:block;margin-inline-start:auto}
