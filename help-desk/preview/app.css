@@ -11,17 +11,19 @@
 .answer-history li{display:grid;gap:.45rem;min-width:0}
 .desk-bubble,.answer-bubble{width:fit-content;max-width:92%;padding:.65rem .95rem;border:1px solid var(--line);color:var(--bubble-text);overflow-wrap:anywhere}
 .desk-bubble{margin:0;background:var(--bubble-desk);border-radius:16px 16px 16px 4px}
-.desk-procedure-context h2{font-size:1.1rem;margin:0 0 .5rem}
-.desk-procedure-turn>.desk-procedure-context{margin-block-end:.6rem}
+.desk-procedure-turn>.desk-guide-guidance{margin-block-end:.6rem}
 .desk-procedure-turn .choices{display:flex;flex-wrap:wrap}
 .desk-procedure-turn>.desk-procedure-message+.desk-procedure-message{margin-block-start:.45rem}
 .desk-procedure-message p{margin:0}
 .desk-procedure-message .desk-procedure-question{font-weight:650}
 .desk-procedure-message p+p{margin-block-start:.45rem}
 .desk-procedure-note-label{font-weight:650;font-size:.85em}
-.desk-procedure-notes details{margin:0;padding:0;border:0}
-.desk-procedure-notes summary{width:fit-content;max-width:100%;color:var(--muted);padding:.5rem .65rem;font-size:.9rem}
-.desk-procedure-notes .desk-bubble{margin-block-end:.45rem}
+.desk-procedure-supplement{margin:0;padding:0;border:0}
+.desk-procedure-supplement>summary{width:fit-content;max-width:100%;color:var(--muted);padding:.5rem .25rem;font-size:.9em}
+.desk-procedure-supplement-body{display:grid;gap:.65rem}
+.desk-procedure-supplement-body .operation-notes{margin-top:0}
+.guide-consultation:focus-visible{outline:none}
+.guide-consultation>h3{margin:0}
 .answer-bubble{justify-self:end;margin-inline-start:auto;background:var(--bubble-answer);border-radius:16px 16px 4px 16px}
 .answer-bubble p{margin:0;font-weight:650}
 .answer-bubble button{display:block;margin-inline-start:auto}

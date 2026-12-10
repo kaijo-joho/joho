@@ -482,7 +482,7 @@ const actionChecks = [
 ];
 
 const generalCheck = check('この手順の操作はできましたか？', '操作できた', '操作できない',
-  'いま開いている画面がこの手順の対象か確認します。操作の入口にある「始める前の確認」も見られます。');
+  'いま開いている画面の名前や表示を、手順にある案内と見比べます。');
 
 function inferredCheck(instruction) {
   const first = instruction.split('。', 1)[0].trim();

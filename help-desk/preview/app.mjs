@@ -2,7 +2,7 @@ import { apps, guide as sampleGuide, sampleCases } from './data.mjs?v=worksheet-
 import { draftGuides as publicGuides } from './draft-guides.mjs?v=readable-guides-20261116';
 import { legacyFaq } from './legacy-faq.mjs';
 import { validateGuide, startFlow, choose, returnToQuestion, answeredQuestions, makeHandoff, validateHandoff, findArticles, guideConditionBlocks } from './core.mjs?v=html-lesson-help-20261120-r1';
-import { procedurePlan, startProcedure, procedureMessage, answerProcedure, revisitProcedure } from './guide-steps.mjs?v=desk-guide-notes-20261210-r1';
+import { procedurePlan, startProcedure, procedureMessage, answerProcedure, revisitProcedure } from './guide-steps.mjs?v=desk-conversation-20261210-r1';
 import { findFaqs, makeFaqHandoff, validateFaqHandoff, courseFilters, makeCourseHandoff, validateCourseHandoff, legacyLocation } from './faq-core.mjs?v=target-tabs-20261116';
 import { mountDisplayControls } from './display-ui.mjs?v=readable-guides-20261116';
 import { LIVE_DESK, deskHandoffUrl, deskCasesUrl } from './handoff.mjs?v=live-handoff-20261118';
@@ -447,9 +447,7 @@ function currentQuestion(panel) {
 }
 
 function guideSessionPage() {
-  const flow = state.flow;
-  return el('div', { class: 'stack' }, answerHistoryPanel(), flowPanel(),
-    flow.procedure ? procedureNotes(guideFor(flow.appId), flow.guideId) : null);
+  return el('div', { class: 'stack' }, answerHistoryPanel(), flowPanel());
 }
 
 function historyPanel(rows, label = 'ここまでの回答') {
@@ -475,11 +473,16 @@ function answerHistoryPanel() {
   } }));
   const diagnostic = historyPanel(rows);
   if (!flow.procedure?.history.length) return diagnostic;
-  const steps = flow.procedure.history.map((row, index) => ({ ...row, change: () => {
-    state.flow = { ...flow, phase: 'guide', procedure: revisitProcedure(flow.procedure, index), consultationUrl: null };
-    render(true);
-  } }));
-  return [diagnostic, procedureContext(guide, flow), historyPanel(steps, 'ここまでの手順')];
+  const firstInstruction = flow.procedure.history.find(row => row.instruction);
+  const steps = flow.procedure.history.map((row, index) => ({
+    ...row,
+    supplement: row === firstInstruction ? procedureSupplement(guide, flow.guideId) : null,
+    change: () => {
+      state.flow = { ...flow, phase: 'guide', procedure: revisitProcedure(flow.procedure, index), consultationUrl: null };
+      render(true);
+    },
+  }));
+  return [diagnostic, guidanceBubble(flow), historyPanel(steps, 'ここまでの手順')];
 }
 
 function openArticle(appId, itemId) {
@@ -680,16 +683,13 @@ function guideOutcome(guide, flow) {
   return choices;
 }
 
-function procedureContext(guide, flow) {
-  const operation = guide.operations[flow.guideId];
-  return el('div', { class: 'desk-procedure-context' },
-    el('h2', {}, operation.title),
-    flow.guidance ? p(flow.guidance, 'desk-bubble prose') : null);
+function guidanceBubble(flow) {
+  return flow.guidance ? p(flow.guidance, 'desk-bubble prose desk-guide-guidance') : null;
 }
 
-function procedureBubble({ instruction, question }) {
+function procedureBubble({ instruction, question, supplement }) {
   return el('div', { class: 'desk-bubble desk-procedure-message' }, instruction ? p(instruction, 'prose') : null,
-    question ? p(question, 'desk-procedure-question') : null);
+    question ? p(question, 'desk-procedure-question') : null, supplement);
 }
 
 function procedureNoteBubble({ label, text }) {
@@ -704,18 +704,17 @@ function procedureReply(message, focus = false) {
   return note ? [note, reply] : reply;
 }
 
-function procedureNotes(guide, operationId) {
+function procedureSupplement(guide, operationId) {
   const operation = guide.operations[operationId];
-  const notes = [
-    operation.conditions ? { label: '使える場面', text: operation.conditions } : null,
-    operation.caution ? { label: '注意すること', text: operation.caution } : null,
-  ].filter(Boolean);
-  const references = guideReferences(guide);
-  if (!notes.length && !operation.supplement && !references) return null;
-  return el('div', { class: 'desk-procedure-notes' },
-    notes.length ? el('details', {}, el('summary', {}, '始める前の確認'), notes.map(procedureNoteBubble)) : null,
-    operation.supplement ? el('details', {}, el('summary', {}, '補足'), procedureNoteBubble({ text: operation.supplement })) : null,
-    references);
+  const contents = [
+    operation.supplement ? p(operation.supplement, 'prose') : null,
+    operation.conditions ? el('div', {}, el('strong', {}, '使える場面'), p(operation.conditions, 'prose')) : null,
+    operation.caution ? el('div', {}, el('strong', {}, '注意すること'), p(operation.caution, 'prose')) : null,
+    guideReferences(guide),
+  ];
+  if (!contents.some(Boolean)) return null;
+  return el('details', { class: 'desk-procedure-supplement' },
+    el('summary', {}, '補足'), el('div', { class: 'desk-procedure-supplement-body' }, contents));
 }
 
 function procedurePanel(guide, flow) {
@@ -723,9 +722,11 @@ function procedurePanel(guide, flow) {
   const plan = procedurePlan(guide, flow.guideId);
   const message = procedureMessage(plan, flow.procedure);
   const options = message.options.map(option => button(option.label, () => answerProcedureChoice(guide, flow, plan, option.action)));
+  const supplement = message.instruction && !flow.procedure.history.some(row => row.instruction)
+    ? procedureSupplement(guide, flow.guideId) : null;
   return el('section', { class: 'desk-procedure-turn', 'aria-label': 'いまの手順' },
-    flow.procedure.history.length ? null : procedureContext(guide, flow),
-    procedureReply(message, true),
+    flow.procedure.history.length ? null : guidanceBubble(flow),
+    procedureReply({ ...message, supplement }, true),
     choiceGroup(el('div', { class: 'choices' }, options)));
 }
 
@@ -750,6 +751,8 @@ function flowPanel() {
   if (flow.procedure && flow.phase === 'solved') return el('div', { class: 'stack' },
     focusPanel(p('元の作業を続けてください。', 'desk-bubble')),
     choiceGroup(button('新しく聞く', startNewHelp)));
+  if (flow.phase === 'handoff' && flow.consultationUrl) return el('div', { class: 'stack' },
+    guidanceBubble(flow), schoolAccessPanel(flow.consultationUrl, true));
   const asking = flow.phase === 'question';
   const block = asking
     ? currentQuestion(embedding ? el('section') : card())
@@ -764,8 +767,6 @@ function flowPanel() {
     block.id = 'inline-guidance';
     append(block, el('h2', {}, '確認する手順'), procedureBubble({ instruction: flow.guidance }));
     append(block, guideReferences(guide), guideOutcome(guide, flow));
-  } else if (flow.phase === 'handoff' && flow.consultationUrl) {
-    append(block, flow.guidance ? p(flow.guidance, 'desk-bubble') : null, schoolAccessPanel(flow.consultationUrl, true));
   } else if (flow.phase === 'solved') {
     append(block, el('h2', {}, '元の作業を続けてください。'), p('この確認だけでは相談の送信や通知は行いません。'),
       actions(button('新しく聞く', startNewHelp, true)));

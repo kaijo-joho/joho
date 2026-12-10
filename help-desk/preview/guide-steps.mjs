@@ -1,5 +1,5 @@
 // 操作文は公開済みのガイドから読み、結果を確かめながらブラウザ内で次の案内を選ぶ。
-import { documentedSteps, documentedEntry, option, consult, retry } from './guide-step-checks.mjs?v=desk-guide-notes-20261210-r1';
+import { documentedSteps, documentedEntry, option, consult, retry } from './guide-step-checks.mjs?v=desk-conversation-20261210-r1';
 
 function openFileSteps(operation, practice) {
   return [
