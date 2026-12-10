@@ -201,10 +201,20 @@
       return;
     }
 
+    let destination = item.url;
+    if (item === ownItem(dicts.urls, 'pyerror') && params.get('demo') === 'workshop') {
+      const url = new URL(item.url);
+      if (url.origin === 'https://script.google.com' &&
+          /^\/(?:a\/macros\/gfe\.kaijo\.ed\.jp\/|macros\/)s\/[A-Za-z0-9_-]+\/exec$/.test(url.pathname)) {
+        url.searchParams.set('demo', 'workshop');
+        destination = url.href;
+      }
+    }
+
     const label = getParam('label') || item.title || downloadId || id;
 
     const a = document.createElement('a');
-    a.href = item.url;
+    a.href = destination;
     a.textContent = item.title || id;
     a.target = '_blank';
     a.rel = 'noopener';
@@ -233,7 +243,7 @@
 
     // ?redirect=0 以外は自動遷移
     if (getParam('redirect') !== '0') {
-      location.replace(item.url);
+      location.replace(destination);
     }
   }
 
