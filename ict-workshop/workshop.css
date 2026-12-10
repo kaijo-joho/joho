@@ -244,19 +244,39 @@ body.workshop.lesson-slide-ready.is-lesson-fullscreen #site-header {
 }
 
 .workshop-footer {
-  display: flex;
+  display: grid;
   width: min(96vw, 1480px);
-  flex-wrap: wrap;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0 12px;
+  gap: 2px 16px;
   margin-inline: auto;
   color: var(--workshop-muted);
   font-size: .9rem;
 }
 
-body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
+body.workshop.lesson-slide-ready #site-footer { padding: 0 8px 4px; }
 
-.workshop-footer span { text-wrap: balance; }
+@media screen {
+  body.workshop.lesson-slide-ready.is-lesson-fullscreen.lesson-slide-page--content #site-footer {
+    display: grid;
+  }
+}
+
+.workshop-footer-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 12px;
+}
+
+.workshop-footer-title span { text-wrap: balance; }
+
+.workshop.lesson-slide-page--intro .workshop-footer-address { display: none; }
+
+@media (max-width: 620px) {
+  .workshop-footer { grid-template-columns: minmax(0, 1fr); }
+  .workshop-footer-address { justify-self: center; text-align: center; }
+}
 
 .workshop:not(.lesson-slide-ready) main {
   width: min(96vw, 1480px);
@@ -311,16 +331,24 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px; }
 .workshop-address {
   display: inline-block;
   max-inline-size: 100%;
-  min-height: 44px;
-  padding-block: .4em;
   color: var(--workshop-accent);
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  font-size: clamp(1.0625rem, 3vw, 2.75rem);
   font-weight: 700;
   font-variant-ligatures: none;
-  line-height: 1.35;
+  line-height: 1.25;
   overflow-wrap: anywhere;
   text-decoration: none;
+}
+
+.workshop-intro .workshop-address {
+  min-height: 44px;
+  padding-block: .25em;
+  font-size: clamp(min(1.25rem, 6.1vw), 3.6vw, 3.5rem);
+}
+
+.workshop-footer-address {
+  padding-block: 3px;
+  font-size: clamp(.9375rem, 2.65vw, 2.5rem);
 }
 
 .workshop-address-path { white-space: nowrap; }
