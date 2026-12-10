@@ -40,7 +40,6 @@ const publicTargets = [
   ...[...new Map(legacyFaq.entries.map(entry => [entry.course, entry.course_label]))].map(([id, label]) => ({ key: 'course:' + id, kind: 'course', id, label })),
 ];
 const main = document.querySelector('#main');
-const previewComments = [];
 let embedConnection;
 const state = {
   view: LIVE_DESK ? 'public' : new URL(location.href).searchParams.get('view') || 'public',
@@ -78,7 +77,6 @@ const card = (...items) => el('section', { class: 'card' }, items);
 const pill = text => el('span', { class: 'pill' }, text);
 const summary = rows => el('ul', { class: 'summary' }, rows.map(row => el('li', {}, el('small', {}, row.question), row.answer)));
 const intro = (title, text) => el('div', { class: 'hero' }, el('h1', {}, title), p(text, 'muted'));
-const previewComment = (...content) => { previewComments.push(content); return document.createTextNode(''); };
 
 function showView(view) {
   state.view = view;
@@ -89,7 +87,6 @@ function showView(view) {
   render(true);
 }
 function render(focus = false) {
-  previewComments.length = 0;
   if (embedded) {
     if (!embedding) return;
     const subject = targetDetails();
@@ -116,9 +113,6 @@ function render(focus = false) {
   );
   main.replaceChildren(...(state.view === 'public' ? publicPage() : state.view === 'student' ? studentPage() : adminPage()).filter(node => node != null));
   main.setAttribute('data-view', state.view);
-  document.querySelector('#preview-comments-body')?.replaceChildren(
-    p(LIVE_DESK ? '公開ウェブ版で解決しない場合は、学校アカウント専用の相談画面へ進みます。相談の登録は、その画面で最後に「送信する」を押したときに行います。検索語・自由記述・画像を引継ぎURLへ載せません。' : '確認用の試作です。相談の入力は外部へ送らず、再読み込みで消えます。実際の相談受付・返信は行いません。表示設定は教材サイトと共通の保存先に記憶します。'),
-    ...previewComments.map(content => el('div', { class: 'preview-comment__item' }, ...content)));
   if (focus) {
     const panel = main.querySelector('[data-focus-panel]') || main;
     panel.focus();
@@ -194,7 +188,6 @@ function showHelpHome() {
 }
 
 function publicPage() {
-  previewComment('対象の利用ガイドと、教材サイト5コースのFAQの固定版を表示します。案内で解決しない場合は、学校アカウント専用の相談画面へ進めます。');
   if (state.schoolUrl) return [schoolAccessPanel()];
   const target = targetDetails();
   const pickerOpen = !target || state.targetPickerOpen;
@@ -657,12 +650,12 @@ function studentPage() {
   if (state.portalTab === 'cases') return [title,
     state.inherited && state.stage !== 'done' ? card(p('送信前の相談があります。'),
       button('入力中の相談を続ける', () => { state.portalTab = 'compose'; render(true); })) : null, casePortal()];
-  if (state.stage === 'done') return [title, card(previewComment('受付完了の表示例です。この試作では実際の相談は送信されていません。'), el('h2', {}, state.selectedCase),
+  if (state.stage === 'done') return [title, card(el('h2', {}, state.selectedCase),
     p('受付後は、画面から回答や追加質問を確認できます。'),
     actions(button('自分の相談を見る', () => { state.portalTab = 'cases'; render(true); }, true), button('ヘルプを探す', () => showView('public'))))];
   const body = state.stage === 'review' ? reviewPanel() : composePanel();
   return [title, el('div', { class: 'layout' }, el('div', { class: 'stack' }, body),
-    el('aside', { class: 'stack' }, inheritedPanel(), card(el('h2', {}, '送信する前に'), p('分かることだけで構いません。氏名やメールアドレスを本文に書く必要はありません。'), previewComment('実際の返信は、ヘルプデスクの画面で確認できるようにします。'))))];
+    el('aside', { class: 'stack' }, inheritedPanel(), card(el('h2', {}, '送信する前に'), p('分かることだけで構いません。氏名やメールアドレスを本文に書く必要はありません。'))))];
 }
 
 function composePanel() {
@@ -693,7 +686,7 @@ function composePanel() {
   block.append(actions(button('送信内容を確認', () => {
     if (!state.draft.text.trim() && !state.inherited?.summary.length) { state.error = '困っていることを一言入力してください。'; render(); document.querySelector('#description').focus(); return; }
     state.error = ''; state.stage = 'review'; render(true);
-  }, true)), previewComment('相談の登録は、次の確認画面で「送信する」を押したときに行う設計です。'));
+  }, true)));
   return block;
 }
 
@@ -710,8 +703,7 @@ function reviewPanel() {
       state.cases.unshift({ id, appId: state.draft.appId, targetLabel: target, sourceContext: state.inherited?.payload || null,
         title: text.slice(0, 36), status: '受付済み', messages: [{ role: 'student', text }], internal: [] });
       state.selectedCase = id; state.stage = 'done'; render(true);
-    }, true), button('内容を直す', () => { state.stage = 'edit'; render(true); })),
-    previewComment('試作のため、実際の送信・サーバー保存・メール通知は行いません。'));
+    }, true), button('内容を直す', () => { state.stage = 'edit'; render(true); })));
   return block;
 }
 
@@ -721,7 +713,7 @@ function messageList(record) {
 }
 
 function caseList(onSelect) {
-  return card(el('h2', {}, '相談一覧'), previewComment('サンプルの相談を使った表示例です。この試作で入力した相談も、再読み込みで消えます。'), state.cases.map(record => button([
+  return card(el('h2', {}, '相談一覧'), state.cases.map(record => button([
     el('strong', {}, record.title), el('span', {}, `${record.id} · ${record.targetLabel || appName(record.appId)}`), pill(record.status),
   ], () => onSelect(record), false, { class: 'case-row', 'aria-pressed': String(record.id === state.selectedCase) })));
 }
@@ -759,12 +751,7 @@ function adminPage() {
       if (state.replyPreview !== preview || state.selectedCase !== record.id || state.replyDrafts[record.id] !== preview.text || !preview.text.trim()) return;
       record.messages.push({ role: 'desk', text: preview.text.trim() }); record.status = '再確認待ち'; state.replyDrafts[record.id] = ''; state.replyPreview = null; render(true);
     }, true, { id: 'confirm-reply', disabled: !preview.text.trim() })));
-  previewComment(
-    el('h3', {}, '修正が必要な場合'),
-    p('対象・変更案・影響・検証・復元方法を案件ごとに確認してから承認する設計です。'),
-    p('この試作にはコード修正・承認記録・実行処理は接続していません。'));
   return [intro('相談を確認する', '相談の内容や回答案を確認できます。'),
-    previewComment('教員用の表示例です。本番では、案件・内部メモ・回答・修正承認へのアクセスをサーバー側で認可します。'),
     el('div', { class: 'layout' }, el('div', { class: 'stack' }, caseList(record => { state.selectedCase = record.id; state.replyPreview = null; render(true); }),
       card(el('h2', {}, '公開用資料の確認'), p('Webへの配信と自動回答への採用を別に管理します。'),
         el('table', {}, el('tbody', {}, el('tr', {}, el('th', {}, '資料'), el('td', {}, '確認用原稿とサンプル')), el('tr', {}, el('th', {}, 'Web配信'), el('td', {}, '試作専用ページで確認')), el('tr', {}, el('th', {}, '自動回答'), el('td', {}, '未採用')))))), detail)];
