@@ -233,7 +233,7 @@ function delayedReply(panel, beforeReply) {
       const focus = panel.matches('[data-focus-panel]') ? panel : panel.querySelector('[data-focus-panel]');
       focus?.focus();
     }
-  }, 520);
+  }, 2000);
   return waiting;
 }
 
