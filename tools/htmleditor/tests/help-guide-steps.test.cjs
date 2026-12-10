@@ -141,28 +141,77 @@ test('the first procedural reply respects known outcomes from diagnosis', () => 
   }
 });
 
+test('HTML downloads offer separate preparation for files, images and resuming work', () => {
+  for (const guide of [practice, draftGuides.htmleditor]) {
+    const plan = steps.procedurePlan(guide, 'op-get');
+    const start = steps.startProcedure();
+    const first = steps.procedureMessage(plan, start);
+    assert.equal(first.question, '何をしたいですか？');
+    assert.deepEqual(first.options.map(item => item.action), ['file', 'image', 'resume', 'unknown']);
+
+    const file = steps.answerProcedure(plan, start, 'file');
+    const opening = steps.procedureMessage(plan, file);
+    assert.equal(opening.note.label, '始める前の確認');
+    assert.match(opening.note.text, /学校アカウント.*HTML実習/);
+    const downloading = steps.answerProcedure(plan, file, 'next');
+    assert.equal(downloading.history.at(-1).note.text, opening.note.text);
+    assert.match(steps.procedureMessage(plan, downloading).instruction, /［新しくダウンロード］/);
+    const fileResult = steps.answerProcedure(plan, downloading, 'next');
+    assert.equal(steps.answerProcedure(plan, fileResult, 'next').branch, 'solved');
+
+    const image = steps.answerProcedure(plan, steps.revisitProcedure(fileResult, 0), 'image');
+    assert.deepEqual(image.history.map(answer => answer.answer), ['教材画像を取得する']);
+    const imageOpening = steps.procedureMessage(plan, image);
+    assert.equal(imageOpening.note.text, '教材に画像の案内があるときに使えます。');
+    const storingImage = steps.answerProcedure(plan, image, 'next');
+    assert.match(steps.procedureMessage(plan, storingImage).instruction, /［imagesへ保存］/);
+    assert.equal(steps.answerProcedure(plan, storingImage, 'next').step, fileResult.step);
+
+    const resume = steps.answerProcedure(plan, downloading, 'resume');
+    const resumeReply = steps.procedureMessage(plan, resume);
+    assert.equal(resumeReply.note.label, '補足');
+    assert.match(resumeReply.instruction, /［開く］/);
+    assert.equal(steps.answerProcedure(plan, resume, 'next').branch, 'solved');
+  }
+});
+
+test('a download already in progress starts at the result and shows retry advice on request', () => {
+  const flow = core.choose(practice, core.startFlow(practice, 'htmleditor', 'tr-get'), 'save');
+  const plan = steps.procedurePlan(practice, flow.guideId);
+  const progress = steps.startProcedure(practice, flow);
+  assert.match(steps.procedureMessage(plan, progress).instruction, /保存先とファイル名/);
+  const retry = steps.answerProcedure(plan, progress, 'retrySave');
+  const reply = steps.procedureMessage(plan, retry);
+  assert.equal(reply.note.label, '補足');
+  assert.match(reply.instruction, /［保存を再試行］/);
+  assert.equal(steps.answerProcedure(plan, retry, 'next').branch, 'solved');
+});
+
 test('all paths into a procedure have unique choices and a way to leave recovery', () => {
   for (const guide of [...Object.values(draftGuides), practice, final]) {
     const operations = new Set(Object.values(guide.nodes).flatMap(node => node.choices
       .filter(choice => choice.next === 'guide' && choice.ref !== '-').map(choice => choice.ref)));
     for (const operation of operations) {
       const plan = steps.procedurePlan(guide, operation);
-      let progress = steps.startProcedure();
-      for (let index = 0; index < plan.length; ++index) {
+      const pending = [steps.startProcedure()];
+      const visited = new Set();
+      while (pending.length) {
+        const progress = pending.pop();
+        const position = progress.step + '/' + progress.branch;
+        if (visited.has(position)) continue;
+        visited.add(position);
+        if (['solved', 'consult'].includes(progress.branch)) continue;
         const message = steps.procedureMessage(plan, progress);
-        const label = guide.app_id + '/' + operation + '/' + index;
-        assert.ok(message.question, label);
+        const label = guide.app_id + '/' + operation + '/' + position;
+        assert.ok(message.instruction || message.question, label);
         assert.equal(new Set(message.options.map(item => item.action)).size, message.options.length, label);
         assert.equal(new Set(message.options.map(item => item.label)).size, message.options.length, label);
-        for (const choice of message.options.filter(item => !['next', 'skip', 'stop'].includes(item.action))) {
-          const branch = steps.answerProcedure(plan, progress, choice.action);
-          assert.equal(branch.step, index, label);
-          const reply = steps.procedureMessage(plan, branch);
-          assert.ok(reply.instruction && reply.options.some(item => item.action === 'consult'), label);
+        if (progress.branch !== 'step') {
+          assert.ok(message.options.some(item => item.action === 'consult'), label);
         }
-        progress = steps.answerProcedure(plan, progress, 'next');
+        for (const choice of message.options) pending.push(steps.answerProcedure(plan, progress, choice.action));
       }
-      assert.equal(progress.branch, 'solved', operation);
+      assert.ok([...visited].some(position => position.endsWith('/solved')), operation);
     }
     for (const [id, node] of Object.entries(guide.nodes)) {
       for (const choice of node.choices.filter(row => operations.has(row.ref))) {

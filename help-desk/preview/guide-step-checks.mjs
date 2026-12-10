@@ -1,10 +1,98 @@
 // 操作の説明はガイドを参照し、照合した確認質問と対処をガイドの版に結び付ける。
-export const option = (action, label) => ({ action, label });
+export const option = (action, label, to) => to === undefined ? { action, label } : { action, label, to };
 export const consult = option('consult', '相談の案内を見る');
 export const retry = option('retry', '手順を見直す');
 
 function check(question, success, failure, instruction, recovery = {}) {
   return { question, success, failure, recovery: { blocked: { instruction }, ...recovery } };
+}
+
+// 実習ファイルと画像で説明が異なる箇所だけを分け、保存結果の確認は共用する。
+const downloadTurn = { file: 1, image: 3, result: 5, resume: 6 };
+
+function downloadSteps(guide, operation) {
+  const practice = guide.guide_revision === 3;
+  return [
+    {
+      question: '何をしたいですか？',
+      options: [
+        option('file', '実習ファイルを取得する', downloadTurn.file),
+        option('image', '教材画像を取得する', downloadTurn.image),
+        option('resume', '保存済みの作業を再開する', downloadTurn.resume),
+        option('unknown', 'わからない'),
+      ],
+      recovery: { unknown: {
+        instruction: '授業で配られたHTMLなどは「実習ファイル」、ページに入れる画像は「教材画像」です。前の続きから作業する場合は、保存済みのファイルを開きます。',
+        options: [option('retry', '目的を選ぶ'), consult],
+      } },
+    },
+    {
+      ...check('配付画面は開きましたか？', '開いた', '開かない',
+        '学校アカウントの確認が済んでいるか、いま開いている画面の案内を確認します。', {
+          login: {
+            label: 'ログインを求められた',
+            note: practice ? { label: '補足', text: '手順は［表示・ログインで困ったとき］で確認できます。' } : null,
+            instruction: practice
+              ? '同じ学校用Chromeプロファイルで学校アカウントを確認し、配付画面を開き直します。'
+              : '学校アカウントで開いているか、配付画面に出ている案内を確かめます。',
+            options: [option('next', '配付画面が開いた'), retry, consult],
+          },
+        }),
+      note: { label: '始める前の確認', text: '学校アカウントで対象の課題を取得できる状態か確かめます。Chromeで直接保存する場合は、先に［HTML実習］フォルダを接続します。' },
+      instruction: '上部の［ダウンロード］を押します。',
+    },
+    {
+      ...check('実習ファイルの取得が始まりましたか？', '取得が始まった', 'ボタンが見つからない',
+        '配付画面で、授業で指定された課題と取得できる期間を確かめます。', {
+          unavailable: {
+            label: '「期間外」などと表示された',
+            instruction: '「準備中」「期間外」「利用対象外」と出た場合は、表示を残して課題の設定を確認する相談へ進めます。',
+            options: [consult],
+          },
+        }),
+      routes: [option('resume', '同じ名前のファイルがある', downloadTurn.resume)],
+      note: { label: '始める前の確認', text: 'すでに同じ名前のファイルがあれば、［開く］で先に内容を確かめます。取り直す前に、編集中の内容を保存しておきます。' },
+      instruction: operation.steps[1],
+      after: downloadTurn.result,
+    },
+    {
+      ...check('教材画像の保存画面は開きましたか？', '開いた', '画像の案内が見つからない',
+        '解説や配付画面を見て、いまの教材に画像の案内があるかを確かめます。', {
+          unknown: { instruction: '授業で画像が指定されている場合は、解説や配付画面で、画像名の案内を探します。' },
+        }),
+      note: { label: '始める前の確認', text: '教材に画像の案内があるときに使えます。' },
+      instruction: practice
+        ? '解説の画像リンク、または上部の［ダウンロード］から画像の保存画面を開きます。'
+        : '上部の［ダウンロード］から、教材画像の案内を開きます。',
+    },
+    {
+      ...check('教材画像の保存を始められましたか？', '保存が始まった', '保存できない',
+        '画像の保存画面で、使える保存方法と表示されている案内を確認します。'),
+      note: { label: '始める前の確認', text: 'Chromeで直接保存する場合は、先に［HTML実習］フォルダを接続します。' },
+      instruction: 'Finderで［HTML実習］の中に［images］を作ります。対象画像の［imagesへ保存］を押します。直接保存に対応していない場合は［画像をダウンロード］を使います。',
+    },
+    {
+      ...check('保存したものを確認できましたか？', '名前と保存先を確認した', '保存した場所がわからない',
+        '配付画面に保存先とファイル名が出ていれば、その場所を確認します。通常のダウンロードはFinderで探します。', {
+          retrySave: {
+            label: '［保存を再試行］が出ている',
+            note: { label: '補足', text: '取得や保存の結果が分からないときは、いま開いている配付画面の表示で確認できます。' },
+            instruction: '配付画面の［保存を再試行］を使います。終わったら、画面に出た保存先とファイル名を確認します。',
+            options: [option('next', '保存できた'), consult],
+          },
+        }),
+      routes: [option('image', '保存できたので教材画像も取得する', downloadTurn.image)],
+      instruction: '配付画面で保存先とファイル名を確認します。通常のダウンロードなら、Finderで実習ファイルを［HTML実習］へ、画像をその中の［images］へ移します。',
+      complete: true,
+    },
+    {
+      ...check('開いたファイルの内容が編集欄に表示されましたか？', '表示された', 'ファイルが見つからない',
+        'Finderで保存した場所とファイル名を確かめます。編集中の内容が残っている場合は、切り替える前に保存しておきます。'),
+      note: { label: '補足', text: '前の続きから作業するときは、保存済みのファイルを開いて内容を確認できます。いまの編集内容も残したい場合は、切り替える前に保存します。' },
+      instruction: 'エディタで［開く］を押し、保存済みの実習ファイルを選びます。',
+      complete: true,
+    },
+  ];
 }
 
 const picker = check('フォルダを選ぶ画面が開きましたか？', '開いた', '開かない',
@@ -124,25 +212,6 @@ const practice = {
     ],
     result: check('設定に接続先の名前や読み込み結果が出ていますか？', '接続先を確認した', '接続先が表示されない',
       'Chromeで許可が切れた場合は、［設定］で［前回のフォルダへ再接続］を確認します。読み取り専用の環境では、必要なフォルダを読み込みます。'),
-  },
-  'op-get': {
-    steps: [
-      check('ダウンロードの案内が開きましたか？', '開いた', '開かない',
-        '学校アカウントの確認と、対象課題の取得ができるかを確かめます。Chromeで直接保存する場合は、先に［HTML実習］フォルダを接続します。'),
-      {
-        ...check('［新しくダウンロード］を押して取得が始まりましたか？', '取得が始まった', 'ボタンが見つからない',
-          '開いている配付画面の課題名と案内を見ます。取れたか分からない場合も、先に同じ画面で結果を確認します。'),
-        skip: '今回は教材画像だけ',
-      },
-      {
-        ...check('教材画像の保存を始められましたか？', '保存が始まった', '画像の案内が見つからない',
-          '対象教材に画像の案内があるか確かめます。Chromeで直接保存するときは、［HTML実習］の中の［images］に保存します。'),
-        skip: '教材画像は不要',
-      },
-      check('保存先とファイル名を確かめられましたか？', '確かめた', 'ファイルが見つからない',
-        '通常のダウンロードはFinderで確認します。開いている配付画面に［保存を再試行］が出た場合は、その案内を確認します。'),
-    ],
-    result: false,
   },
   'op-save': { steps: [saveControl, saveDestination, directSave], result: false },
   'op-restore': {
@@ -342,6 +411,7 @@ const publishedProfiles = {
 
 // 直前の切り分けで確認済みの操作を繰り返さず、その結果を確かめる。
 const practiceEntries = {
+  'tr-get': { save: { step: downloadTurn.result, branch: 'step' } },
   'tr-save': {
     saved: { step: 2, branch: 'saved' },
     download: { step: 2, branch: 'copyStarted' },
@@ -444,6 +514,9 @@ function resultCheck(operation) {
 
 export function documentedSteps(guide, operationId) {
   const operation = guide.operations[operationId];
+  if (guide.app_id === 'htmleditor' && operationId === 'op-get' && [2, 3].includes(guide.guide_revision)) {
+    return downloadSteps(guide, operation);
+  }
   const verified = publishedProfiles[guide.app_id]?.[guide.guide_revision]?.[operationId];
   const steps = operation.steps.map((instruction, index) => ({
     ...(verified?.steps[index] || inferredCheck(instruction)), instruction,

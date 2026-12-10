@@ -1,11 +1,12 @@
 // 操作文は公開済みのガイドから読み、結果を確かめながらブラウザ内で次の案内を選ぶ。
-import { documentedSteps, documentedEntry, option, consult, retry } from './guide-step-checks.mjs?v=desk-step-choices-20261210-r1';
+import { documentedSteps, documentedEntry, option, consult, retry } from './guide-step-checks.mjs?v=desk-guide-notes-20261210-r1';
 
 function openFileSteps(operation, practice) {
   return [
     {
       instruction: operation.steps[0],
       question: 'ファイルを選ぶ画面は開きましたか？',
+      note: { label: '始める前の確認', text: 'いまの編集内容を残したい場合は、保存してからファイルを切り替えます。' },
       success: '開いた',
       failure: '開けない',
       recovery: {
@@ -89,15 +90,19 @@ export function procedureMessage(plan, { step, branch }) {
       : '操作が止まった画面で、表示された案内を確認してください。下の選択肢から手順を見直したり、相談したりできます。';
     return { instruction: fallback, options: [retry, consult], ...current.recovery?.[branch] };
   }
+  const { instruction, question, note } = current;
+  if (current.options) return { instruction, question, note, options: current.options };
   const followups = Object.entries(current.recovery || {}).filter(([, followup]) => followup.label)
     .map(([action, followup]) => option(action, followup.label));
   return {
-    instruction: current.instruction,
-    question: current.question,
+    instruction,
+    question,
+    note,
     options: [
       option('next', current.success),
       option('blocked', current.failure),
       ...followups,
+      ...(current.routes || []),
       ...(current.skip ? [option('skip', current.skip)] : []),
       ...(current.stop ? [option('stop', current.stop)] : []),
       option('unknown', 'わからない'),
@@ -106,15 +111,18 @@ export function procedureMessage(plan, { step, branch }) {
 }
 
 export function answerProcedure(plan, progress, action) {
-  const { instruction, question, options } = procedureMessage(plan, progress);
+  const { instruction, question, note, options } = procedureMessage(plan, progress);
   const answer = options.find(item => item.action === action);
   if (!answer) throw new RangeError('この手順で選べない回答です。');
   const history = [...progress.history, {
-    step: progress.step, branch: progress.branch, instruction, question, answer: answer.label,
+    step: progress.step, branch: progress.branch, instruction, question, note, answer: answer.label,
   }];
-  if (action === 'stop') return { step: progress.step, branch: 'solved', history };
-  if (action === 'next' || action === 'skip') {
-    const step = progress.step + 1;
+  const current = plan[progress.step];
+  if (action === 'stop' || (action === 'next' && current.complete)) {
+    return { step: progress.step, branch: 'solved', history };
+  }
+  if (answer.to !== undefined || action === 'next' || action === 'skip') {
+    const step = answer.to ?? current.after ?? (progress.step + 1);
     return { step, branch: step === plan.length ? 'solved' : 'step', history };
   }
   return { step: progress.step, branch: action === 'retry' ? 'step' : action, history };

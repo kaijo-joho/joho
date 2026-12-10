@@ -2,7 +2,7 @@ import { apps, guide as sampleGuide, sampleCases } from './data.mjs?v=worksheet-
 import { draftGuides as publicGuides } from './draft-guides.mjs?v=readable-guides-20261116';
 import { legacyFaq } from './legacy-faq.mjs';
 import { validateGuide, startFlow, choose, returnToQuestion, answeredQuestions, makeHandoff, validateHandoff, findArticles, guideConditionBlocks } from './core.mjs?v=html-lesson-help-20261120-r1';
-import { procedurePlan, startProcedure, procedureMessage, answerProcedure, revisitProcedure } from './guide-steps.mjs?v=desk-step-choices-20261210-r1';
+import { procedurePlan, startProcedure, procedureMessage, answerProcedure, revisitProcedure } from './guide-steps.mjs?v=desk-guide-notes-20261210-r1';
 import { findFaqs, makeFaqHandoff, validateFaqHandoff, courseFilters, makeCourseHandoff, validateCourseHandoff, legacyLocation } from './faq-core.mjs?v=target-tabs-20261116';
 import { mountDisplayControls } from './display-ui.mjs?v=readable-guides-20261116';
 import { LIVE_DESK, deskHandoffUrl, deskCasesUrl } from './handoff.mjs?v=live-handoff-20261118';
@@ -95,7 +95,7 @@ function render(focus = false, beforeReply = null) {
     const subject = targetDetails();
     main.replaceChildren(el('h1', { class: 'desk-frame-title' }, subject.label + 'のヘルプ（' + embedding.modeLabel + '）'), ...publicHelp(subject, beforeReply));
     main.setAttribute('data-view', 'public');
-    if (focus) (main.querySelector('[data-focus-panel]') || main).focus();
+    if (focus) focusHelpContent(main.querySelector('[data-focus-panel]') || main);
     return;
   }
   const route = new URL(location.pathname, location.origin);
@@ -118,7 +118,7 @@ function render(focus = false, beforeReply = null) {
   main.setAttribute('data-view', state.view);
   if (focus) {
     const panel = main.querySelector('[data-focus-panel]') || main;
-    panel.focus();
+    focusHelpContent(panel);
   }
 }
 
@@ -232,7 +232,7 @@ function delayedReply(panel, beforeReply) {
     waiting.replaceWith(panel);
     if (restoreFocus) {
       const focus = panel.matches('[data-focus-panel]') ? panel : panel.querySelector('[data-focus-panel]');
-      focus?.focus();
+      if (focus) focusHelpContent(focus);
     }
   }, 2000);
   return waiting;
@@ -437,18 +437,25 @@ function focusPanel(panel) {
   panel.tabIndex = -1; panel.setAttribute('data-focus-panel', ''); return panel;
 }
 
+function focusHelpContent(target) {
+  target.focus();
+  target.closest('.desk-procedure-turn')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
 function currentQuestion(panel) {
   focusPanel(panel); panel.classList.add('current-question'); panel.setAttribute('aria-label', 'いまの質問'); return panel;
 }
 
 function guideSessionPage() {
-  return el('div', { class: 'stack' }, answerHistoryPanel(), flowPanel());
+  const flow = state.flow;
+  return el('div', { class: 'stack' }, answerHistoryPanel(), flowPanel(),
+    flow.procedure ? procedureNotes(guideFor(flow.appId), flow.guideId) : null);
 }
 
 function historyPanel(rows, label = 'ここまでの回答') {
   if (!rows.length) return null;
   return el('ol', { class: 'answer-history', 'aria-label': label }, rows.map(row => el('li', {},
-    row.instruction ? procedureBubble(row) : p(row.question, 'desk-bubble'),
+    row.instruction || row.note ? procedureReply(row) : p(row.question, 'desk-bubble'),
     el('div', { class: 'answer-bubble' }, p(row.answer),
       button('変更する', row.change, false, { class: 'quiet-button', 'aria-label': (row.question || row.instruction) + 'の回答を変更する' })))));
 }
@@ -677,13 +684,38 @@ function procedureContext(guide, flow) {
   const operation = guide.operations[flow.guideId];
   return el('div', { class: 'desk-procedure-context' },
     el('h2', {}, operation.title),
-    flow.guidance ? p(flow.guidance, 'desk-bubble prose') : null,
-    operationPrerequisites(operation), operationSupplement(operation), guideReferences(guide));
+    flow.guidance ? p(flow.guidance, 'desk-bubble prose') : null);
 }
 
 function procedureBubble({ instruction, question }) {
-  return el('div', { class: 'desk-bubble desk-procedure-message' }, p(instruction, 'prose'),
+  return el('div', { class: 'desk-bubble desk-procedure-message' }, instruction ? p(instruction, 'prose') : null,
     question ? p(question, 'desk-procedure-question') : null);
+}
+
+function procedureNoteBubble({ label, text }) {
+  return el('div', { class: 'desk-bubble desk-procedure-message' },
+    label ? p(label, 'desk-procedure-note-label') : null, p(text, 'prose'));
+}
+
+function procedureReply(message, focus = false) {
+  const reply = procedureBubble(message);
+  const note = message.note ? procedureNoteBubble(message.note) : null;
+  if (focus) focusPanel(note || reply);
+  return note ? [note, reply] : reply;
+}
+
+function procedureNotes(guide, operationId) {
+  const operation = guide.operations[operationId];
+  const notes = [
+    operation.conditions ? { label: '使える場面', text: operation.conditions } : null,
+    operation.caution ? { label: '注意すること', text: operation.caution } : null,
+  ].filter(Boolean);
+  const references = guideReferences(guide);
+  if (!notes.length && !operation.supplement && !references) return null;
+  return el('div', { class: 'desk-procedure-notes' },
+    notes.length ? el('details', {}, el('summary', {}, '始める前の確認'), notes.map(procedureNoteBubble)) : null,
+    operation.supplement ? el('details', {}, el('summary', {}, '補足'), procedureNoteBubble({ text: operation.supplement })) : null,
+    references);
 }
 
 function procedurePanel(guide, flow) {
@@ -693,7 +725,7 @@ function procedurePanel(guide, flow) {
   const options = message.options.map(option => button(option.label, () => answerProcedureChoice(guide, flow, plan, option.action)));
   return el('section', { class: 'desk-procedure-turn', 'aria-label': 'いまの手順' },
     flow.procedure.history.length ? null : procedureContext(guide, flow),
-    focusPanel(procedureBubble(message)),
+    procedureReply(message, true),
     choiceGroup(el('div', { class: 'choices' }, options)));
 }
 
