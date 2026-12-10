@@ -721,6 +721,61 @@ body.workshop.lesson-slide-ready #site-footer { padding: 0 8px 4px; }
 
 .workshop-inline label { font-weight: 700; }
 
+.workshop-demo-info > p.workshop-python-app-note {
+  margin: 5px 0 0;
+  color: var(--workshop-muted);
+  font-size: .92rem;
+  line-height: 1.5;
+}
+
+.workshop-python-error-demo { gap: 12px; }
+
+.workshop-python-error-demo :is(h3, h4, p, dl, dd, pre) { margin: 0; }
+
+.workshop-python-error-demo h3 { font-size: clamp(1.15rem, .9rem + .6vw, 1.4rem); }
+
+.workshop-python-error-inputs {
+  display: grid;
+  gap: 12px;
+}
+
+.workshop-python-error-inputs dt {
+  margin-bottom: 4px;
+  font-weight: 750;
+}
+
+.workshop-python-error-demo pre {
+  padding: 8px 10px;
+  border: 1px solid var(--workshop-rule);
+  border-radius: 8px;
+  background: var(--workshop-paper);
+  color: var(--workshop-ink);
+  font: clamp(.875rem, .68rem + .5vw, 1.125rem)/1.45 ui-monospace, monospace;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.workshop-python-hint {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--workshop-rule);
+  border-inline-start: 3px solid var(--workshop-accent);
+  border-radius: 8px;
+  background: var(--workshop-selected);
+}
+
+.workshop-python-hint h4 { color: var(--workshop-accent); }
+
+.workshop-python-hint summary {
+  align-content: center;
+  min-height: 44px;
+  width: fit-content;
+  color: var(--workshop-accent);
+  font-weight: 750;
+  cursor: pointer;
+}
+
 .workshop-html-demo textarea {
   width: 100%;
   min-width: 0;

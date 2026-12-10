@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" sizes="48x48" href="../img/favicon.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="./icon.svg">
   <link rel="stylesheet" href="../css/lesson-slide-deck.css">
-  <link rel="stylesheet" href="./workshop.css?v=35">
+  <link rel="stylesheet" href="./workshop.css?v=36">
   <script defer src="../js/display_settings.js?v=display-settings-20261026"></script>
   <script defer src="../js/lesson-slide-deck.js?v=workshop-page-navigation"></script>
   <script defer src="../tools/htmleditor/diagnostics.js?v=html-editor-attribute-layout-20261005"></script>
@@ -521,27 +521,57 @@ CSSとJavaScript、必要なデータをすべてHTML内に含め、保存した
       </article>
     </section>
 
-    <section id="python-error" data-workshop-short-title="エラー相談" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="Pythonエラー相談室">
-      <article>
-        <p class="workshop-kicker">ウェブアプリ編</p>
-        <h2>Pythonエラー相談室</h2>
-        <dl class="workshop-cases">
-          <div class="workshop-case">
-            <dt>課題</dt>
-            <dd>Pythonのエラーが出ても、原因が分からず、コードのどこを見直せばよいか判断しにくい。</dd>
-          </div>
-          <div class="workshop-case workshop-case--solution">
-            <dt>解決方法</dt>
-            <dd>エラーの原因や確認すべき箇所をヒントで示し、生徒が自分でコードを直せるようにします。</dd>
-          </div>
-        </dl>
-        <p class="workshop-note"><strong>AI APIの活用</strong>　アプリからコードとエラーメッセージを送り、原因の候補と見直す箇所を受け取ります。</p>
-        <p><strong>他教科での応用</strong>　作文の主張と根拠、数学の途中式など、教科ごとの観点で見直す箇所と次のヒントを返す添削にも応用できます。</p>
-        <p class="workshop-note">学校のGoogleアカウントで開くと、使用例のコードとエラーメッセージが入力された状態になります。</p>
-        <div class="workshop-lesson-links">
+    <section id="python-error" data-workshop-short-title="エラー相談" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="Pythonエラー相談室" data-lesson-slide-layout="workspace">
+      <article class="workshop-demo-layout">
+        <div class="workshop-demo-info">
+          <p class="workshop-kicker">ウェブアプリ編</p>
+          <h2>Pythonエラー相談室</h2>
+          <dl class="workshop-cases workshop-demo-cases">
+            <div class="workshop-case">
+              <dt>課題</dt>
+              <dd>エラーが出ると、コードのどこを直せばよいか分かりにくい。</dd>
+            </div>
+            <div class="workshop-case workshop-case--solution">
+              <dt>解決方法</dt>
+              <dd>コードとエラーをもとに、修正すべき箇所とヒントを示します。</dd>
+            </div>
+          </dl>
+          <p class="workshop-note"><strong>ルール判定とAI API</strong>　コロン忘れなどはルールで判定し、必要な相談にはGASからAI APIを使います。</p>
+          <p><strong>他教科での応用</strong>　作文の主張と根拠や数学の途中式にも、見直す箇所と次のヒントを示せます。</p>
           <a class="workshop-link-button workshop-primary" href="https://joho.kaijo.ed.jp/link?u=pyerror&amp;demo=workshop" target="_blank" rel="noopener"><svg class="workshop-link-icon" aria-hidden="true" focusable="false"><use href="#workshop-icon-external"></use></svg>相談室を別タブで開く</a>
-          <a class="workshop-link-button" href="https://joho.kaijo.ed.jp/py91.html#headline_Error" target="_blank" rel="noopener">教材「エラー処理」</a>
+          <p class="workshop-python-app-note">学校のGoogleアカウントで開くと、<code>IndexError</code>の相談例が入っています。</p>
+          <div class="workshop-related">
+            <h3>関連資料</h3>
+            <ul><li><a href="https://joho.kaijo.ed.jp/py91.html#headline_Error" target="_blank" rel="noopener">教材「エラー処理」</a></li></ul>
+          </div>
         </div>
+        <section class="workshop-panel workshop-inline workshop-python-error-demo" aria-labelledby="workshop-python-error-demo-title">
+          <h3 id="workshop-python-error-demo-title">構文エラーの相談例</h3>
+          <dl class="workshop-python-error-inputs">
+            <div>
+              <dt>入力したコード</dt>
+              <dd><pre><code>scores = [72, 85, 91]
+for score in scores
+    print(score)</code></pre></dd>
+            </div>
+            <div>
+              <dt>Pythonのエラーメッセージ</dt>
+              <dd><pre><code>  File "&lt;コード&gt;", line 2
+    for score in scores
+                       ^
+SyntaxError: expected ':'</code></pre></dd>
+            </div>
+          </dl>
+          <div class="workshop-python-hint">
+            <h4>ルールで返すヒント</h4>
+            <p>2行目の <code>for</code> 文の末尾に、半角コロン <code>:</code> が必要です。</p>
+            <details>
+              <summary>修正例を見る</summary>
+              <pre><code>for score in scores:
+    print(score)</code></pre>
+            </details>
+          </div>
+        </section>
       </article>
     </section>
 
