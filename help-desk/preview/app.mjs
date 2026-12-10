@@ -5,7 +5,7 @@ import { validateGuide, startFlow, choose, returnToQuestion, answeredQuestions, 
 import { findFaqs, makeFaqHandoff, validateFaqHandoff, courseFilters, makeCourseHandoff, validateCourseHandoff, legacyLocation } from './faq-core.mjs?v=target-tabs-20261116';
 import { mountDisplayControls } from './display-ui.mjs?v=readable-guides-20261116';
 import { LIVE_DESK, deskHandoffUrl, deskCasesUrl } from './handoff.mjs?v=live-handoff-20261118';
-import { readEmbedRequest, embedGuide, connectEmbed } from './embed-bridge.mjs?v=html-final-help-20261127-r1';
+import { readEmbedRequest, embedGuide, connectEmbed } from './embed-bridge.mjs?v=help-desk-entry-20261210-r1';
 
 const pageUrl = new URL(location.href);
 const embedded = document.body?.hasAttribute('data-help-embed') === true;
@@ -44,8 +44,8 @@ const previewComments = [];
 let embedConnection;
 const state = {
   view: LIVE_DESK ? 'public' : new URL(location.href).searchParams.get('view') || 'public',
-  publicTarget: '', targetPickerOpen: false, publicMode: 'browse', browseCategory: '', browseAllOpen: false, browseItem: null, browseFaq: null, schoolUrl: '',
-  search: '', searchDraft: '', searchItem: null, selectedApp: null,
+  publicTarget: '', targetPickerOpen: false, publicMode: 'home', browseCategory: '', browseAllOpen: false, browseItem: null, browseFaq: null, schoolUrl: '',
+  search: '', searchDraft: '', searchItem: null,
   selectedFaq: null, courseFaq: null, courseAnswers: [], courseLimit: 15, faqPage: '', faqUnit: '', faqCategory: '', faqLimit: 15,
   flow: null, inherited: null, portalTab: 'cases', stage: 'edit',
   draft: { appId: '', text: '', image: null }, error: '',
@@ -93,9 +93,7 @@ function render(focus = false) {
   if (embedded) {
     if (!embedding) return;
     const subject = targetDetails();
-    const [tabs, panels] = publicTabs(subject);
-    main.replaceChildren(el('div', { class: 'embed-header' },
-      el('h1', {}, subject.label + 'のヘルプ（' + embedding.modeLabel + '）'), tabs), panels);
+    main.replaceChildren(el('h1', { class: 'desk-frame-title' }, subject.label + 'のヘルプ（' + embedding.modeLabel + '）'), ...publicHelp(subject));
     main.setAttribute('data-view', 'public');
     if (focus) (main.querySelector('[data-focus-panel]') || main).focus();
     return;
@@ -134,9 +132,8 @@ function targetDetails() {
 function setPublicTarget(key) {
   if (key && !publicTargets.some(target => target.key === key)) return false;
   state.publicTarget = key;
+  state.publicMode = 'home';
   state.targetPickerOpen = false;
-  const target = targetDetails();
-  state.selectedApp = target?.kind === 'app' ? target.id : null;
   state.browseCategory = ''; state.browseAllOpen = false; state.browseItem = null; state.browseFaq = null;
   state.search = ''; state.searchDraft = ''; state.searchItem = null; state.selectedFaq = null; state.courseFaq = null;
   state.flow = null; state.courseAnswers = []; state.courseLimit = 15;
@@ -155,7 +152,10 @@ function applyPublicLocation(href, preserve = false) {
   const key = course ? 'course:' + course : apps.some(item => item.id === app) ? 'app:' + app : '';
   const sameTarget = preserve && key === state.publicTarget;
   const validOperation = key.startsWith('app:') && draftGuides[app] && Object.hasOwn(draftGuides[app].operations, operation);
-  if (!sameTarget) { setPublicTarget(key); state.publicMode = 'browse'; }
+  if (!sameTarget) {
+    setPublicTarget(key);
+    if (validOperation || entry || incoming.page) state.publicMode = 'browse';
+  }
   state.faqPage = incoming.page;
   const query = (params.get('q') || '').trim().slice(0, 200);
   if (!sameTarget && query && !validOperation && !entry) {
@@ -168,7 +168,7 @@ function applyPublicLocation(href, preserve = false) {
   } else if (state.publicMode === 'search') {
     state.searchItem = validOperation ? { appId: app, itemId: operation } : null;
     state.selectedFaq = incoming.id;
-  } else state.courseFaq = incoming.id;
+  } else if (state.publicMode === 'questions') state.courseFaq = incoming.id;
 }
 
 function addPublicRoute(url) {
@@ -184,11 +184,13 @@ function addPublicRoute(url) {
   }
 }
 
-function switchPublicMode(mode) {
-  if (!['browse', 'search', 'questions'].includes(mode)) return;
-  if (embedded) state.schoolUrl = '';
-  state.publicMode = mode; render();
-  document.querySelector('#help-tab-' + mode)?.focus();
+function showHelpHome() {
+  state.publicMode = 'home';
+  state.schoolUrl = '';
+  state.flow = null;
+  state.courseAnswers = [];
+  state.courseFaq = null;
+  render(true);
 }
 
 function publicPage() {
@@ -207,7 +209,7 @@ function publicPage() {
     ? el('div', { class: 'field target-field' }, el('label', { for: 'public-target' }, 'アプリ・教材コース'), select) : null);
   if (!target) return [intro('ヘルプを探す', '何について調べますか？'), picker];
   const noGuide = LIVE_DESK && target.kind === 'app' && !draftGuides[target.id];
-  const heading = el('div', { class: 'public-heading' }, intro(target.label + 'のヘルプ', noGuide ? '分かることから相談できます。' : '一覧・検索・質問から探せます。'),
+  const heading = el('div', { class: 'public-heading' }, intro(target.label + 'のヘルプ', noGuide ? '分かることから相談できます。' : ''),
     button(state.targetPickerOpen ? '対象の変更を閉じる' : '対象を変更', () => {
       state.targetPickerOpen = !state.targetPickerOpen; render();
       document.querySelector(state.targetPickerOpen ? '#public-target' : '#change-target')?.focus();
@@ -219,27 +221,46 @@ function publicPage() {
   if (noGuide) return [heading, picker, card(el('h2', {}, '困っていることを教えてください'),
     p('学校アカウント専用の相談画面で、内容を入力できます。送信前に確認できます。'),
     actions(button('文章で説明する', () => prepareConsultation({ kind: 'target', appId: target.id }), true)))];
-  return [heading, picker, ...publicTabs(target)];
+  return [heading, picker, ...publicHelp(target)];
 }
 
-function publicTabs(target) {
-  const modes = [['browse', '操作の説明から選ぶ'], ['search', '検索する'], ['questions', '質問に答える']];
-  const tabs = el('div', { class: 'help-tabs', role: 'tablist', 'aria-label': 'ヘルプの探し方' }, modes.map(([mode, label], index) =>
-    el('button', { type: 'button', id: 'help-tab-' + mode, role: 'tab', 'aria-controls': 'help-panel-' + mode,
-      'aria-selected': String(state.publicMode === mode), tabindex: state.publicMode === mode ? '0' : '-1',
-      on: { click: () => switchPublicMode(mode), keydown: event => {
-        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-        event.preventDefault();
-        const direction = event.key === 'ArrowLeft' ? -1 : 1;
-        const next = event.key === 'Home' ? 0 : event.key === 'End' ? modes.length - 1 : (index + direction + modes.length) % modes.length;
-        switchPublicMode(modes[next][0]);
-      } } }, label)));
-  const activePanel = embedded && state.schoolUrl ? schoolAccessPanel() :
-    { browse: browsePanel, search: searchPanel, questions: target.kind === 'app' ? guideSessionPage : courseQuestionPanel }[state.publicMode](target);
-  const panels = modes.map(([mode]) => el('div', { id: 'help-panel-' + mode, role: 'tabpanel',
-    'aria-labelledby': 'help-tab-' + mode, hidden: state.publicMode !== mode },
-    state.publicMode === mode ? activePanel : null));
-  return [tabs, el('div', { class: 'public-content stack' }, panels)];
+function publicHelp(target) {
+  if (state.schoolUrl) return [el('div', { class: 'public-content' }, schoolAccessPanel())];
+  const panel = {
+    home: () => helpHome(target),
+    browse: () => browsePanel(target),
+    search: () => searchResults(target),
+    questions: () => target.kind === 'app' ? guideSessionPage() : courseQuestionPanel(target),
+  }[state.publicMode]();
+  return [el('div', { class: 'public-content stack' },
+    state.publicMode === 'home' ? null : articleNav(backButton('ヘルプの最初に戻る', showHelpHome)), panel),
+    finder(target)];
+}
+
+function helpHome(target) {
+  const guide = draftGuides[target.id];
+  const start = label => button(label, () => {
+    state.publicMode = 'browse';
+    state.browseCategory = '';
+    state.browseAllOpen = false;
+    state.browseItem = state.browseFaq = null;
+    state.faqLimit = 15;
+    render(true);
+  });
+  const units = target.kind === 'course' ? courseFilters(legacyFaq, target.id).units : [];
+  const options = target.kind === 'course' ? units.map(unit => button(unit.label, () => {
+    state.publicMode = 'questions';
+    state.courseAnswers = [unit.value];
+    state.courseLimit = 15;
+    render(true);
+  })) : Object.entries(guide?.nodes || {}).filter(([, node]) => node.entry)
+    .map(([id, node]) => button(node.title, () => openArticle(target.id, id)));
+  const count = target.id === 'htmleditor' || options.length === 5 ? 5 : 4;
+  return focusPanel(el('section', { class: 'desk-home', 'aria-labelledby': 'desk-home-question' },
+    el('h2', { id: 'desk-home-question', class: 'desk-bubble' }, '困っていることはありますか？'),
+    choiceBubble(el('div', { class: 'choices' }, start(target.kind === 'app' ? '操作を確認したい' : 'よくある質問を見る'), options.slice(0, count)),
+      options.length > count ? el('details', { class: 'desk-more' }, el('summary', {}, 'ほかの困りごとを見る'),
+        el('div', { class: 'choices' }, options.slice(count))) : null)));
 }
 
 const searchExamples = {
@@ -249,48 +270,65 @@ const searchExamples = {
   course: { html: '画像、リンク', py: '変数、実行', ss: '関数、グラフ', il: '文字、色', dr: '2進数、著作権' },
 };
 
-function searchPanel(target) {
+function finder(target) {
   const input = el('input', { id: 'search', type: 'search', maxlength: '200', value: state.searchDraft,
-    placeholder: '例：' + (isFinalHelp(target.id) ? 'テンプレート、作品フォルダ' : searchExamples[target.kind]?.[target.id] || '操作、困っていること'),
-    'aria-label': target.label + 'のヘルプを検索',
-    on: { input: event => { state.searchDraft = event.target.value; } } });
+    placeholder: '例：' + (isFinalHelp(target.id) ? 'テンプレートを取得できない' : searchExamples[target.kind]?.[target.id] || 'ファイルを開けない'),
+    'aria-label': '困っていることや調べたい操作',
+    on: { input: event => {
+      state.searchDraft = event.target.value;
+      submit.disabled = !state.searchDraft.trim();
+    } } });
   function search() {
-    state.search = input.value.trim();
+    const query = input.value.trim();
+    if (!query) return;
+    state.search = query;
     state.searchItem = null;
     state.selectedFaq = null;
     state.faqLimit = 15;
+    state.publicMode = 'search';
     render(true);
   }
-  const form = embedded
-    ? card(el('div', { class: 'search', role: 'search', on: { keydown: event => {
-        if (event.target !== input || event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
-        event.preventDefault();
-        search();
-      } } }, input, button('検索', search)))
-    : card(el('form', { class: 'search', on: { submit: event => {
-        event.preventDefault();
-        search();
-      } } }, input, el('button', { type: 'submit' }, '検索')));
-  let result;
-  if (state.search) {
-    if (target.kind === 'course') result = state.selectedFaq ? faqPanel(state.selectedFaq) : faqIndex(target, state.search);
-    else if (state.searchItem) result = operationPanel(target, state.searchItem, true);
-    else {
-      const matches = findArticles(draftGuides, state.search, target.id).filter(item => !embedding ||
-        (item.kind === 'symptom' ? guideFor(target.id).nodes[item.itemId]?.entry : embedding.operationIds.has(item.itemId)));
-      result = focusPanel(card(el('h2', {}, '検索結果'), p(matches.length + '件', 'step'),
-        el('div', { class: 'choices' }, matches.map(item => button([
-          el('strong', {}, item.title), item.kind === 'symptom' ? el('small', { class: 'muted' }, '質問に答えて確認する') : null,
-        ], () => openArticle(target.id, item.itemId)))),
-        matches.length ? null : searchFallback()));
-    }
-  }
-  return el('div', { class: 'stack' }, form, result);
+  const submit = button('案内を探す', search, true, { disabled: !state.searchDraft.trim() });
+  return el('div', { class: 'desk-finder', role: 'search', on: { keydown: event => {
+    if (event.target !== input || event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    search();
+  } } }, input, submit);
 }
 
-function searchFallback() {
-  return el('div', {}, p('説明が見つかりませんでした。「ファイル 開けない」のように、短い言葉を空白で区切って探せます。'),
-    actions(button('質問に答えて探す', () => switchPublicMode('questions'))));
+// 固定の語句で見つからないときも、入力をブラウザ内で単語に区切って案内を探す。
+function searchLocally(query, lookup, key) {
+  const exact = lookup(query);
+  if (exact.length || typeof Intl.Segmenter !== 'function') return exact;
+  const ignored = new Set(['ない', 'たい', 'する', 'でき', 'ます', 'です', 'こと', 'もの', '方法', 'どう', 'なっ', 'なり']);
+  const words = [...new Set(Array.from(new Intl.Segmenter('ja', { granularity: 'word' }).segment(query))
+    .filter(word => word.isWordLike && word.segment.length > 1 && !ignored.has(word.segment)).map(word => word.segment))].slice(0, 8);
+  const ranked = new Map();
+  for (const word of words) for (const match of lookup(word)) {
+    const id = key(match);
+    ranked.set(id, { match, score: (ranked.get(id)?.score || 0) + (match.score || 1) });
+  }
+  return [...ranked.values()].sort((a, b) => b.score - a.score).map(({ match }) => match);
+}
+
+function searchResults(target) {
+  if (target.kind === 'course') return state.selectedFaq ? faqPanel(state.selectedFaq) : faqIndex(target, state.search);
+  if (state.searchItem) return operationPanel(target, state.searchItem, true);
+  const matches = searchLocally(state.search, query => findArticles(draftGuides, query, target.id).filter(item =>
+    !embedding || item.kind === 'symptom' || embedding.operationIds.has(item.itemId)), item => item.itemId);
+  const label = matches.length ? '見つかった案内' : '案内が見つかりませんでした';
+  return focusPanel(card(el('h2', {}, label),
+    matches.length ? el('div', { class: 'choices' }, matches.map(item => button([
+      el('strong', {}, item.title), item.kind === 'symptom' ? el('small', { class: 'muted' }, '質問に答えて確認する') : null,
+    ], () => openArticle(target.id, item.itemId)))) : searchFallback(target)));
+}
+
+function searchFallback(target) {
+  return el('div', {}, p('「ファイル 開けない」のように、短い言葉でも探せます。'),
+    actions(button('相談へ進む', () => {
+      if (target.kind === 'course') beginCourseConsultation(target);
+      else prepareConsultation({ kind: 'target', appId: target.id });
+    })));
 }
 
 function operationContent(operation, guidance = '') {
@@ -308,8 +346,7 @@ function operationContent(operation, guidance = '') {
 
 function solutionActions(onSolved, onUnsolved) {
   return el('div', {}, choiceBubble(actions(button('解決した', onSolved, true), button('解決しない', onUnsolved))),
-    LIVE_DESK ? p(embedded ? '「解決しない」を選ぶと、相談への案内を表示します。' :
-      '「解決しない」を選ぶと、学校アカウントで開く相談画面に進みます。', 'muted') : null);
+    LIVE_DESK ? p('「解決しない」を選ぶと、相談への案内を表示します。', 'muted') : null);
 }
 
 function consultAboutGuide(guide, flow, unresolved = false, showSchoolPage) {
@@ -322,7 +359,7 @@ function consultAboutGuide(guide, flow, unresolved = false, showSchoolPage) {
 function answerGuideQuestion(guide, choiceId) {
   const next = choose(guide, state.flow, choiceId);
   if (next.phase === 'handoff') {
-    if (embedding) consultAboutGuide(guide, next, false, url => {
+    if (LIVE_DESK) consultAboutGuide(guide, next, false, url => {
       state.flow = { ...next, consultationUrl: url };
       render(true);
     });
@@ -360,13 +397,7 @@ function currentQuestion(panel) {
 }
 
 function guideSessionPage() {
-  const currentPanel = state.flow ? flowPanel() : currentQuestion(guideIndex(state.selectedApp));
-  return el('div', { class: 'stack' }, answerHistoryPanel(), currentPanel);
-}
-
-function resetGuideSession() {
-  state.flow = null;
-  render(true);
+  return el('div', { class: 'stack' }, answerHistoryPanel(), flowPanel());
 }
 
 function historyPanel(rows) {
@@ -381,7 +412,7 @@ function answerHistoryPanel() {
   if (!state.flow) return null;
   const flow = state.flow, guide = guideFor(flow.appId);
   const rows = [{ question: '困っていること', answer: guide.nodes[flow.rootId].title || guide.nodes[flow.rootId].question,
-    change: resetGuideSession }];
+    change: showHelpHome }];
   answeredQuestions(guide, flow).forEach((row, index) => rows.push({ ...row, change: () => {
     state.flow = returnToQuestion(guide, flow, index); render(true);
   } }));
@@ -426,12 +457,13 @@ function faqIndex(target, query = '') {
     choices(available.categories, 'faq-category', '内容の種類', state.faqCategory, value => { state.faqCategory = value; state.faqLimit = 15; render(); }));
   if (state.faqPage) append(filters, p('教材ページ：' + state.faqPage, 'muted'),
     button('ページの絞り込みを解除', () => { state.faqPage = ''; render(); }));
-  const matches = findFaqs(legacyFaq, query, { course: target.id, page: state.faqPage, unit: state.faqUnit, category: state.faqCategory });
+  const lookup = text => findFaqs(legacyFaq, text, { course: target.id, page: state.faqPage, unit: state.faqUnit, category: state.faqCategory });
+  const matches = query ? searchLocally(query, lookup, entry => entry.id) : lookup('');
   return focusPanel(card(el('h2', {}, query ? '検索結果' : 'よくある質問'), filters, p(matches.length + '件', 'step'),
     el('div', { class: 'choices' }, matches.slice(0, state.faqLimit).map(entry => button([
       el('strong', {}, entry.question), el('small', { class: 'muted' }, entry.unit),
     ], () => openFaq(entry.id)))),
-    matches.length === 0 ? (query ? searchFallback() : p('この条件の質問はありません。絞り込みを変更してください。')) : null,
+    matches.length === 0 ? (query ? searchFallback(target) : p('この条件の質問はありません。絞り込みを変更してください。')) : null,
     matches.length > state.faqLimit ? actions(button('さらに15件表示', () => { state.faqLimit += 15; render(); })) : null));
 }
 
@@ -553,17 +585,6 @@ function guidePrerequisites(guide) {
     p(guideVersionText(guide), 'muted'));
 }
 
-function guideIndex(appId) {
-  const guide = guideFor(appId);
-  if (!draftGuides[appId]) return card(el('h2', {}, appName(appId)), previewComment('この試作では、このアプリの原稿はまだ表示していません。'),
-    button('確認のサンプルを試す', () => { state.flow = startFlow(guide, appId); render(true); }));
-  return card(previewComment('案内の対象版・改訂を確認できます。アプリの現在の状態によっては、詳しい確認が必要な場合があります。'), el('h2', { class: 'desk-bubble' }, '困っていることを選んでください'),
-    choiceBubble(el('div', { class: 'choices' }, Object.entries(guide.nodes).filter(([, node]) => node.entry).map(([id, node]) => button(node.title, () => openArticle(appId, id))))),
-    embedding ? null : isFinalHelp(appId) ? guidePrerequisites(guide)
-      : el('details', {}, el('summary', {}, '共通の利用条件'), p(guide.general_conditions, 'prose'), p(guideVersionText(guide), 'muted')),
-    guideReferences(guide));
-}
-
 function guideReferences(guide) {
   if (!guide.references?.length) return null;
   return el('details', { class: 'operation-notes' }, el('summary', {}, '公式ヘルプ・確認日'),
@@ -572,7 +593,7 @@ function guideReferences(guide) {
 }
 
 function guideOutcome(guide, flow) {
-  if (embedding && flow.consultationUrl) return schoolAccessPanel(flow.consultationUrl, true);
+  if (flow.consultationUrl) return schoolAccessPanel(flow.consultationUrl, true);
   function showInConversation(url) {
     state.flow = { ...flow, consultationUrl: url };
     const panel = schoolAccessPanel(url, true);
@@ -581,7 +602,7 @@ function guideOutcome(guide, flow) {
   }
   const choices = solutionActions(
     () => { state.flow = { ...flow, phase: 'solved' }; render(true); },
-    () => consultAboutGuide(guide, flow, true, embedding ? showInConversation : undefined));
+    () => consultAboutGuide(guide, flow, true, LIVE_DESK ? showInConversation : undefined));
   return choices;
 }
 
@@ -606,11 +627,11 @@ function flowPanel() {
     if (operation) append(block, operationContent(operation, flow.guidance));
     else append(block, el('section', { class: 'procedure' }, el('h3', {}, '確認すること'), p(flow.guidance, 'prose')));
     append(block, guideReferences(guide), guideOutcome(guide, flow));
-  } else if (embedding && flow.phase === 'handoff' && flow.consultationUrl) {
+  } else if (flow.phase === 'handoff' && flow.consultationUrl) {
     append(block, flow.guidance ? p(flow.guidance, 'desk-bubble') : null, schoolAccessPanel(flow.consultationUrl, true));
   } else if (flow.phase === 'solved') {
     append(block, el('h2', {}, '元の作業を続けてください。'), p('この確認だけでは相談の送信や通知は行いません。'),
-      embedding ? actions(button('最初の質問一覧に戻る', resetGuideSession, true)) : null);
+      actions(button('最初の質問一覧に戻る', showHelpHome, true)));
   } else {
     append(block, el('h2', {}, '相談の入力画面を開きました。'),
       p('入力中の内容は、上の「自分の相談」から再開できます。'));
@@ -840,7 +861,7 @@ function browsePanel(target) {
       button(group.label, () => { state.browseCategory = group.label; state.browseAllOpen = false; render(true); }))),
     el('details', { class: 'all-operations', open: state.browseAllOpen,
       on: { toggle: event => { state.browseAllOpen = event.target.open; } } }, el('summary', {}, 'すべての操作を表示'), list(ids))),
-    (embedding || isFinalHelp(target.id)) && !active ? guidePrerequisites(guideFor(target.id)) : null));
+    active ? null : guidePrerequisites(guideFor(target.id)), active ? null : guideReferences(guideFor(target.id))));
 }
 
 function isSafari() {
@@ -849,7 +870,6 @@ function isSafari() {
 }
 
 function openSchoolPage(url) {
-  if (!embedded && !isSafari()) { location.assign(url); return; }
   state.schoolUrl = url;
   render(true);
 }
@@ -870,7 +890,7 @@ function schoolAccessPanel(url = state.schoolUrl, inConversation = false) {
   const heading = inConversation ? 'h3' : embedded ? 'h2' : 'h1';
   const back = inConversation ? null : button('ヘルプに戻る', () => { state.schoolUrl = ''; render(true); });
   const consultationAvailable = embedConnection?.consultationAvailable;
-  if (embedded && !isSafari()) {
+  if (!isSafari()) {
     append(panel, el(heading, {}, '学校用の相談画面を開く'),
       p(consultationAvailable ? '学校アカウントで相談フォームを開きます。' : '学校アカウントで相談画面を別タブに開きます。'),
       actions(schoolConsultationLink(url), back));
@@ -902,7 +922,6 @@ function schoolAccessPanel(url = state.schoolUrl, inConversation = false) {
 if (embedded) {
   if (embedding) {
     setPublicTarget('app:' + request.appId);
-    state.publicMode = 'questions';
     render();
   }
   embedConnection = connectEmbed(request, Boolean(embedding));

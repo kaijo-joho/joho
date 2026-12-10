@@ -33,7 +33,7 @@ export function connectEmbed(request, ready) {
     channel.port1.onmessage = ({ data }) => {
       if (data?.type === 'focus-tab' || data?.type === 'focus-consultation') {
         const control = data.type === 'focus-consultation' && consultationControl?.isConnected
-          ? consultationControl : document.querySelector('[role="tab"][aria-selected="true"]');
+          ? consultationControl : document.querySelector('[data-focus-panel]');
         control?.focus({ preventScroll: true });
       } else if (data?.type === 'consultation-available') {
         consultationAvailable = true;

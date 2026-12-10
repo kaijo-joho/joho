@@ -119,7 +119,7 @@
         class: 'tool-help-desk__actions', role: 'group', 'aria-label': 'ヘルプの操作'
       });
       group.append(iconAction(reset, '位置を戻す', icons.reset), aboutButton, independent,
-        iconAction(returnButton, '編集へ戻る', icons.edit), sizeControl);
+        iconAction(returnButton, 'ヘルプを開いたまま編集画面へ', icons.edit), sizeControl);
       return group;
     }
 

@@ -31,8 +31,8 @@
 .category-choices{grid-template-columns:repeat(2,minmax(0,1fr))}
 .copy-status:not(:empty){margin-top:1rem;color:var(--muted)}
 .current-question .desk-bubble{background:var(--soft)}
-@media(max-width:460px){.help-tabs [role="tab"]{padding-inline:.3rem;overflow-wrap:anywhere}.category-choices{grid-template-columns:1fr}}
-.target-field{margin-top:0}.target-field select{width:100%}.help-tabs{display:flex;gap:.5rem;margin-top:1.2rem}.help-tabs [role="tab"]{flex:1;min-width:0;text-align:center;font-weight:650}.help-tabs [aria-selected="true"]{background:var(--soft);border-color:var(--accent);color:var(--text)}[role="tabpanel"][hidden]{display:none!important}.search:last-child{margin-bottom:0}.operation-steps{padding-left:1.8rem;margin:0}.operation-steps li{padding-left:.2rem}.operation-steps li+li{margin-top:.8rem}
+@media(max-width:460px){.category-choices{grid-template-columns:1fr}}
+.target-field{margin-top:0}.target-field select{width:100%}.search:last-child{margin-bottom:0}.operation-steps{padding-left:1.8rem;margin:0}.operation-steps li{padding-left:.2rem}.operation-steps li+li{margin-top:.8rem}
 .procedure{margin:1rem 0;padding:1.2rem;border:1px solid var(--line);border-inline-start:4px solid var(--accent);border-radius:10px;background:var(--soft)}.procedure>h3{font-size:1.25rem;margin:0 0 .8rem}.procedure .operation-steps{font-size:1.08rem;font-weight:550;line-height:1.9}.procedure .operation-steps li::marker{color:var(--accent);font-weight:750}.operation-notes{margin-top:.8rem;padding-top:.4rem}.operation-notes>summary{font-size:.9rem;color:var(--muted)}.operation-notes h4{font-size:.95rem;margin:.8rem 0 .4rem}.operation-notes>div+div{margin-top:1rem}
 
 /* 教材サイトの共通ヘッダー・表示パネルに、ヘルプデスクの色と本文幅を対応付ける。 */
@@ -65,3 +65,17 @@
 :root[data-line-spacing="relaxed"] body{line-height:2}:root[data-line-spacing="relaxed"] .procedure .operation-steps{line-height:2.2}.legacy-body pre{line-height:var(--site-code-line-height,1.7)}:root[data-code-wrap="true"] .legacy-body pre{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:640px){.headerbar__brand{font-size:1.25rem;white-space:normal}.headerbar__brand a{display:inline-flex;flex-wrap:wrap;gap:.15em}.headerbar__brand .subject{margin-left:.25em}.headerbar__actions{flex-wrap:nowrap}.public-heading{align-items:flex-start;gap:.35rem}.public-heading h1{font-size:1.45rem}.quiet-button{font-size:.85rem}.target-picker{max-width:none}}
 main[data-view="public"]{max-width:900px}.public-content{min-width:0}.public-content .card{width:100%}.preview-status{display:inline-block;font-size:.7em;font-weight:500;opacity:.9;margin-left:.25rem}.preview-comment--group{display:block}.preview-comment--group>summary{padding:.2rem 0}.preview-comment--group>summary .preview-comment__label{display:inline-block;margin-left:.3rem}.preview-comment--group .preview-comment__body{margin-top:.7rem}.preview-comment__item+.preview-comment__item{margin-top:.75rem;padding-top:.75rem;border-top:1px dashed var(--preview-line)}
+
+.desk-home { padding: .25rem; }
+.desk-home .choice-bubble { margin-top: .75rem; }
+.desk-more { padding-top: .25rem; margin-top: .5rem; }
+.desk-more > .choices { margin-top: 0; }
+.desk-finder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .5rem;
+  margin-top: .75rem;
+}
+.desk-finder input { min-width: 0; }
+.desk-finder button { padding-inline: .65rem; white-space: nowrap; }
+body[data-help-embed] .desk-finder { margin-top: 0; }
