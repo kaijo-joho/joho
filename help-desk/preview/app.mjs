@@ -6,7 +6,7 @@ import { procedurePlan, startProcedure, procedureMessage, answerProcedure, revis
 import { findFaqs, makeFaqHandoff, validateFaqHandoff, courseFilters, makeCourseHandoff, validateCourseHandoff, legacyLocation } from './faq-core.mjs?v=target-tabs-20261116';
 import { mountDisplayControls } from './display-ui.mjs?v=readable-guides-20261116';
 import { LIVE_DESK, deskHandoffUrl, deskCasesUrl } from './handoff.mjs?v=live-handoff-20261118';
-import { readEmbedRequest, embedGuide, connectEmbed } from './embed-bridge.mjs?v=help-desk-entry-20261210-r1';
+import { readEmbedRequest, embedGuide, connectEmbed } from './embed-bridge.mjs?v=desk-browse-solved-20261210-r1';
 
 const pageUrl = new URL(location.href);
 const embedded = document.body?.hasAttribute('data-help-embed') === true;
@@ -438,20 +438,23 @@ function operationPanel(target, item, fromSearch) {
   } : showOperationList;
   const body = item.chosen ? el('div', { class: 'desk-bubble desk-operation-body' },
     operationSteps(operation), operationResult(operation), procedureSupplement(guide, item.itemId)) : null;
-  const outcome = item.consultationUrl ? operationConsultation(item) : solutionActions(back, () => {
-    const flow = { ...startFlow(guide, target.id), phase: 'guide', guideId: item.itemId };
-    consultAboutGuide(guide, flow, true, body ? url => {
-      const next = { ...item, consultationUrl: url };
-      state.browseItem = next;
-      const reply = operationConsultation(next, true);
-      body.removeAttribute('data-focus-panel');
-      body.removeAttribute('tabindex');
-      outcome.replaceWith(reply);
-      focusHelpContent(reply.querySelector('[data-focus-panel]'));
-    } : undefined);
-  });
+  const hasOutcome = item.solved || item.consultationUrl;
+  function showOutcome(next) {
+    state.browseItem = next;
+    const reply = operationOutcome(next, true);
+    body.removeAttribute('data-focus-panel');
+    body.removeAttribute('tabindex');
+    outcome.replaceWith(reply);
+    focusHelpContent(reply.querySelector('[data-focus-panel]'));
+  }
+  const outcome = hasOutcome ? operationOutcome(item) : solutionActions(
+    body ? () => showOutcome({ ...item, solved: true }) : back,
+    () => {
+      const flow = { ...startFlow(guide, target.id), phase: 'guide', guideId: item.itemId };
+      consultAboutGuide(guide, flow, true, body ? url => showOutcome({ ...item, consultationUrl: url }) : undefined);
+    });
   if (body) return el('section', { class: 'desk-procedure-turn', 'aria-label': operation.title + 'の説明' },
-    item.consultationUrl ? body : focusPanel(body), outcome);
+    hasOutcome ? body : focusPanel(body), outcome);
   return focusPanel(card(
     articleNav(fromSearch ? backButton('検索結果に戻る', back) : null,
       backButton('操作の説明一覧に戻る', showOperationList)),
@@ -461,14 +464,29 @@ function operationPanel(target, item, fromSearch) {
     outcome));
 }
 
-function operationConsultation(item, withDelay = false) {
-  const panel = schoolAccessPanel(item.consultationUrl, true);
-  return el('div', { class: 'stack desk-operation-consultation' },
-    answerBubble('解決しない', () => {
-      state.browseItem = { ...item, consultationUrl: null };
+function operationOutcome(item, withDelay = false) {
+  const panel = item.solved ? operationSolvedPanel() : schoolAccessPanel(item.consultationUrl, true);
+  return el('div', { class: item.solved ? 'stack desk-operation-outcome desk-operation-solved' : 'stack desk-operation-outcome' },
+    answerBubble(item.solved ? '解決した' : '解決しない', () => {
+      state.browseItem = { ...item, solved: false, consultationUrl: null };
       render(true);
     }, '解決したかどうかの回答を変更する'),
     withDelay ? delayedReply(panel, []) : panel);
+}
+
+function operationSolvedPanel() {
+  const message = focusPanel(el('p', { class: 'desk-bubble', role: 'status' }, '解決できてよかったです。'));
+  const close = button('ヘルプを閉じる', event => {
+    if (embedConnection) {
+      event.currentTarget.focus({ preventScroll: true });
+      embedConnection.close();
+    } else {
+      window.close();
+      message.textContent = 'このタブを閉じると、ヘルプを終了できます。';
+    }
+  }, true);
+  return el('div', { class: 'desk-operation-finish' }, message,
+    choiceGroup(actions(button('新しく質問する', startNewHelp), close)));
 }
 
 function focusPanel(panel) {
@@ -477,7 +495,8 @@ function focusPanel(panel) {
 
 function focusHelpContent(target) {
   target.focus();
-  target.closest('.desk-procedure-turn, .desk-browse-turn')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  target.closest('.desk-operation-finish, .desk-procedure-turn, .desk-browse-turn')
+    ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 function currentQuestion(panel) {

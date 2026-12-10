@@ -29,6 +29,7 @@ export function connectEmbed(request, ready) {
   const { token, appId, mode, appVersion, guideRevision } = request;
   let consultationAvailable = false;
   let consultationControl;
+  const close = () => channel.port1.postMessage({ type: 'close' });
   if (channel) {
     channel.port1.onmessage = ({ data }) => {
       if (data?.type === 'focus-tab' || data?.type === 'focus-consultation') {
@@ -50,7 +51,7 @@ export function connectEmbed(request, ready) {
       if (detail) {
         detail.open = false;
         detail.querySelector(':scope > summary')?.focus();
-      } else channel.port1.postMessage({ type: 'close' });
+      } else close();
     });
   }
   window.parent.postMessage({
@@ -58,6 +59,7 @@ export function connectEmbed(request, ready) {
   }, parentOrigin, channel ? [channel.port2] : []);
   if (!channel) return null;
   return {
+    close,
     get consultationAvailable() { return consultationAvailable; },
     openConsultation(url, control) {
       if (!consultationAvailable) return false;
