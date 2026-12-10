@@ -51,23 +51,27 @@
 .workshop-skip:focus { transform: none; }
 
 .workshop-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 8px;
+  padding: 4px clamp(8px, 2vw, 24px);
   border-bottom: 1px solid var(--workshop-rule);
   background: var(--workshop-paper);
 }
 
 body.workshop.lesson-slide-ready.is-lesson-fullscreen #site-header {
-  display: block;
+  display: grid;
 }
 
 .workshop-sections {
   display: flex;
-  width: min(96vw, 1480px);
+  width: min(100%, 1480px);
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 4px 8px;
   margin-inline: auto;
-  padding: 4px 8px;
 }
 
 .workshop-sections a,
@@ -90,18 +94,41 @@ body.workshop.lesson-slide-ready.is-lesson-fullscreen #site-header {
   overflow-wrap: anywhere;
 }
 
-.workshop-sections a,
-.workshop-fullscreen-toggle {
+.workshop-sections a {
+  border-color: transparent;
   font-size: .92rem;
 }
 
-.workshop-sections a {
-  border-color: transparent;
+.workshop-fullscreen-toggle {
+  position: relative;
+  width: 44px;
+  padding: 0;
+  cursor: pointer;
 }
 
-.workshop-fullscreen-toggle {
-  gap: 6px;
-  cursor: pointer;
+.workshop-fullscreen-tooltip {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-end: 0;
+  display: none;
+  width: max-content;
+  padding: 4px 8px;
+  border: 1px solid var(--workshop-rule);
+  border-radius: 6px;
+  background: var(--workshop-paper);
+  font-size: .84rem;
+  pointer-events: none;
+}
+
+.workshop-fullscreen-toggle:focus-visible .workshop-fullscreen-tooltip {
+  display: block;
+}
+
+@media (hover: hover) {
+  .workshop-fullscreen-toggle:hover .workshop-fullscreen-tooltip {
+    display: block;
+  }
 }
 
 .workshop-fullscreen-toggle svg {

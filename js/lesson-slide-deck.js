@@ -427,8 +427,9 @@
         button.setAttribute('aria-label', label);
         button.setAttribute('aria-pressed', String(active));
         button.setAttribute('aria-controls', panel && !active ? panel.id : this.deck.id);
-        button.title = active ? `${label}（Esc）` : label;
-        if (buttonText) buttonText.textContent = label;
+        const tooltip = active ? `${label}（Esc）` : label;
+        if (buttonText) buttonText.textContent = tooltip;
+        else button.title = tooltip;
         if (!panel) return;
 
         if (active) button.removeAttribute('aria-expanded');
