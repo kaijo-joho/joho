@@ -336,6 +336,13 @@
         if (data.state === 'unavailable') return false;
         if (data.state !== 'ready' || ports.length !== 1) return;
         const [port] = ports;
+        const syncAppearance = () => port.postMessage({
+          type: 'appearance',
+          theme: document.documentElement.dataset.theme || 'auto',
+          textScale: Math.min(150, Math.round((window.siteTextSize?.scale ?? 100) * 1.15))
+        });
+        syncAppearance();
+        document.addEventListener('joho:display-settings-change', syncAppearance, { signal });
         port.onmessage = ({ data: message }) => {
           if (message?.type === 'close') region.closest('section').querySelector('h2').focus();
         };
