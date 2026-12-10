@@ -33,6 +33,8 @@ main > .desk-finder {
 }
 .public-content .card, .procedure { padding: .75rem; }
 .public-content .choices button { padding: .55rem .65rem; }
+/* 読み上げ用に本文へフォーカスする。操作ボタンのフォーカス表示は残す。 */
+.desk-home[aria-labelledby="desk-home-question"]:focus-visible { outline: none; }
 .current-question:not(.card):focus-visible { outline: none; }
 .current-question:not(.card):focus-visible > .choice-title {
   outline: 3px solid var(--accent);

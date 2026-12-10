@@ -1,9 +1,9 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 
-let steps, core, practice, standalone, final;
+let steps, core, practice, draftGuides, final;
 test.before(async () => {
-  [steps, core, { htmlPracticeGuide: practice }, { draftGuides: { htmleditor: standalone } }, { htmlFinalGuide: final }] = await Promise.all([
+  [steps, core, { htmlPracticeGuide: practice }, { draftGuides }, { htmlFinalGuide: final }] = await Promise.all([
     import('../../../help-desk/preview/guide-steps.mjs'),
     import('../../../help-desk/preview/core.mjs'),
     import('../../../help-desk/preview/html-practice-guide.mjs'),
@@ -13,7 +13,7 @@ test.before(async () => {
 });
 
 test('opening a file advances through the picker, the file and the editor', () => {
-  for (const guide of [practice, standalone]) {
+  for (const guide of [practice, draftGuides.htmleditor]) {
     const plan = steps.procedurePlan(guide, 'op-open');
     let progress = steps.startProcedure();
     for (const [text, answer] of [['［開く］を押します', '開いた'], ['HTML・CSSファイルを選びます', '選べた'], ['コードが編集欄に表示', '表示された']]) {
@@ -57,16 +57,122 @@ test('changing a recovery answer restores its choices and removes later answers'
   assert.deepEqual(steps.procedureMessage(plan, previous).options.map(item => item.label), ['開いた', 'まだ開けない']);
 });
 
-test('other operations show the published instructions in order and verify the expected result', () => {
-  const operation = final.operations['op-final-save'];
-  const plan = steps.procedurePlan(final, 'op-final-save');
+test('other apps use their own operation terms and published instructions', () => {
+  const guide = draftGuides.pythoneditor;
+  const operation = guide.operations['op-save-file'];
+  const plan = steps.procedurePlan(guide, 'op-save-file');
   assert.deepEqual(plan.map(row => row.instruction), [...operation.steps, operation.expected]);
   const start = steps.startProcedure();
   const first = steps.procedureMessage(plan, start);
-  assert.deepEqual(first.options.map(item => item.label), ['できた', 'できない', 'わからない']);
+  assert.deepEqual(first.options.map(item => item.label), ['選べた', '選べない', '操作する場所が見つからない', 'わからない']);
+  const missing = steps.answerProcedure(plan, start, 'missing');
+  assert.equal(missing.step, 0);
+  assert.match(steps.procedureMessage(plan, missing).instruction, /［ファイルに保存…］/);
   const last = plan.reduce(progress => steps.answerProcedure(plan, progress, 'next'), start);
   assert.equal(last.branch, 'solved');
-  assert.equal(last.history.at(-1).answer, '確認できた');
+  assert.equal(last.history.at(-1).answer, '保存結果を確認した');
+});
+
+test('saving allows the optional confirmation and distinguishes a copy from direct save', () => {
+  const plan = steps.procedurePlan(practice, 'op-save');
+  const copy = ['next', 'skip', 'copy'].reduce((progress, action) => steps.answerProcedure(plan, progress, action), steps.startProcedure());
+  assert.equal(copy.step, 2);
+  assert.equal(copy.branch, 'copy');
+  assert.equal(copy.history.at(-1).answer, 'コピーの案内が出た');
+  const message = steps.procedureMessage(plan, copy);
+  assert.match(message.instruction, /Finderで保存先/);
+  assert.equal(message.options.find(item => item.action === 'next').label, 'Finderでコピーを確認した');
+  assert.equal(steps.answerProcedure(plan, copy, 'next').branch, 'solved');
+});
+
+test('the pending submission branch waits for a receipt or consultation', () => {
+  for (const [guide, actions] of [[practice, ['next', 'skip', 'next']], [draftGuides.htmleditor, ['next', 'next']]]) {
+    const plan = steps.procedurePlan(guide, 'op-submit');
+    const sending = actions.reduce((progress, action) => steps.answerProcedure(plan, progress, action), steps.startProcedure());
+    const waiting = steps.answerProcedure(plan, sending, 'pending');
+    assert.equal(waiting.step, sending.step);
+    assert.match(steps.procedureMessage(plan, waiting).instruction, /もう一度送信せず/);
+    assert.deepEqual(steps.procedureMessage(plan, waiting).options.map(item => item.action), ['next', 'consult']);
+    assert.equal(steps.answerProcedure(plan, waiting, 'consult').branch, 'consult');
+    assert.equal(steps.answerProcedure(plan, waiting, 'next').branch, 'solved');
+  }
+});
+
+test('version-scoped options distinguish an existing template, login and permission issues', () => {
+  const template = steps.procedurePlan(final, 'op-final-template');
+  const folderReady = steps.answerProcedure(template, steps.startProcedure(), 'next');
+  const existing = steps.answerProcedure(template, folderReady, 'skip');
+  assert.equal(existing.history.at(-1).answer, 'index.html はすでにある');
+  assert.match(steps.procedureMessage(template, existing).instruction, /index\.html を開きます/);
+  const assignment = steps.procedurePlan(final, 'op-final-assignment');
+  const login = steps.answerProcedure(assignment, steps.startProcedure(), 'login');
+  assert.match(steps.procedureMessage(assignment, login).instruction, /学校用Chromeプロファイル/);
+  const drive = steps.procedurePlan(draftGuides['google-drive'], 'op-drive-open');
+  const permission = steps.answerProcedure(drive, steps.startProcedure(), 'access');
+  assert.match(steps.procedureMessage(drive, permission).instruction, /Driveの右上/);
+  assert.equal(permission.step, 0);
+});
+
+test('declining optional hints finishes the guide and allows the answer to be changed', () => {
+  const plan = steps.procedurePlan(practice, 'op-hints');
+  const reviewed = steps.answerProcedure(plan, steps.startProcedure(), 'next');
+  const stop = steps.answerProcedure(plan, reviewed, 'stop');
+  assert.equal(stop.history.at(-1).answer, '今回はヒントを使わない');
+  assert.equal(stop.branch, 'solved');
+  assert.deepEqual(steps.revisitProcedure(stop, 1), reviewed);
+});
+
+test('the first procedural reply respects known outcomes from diagnosis', () => {
+  const cases = [
+    [practice, 'tr-save', 'download', 'copyStarted', /Finderでダウンロード先/],
+    [practice, 'tr-save', 'saved', 'saved', /未保存の印/],
+    [practice, 'tr-submit', 'sending', 'pending', /もう一度送信せず/],
+    [draftGuides.htmleditor, 'tr-submit', 'accepted', 'step', /［詳細］/],
+    [final, 'tr-final-template', 'exists', 'step', /一覧に出た index\.html/],
+    [final, 'tr-final-template', 'downloaded', 'downloaded', /ダウンロードした index\.html/],
+  ];
+  for (const [guide, root, choice, branch, expected] of cases) {
+    const flow = core.choose(guide, core.startFlow(guide, 'htmleditor', root), choice);
+    const progress = steps.startProcedure(guide, flow);
+    const reply = steps.procedureMessage(steps.procedurePlan(guide, flow.guideId), progress);
+    assert.equal(progress.branch, branch);
+    assert.match(reply.instruction, expected);
+    assert.deepEqual(progress.history, []);
+  }
+});
+
+test('all paths into a procedure have unique choices and a way to leave recovery', () => {
+  for (const guide of [...Object.values(draftGuides), practice, final]) {
+    const operations = new Set(Object.values(guide.nodes).flatMap(node => node.choices
+      .filter(choice => choice.next === 'guide' && choice.ref !== '-').map(choice => choice.ref)));
+    for (const operation of operations) {
+      const plan = steps.procedurePlan(guide, operation);
+      let progress = steps.startProcedure();
+      for (let index = 0; index < plan.length; ++index) {
+        const message = steps.procedureMessage(plan, progress);
+        const label = guide.app_id + '/' + operation + '/' + index;
+        assert.ok(message.question, label);
+        assert.equal(new Set(message.options.map(item => item.action)).size, message.options.length, label);
+        assert.equal(new Set(message.options.map(item => item.label)).size, message.options.length, label);
+        for (const choice of message.options.filter(item => !['next', 'skip', 'stop'].includes(item.action))) {
+          const branch = steps.answerProcedure(plan, progress, choice.action);
+          assert.equal(branch.step, index, label);
+          const reply = steps.procedureMessage(plan, branch);
+          assert.ok(reply.instruction && reply.options.some(item => item.action === 'consult'), label);
+        }
+        progress = steps.answerProcedure(plan, progress, 'next');
+      }
+      assert.equal(progress.branch, 'solved', operation);
+    }
+    for (const [id, node] of Object.entries(guide.nodes)) {
+      for (const choice of node.choices.filter(row => operations.has(row.ref))) {
+        const plan = steps.procedurePlan(guide, choice.ref);
+        const progress = steps.startProcedure(guide, { history: [{ item_id: id, choice_id: choice.id }] });
+        assert.ok(progress.step < plan.length);
+        assert.ok(progress.branch === 'step' || plan[progress.step].recovery[progress.branch]);
+      }
+    }
+  }
 });
 
 test('procedural answers are omitted from the existing consultation handoff', () => {

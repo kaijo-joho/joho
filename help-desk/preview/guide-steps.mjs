@@ -1,7 +1,5 @@
 // 操作文は公開済みのガイドから読み、結果を確かめながらブラウザ内で次の案内を選ぶ。
-const option = (action, label) => ({ action, label });
-const consult = option('consult', '相談の案内を見る');
-const retry = option('retry', '手順を見直す');
+import { documentedSteps, documentedEntry, option, consult, retry } from './guide-step-checks.mjs?v=desk-step-choices-20261210-r1';
 
 function openFileSteps(operation, practice) {
   return [
@@ -32,6 +30,7 @@ function openFileSteps(operation, practice) {
       failure: '選べない',
       recovery: {
         missing: {
+          label: '見つからない',
           instruction: practice
             ? '開きたいファイルを保存した場所を確認します。別の場所にある場合は、［設定］→［保存の補助操作］→［別の場所からファイルを開く…］を使えます。'
             : '開きたいファイルを保存した場所を確認します。接続したフォルダの外にある場合は、設定で接続先を確認します。',
@@ -70,23 +69,16 @@ function openFileSteps(operation, practice) {
 }
 
 export function procedurePlan(guide, operationId) {
-  const operation = guide.operations[operationId];
   // 照合済みの版では、OSの選択画面と接続先の一覧を同じ段階の選択経路として案内する。
   if (guide.app_id === 'htmleditor' && operationId === 'op-open' && [2, 3].includes(guide.guide_revision)) {
-    return openFileSteps(operation, guide.guide_revision === 3);
+    return openFileSteps(guide.operations[operationId], guide.guide_revision === 3);
   }
-  const steps = operation.steps.map(instruction => ({ instruction }));
-  if (operation.expected) steps.push({
-    instruction: operation.expected,
-    question: 'この表示や状態を確認できましたか？',
-    success: '確認できた',
-    failure: '確認できない',
-  });
-  return steps;
+  return documentedSteps(guide, operationId);
 }
 
-export function startProcedure() {
-  return { step: 0, branch: 'step', history: [] };
+export function startProcedure(guide, flow) {
+  const entry = documentedEntry(guide, flow) || { step: 0, branch: 'step' };
+  return { ...entry, history: [] };
 }
 
 export function procedureMessage(plan, { step, branch }) {
@@ -97,13 +89,17 @@ export function procedureMessage(plan, { step, branch }) {
       : '操作が止まった画面で、表示された案内を確認してください。下の選択肢から手順を見直したり、相談したりできます。';
     return { instruction: fallback, options: [retry, consult], ...current.recovery?.[branch] };
   }
+  const followups = Object.entries(current.recovery || {}).filter(([, followup]) => followup.label)
+    .map(([action, followup]) => option(action, followup.label));
   return {
     instruction: current.instruction,
-    question: current.question || 'ここまでできましたか？',
+    question: current.question,
     options: [
-      option('next', current.success || 'できた'),
-      option('blocked', current.failure || 'できない'),
-      ...(current.recovery?.missing ? [option('missing', '見つからない')] : []),
+      option('next', current.success),
+      option('blocked', current.failure),
+      ...followups,
+      ...(current.skip ? [option('skip', current.skip)] : []),
+      ...(current.stop ? [option('stop', current.stop)] : []),
       option('unknown', 'わからない'),
     ],
   };
@@ -116,7 +112,8 @@ export function answerProcedure(plan, progress, action) {
   const history = [...progress.history, {
     step: progress.step, branch: progress.branch, instruction, question, answer: answer.label,
   }];
-  if (action === 'next') {
+  if (action === 'stop') return { step: progress.step, branch: 'solved', history };
+  if (action === 'next' || action === 'skip') {
     const step = progress.step + 1;
     return { step, branch: step === plan.length ? 'solved' : 'step', history };
   }
