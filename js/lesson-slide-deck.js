@@ -666,6 +666,7 @@
       const choiceHadFocus = this.slideChoices.contains(activeElement);
       const selectHadFocus = activeElement === this.slideSelect;
       const gap = parseFloat(getComputedStyle(this.slideChoices).columnGap) || 0;
+      const shrinkTitles = this.page.hasAttribute('data-lesson-slide-shrink-choice-titles');
       const widths = Array.from(this.choiceMeasurements.children, button => {
         const style = getComputedStyle(button);
         const number = button.querySelector('.lesson-slide-deck__choice-number');
@@ -673,7 +674,8 @@
         const compact = Math.max(parseFloat(style.minWidth), numberWidth
           + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
           + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth));
-        return { full: button.getBoundingClientRect().width, compact };
+        // タイトルをCSSで省略できる場合は、ボタンの操作領域が収まるかで判定する。
+        return { full: shrinkTitles ? compact : button.getBoundingClientRect().width, compact };
       });
       const indices = this.currentNavigationGroup.indices;
       const titleModes = [{ name: 'all', visible: widths.map(() => true) }];

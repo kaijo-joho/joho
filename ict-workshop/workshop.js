@@ -117,60 +117,64 @@
 
   function setupSectionNavigation(deck) {
     const navigation = document.querySelector('.workshop-sections');
-    document.querySelector('.workshop-header-actions').prepend(deck.navigation);
+    const actions = document.querySelector('.workshop-header-actions');
+    const sectionLinks = Array.from(navigation.querySelectorAll('a'));
+
+    const picker = document.createElement('details');
+    picker.id = 'workshop-section-picker';
+    picker.className = 'workshop-section-picker';
+    const trigger = document.createElement('summary');
+    const triggerLabel = document.createElement('span');
+    trigger.appendChild(triggerLabel);
+    const options = document.createElement('div');
+    options.className = 'workshop-section-options';
+    options.append(...sectionLinks);
+    picker.append(trigger, options);
+
+    navigation.replaceWith(deck.navigation);
+    deck.previousButton.after(picker);
+    deck.nextButton.before(actions);
+    deck.slideSelect.setAttribute('aria-label', 'セクション内のページを選ぶ');
     deck.navigation.querySelectorAll('.lesson-slide-deck__button-label').forEach(label => {
       label.classList.add('workshop-icon-tooltip');
     });
 
-    const groups = new Map();
-    deck.slides.forEach((slide, index) => {
-      const group = slide.dataset.lessonSlideGroup;
-      const { number, title } = deck.navigationItems[index];
-      if (!groups.has(group)) groups.set(group, []);
-      groups.get(group).push({ id: slide.id, number, title });
+    deck.choiceButtons.forEach((button, index) => {
+      const shortTitle = deck.slides[index].dataset.workshopShortTitle;
+      if (shortTitle) {
+        const full = button.querySelector('.lesson-slide-deck__choice-title');
+        const short = document.createElement('span');
+        full.classList.add('workshop-page-full-title');
+        short.className = 'lesson-slide-deck__choice-title workshop-page-short-title';
+        short.textContent = shortTitle;
+        full.after(short);
+      }
+      const tooltip = document.createElement('span');
+      tooltip.className = 'workshop-icon-tooltip workshop-page-tooltip';
+      tooltip.textContent = deck.titles[index];
+      tooltip.setAttribute('aria-hidden', 'true');
+      button.appendChild(tooltip);
+      button.removeAttribute('title');
     });
 
-    const pageLinks = new Map();
-    const sectionTriggers = Array.from(navigation.querySelectorAll('a'), link => {
-      const group = link.hash.slice(1);
-      const pages = groups.get(group) || [];
-      if (pages.length < 2) return { group, trigger: link };
-
-      const menu = document.createElement('details');
-      menu.id = 'workshop-section-' + group;
-      menu.className = 'workshop-section-menu';
-      const trigger = document.createElement('summary');
-      trigger.textContent = link.textContent;
-      const panel = document.createElement('div');
-      panel.className = 'workshop-section-pages';
-      pages.forEach(({ id, number, title }) => {
-        const pageLink = document.createElement('a');
-        pageLink.href = '#' + id;
-        pageLink.textContent = number === null ? title : number + '　' + title;
-        panel.appendChild(pageLink);
-        pageLinks.set(id, pageLink);
-      });
-      menu.append(trigger, panel);
-      link.replaceWith(menu);
-
-      return { group, trigger };
-    });
-
-    navigation.addEventListener('click', event => {
-      const link = event.target.closest('.workshop-section-pages a');
-      if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-      closeHeaderMenu(link.closest('details'));
+    options.addEventListener('click', event => {
+      if (!event.target.closest('a') || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      closeHeaderMenu(picker);
     });
 
     return slide => {
-      sectionTriggers.forEach(({ group, trigger }) => {
-        if (group === slide.dataset.lessonSlideGroup) trigger.setAttribute('aria-current', 'location');
-        else trigger.removeAttribute('aria-current');
+      const hash = '#' + slide.dataset.lessonSlideGroup;
+      sectionLinks.forEach(link => {
+        if (link.hash === hash) {
+          const label = link.textContent.trim();
+          triggerLabel.textContent = label;
+          trigger.setAttribute('aria-label', label + '（セクションを選ぶ）');
+          link.setAttribute('aria-current', 'location');
+        } else {
+          link.removeAttribute('aria-current');
+        }
       });
-      pageLinks.forEach((link, id) => {
-        if (id === slide.id) link.setAttribute('aria-current', 'page');
-        else link.removeAttribute('aria-current');
-      });
+      deck.chooser.classList.toggle('workshop-single-page-group', deck.currentNavigationGroup.indices.length === 1);
     };
   }
 

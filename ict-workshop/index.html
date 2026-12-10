@@ -8,14 +8,14 @@
   <link rel="icon" type="image/png" sizes="48x48" href="../img/favicon.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="./icon.svg">
   <link rel="stylesheet" href="../css/lesson-slide-deck.css">
-  <link rel="stylesheet" href="./workshop.css?v=33">
+  <link rel="stylesheet" href="./workshop.css?v=34">
   <script defer src="../js/display_settings.js?v=display-settings-20261026"></script>
-  <script defer src="../js/lesson-slide-deck.js?v=workshop-fullscreen-icon"></script>
+  <script defer src="../js/lesson-slide-deck.js?v=workshop-page-navigation"></script>
   <script defer src="../tools/htmleditor/diagnostics.js?v=html-editor-attribute-layout-20261005"></script>
   <script defer src="../tools/htmleditor/preview.js?v=html-editor-project-preview-r1"></script>
-  <script defer src="./workshop.js?v=24"></script>
+  <script defer src="./workshop.js?v=25"></script>
 </head>
-<body class="workshop" data-lesson-slide-deck>
+<body class="workshop" data-lesson-slide-deck data-lesson-slide-shrink-choice-titles>
   <svg class="workshop-symbols" width="0" height="0" aria-hidden="true" focusable="false">
     <symbol id="workshop-icon-external" viewBox="0 0 24 24">
       <path d="M13 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8M14 3h7v7m0-7-9 9"/>
@@ -23,7 +23,7 @@
   </svg>
   <a class="workshop-skip" href="#main-content">本文へスキップ</a>
   <header class="workshop-header" id="site-header">
-    <nav class="workshop-sections" aria-label="発表のセクションとページ">
+    <nav class="workshop-sections" aria-label="発表のセクション">
       <a href="#program">タイトル</a>
       <a href="#lecture">ウェブ教材</a>
       <a href="#web-apps">ウェブアプリ編</a>
@@ -73,7 +73,7 @@
       </article>
     </section>
 
-    <section id="lecture" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-nav-title="はじめに" data-lesson-slide-unnumbered data-lesson-slide-title="ウェブ教材">
+    <section id="lecture" data-workshop-short-title="導入" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-nav-title="はじめに" data-lesson-slide-unnumbered data-lesson-slide-title="ウェブ教材">
       <article>
         <p class="workshop-kicker">ウェブ教材</p>
         <h2>操作しながら、しくみを学ぶ</h2>
@@ -98,7 +98,7 @@
       </article>
     </section>
 
-    <section id="image" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-title="画像のデジタル表現" data-lesson-slide-layout="workspace">
+    <section id="image" data-workshop-short-title="画像" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-title="画像のデジタル表現" data-lesson-slide-layout="workspace">
       <article class="workshop-demo-layout">
         <div class="workshop-demo-info">
           <p class="workshop-kicker">ウェブ教材</p>
@@ -118,7 +118,7 @@
       </article>
     </section>
 
-    <section id="video" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-title="動画のデジタル表現" data-lesson-slide-layout="workspace">
+    <section id="video" data-workshop-short-title="動画" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-title="動画のデジタル表現" data-lesson-slide-layout="workspace">
       <article class="workshop-demo-layout">
         <div class="workshop-demo-info">
           <p class="workshop-kicker">ウェブ教材</p>
@@ -139,7 +139,7 @@
       </article>
     </section>
 
-    <section id="sound" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-title="音のデジタル表現" data-lesson-slide-layout="workspace">
+    <section id="sound" data-workshop-short-title="音" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-title="音のデジタル表現" data-lesson-slide-layout="workspace">
       <article class="workshop-demo-layout">
         <div class="workshop-demo-info">
           <p class="workshop-kicker">ウェブ教材</p>
@@ -182,7 +182,7 @@
       </article>
     </section>
 
-    <section id="python-sort" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-title="Python講座のソート" data-lesson-slide-layout="workspace">
+    <section id="python-sort" data-workshop-short-title="ソート" data-lesson-slide data-lesson-slide-group="lecture" data-lesson-slide-title="Python講座のソート" data-lesson-slide-layout="workspace">
       <article class="workshop-demo-layout">
         <div class="workshop-demo-info">
           <p class="workshop-kicker">ウェブ教材</p>
@@ -434,7 +434,7 @@ CSSとJavaScript、必要なデータをすべてHTML内に含め、保存した
       </article>
     </section>
 
-    <section id="web-apps" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-nav-title="はじめに" data-lesson-slide-unnumbered data-lesson-slide-title="ウェブアプリ編">
+    <section id="web-apps" data-workshop-short-title="導入" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-nav-title="はじめに" data-lesson-slide-unnumbered data-lesson-slide-title="ウェブアプリ編">
       <article>
         <p class="workshop-kicker">ウェブアプリ編</p>
         <h2>必要なものは自分で作ればいい</h2>
@@ -460,7 +460,7 @@ CSSとJavaScript、必要なデータをすべてHTML内に含め、保存した
       </article>
     </section>
 
-    <section id="web-tools" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="論理回路エディタ" data-lesson-slide-layout="workspace">
+    <section id="web-tools" data-workshop-short-title="論理回路" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="論理回路エディタ" data-lesson-slide-layout="workspace">
       <article class="workshop-demo-layout">
         <div class="workshop-demo-info">
           <p class="workshop-kicker">ウェブアプリ編</p>
@@ -484,7 +484,7 @@ CSSとJavaScript、必要なデータをすべてHTML内に含め、保存した
       </article>
     </section>
 
-    <section id="html-editor" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="HTMLエディタ" data-lesson-slide-layout="workspace">
+    <section id="html-editor" data-workshop-short-title="HTML" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="HTMLエディタ" data-lesson-slide-layout="workspace">
       <article class="workshop-demo-layout">
         <div class="workshop-demo-info">
           <p class="workshop-kicker">ウェブアプリ編</p>
@@ -521,7 +521,7 @@ CSSとJavaScript、必要なデータをすべてHTML内に含め、保存した
       </article>
     </section>
 
-    <section id="python-error" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="Pythonエラー相談室">
+    <section id="python-error" data-workshop-short-title="エラー相談" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="Pythonエラー相談室">
       <article>
         <p class="workshop-kicker">ウェブアプリ編</p>
         <h2>Pythonエラー相談室</h2>
@@ -545,7 +545,7 @@ CSSとJavaScript、必要なデータをすべてHTML内に含め、保存した
       </article>
     </section>
 
-    <section id="help-desk" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="情報科ヘルプデスク" data-lesson-slide-layout="workspace">
+    <section id="help-desk" data-workshop-short-title="ヘルプ" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="情報科ヘルプデスク" data-lesson-slide-layout="workspace">
       <article class="workshop-demo-layout">
         <div class="workshop-demo-info">
           <p class="workshop-kicker">ウェブアプリ編</p>
@@ -569,7 +569,7 @@ CSSとJavaScript、必要なデータをすべてHTML内に含め、保存した
       </article>
     </section>
 
-    <section id="typing" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="Typing Quest" data-lesson-slide-layout="workspace">
+    <section id="typing" data-workshop-short-title="Typing" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="Typing Quest" data-lesson-slide-layout="workspace">
       <article class="workshop-demo-layout">
         <div class="workshop-demo-info">
           <p class="workshop-kicker">ウェブアプリ編</p>
@@ -593,7 +593,7 @@ CSSとJavaScript、必要なデータをすべてHTML内に含め、保存した
       </article>
     </section>
 
-    <section id="molecule" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="分子模型エディタ" data-lesson-slide-layout="workspace">
+    <section id="molecule" data-workshop-short-title="分子模型" data-lesson-slide data-lesson-slide-group="web-apps" data-lesson-slide-title="分子模型エディタ" data-lesson-slide-layout="workspace">
       <article class="workshop-demo-layout">
         <div class="workshop-demo-info">
           <p class="workshop-kicker">ウェブアプリ編</p>
