@@ -1,5 +1,6 @@
 import { LIMITS, APP, FORMAT, questionKey, validId, validateCatalog, validateDraft, stdinLines } from './core.mjs?v=20261016-confirmation1';
-import { demoCatalog } from './demo.mjs?v=20261016-confirmation1';
+import { demoCatalog } from './demo.mjs?v=20261214-py21-demo1';
+import { PY21_DEMO_SET, PY21_DEMO_VERSION, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks } from './demo-py21.mjs?v=20261214-py21-demo1';
 import { DraftStore, exportDraft } from './storage.mjs';
 import { PythonRunner } from './runner.mjs?v=20261016-confirmation1';
 import { errorHints } from './diagnostics.mjs?v=20261015-errors';
@@ -9,7 +10,7 @@ import { cloudConfig } from './cloud-config.mjs';
 import { questionGroups, questionStructure, setRating, renderRating } from './navigation.mjs?v=20261017-school-trial1';
 import { demoRatings } from './demo-ratings.mjs';
 import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no-expiry1';
-import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY } from './confirmation-store.mjs?v=20261017-confirmation-sync1';
+import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY } from './confirmation-store.mjs?v=20261214-py21-demo1';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261017-confirmation-sync1';
 import { AdvicePanel } from './advice-ui.mjs?v=20261017-advice1';
 const $ = id => document.getElementById(id);
@@ -28,7 +29,8 @@ function updateThemeIcon() {
 const entries = new Map(), outputs = new Map(), docs = new Map(), questionGroupTitles = new Map(), trialWrites = new Set(), trialRecordFailures = new Set();
 let catalog, selectedSet, question, cm, store, runSnapshot, busy = false, pendingImport;
 let saveFailed = false;
-let cloudPanel, confirmationStore, confirmationPanel, pendingConfirmationJournal, advicePanel;
+let cloudPanel, confirmationStore, confirmationPanel, pendingConfirmationJournal, pendingJournalStore, advicePanel;
+let demoConfirmationStore, demoProgress = new Map();
 const adviceDrafts = new Map();
 let markedErrors = false;
 let pendingRequested=false;
@@ -128,25 +130,71 @@ function saveAuto(e) {
   cloudPanel?.edited(e);
 }
 function stateLabel(q) {
+  if (isPy21DemoQuestion(q)) {
+    if (demoProgress.get(q.questionId)?.cleared) return 'クリア';
+    if (!canOpenQuestion(q)) return '開始待ち';
+  }
   const e = currentEntry(q);
   if (q.kind === 'observation') return '確認問題';
   if (q.kind === 'confirmation') return confirmationPanel?.label(q) || '確認問題';
   if (e.practiced) return '実行済み';
   return e.code !== q.templateCode || e.updatedAt ? '編集中' : '未入力';
 }
+function firstUnclearedExample(set) {
+  return set.questions.find(q => !demoProgress.get(q.questionId)?.cleared);
+}
+function canOpenQuestion(q) {
+  if (!q) return false;
+  if (selectedSet.setId !== PY21_DEMO_SET) return true;
+  const index = selectedSet.questions.indexOf(q);
+  const uncleared = firstUnclearedExample(selectedSet);
+  return index >= 0 && (!uncleared || index <= selectedSet.questions.indexOf(uncleared));
+}
+function demoProgressLabel(set) {
+  const cleared = set.questions.filter(q => demoProgress.get(q.questionId)?.cleared).length;
+  return `クリア ${cleared} / ${set.questions.length} 例`;
+}
+function renderExampleChecks(next) {
+  const panel = $('py21-demo-check');
+  panel.hidden = !isPy21DemoQuestion(question);
+  if (panel.hidden) return;
+  const cases = py21DemoChecks(question, demoProgress, currentEntry().code);
+  const passed = cases.filter(test => test.passed).length;
+  const progress = $('py21-demo-check-count');
+  const label = `${passed === cases.length ? 'クリア' : '確認'} ${passed} / ${cases.length}`;
+  if (progress.textContent !== label) progress.textContent = label;
+  progress.dataset.state = passed === cases.length ? 'complete' : 'pending';
+  $('py21-demo-cases').replaceChildren(...cases.map(test => {
+    const line = document.createElement('li');
+    line.dataset.complete = String(test.passed);
+    line.textContent = `${test.label}　${test.passed ? '確認済み' : test.attempted ? 'コード・出力を見直す' : '未確認'}`;
+    return line;
+  }));
+  $('py21-demo-next').hidden = !next;
+  $('py21-demo-next').disabled = !canOpenQuestion(next);
+}
 function updateProgress() {
   if (!selectedSet) return;
-  const count = selectedSet.questions.filter(q => q.kind !== 'observation' && q.kind !== 'confirmation' && currentEntry(q).practiced).length;
-  const total = selectedSet.questions.filter(q => q.kind !== 'observation' && q.kind !== 'confirmation').length;
-  $('progress').textContent = `実行済み ${count} / ${total} 問`;
+  if (selectedSet.setId === PY21_DEMO_SET) $('progress').textContent = demoProgressLabel(selectedSet);
+  else {
+    const editable = selectedSet.questions.filter(q => q.kind === 'code');
+    $('progress').textContent = `実行済み ${editable.filter(q => currentEntry(q).practiced).length} / ${editable.length} 問`;
+  }
+  const index = selectedSet.questions.indexOf(question);
+  const next = selectedSet.questions[index + 1];
+  $('previous').disabled = index <= 0;
+  $('next').disabled = !canOpenQuestion(next);
+  renderExampleChecks(next);
   $('work-status').textContent = stateLabel(question);
   for (const button of $('question-list').querySelectorAll('button')) {
     const q = selectedSet.questions.find(q => questionKey(q) === button.dataset.key);
     button.querySelector('.question-item-state').textContent = stateLabel(q);
+    button.disabled = !canOpenQuestion(q);
     button.setAttribute('aria-current', String(q === question));
   }
 }
 function selectQuestion(q, updateURL = true) {
+  if (!canOpenQuestion(q)) return;
   const previous = question;
   if (runner.active) runner.stop('問題を切り替えたため停止しました。');
   if (previous && questionKey(previous) !== questionKey(q)) {
@@ -172,8 +220,6 @@ function selectQuestion(q, updateURL = true) {
   if (saveFailed) $('save-status').textContent = 'ブラウザ保存を確認してください';
   $('interactive-input').hidden = true;
   updateProgress(); renderOutput();
-  const index = selectedSet.questions.indexOf(q);
-  $('previous').disabled = index === 0; $('next').disabled = index === selectedSet.questions.length - 1;
   busy = false;
   if (updateURL && !pendingRequested) {
     const url = new URL(location.href); url.search = new URLSearchParams({set: q.setId, question: q.questionId, version: q.version}).toString();
@@ -191,6 +237,13 @@ function ratingFor(q) {
   if (q.kind === 'confirmation') return {earned:0,total:0};
   return showDemoRatings && !schoolTrialMode ? demoRatings.get(questionKey(q)) || null : null;
 }
+function renderSetStatus(element, set) {
+  if (set.setId === PY21_DEMO_SET) {
+    element.textContent = demoProgressLabel(set);
+    element.removeAttribute('aria-label');
+    element.classList.remove('rating-example');
+  } else renderRating(element, setRating(set, ratingFor), true);
+}
 function updateNavigationRatings() {
   if (!catalog) return;
   for (const button of $('question-list').querySelectorAll('button[data-key]')) {
@@ -198,25 +251,26 @@ function updateNavigationRatings() {
     if (!q) continue;
     const rating=ratingFor(q);
     const ratingNode = button.querySelector('.question-item-rating');
-    renderRating(ratingNode,rating); ratingNode.hidden = q.kind === 'confirmation' && !rating?.total;
+    renderRating(ratingNode,rating); ratingNode.hidden = isPy21DemoQuestion(q) || q.kind === 'confirmation' && !rating?.total;
     button.querySelector('.question-item-state').hidden=q.kind!=='observation'&&rating?.earned!=null&&rating.total>0;
     const hint=button.querySelector('.question-item-formal');
     hint.textContent=cloudPanel?.navigationStatus(q)||'';hint.hidden=!hint.textContent;
-    const badge=confirmationStore?.lastError && (q.kind==='confirmation'||referencedByConfirmation(q)) ? {text:'⚠',label:'確認記録のブラウザ保存を確認してください'} : cloudPanel?.draftBadge(q),marker=button.querySelector('.question-item-cloud');
+    const journal = isPy21DemoQuestion(q) ? demoConfirmationStore : confirmationStore;
+    const badge=journal?.lastError && (q.kind==='confirmation'||referencedByConfirmation(q)||isPy21DemoQuestion(q)) ? {text:'⚠',label:'確認記録のブラウザ保存を確認してください'} : cloudPanel?.draftBadge(q),marker=button.querySelector('.question-item-cloud');
     if(marker){marker.textContent=badge?.text||'';marker.hidden=!badge;marker.setAttribute('aria-label',badge?.label||'');marker.title=badge?.label||'';}
   }
   for (const button of $('set-menu').querySelectorAll('button[data-set]')) {
     const set=catalog.sets.find(set=>set.setId===button.dataset.set);
     button.setAttribute('aria-selected',String(set===selectedSet));
-    if(set)renderRating(button.querySelector('.set-rating'),setRating(set,ratingFor),true);
+    if(set)renderSetStatus(button.querySelector('.set-rating'),set);
   }
   if(selectedSet) {
     $('set-current-title').textContent=selectedSet.title;
     $('set-trigger').dataset.set=selectedSet.setId;
     $('set-trigger').setAttribute('aria-label',`問題セットを選択：${selectedSet.title}`);
     const rating=setRating(selectedSet,ratingFor);
-    renderRating($('set-current-rating'),rating,true);
-    $('rating-note').textContent=schoolTrialMode?'★は受理済みの試用評価です。本番成績へ反映しません。':teacherPreviewMode?'問題配布検証です。今回の接続では★評価を取得しません。':rating?.example?'★は表示例です。実行・編集では変わりません。':'★は締切内最高点の提出で満たしたチェック項目数です。';
+    renderSetStatus($('set-current-rating'),selectedSet);
+    $('rating-note').textContent=selectedSet.setId===PY21_DEMO_SET?'進捗はブラウザに自動保存します。別の端末には「ファイルに保存」で持ち運べます。':schoolTrialMode?'★は受理済みの試用評価です。本番成績へ反映しません。':teacherPreviewMode?'問題配布検証です。今回の接続では★評価を取得しません。':rating?.example?'★は表示例です。実行・編集では変わりません。':'★は締切内最高点の提出で満たしたチェック項目数です。';
   }
 }
 function buildSetPicker() {
@@ -269,7 +323,11 @@ function selectSet(set, selected, preserveCurrent=false) {
     }
     li.append(list);$('question-list').append(li);
   }
-  if(preserveCurrent){updateProgress();cloudPanel?.render();}else selectQuestion(selected||set.questions[0]);
+  if (preserveCurrent) { updateProgress(); cloudPanel?.render(); }
+  else {
+    const first = set.setId === PY21_DEMO_SET ? firstUnclearedExample(set) || set.questions[0] : set.questions[0];
+    selectQuestion(canOpenQuestion(selected) ? selected : first);
+  }
   updateNavigationRatings();
 }
 function renderOutput() {
@@ -391,12 +449,13 @@ function referencedByConfirmation(q) {
 async function recordTrial(snapshot, result) {
   if (!snapshot.recordTrial || result.trialRecorded) return;
   result.trialRecorded = true;
+  const journal = isPy21DemoQuestion(snapshot.source) ? demoConfirmationStore : confirmationStore;
   try {
-    await confirmationStore.record({ source: snapshot.source, code: snapshot.code, inputs: result.inputs,
+    await journal.record({ source: snapshot.source, code: snapshot.code, inputs: result.inputs,
       stdout: result.programStdout, stderr: result.stderr + (result.error ? (result.stderr ? '\n' : '') + result.error : ''),
       outcome: result.outcome, truncated: result.truncated, at: new Date().toISOString() });
     trialRecordFailures.delete(snapshot.runId);
-    if (confirmationStore.lastError) showNotice(confirmationStore.lastError.message, true);
+    if (journal.lastError) showNotice(journal.lastError.message, true);
     updateProgress(); updateNavigationRatings();
   } catch (error) { trialRecordFailures.add(snapshot.runId); showNotice('試行記録を保存できません。' + error.message, true); }
 }
@@ -434,7 +493,8 @@ function run() {
   const source = effectiveSource(question);
   const setupCode = effectiveSetupCode(question) || '', runId = crypto.randomUUID();
   runGeneration++;
-  runSnapshot = { key: questionKey(question), code, stdin: e.stdin, runId, setupCode, source: { questionId: source.questionId, version: source.version }, recordTrial: referencedByConfirmation(source) && setupCode === (source.setupCode || '') };
+  const record = isPy21DemoQuestion(source) || referencedByConfirmation(source);
+  runSnapshot = { key: questionKey(question), code, stdin: e.stdin, runId, setupCode, source: { questionId: source.questionId, version: source.version }, recordTrial: record && setupCode === (source.setupCode || '') };
   outputs.set(runSnapshot.key, { code, setupCode, runId, stdin: e.stdin, text: '', stdout:'',programStdout:'',inputs:[],inputEcho:'',stderr: '', error: '', outcome:'not_run',truncated:false,status: '準備中', files: [] });
   runner.run({ code, setupCode, stdin: stdinLines(e.stdin) });
   renderOutput();
@@ -485,14 +545,21 @@ function saveBrowser() {
 }
 async function pendingRecords() {
   while (trialWrites.size) await Promise.all([...trialWrites]);
-  await confirmationStore.idle();
+  await Promise.all([confirmationStore.idle(), demoConfirmationStore?.idle()]);
+}
+function localFileEntries() {
+  const isDemo = isPy21DemoQuestion(question);
+  return [...entries.values()].filter(entry => isPy21DemoQuestion(entry) === isDemo);
+}
+function currentJournalStore() {
+  return isPy21DemoQuestion(question) ? demoConfirmationStore : confirmationStore;
 }
 async function exportLocalFile() {
   if (!question) throw new Error('問題を開いてからファイルに保存してください。');
   await pendingRecords();
   if (confirmationPanel.unrecorded()) throw new Error('入力中の確認問題の回答があります。「回答を記録」を押してからファイルへ保存してください。');
   const snapshot = { edit: editGeneration, run: runGeneration, incompleteTrials: trialRecordFailures.size };
-  download(new Blob([JSON.stringify({...exportDraft(entries.values()), confirmationJournal: confirmationStore.snapshot()}, null, 2)], {type:'application/json'}), 'python-draft.json');
+  download(new Blob([JSON.stringify({...exportDraft(localFileEntries()), confirmationJournal: currentJournalStore().snapshot()}, null, 2)], {type:'application/json'}), 'python-draft.json');
   return snapshot;
 }
 async function saveFile() {
@@ -518,7 +585,7 @@ async function finishWork() {
     const saved = await exportLocalFile(); fileStarted = true;
     $('finish-status').textContent = 'ファイルのダウンロードを開始しました。クラウドの保存状態を確認しています…';
     const result = await cloudPanel?.flushDrafts?.();
-    if (saved.edit !== editGeneration || saved.run !== runGeneration || runner.active || trialWrites.size || confirmationStore.pending.size || confirmationPanel.unrecorded())
+    if (saved.edit !== editGeneration || saved.run !== runGeneration || runner.active || trialWrites.size || currentJournalStore().pending.size || confirmationPanel.unrecorded())
       throw new Error('保存ファイル作成後に作業が再開されました。未記録の回答があれば記録し、もう一度ファイルに保存して最新の内容を残してください。');
     if (trialRecordFailures.size)
       throw new Error('一部の試行記録を追加できていません。ファイルには現在のコードと記録済みの試行だけが含まれます。画面を閉じず、教員へ相談してください。');
@@ -544,26 +611,30 @@ function restoreDialog() {
       $('restore-options').append(button);
     }
     let copies = [], legacy;
-    try { copies = confirmationStore.backups(); } catch { const p = document.createElement('p'); p.className = 'danger'; p.textContent = '確認記録の控えを読み取れません。元の控えは保持しています。'; $('restore-options').append(p); }
+    try { copies = currentJournalStore().backups(); } catch { const p = document.createElement('p'); p.className = 'danger'; p.textContent = '確認記録の控えを読み取れません。元の控えは保持しています。'; $('restore-options').append(p); }
     for (const copy of copies) {
       const button = document.createElement('button'); button.type = 'button'; button.textContent = `確認記録の控えを書き出す：${copy.reason} / ${copy.at}`; addOperationIcon(button, 'export');
-      button.addEventListener('click', () => { download(new Blob([JSON.stringify({ ...exportDraft(entries.values()), confirmationJournal: copy.journal }, null, 2)], { type: 'application/json' }), 'python-confirmation-backup.json'); showNotice('確認記録の控えを保存ファイルに書き出しました。'); });
+      button.addEventListener('click', () => { download(new Blob([JSON.stringify({ ...exportDraft(localFileEntries()), confirmationJournal: copy.journal }, null, 2)], { type: 'application/json' }), 'python-confirmation-backup.json'); showNotice('確認記録の控えを保存ファイルに書き出しました。'); });
       $('restore-options').append(button);
     }
-    try { legacy = confirmationStore.legacySnapshot(); } catch { const p = document.createElement('p'); p.className = 'danger'; p.textContent = '旧版の確認記録を読み取れません。元の記録は保持しています。'; $('restore-options').append(p); }
+    try { legacy = currentJournalStore().legacySnapshot(); } catch { const p = document.createElement('p'); p.className = 'danger'; p.textContent = '旧版の確認記録を読み取れません。元の記録は保持しています。'; $('restore-options').append(p); }
     if (legacy) {
       const button = document.createElement('button'); button.type = 'button'; button.textContent = '旧版の確認記録をファイルに書き出す'; addOperationIcon(button, 'export');
-      button.addEventListener('click', () => download(new Blob([JSON.stringify({ ...exportDraft(entries.values()), confirmationJournal: legacy }, null, 2)], { type: 'application/json' }), 'python-confirmation-legacy.json'));
+      button.addEventListener('click', () => download(new Blob([JSON.stringify({ ...exportDraft(localFileEntries()), confirmationJournal: legacy }, null, 2)], { type: 'application/json' }), 'python-confirmation-legacy.json'));
       $('restore-options').append(button);
     }
     openDialog($('restore-dialog'));
   } catch (e) { showNotice(e.message, true); }
 }
 function prepareImport(rawEntries, source, confirmationJournal = null) {
+  const hasDemoTrials = confirmationJournal?.trials.some(({ source }) => source.version === PY21_DEMO_VERSION);
+  if (hasDemoTrials && (!demoConfirmationStore || !confirmationJournal.trials.every(({ source }) => isPy21DemoQuestion(source)) || Object.keys(confirmationJournal.responses).length))
+    throw new Error('条件分岐の例文練習の記録は、通常の動作確認サンプルから取り込んでください。');
   const known = new Set(catalog.sets.flatMap(s => s.questions.map(questionKey)));
   const matching = rawEntries.filter(e => known.has(questionKey(e)));
   if (!matching.length && !confirmationJournal) throw new Error('現在表示できる問題・版と一致するコードがありません。元のファイルは保持してください。');
   pendingImport = matching; pendingConfirmationJournal = confirmationJournal;
+  pendingJournalStore = hasDemoTrials ? demoConfirmationStore : confirmationStore;
   $('import-description').textContent = `${source}から${matching.length}問を取り込みます。${rawEntries.length - matching.length}問は未読込の版のため取り込みません。${confirmationJournal ? ' 試行履歴も既存の記録を保護して取り込みます。' : ''}`;
   $('import-preview').textContent = matching[0]?.code || `試行${confirmationJournal?.trials.length || 0}回・確認問題の回答${Object.keys(confirmationJournal?.responses || {}).length}件`;
   openDialog($('import-dialog'));
@@ -579,7 +650,7 @@ async function applyImport() {
       const q=all.find(q => questionKey(q) === questionKey(incoming)),before={...currentEntry(q)};
       store.prepareImport(before, '保存内容の取込み前');
     }
-    if (pendingConfirmationJournal) await confirmationStore.restore(pendingConfirmationJournal, { merge: true });
+    if (pendingConfirmationJournal) await pendingJournalStore.restore(pendingConfirmationJournal, { merge: true });
     let anyFailure=false;
     for (const incoming of pendingImport) {
       const e = {...incoming, updatedAt: new Date().toISOString(), practiced: false};
@@ -592,6 +663,24 @@ async function applyImport() {
 function openDialog(dialog) {
   const opener = document.activeElement;
   dialog.addEventListener('close', () => {if(opener?.isConnected && opener.getClientRects().length) opener.focus();else if(cm) cm.focus();else $('code').focus();}, {once:true}); dialog.showModal();
+}
+function initDemoConfirmationStore() {
+  // 公開デモの試行記録は、学校連携で同期する確認記録とは別の保存キーを使う。
+  demoConfirmationStore = new ConfirmationStore(undefined, { keyPrefix: 'demo-py21.' });
+  const initial = demoConfirmationStore.snapshot();
+  let serialized = JSON.stringify(initial);
+  demoProgress = summarizePy21Demo(initial.trials);
+  demoConfirmationStore.subscribe(() => {
+    const snapshot = demoConfirmationStore.snapshot();
+    const current = JSON.stringify(snapshot);
+    if (current !== serialized) {
+      serialized = current;
+      demoProgress = summarizePy21Demo(snapshot.trials);
+      editGeneration++;
+    }
+    updateProgress();
+    updateNavigationRatings();
+  });
 }
 async function init() {
   $('code').readOnly=true;$('run').disabled=true;
@@ -634,6 +723,7 @@ async function init() {
   addEventListener('storage', event => {
     if (event.key === LEGACY_CONFIRMATION_STORAGE_KEY) showNotice('旧版の画面で確認記録が更新されました。その画面の記録をファイルへ保存してから再読み込みしてください。旧版の記録は「ブラウザ保存から復元」からも書き出せます。', true);
     if ([CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY].includes(event.key)) confirmationStore.refresh();
+    if (event.key === demoConfirmationStore?.storageKey) demoConfirmationStore.refresh();
   });
   advicePanel = new AdvicePanel({ snapshot: adviceSnapshot, closeMenus: () => closeMenus(true) });
   try { JohoUI.theme({storageKey:'joho.pythoneditor.view.v1',themeSelect:$('theme'),sizeSelect:$('text-size')}); JohoUI.tooltip(); } catch {}
@@ -688,6 +778,10 @@ async function init() {
   addEventListener('resize',placeSetPicker);addEventListener('scroll',placeSetPicker,true);
   $('previous').addEventListener('click', () => selectQuestion(selectedSet.questions[selectedSet.questions.indexOf(question)-1]));
   $('next').addEventListener('click', () => selectQuestion(selectedSet.questions[selectedSet.questions.indexOf(question)+1]));
+  $('py21-demo-next').addEventListener('click', () => {
+    $('next').click();
+    $('question-title').focus();
+  });
   $('list-toggle').addEventListener('click', () => { closeSetPicker();const hidden = !$('question-nav').hidden; $('question-nav').hidden = hidden; document.querySelector('.layout').classList.toggle('nav-hidden',hidden); $('list-toggle').setAttribute('aria-expanded',String(!hidden)); closeMenus(); });
   document.addEventListener('keydown', e => {
     if (e.isComposing || help?.root.contains(e.target) || $('advice-panel').contains(e.target) || document.querySelector('dialog[open]')) return;
@@ -697,7 +791,15 @@ async function init() {
     if (e.key === 'Escape') {closeMenus(true);closeSetPicker(true);}
   });
   document.addEventListener('click', e => {if (!e.target.closest('.menu')) closeMenus();if(!e.target.closest('.set-picker'))closeSetPicker();});
-  addEventListener('beforeunload', e => {if (saveFailed||trialWrites.size||trialRecordFailures.size||confirmationStore.pending.size||confirmationStore.lastError||confirmationPanel.unrecorded()||cloudPanel?.unsaved()) {e.preventDefault();e.returnValue='';}});
+  addEventListener('beforeunload', e => {
+    const demoPending = demoConfirmationStore?.pending.size ||
+      (demoConfirmationStore?.lastError && demoConfirmationStore.snapshot().trials.length);
+    if (saveFailed || trialWrites.size || trialRecordFailures.size || confirmationStore.pending.size ||
+        confirmationStore.lastError || demoPending || confirmationPanel.unrecorded() || cloudPanel?.unsaved()) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
   addEventListener('pagehide', () => { runner.dispose(); advicePanel.dispose(); });
   if (teacherPreviewMode) {
     catalog = validateCatalog({ schema: 'python-editor-catalog-v1', label: '問題配布検証', sets: [] });
@@ -712,7 +814,14 @@ async function init() {
   try {
     const response = await fetch('/__pythoneditor/catalog', {cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(60000)});
     if(initialGeneration!==catalogGeneration)return;
-    if (response.status === 404) { showDemoRatings=true;catalog = validateCatalog(demoCatalog); showNotice('独立試作・動作確認サンプル。正式採点とクラウド保存は接続前です。'); }
+    if (response.status === 404) {
+      showDemoRatings = true;
+      const useExampleDemo = !schoolTrialMode && !cloudConfig.enabled;
+      if (useExampleDemo) initDemoConfirmationStore();
+      const sets = useExampleDemo ? demoCatalog.sets : demoCatalog.sets.filter(set => set.setId !== PY21_DEMO_SET);
+      catalog = validateCatalog({ ...demoCatalog, sets });
+      showNotice('独立試作・動作確認サンプル。正式採点とクラウド保存は接続前です。');
+    }
     else {
       if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? '問題の取得には認証・権限の確認が必要です。' : '問題データを取得できませんでした。再読み込みしてください。');
       const raw=await response.json();if(initialGeneration!==catalogGeneration)return;

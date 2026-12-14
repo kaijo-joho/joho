@@ -99,6 +99,10 @@ function nodeLocks(storage) {
 
 export class ConfirmationStore {
   constructor(storage, options = {}) {
+    const prefix = options.keyPrefix || '';
+    this.storageKey = prefix + CONFIRMATION_STORAGE_KEY;
+    this.legacyKey = prefix + LEGACY_CONFIRMATION_STORAGE_KEY;
+    this.backupPrefix = prefix + BACKUP_PREFIX;
     this.lastError = null;
     this.pending = new Set(); this.listeners = new Set();
     this.journal = empty();
@@ -129,7 +133,7 @@ export class ConfirmationStore {
   }
   response(questionKey) { return clone(this.journal.responses[key(questionKey)] ?? null); }
   legacySnapshot() {
-    const raw = this.storage?.getItem(LEGACY_CONFIRMATION_STORAGE_KEY);
+    const raw = this.storage?.getItem(this.legacyKey);
     return raw == null ? null : validateJournal(JSON.parse(raw));
   }
   readStored() {
@@ -137,8 +141,8 @@ export class ConfirmationStore {
       throw fail('storage', 'ブラウザ保存を使用できません。試行記録はこの画面内に保持します。');
     let raw;
     try {
-      raw = this.storage.getItem(CONFIRMATION_STORAGE_KEY);
-      if (raw === null) raw = this.storage.getItem(LEGACY_CONFIRMATION_STORAGE_KEY);
+      raw = this.storage.getItem(this.storageKey);
+      if (raw === null) raw = this.storage.getItem(this.legacyKey);
     }
     catch { throw fail('storage', 'ブラウザ保存を読み取れません。試行記録はこの画面内に保持しています。'); }
     if (raw === null) return { journal: empty(), raw };
@@ -172,7 +176,7 @@ export class ConfirmationStore {
       this.lastError = fail('storage_lock', 'ブラウザの排他保存を使用できません。確認記録はこの画面内に保持しています。クラウドまたはファイルへ保存してください。');
       return this.snapshot();
     }
-    return this.locks.request(CONFIRMATION_STORAGE_KEY, () => this.commitLocked(candidate, options));
+    return this.locks.request(this.storageKey, () => this.commitLocked(candidate, options));
   }
   // storageイベントで別タブの追加を反映する。イベントを往復させないよう再保存しない。
   refresh() {
@@ -186,14 +190,14 @@ export class ConfirmationStore {
         } catch (error) { this.lastError = error; }
         return this.snapshot();
       };
-      return this.locks?.request ? this.locks.request(CONFIRMATION_STORAGE_KEY, read) : read();
+      return this.locks?.request ? this.locks.request(this.storageKey, read) : read();
     })());
   }
   backups() {
     if (!this.storage) return [];
     const values = [];
     for (let index = 0; index < this.storage.length; index++) {
-      const name = this.storage.key(index); if (!name?.startsWith(BACKUP_PREFIX)) continue;
+      const name = this.storage.key(index); if (!name?.startsWith(this.backupPrefix)) continue;
       const value = JSON.parse(this.storage.getItem(name));
       if (typeof value.reason !== 'string' || !Number.isFinite(Date.parse(value.at))) throw fail('storage_invalid', '確認記録の控えを読み取れません。元の控えは保持しています。');
       values.push({ id: name, ...value, journal: validateJournal(value.journal) });
@@ -202,7 +206,7 @@ export class ConfirmationStore {
   }
   backup(reason, raw = this.snapshot()) {
     const value = { reason, at: new Date().toISOString(), journal: validateJournal(raw) };
-    const name = BACKUP_PREFIX + crypto.randomUUID();
+    const name = this.backupPrefix + crypto.randomUUID();
     try {
       const serialized = JSON.stringify(value); this.storage.setItem(name, serialized);
       if (this.storage.getItem(name) !== serialized) throw new Error();
@@ -214,7 +218,7 @@ export class ConfirmationStore {
     const incoming = validateJournal(raw), expected = validateJournal(expectedLocal);
     return this.track((async () => {
       if (!this.locks?.request) throw fail('storage_lock', '安全に取り込むための排他保存を使用できません。元の内容は保持しています。');
-      return this.locks.request(CONFIRMATION_STORAGE_KEY, () => {
+      return this.locks.request(this.storageKey, () => {
         if (!isCurrent()) throw fail('journal_changed', '接続先が変更されたため取り込みを中止しました。現在の記録は保持しています。');
         const stored = this.readStored(), current = this.reconcile(this.journal, stored.journal);
         const responses = { ...current.responses }; let replacing = false;
@@ -260,7 +264,7 @@ export class ConfirmationStore {
           continue;
         }
         const serialized = JSON.stringify(candidate);
-        this.storage.setItem(CONFIRMATION_STORAGE_KEY, serialized);
+        this.storage.setItem(this.storageKey, serialized);
         const readback = this.readStored();
         if (readback.raw !== serialized) {
           candidate = this.reconcile(candidate, readback.journal);
