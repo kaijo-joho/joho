@@ -1,7 +1,7 @@
 import { LIMITS, APP, FORMAT, questionKey, validId, validateCatalog, validateDraft, stdinLines } from './core.mjs?v=20261214-py21-lesson1';
-import { demoCatalog } from './demo.mjs?v=20261214-py21-checks1';
-import { PY21_DEMO_SET, PY21_DEMO_VERSION, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks } from './demo-py21.mjs?v=20261214-py21-checks1';
-import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261214-py21-checks1';
+import { demoCatalog } from './demo.mjs?v=20261214-py21-substeps1';
+import { PY21_DEMO_SET, PY21_DEMO_VERSION, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks } from './demo-py21.mjs?v=20261214-py21-substeps1';
+import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261214-py21-substeps1';
 import { DraftStore, exportDraft } from './storage.mjs';
 import { PythonRunner } from './runner.mjs?v=20261016-confirmation1';
 import { errorHints } from './diagnostics.mjs?v=20261015-errors';
@@ -172,6 +172,26 @@ function nextQuestion() {
   const next = selectedSet?.questions[selectedSet.questions.indexOf(question) + 1];
   if (canOpenQuestion(next)) return next;
 }
+function checkStar(passed) {
+  const star = document.createElement('span');
+  star.className = 'py21-check-star';
+  star.dataset.complete = String(passed);
+  star.textContent = passed ? '★' : '☆';
+  star.setAttribute('aria-hidden', 'true');
+  return star;
+}
+function renderStepStatus(element, q, available) {
+  const explanation = q.kind === 'explanation';
+  const checks = explanation ? [explanationRead(q)] : py21DemoChecks(q, demoProgress).map(test => test.passed);
+  const count = checks.filter(Boolean).length;
+  const stars = document.createElement('span');
+  stars.className = 'py21-step-stars';
+  stars.setAttribute('role', 'img');
+  stars.setAttribute('aria-label', explanation ? (count ? '確認済み' : '未確認') : `${checks.length}件中${count}件を確認済み`);
+  stars.append(...checks.map(checkStar));
+  element.replaceChildren(explanation ? '解説' : '例文練習', stars);
+  if (!available) element.append('・開始待ち');
+}
 function renderExampleChecks(next, isLast) {
   const panel = $('py21-demo-check');
   panel.hidden = !isPy21DemoQuestion(question);
@@ -184,14 +204,10 @@ function renderExampleChecks(next, isLast) {
   $('py21-demo-cases').replaceChildren(...cases.map(test => {
     const line = document.createElement('li');
     line.dataset.complete = String(test.passed);
-    const star = document.createElement('span');
-    star.className = 'py21-check-star';
-    star.textContent = test.passed ? '★' : '☆';
-    star.setAttribute('aria-hidden', 'true');
     const status = document.createElement('span');
     status.className = !test.passed && test.attempted ? 'py21-check-feedback' : 'sr-only';
     status.textContent = test.passed ? '確認済み' : test.attempted ? 'コード・出力を見直す' : '未確認';
-    line.append(test.label, star, status);
+    line.append(test.label, checkStar(test.passed), status);
     return line;
   }));
   $('py21-demo-next').hidden = isLast;
@@ -272,9 +288,11 @@ function updateProgress() {
   $('work-status').textContent = stateLabel(question);
   for (const button of $('question-list').querySelectorAll('button')) {
     const q = selectedSet.questions.find(q => questionKey(q) === button.dataset.key);
-    const state = stateLabel(q);
-    button.querySelector('.question-item-state').textContent = lesson ? `${q.kind === 'explanation' ? '解説' : '例文練習'}・${state}` : state;
-    button.disabled = !canOpenQuestion(q);
+    const state = button.querySelector('.question-item-state');
+    const available = canOpenQuestion(q);
+    if (lesson) renderStepStatus(state, q, available);
+    else state.textContent = stateLabel(q);
+    button.disabled = !available;
     button.setAttribute('aria-current', String(q === question));
   }
 }
@@ -358,13 +376,13 @@ function updateNavigationRatings() {
   for (const button of $('question-list').querySelectorAll('button[data-key]')) {
     const q=selectedSet?.questions.find(q=>questionKey(q)===button.dataset.key);
     if (!q) continue;
+    const lesson = !!py21LessonStep(q);
     const rating=ratingFor(q);
     const ratingNode = button.querySelector('.question-item-rating');
-    renderRating(ratingNode,rating); ratingNode.hidden = !!py21LessonStep(q) || q.kind === 'confirmation' && !rating?.total;
-    button.querySelector('.question-item-state').hidden=q.kind!=='observation'&&rating?.earned!=null&&rating.total>0;
+    renderRating(ratingNode,rating); ratingNode.hidden = lesson || q.kind === 'confirmation' && !rating?.total;
+    button.querySelector('.question-item-state').hidden=!lesson&&q.kind!=='observation'&&rating?.earned!=null&&rating.total>0;
     const hint=button.querySelector('.question-item-formal');
     hint.textContent=cloudPanel?.navigationStatus(q)||'';hint.hidden=!hint.textContent;
-    const lesson = !!py21LessonStep(q);
     const journal = lesson ? demoConfirmationStore : confirmationStore;
     const badge=journal?.lastError && (lesson||q.kind==='confirmation'||referencedByConfirmation(q)) ? {text:'⚠',label:'確認記録のブラウザ保存を確認してください'} : cloudPanel?.draftBadge(q),marker=button.querySelector('.question-item-cloud');
     if(marker){marker.textContent=badge?.text||'';marker.hidden=!badge;marker.setAttribute('aria-label',badge?.label||'');marker.title=badge?.label||'';}

@@ -6,87 +6,156 @@ const exampleRunLabel = '上記の例文を入力・実行';
 const examples = [
   {
     id: 'if', title: '年齢で処理を分ける', operator: 'if',
-    instruction: '`age` に14と15を代入してそれぞれ実行し、15歳を境に表示が切り替わることを確かめましょう。',
-    exampleRun: { variables: { age: '16' }, output: '15歳以上です' },
+    exampleRun: {
+      instruction: '見本をコード欄に入力し、`age = 16` のまま実行しましょう。',
+      variables: { age: '16' }, output: '15歳以上です'
+    },
     cases: [
-      { label: 'age=14に変えて実行', variables: { age: '14' }, output: '15歳未満です' },
-      { label: 'age=15に変えて実行', variables: { age: '15' }, output: '15歳以上です' }
+      {
+        label: 'age=14に変えて実行', instruction: '`age = 14` に変えて実行しましょう。',
+        variables: { age: '14' }, output: '15歳未満です'
+      },
+      {
+        label: 'age=15に変えて実行', instruction: '`age = 15` に変えて実行し、15歳を境に表示が切り替わることを確かめましょう。',
+        variables: { age: '15' }, output: '15歳以上です'
+      }
     ]
   },
   {
     id: 'less', title: '比較演算子1', operator: '<',
-    instruction: '1が2より小さいかを比較し、実行結果を確かめましょう。',
-    cases: [{ label: exampleRunLabel, output: 'True' }]
+    cases: [{
+      label: exampleRunLabel, instruction: '見本を入力して実行し、1が2より小さいかを確かめましょう。',
+      output: 'True'
+    }]
   },
   {
     id: 'greater', title: '比較演算子2', operator: '>',
-    instruction: '1が2より大きいかを比較し、実行結果を確かめましょう。',
-    cases: [{ label: exampleRunLabel, output: 'False' }]
+    cases: [{
+      label: exampleRunLabel, instruction: '見本を入力して実行し、1が2より大きいかを確かめましょう。',
+      output: 'False'
+    }]
   },
   {
     id: 'lottery', title: 'くじびき', operator: 'if',
-    instruction: 'まず乱数を使った動きを確かめましょう。条件の確認では2行目を丸ごと `n = 5` に書き換えて実行し、次に `n = 6` に変えて実行します。',
     exampleRun: {
+      instruction: '見本どおり乱数を使った動きを確かめましょう。',
       code: /^n[\t ]*=[\t ]*random\.randint[\t ]*\([\t ]*0[\t ]*,[\t ]*9[\t ]*\)[\t ]*\r?$/m,
       output: ['あたり', 'はずれ']
     },
     cases: [
-      { label: 'n=5に変えて実行', variables: { n: '5' }, output: 'はずれ' },
-      { label: 'n=6に変えて実行', variables: { n: '6' }, output: 'あたり' }
+      {
+        label: 'n=5に変えて実行',
+        instruction: '条件の確認では2行目を丸ごと `n = 5` に書き換えて実行しましょう。出力はどのように変わりましたか？',
+        variables: { n: '5' }, output: 'はずれ'
+      },
+      {
+        label: 'n=6に変えて実行',
+        instruction: '条件の確認では2行目を丸ごと `n = 6` に書き換えて実行しましょう。出力はどのように変わりましたか？',
+        variables: { n: '6' }, output: 'あたり'
+      }
     ]
   },
   {
     id: 'multiple', title: '計算結果の比較', operator: '%',
-    instruction: '`num` が9の場合と10の場合を実行し、3の倍数かどうかを確かめましょう。',
     cases: [
-      { label: exampleRunLabel, variables: { num: '9' }, output: '３の倍数です。' },
-      { label: 'num=10に変えて実行', variables: { num: '10' }, output: '３の倍数ではありません。' }
+      {
+        label: exampleRunLabel, instruction: '見本を入力し、`num = 9` のまま実行しましょう。',
+        variables: { num: '9' }, output: '３の倍数です。'
+      },
+      {
+        label: 'num=10に変えて実行', instruction: '`num = 10` に変えて実行し、3の倍数かどうかを確かめましょう。',
+        variables: { num: '10' }, output: '３の倍数ではありません。'
+      }
     ]
   },
   {
     id: 'or', title: '論理式の値（or）', operator: 'or',
-    instruction: '`age` が15、40、65の場合を実行し、どちらかの条件を満たしたときの表示を確かめましょう。',
     cases: [
-      { label: exampleRunLabel, variables: { age: '15' }, output: 'True' },
-      { label: 'age=40に変えて実行', variables: { age: '40' }, output: 'False' },
-      { label: 'age=65に変えて実行', variables: { age: '65' }, output: 'True' }
+      {
+        label: exampleRunLabel, instruction: '見本を入力し、`age = 15` のまま実行しましょう。',
+        variables: { age: '15' }, output: 'True'
+      },
+      {
+        label: 'age=40に変えて実行', instruction: '`age = 40` に変えて実行しましょう。',
+        variables: { age: '40' }, output: 'False'
+      },
+      {
+        label: 'age=65に変えて実行', instruction: '`age = 65` に変えて実行し、どちらかの条件を満たしたときの出力を確かめましょう。',
+        variables: { age: '65' }, output: 'True'
+      }
     ]
   },
   {
     id: 'not', title: '論理式の値（not）', operator: 'not',
-    instruction: '`age` を65と66に変え、否定した条件の値を確かめましょう。',
-    exampleRun: { variables: { age: '15' }, output: 'False' },
+    exampleRun: {
+      instruction: '見本を入力し、`age = 15` のまま実行しましょう。',
+      variables: { age: '15' }, output: 'False'
+    },
     cases: [
-      { label: 'age=65に変えて実行', variables: { age: '65' }, output: 'False' },
-      { label: 'age=66に変えて実行', variables: { age: '66' }, output: 'True' }
+      {
+        label: 'age=65に変えて実行', instruction: '`age = 65` に変えて実行しましょう。',
+        variables: { age: '65' }, output: 'False'
+      },
+      {
+        label: 'age=66に変えて実行', instruction: '`age = 66` に変えて実行し、否定した条件の値がどう変わるかを確かめましょう。',
+        variables: { age: '66' }, output: 'True'
+      }
     ]
   },
   {
     id: 'and', title: '論理式の値（and）', operator: 'and',
-    instruction: '`age` が15、12、20の場合を実行し、両方の条件を満たす年齢の範囲を確かめましょう。',
     cases: [
-      { label: exampleRunLabel, variables: { age: '15' }, output: 'Teenagerです。' },
-      { label: 'age=12に変えて実行', variables: { age: '12' }, output: 'Teenagerではありません。' },
-      { label: 'age=20に変えて実行', variables: { age: '20' }, output: 'Teenagerではありません。' }
+      {
+        label: exampleRunLabel, instruction: '見本を入力し、`age = 15` のまま実行しましょう。',
+        variables: { age: '15' }, output: 'Teenagerです。'
+      },
+      {
+        label: 'age=12に変えて実行', instruction: '`age = 12` に変えて実行しましょう。',
+        variables: { age: '12' }, output: 'Teenagerではありません。'
+      },
+      {
+        label: 'age=20に変えて実行', instruction: '`age = 20` に変えて実行し、ここまでの結果から両方の条件を満たす年齢の範囲を確かめましょう。',
+        variables: { age: '20' }, output: 'Teenagerではありません。'
+      }
     ]
   },
   {
     id: 'elif', title: '正・負・ゼロの判定', operator: 'elif',
-    instruction: '実行して `-3`、`0`、`3` を1つずつ入力し、負・ゼロ・正の3つの分岐を確かめましょう。',
     cases: [
-      { label: exampleRunLabel + '（-3を入力）', input: '-3', output: '入力された値は、負の数です。' },
-      { label: '0を入力して実行', input: '0', output: '入力された値は、0(ゼロ)です。' },
-      { label: '3を入力して実行', input: '3', output: '入力された値は、正の数です。' }
+      {
+        label: exampleRunLabel + '（-3を入力）', instruction: '見本をコード欄に入力して実行し、入力欄に `-3` を入力しましょう。',
+        input: '-3', output: '入力された値は、負の数です。'
+      },
+      {
+        label: '0を入力して実行', instruction: 'もう一度実行し、`0` を入力しましょう。',
+        input: '0', output: '入力された値は、0(ゼロ)です。'
+      },
+      {
+        label: '3を入力して実行', instruction: 'もう一度実行し、`3` を入力しましょう。3つの出力を比べましょう。',
+        input: '3', output: '入力された値は、正の数です。'
+      }
     ]
   },
   {
     id: 'nested', title: '子ども運賃の判定', operator: 'if',
-    instruction: '`age` と `is_on_lap` を変え、1歳の膝上・座席、3歳、12歳の運賃を確かめましょう。膝上は `True`、座席は `False` です。',
     cases: [
-      { label: exampleRunLabel, variables: { age: '1', is_on_lap: 'True' }, output: '子どもは無料' },
-      { label: 'age=1、is_on_lap=Falseで実行', variables: { age: '1', is_on_lap: 'False' }, output: '子どもは小児運賃' },
-      { label: 'age=3に変えて実行', variables: { age: '3' }, output: '子どもは小児運賃' },
-      { label: 'age=12に変えて実行', variables: { age: '12' }, output: '通常運賃' }
+      {
+        label: exampleRunLabel, instruction: '見本を入力して実行し、1歳で膝の上に座る場合の運賃を確かめましょう。',
+        variables: { age: '1', is_on_lap: 'True' }, output: '子どもは無料'
+      },
+      {
+        label: 'age=1、is_on_lap=Falseで実行',
+        instruction: '`is_on_lap = False` に変えて実行し、1歳で座席を使う場合の運賃を確かめましょう。',
+        variables: { age: '1', is_on_lap: 'False' }, output: '子どもは小児運賃'
+      },
+      {
+        label: 'age=3に変えて実行', instruction: '`age = 3` に変えて実行し、運賃を確かめましょう。',
+        variables: { age: '3' }, output: '子どもは小児運賃'
+      },
+      {
+        label: 'age=12に変えて実行', instruction: '`age = 12` に変えて実行し、運賃を確かめましょう。',
+        variables: { age: '12' }, output: '通常運賃'
+      }
     ]
   }
 ];
@@ -101,7 +170,8 @@ const rules = new Map(examples.map(example => {
 
 export const py21ExampleQuestions = examples.map(example => ({
   questionId: idOf(example), version: PY21_DEMO_VERSION, title: example.title,
-  prompt: '見本を見ながらコード欄に入力して実行しましょう。' + example.instruction,
+  prompt: [example.exampleRun, ...example.cases].filter(Boolean)
+    .map(({ instruction }, index) => `${index + 1}. ${instruction}`).join('\n'),
   templateCode: '', setupCode: ''
 }));
 
@@ -161,22 +231,23 @@ export function summarizePy21Demo(trials) {
       if (usesOperator && outputMatches(rule.exampleRun, output)) example.examplePassed = true;
     }
     if (!example.variants.has(variant)) example.variants.set(variant, { attempted: new Set(), passed: new Set() });
-    const { attempted, passed } = example.variants.get(variant);
+    const result = example.variants.get(variant);
     for (const [index, test] of rule.cases.entries()) {
       if (!checkMatches(test, run)) continue;
-      attempted.add(index);
-      if (usesOperator && outputMatches(test, output)) passed.add(index);
+      result.attempted.add(index);
+      if (usesOperator && outputMatches(test, output)) result.passed.add(index);
     }
-    if (passed.size === rule.cases.length) example.cleared = true;
+    // 一覧には、値だけを変えて試した組のうち最も確認が進んだ記録を使う。
+    if (result.passed.size > (example.best?.passed.size ?? 0)) example.best = result;
+    if (result.passed.size === rule.cases.length) example.cleared = true;
   }
   return progress;
 }
 
 export function py21DemoChecks(q, progress, code) {
   const rule = ruleFor(q);
-  const { variant } = programVariant(code, rule);
   const example = progress.get(q.questionId);
-  const result = example?.variants.get(variant);
+  const result = code === undefined ? example?.best : example?.variants.get(programVariant(code, rule).variant);
   const cases = rule.cases.map(({ label }, index) => ({
     label, passed: !!result?.passed.has(index), attempted: !!result?.attempted.has(index)
   }));
