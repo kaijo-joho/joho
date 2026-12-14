@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex">
   <title>Pythonエディタ｜海城情報科</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="editor.css?v=20261214-py21-highlight1">
+  <link rel="stylesheet" href="editor.css?v=20261214-py21-checks1">
   <link rel="stylesheet" href="advice.css?v=20261017-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
   <link rel="stylesheet" href="../shared/help-panel.css">
@@ -21,7 +21,7 @@
   <script defer src="vendor/purify.min.js"></script>
   <script defer src="vendor/katex.min.js"></script>
   <script defer src="vendor/auto-render.min.js"></script>
-  <script type="module" src="editor.mjs?v=20261214-py21-highlight1"></script>
+  <script type="module" src="editor.mjs?v=20261214-py21-checks1"></script>
 </head>
 <body>
   <header class="topbar" id="topbar">
@@ -116,6 +116,7 @@
         <section id="confirmation-panel" class="confirmation-panel" aria-label="試行を伴う確認" hidden></section>
       </section>
       <div class="execution-cell" id="execution">
+      <div id="py21-practice-instruction" class="prompt" hidden></div>
       <section class="cell" id="code-cell" aria-label="Pythonコード">
         <div id="observation-note" class="notice" hidden></div>
         <details id="setup"><summary>共通の準備コード</summary><pre id="setup-code" tabindex="0"></pre></details>
@@ -134,8 +135,8 @@
       </div>
       <section id="py21-demo-check" class="cell" aria-labelledby="py21-demo-check-title" hidden>
         <h3 id="py21-demo-check-title">動作確認</h3>
-        <p id="py21-demo-check-count" class="confirmation-summary" role="status"></p>
-        <ul id="py21-demo-cases" class="confirmation-checks"></ul>
+        <p id="py21-demo-check-count" class="sr-only" role="status"></p>
+        <ul id="py21-demo-cases" aria-label="練習で確かめる項目"></ul>
         <button id="py21-demo-next" type="button" disabled>次のステップへ</button>
       </section>
       <nav id="py21-lesson-links" class="cell" aria-labelledby="py21-lesson-links-title" hidden>

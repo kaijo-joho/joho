@@ -143,6 +143,14 @@
 .py21-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-top: 16px; }
 .py21-actions a, #py21-lesson-links a { color: var(--accent); text-underline-offset: .15em; }
 .py21-actions a { display: inline-flex; align-items: center; min-height: 44px; }
+#py21-practice-instruction { padding: 10px 14px; border-bottom: 1px solid var(--line); }
+#py21-practice-instruction p { margin: 0; }
+#py21-demo-cases { list-style: none; padding: 0; margin: 8px 0 16px; }
+#py21-demo-cases li { padding: 3px 0; overflow-wrap: anywhere; }
+.py21-check-star { color: var(--muted); margin-inline-start: .5em; }
+#py21-demo-cases li[data-complete="true"] .py21-check-star { color: #90600a; }
+:root[data-resolved-theme="dark"] #py21-demo-cases li[data-complete="true"] .py21-check-star { color: #f2c55c; }
+.py21-check-feedback { color: var(--muted); font-size: .9em; margin-inline-start: .6em; }
 #py21-lesson-material { overflow-wrap: anywhere; }
 #py21-lesson-material pre { overflow: auto; }
 #py21-lesson-material .py21-output-label { color: var(--muted); font-size: .9em; margin: 8px 0 2px; }

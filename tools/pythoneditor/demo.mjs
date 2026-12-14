@@ -1,6 +1,6 @@
 import { subquestionDemo } from './demo-subquestions.mjs';
 import { confirmationDemo } from './demo-confirmations.mjs?v=20261016-confirmation1';
-import { py21LessonSet } from './py21-lesson.mjs?v=20261214-py21-highlight1';
+import { py21LessonSet } from './py21-lesson.mjs?v=20261214-py21-checks1';
 // 動作確認用に独自作成した公開可能なサンプル。学校の問題マスターを含めない。
 export const demoCatalog = { schema: 'python-editor-catalog-v2', label: '動作確認サンプル', sets: [
   { setId: 'demo', title: '動作確認', questions: [

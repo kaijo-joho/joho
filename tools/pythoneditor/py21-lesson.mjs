@@ -1,4 +1,4 @@
-import { PY21_DEMO_SET, PY21_DEMO_VERSION, py21ExampleQuestions } from './demo-py21.mjs?v=20261214-py21-lesson1';
+import { PY21_DEMO_SET, PY21_DEMO_VERSION, py21ExampleQuestions } from './demo-py21.mjs?v=20261214-py21-checks1';
 
 const sourceURL = new URL('../../py21.html', import.meta.url);
 const range = (start, end) => Array.from({ length: end - start }, (_, index) => start + index);
