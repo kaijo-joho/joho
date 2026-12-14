@@ -24,11 +24,13 @@ export function validateCatalog(raw) {
       const key = questionKey(q);
       if (keys.has(key)) throw new Error('同じ版の問題IDが重複しています。');
       keys.add(key);
-      if (q.kind !== undefined && !['code','observation','confirmation'].includes(q.kind)) throw new Error('問題種別を確認してください。');
+      if (q.kind !== undefined && !['code','observation','confirmation','explanation'].includes(q.kind)) throw new Error('問題種別を確認してください。');
       const result = { questionId: q.questionId, setId: set.setId, version: q.version,
         title: text(q.title, 300, '問題名'), prompt: text(q.prompt, LIMITS.prompt, '問題文'),
         templateCode: text(q.templateCode, LIMITS.code, '雛形'), setupCode: text(q.setupCode || '', LIMITS.code, '準備コード'),
-        kind: q.kind === 'confirmation' ? 'confirmation' : q.kind === 'observation' ? 'observation' : 'code' };
+        kind: q.kind ?? 'code' };
+      if (q.kind === 'explanation' && (result.templateCode || result.setupCode || q.useExistingQuestionCode))
+        throw new Error('解説ステップに実行するコードは指定できません。');
       if (q.kind === 'confirmation') {
         if (result.templateCode || result.setupCode || q.useExistingQuestionCode) throw new Error('確認問題は参照元のコードを使用します。');
         Object.assign(result, validateConfirmationQuestion(q));

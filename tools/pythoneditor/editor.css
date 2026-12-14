@@ -125,6 +125,48 @@
 .confirmation-history{margin-top:12px}.confirmation-history summary{min-height:44px;padding-block:8px}.confirmation-history ol{padding-left:1.6em}.confirmation-history li{margin:8px 0}
 .confirmation-history pre{background:var(--bg);padding:8px;max-height:200px;overflow:auto}.confirmation-history details>details{margin:8px 0}
 
+/* 条件分岐の教材内にある表と図だけを整える。 */
+#py21-step-list-title { font-size: 1em; margin: 14px 0 6px; }
+#question-nav[data-lesson] { display: flex; flex-direction: column; overflow: hidden; }
+#question-nav[data-lesson] > :not(#question-list) { flex: none; }
+#question-nav[data-lesson] #question-list { min-height: 0; overflow: auto; padding-inline-end: 4px; }
+@media (max-width: 620px) { #question-nav[data-lesson] { max-height: 420px; } }
+.py21-progress { white-space: pre-line; }
+.py21-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-top: 16px; }
+.py21-actions a, #py21-lesson-links a { color: var(--accent); text-underline-offset: .15em; }
+.py21-actions a { display: inline-flex; align-items: center; min-height: 44px; }
+#py21-lesson-material { overflow-wrap: anywhere; }
+#py21-lesson-material pre { overflow: auto; }
+#py21-lesson-material .py21-output-label { color: var(--muted); font-size: .9em; margin: 8px 0 2px; }
+#py21-lesson-material pre.result { margin-top: 0; border-inline-start: 3px solid var(--line); }
+#py21-lesson-material details { margin: 12px 0; }
+#py21-lesson-material details summary { min-height: 44px; padding: 8px 0; cursor: pointer; }
+#py21-lesson-material img { display: block; width: min(360px, 100%); height: auto; margin-inline: auto; }
+.py21-material-scroll { max-inline-size: 100%; overflow: auto; margin-block: 12px; }
+#py21-lesson-material table { width: 100%; border-collapse: collapse; }
+#py21-lesson-material :is(th, td) { padding: 8px; border: 1px solid var(--line); text-align: start; }
+#py21-lesson-material :is(thead th, tr:first-child th) { background: var(--bg); }
+#py21-lesson-material table:has(.concept-diagram) { min-inline-size: 32rem; table-layout: fixed; }
+#py21-lesson-material figure { margin: 0; }
+#py21-lesson-material svg { display: block; height: auto; margin-inline: auto; }
+#py21-lesson-material .flowchart { width: min(100%, 34rem); min-width: 360px; }
+#py21-lesson-material .concept-diagram--venn { width: min(100%, 250px); }
+#py21-lesson-material .flowchart :is(.flowchart__terminal, .flowchart__decision, .flowchart__process) {
+  fill: var(--accent-soft); stroke: var(--accent); stroke-width: 5; stroke-linejoin: round;
+}
+#py21-lesson-material .flowchart .flowchart__terminal { fill: var(--bg); stroke: var(--muted); }
+#py21-lesson-material .flowchart__path { fill: none; stroke: var(--muted); stroke-width: 5; }
+#py21-lesson-material .flowchart__arrow { fill: var(--muted); }
+#py21-lesson-material .flowchart__text { fill: var(--text); font-size: 24px; text-anchor: middle; }
+#py21-lesson-material .flowchart__branch-label { fill: var(--text); font-size: 22px; font-weight: 650; }
+#py21-lesson-material .concept-diagram__venn-frame,
+#py21-lesson-material .concept-diagram__venn-set { fill: none; stroke: var(--muted); stroke-width: 4; }
+#py21-lesson-material .concept-diagram__venn-active { fill: var(--accent-soft); }
+#py21-lesson-material .concept-diagram__surface--strong { fill: var(--panel); }
+#py21-lesson-material .concept-diagram__text { fill: var(--text); font-size: 30px; font-weight: 650; text-anchor: middle; }
+#py21-lesson-links ul { display: flex; flex-wrap: wrap; gap: 0 20px; list-style: none; padding: 0; }
+#py21-lesson-links a { display: inline-flex; align-items: center; min-height: 44px; }
+
 /* Standard operation symbols are owned by tools/shared; button behavior is unchanged. */
 .tool-icon{width:22px;height:22px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
 .with-icon>.tool-icon{margin-inline-end:.5em}

@@ -1,6 +1,6 @@
 import { subquestionDemo } from './demo-subquestions.mjs';
 import { confirmationDemo } from './demo-confirmations.mjs?v=20261016-confirmation1';
-import { py21DemoSet } from './demo-py21.mjs?v=20261214-py21-demo1';
+import { py21LessonSet } from './py21-lesson.mjs?v=20261214-py21-lesson1';
 // 動作確認用に独自作成した公開可能なサンプル。学校の問題マスターを含めない。
 export const demoCatalog = { schema: 'python-editor-catalog-v2', label: '動作確認サンプル', sets: [
   { setId: 'demo', title: '動作確認', questions: [
@@ -10,7 +10,7 @@ export const demoCatalog = { schema: 'python-editor-catalog-v2', label: '動作�
   ] },
   subquestionDemo,
   confirmationDemo,
-  py21DemoSet,
+  py21LessonSet,
   { setId: 'demo-previous', title: '以前の動作確認（保存内容用）', questions: [
     { questionId: 'demo-plot', version: 'demo-v1', title: '日本語のグラフ', prompt: 'グラフの点やタイトルを変えて実行し、表示を確かめましょう。表示した画像を保存できます。', templateCode: 'plt.plot([1, 2, 3], [2, 4, 3], marker="o")\nplt.title("日ごとの変化")\nplt.xlabel("日")\nplt.ylabel("値")\nplt.show()\n', setupCode: 'import matplotlib.pyplot as plt\nimport japanize_matplotlib\n' }
   ] }

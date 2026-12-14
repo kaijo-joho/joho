@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex">
   <title>Pythonエディタ｜海城情報科</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="editor.css?v=20261120-school-login1">
+  <link rel="stylesheet" href="editor.css?v=20261214-py21-lesson1">
   <link rel="stylesheet" href="advice.css?v=20261017-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
   <link rel="stylesheet" href="../shared/help-panel.css">
@@ -21,7 +21,7 @@
   <script defer src="vendor/purify.min.js"></script>
   <script defer src="vendor/katex.min.js"></script>
   <script defer src="vendor/auto-render.min.js"></script>
-  <script type="module" src="editor.mjs?v=20261214-py21-demo1"></script>
+  <script type="module" src="editor.mjs?v=20261214-py21-lesson1"></script>
 </head>
 <body>
   <header class="topbar" id="topbar">
@@ -81,7 +81,7 @@
     <details id="settings-menu" class="menu"><summary aria-label="表示設定と使い方" title="表示設定と使い方"><svg class="tool-icon" data-joho-icon="settings" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#settings"/></svg></summary><div class="menu-body">
       <label><span class="setting-label"><svg class="tool-icon" data-joho-icon="theme-auto" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" id="theme-icon"><use href="../shared/ui-icons.svg?v=20261113#theme-auto"/></svg>テーマ</span><select id="theme"><option value="auto">自動</option><option value="light">ライト</option><option value="dark">ダーク</option></select></label>
       <label>文字サイズ<select id="text-size"><option value="standard">標準</option><option value="large">大</option><option value="largest">特大</option></select></label>
-      <button class="with-icon" id="list-toggle" type="button" aria-controls="question-nav" aria-expanded="true" title="問題一覧の表示切替"><svg class="tool-icon" data-joho-icon="view" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#view"/></svg>問題一覧の表示切替</button>
+      <button class="with-icon" id="list-toggle" type="button" aria-controls="question-nav" aria-expanded="true" title="問題一覧の表示切替"><svg class="tool-icon" data-joho-icon="view" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#view"/></svg><span id="list-toggle-label">問題一覧の表示切替</span></button>
       <button id="input-settings" type="button" aria-haspopup="dialog" aria-controls="stdin-dialog">確認用の入力値…<span id="stdin-indicator"></span></button>
       <button id="school-login-help" type="button" hidden>表示・ログインで困ったとき…</button>
       <hr><button class="with-icon" id="help-button" type="button" aria-label="使い方" title="使い方"><svg class="tool-icon" data-joho-icon="help" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#help"/></svg>使い方</button>
@@ -94,16 +94,28 @@
       <p id="rating-note" class="muted"></p>
       <p id="catalog-label" class="muted"></p>
       <p id="progress" class="progress"></p>
+      <h2 id="py21-step-list-title" hidden>ステップ一覧</h2>
       <ul id="question-list"></ul>
-      <p class="nav-note">進捗はこのブラウザでの作業状況です。</p>
+      <p id="question-nav-note" class="nav-note">進捗はこのブラウザでの作業状況です。</p>
     </nav>
     <main id="workspace">
       <section class="cell" id="problem-cell" aria-labelledby="question-title">
         <div class="cell-heading"><h2 id="question-title" tabindex="-1">Pythonエディタ</h2><span class="sr-only" id="question-id"></span><div class="problem-meta"><span id="work-status" class="badge"></span><span id="version" class="muted"></span></div></div>
+        <div id="py21-lesson-material" class="prompt" hidden></div>
+        <div id="py21-lesson-loading" hidden>
+          <p id="py21-lesson-status" role="status"></p>
+          <div id="py21-lesson-recovery" class="py21-actions" hidden>
+            <button id="py21-lesson-retry" type="button">教材を読み込み直す</button>
+            <a id="py21-lesson-source" href="../../py21.html" target="_blank" rel="noopener noreferrer">教材ページを開く</a>
+          </div>
+        </div>
         <div id="prompt" class="prompt"></div>
+        <div id="py21-explanation-actions" class="py21-actions" hidden>
+          <button id="py21-mark-read" class="primary" type="button">確認して次へ</button>
+        </div>
         <section id="confirmation-panel" class="confirmation-panel" aria-label="試行を伴う確認" hidden></section>
       </section>
-      <div class="execution-cell">
+      <div class="execution-cell" id="execution">
       <section class="cell" id="code-cell" aria-label="Pythonコード">
         <div id="observation-note" class="notice" hidden></div>
         <details id="setup"><summary>共通の準備コード</summary><pre id="setup-code" tabindex="0"></pre></details>
@@ -124,8 +136,18 @@
         <h3 id="py21-demo-check-title">動作確認</h3>
         <p id="py21-demo-check-count" class="confirmation-summary" role="status"></p>
         <ul id="py21-demo-cases" class="confirmation-checks"></ul>
-        <button id="py21-demo-next" type="button" disabled>次の例文へ</button>
+        <button id="py21-demo-next" type="button" disabled>次のステップへ</button>
       </section>
+      <nav id="py21-lesson-links" class="cell" aria-labelledby="py21-lesson-links-title" hidden>
+        <h3 id="py21-lesson-links-title">演習と次の単元</h3>
+        <ul>
+          <li><a href="../../link.html?type=file&amp;id=py21a" target="_blank" rel="noopener noreferrer">A基本問題（Colab）</a></li>
+          <li><a href="../../link.html?type=file&amp;id=py21b" target="_blank" rel="noopener noreferrer">B応用問題（Colab）</a></li>
+          <li><a href="../../link.html?type=quiz&amp;id=py21" target="_blank" rel="noopener noreferrer">確認テスト</a></li>
+          <li><a href="../../link.html?type=file&amp;id=py21nb" target="_blank" rel="noopener noreferrer">例文練習ノートブック（Colab）</a></li>
+          <li><a href="../../py22.html" target="_blank" rel="noopener noreferrer">2-2. 繰り返し処理（while文）①</a></li>
+        </ul>
+      </nav>
     </main>
   </div>
   <input id="file-input" type="file" accept=".json,.py,text/plain,application/json" hidden>
