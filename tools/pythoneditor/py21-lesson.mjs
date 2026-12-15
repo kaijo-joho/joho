@@ -53,8 +53,8 @@ export function py21LessonStep(q) {
   return q?.version === PY21_DEMO_VERSION ? steps.get(q.questionId) : undefined;
 }
 
-export function py21LessonGroups(questions) {
-  const byId = new Map(questions.map(q => [q.questionId, q]));
+export function py21LessonGroups(questions, referenceId = q => q.questionId) {
+  const byId = new Map(questions.map(q => [referenceId(q), q]));
   return sections.map(section => ({
     title: section.title,
     items: section.steps.map(({ id }) => byId.get(stepId(id))).map(question => ({ question, title: question.title }))

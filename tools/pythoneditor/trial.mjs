@@ -1,7 +1,8 @@
 import { LIMITS, questionKey, validId, validateCatalog } from './core.mjs';
-import { CloudError, codeHash, canonicalEvidence } from './cloud.mjs?v=20261017-confirmation-sync1';
-import { validateConnection } from './tools-store.mjs?v=20261017-save-events1';
+import { CloudError, codeHash, canonicalEvidence } from './cloud.mjs?v=20261215-py21-live1';
+import { validateConnection, TOOLS_CONNECTION_CACHE } from './tools-store.mjs?v=20261215-py21-live1';
 import { validateAssessmentPolicy } from './local-assessment.mjs?v=20261017-local-assessment1';
+import { PY21_ENGINE, PY21_VERSION, PY21_SET_IDS, validatePy21Policy } from './py21-assessment.mjs?v=20261215-py21-live1';
 
 export const TRIAL_SCOPE = 'pythoneditor-school-trial-v1';
 export const TRIAL_PROTOCOL = 'python-editor-trial-rpc-v1';
@@ -23,9 +24,11 @@ function rating(raw, version) {
 
 // 接続cache、下書きの再送、試用提出の控えを通常環境から分ける。
 export class TrialStorage {
-  constructor(storage, scopeId) {
-    if (!hex32(scopeId)) throw invalid();
-    this.storage = storage; this.prefix = `joho.pythoneditor.school-trial.v1.${scopeId}.`;
+  constructor(storage, scopeId, actorKey = null, mode = 'py21') {
+    if (!hex32(scopeId) || (actorKey !== null && !hex64(actorKey)) || !['legacy', 'py21'].includes(mode)) throw invalid();
+    this.storage = storage;
+    const workspace = actorKey === null ? '' : `${mode}.${actorKey}.`;
+    this.prefix = `joho.pythoneditor.school-trial.v1.${scopeId}.${workspace}`;
   }
   keys() {
     if (!this.storage) throw fail('trial_storage', '試用の控えを保存できません。先にファイルへ保存してください。');
@@ -40,15 +43,43 @@ export class TrialStorage {
   removeItem(key) { if (!this.storage) throw fail('trial_storage', '試用の控えを更新できません。'); this.storage.removeItem(this.prefix + key); }
 }
 
+// 旧ブラウザ記録に問題ごとの本人情報はない。旧接続が1人分で一致するときだけ、本人による選択へ進める。
+export function canRecoverLegacyTrial(storage, connection) {
+  try {
+    const prefix = TOOLS_CONNECTION_CACHE;
+    const actor = storage.getItem(prefix + 'last');
+    if (actor !== connection.actorKey || !hex64(actor)) return false;
+    const cached = validateConnection(JSON.parse(storage.getItem(prefix + actor)));
+    if (cached.actorKey !== actor || cached.account !== connection.account ||
+        cached.spreadsheetId !== connection.spreadsheetId || cached.storeURL !== connection.storeURL) return false;
+    const isOtherAccount = key => key?.startsWith(prefix) && hex64(key.slice(prefix.length)) && key !== prefix + actor;
+    if (storage.keys().some(isOtherAccount)) return false;
+    const shared = storage.storage;
+    const sharedActor = shared.getItem(prefix + 'last');
+    if (sharedActor !== null && sharedActor !== actor) return false;
+    for (let index = 0; index < shared.length; index++) if (isOtherAccount(shared.key(index))) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function validateTrialSession(raw, { validatePolicy = validateAssessmentPolicy } = {}) {
   if (raw?.scope !== TRIAL_SCOPE || !hex32(raw.scopeId) || raw.trial !== true || !hex64(raw.actorKey) ||
       !['teacherTrial', 'demo'].includes(raw.viewerRole) || !/^[a-z0-9._+-]+@gfe\.kaijo\.ed\.jp$/.test(raw.account || '') ||
       await codeHash(raw.account) !== raw.actorKey || !Array.isArray(raw.assessments) || !Array.isArray(raw.ratings) || typeof validatePolicy !== 'function') throw invalid();
   const catalog = validateCatalog(raw.catalog), questions = new Map(catalog.sets.flatMap(set => set.questions.map(q => [questionKey(q), q])));
+  if (raw.pilot !== undefined) {
+    const sizes = { py21nb: 10, py21a: 7, py21b: 4 };
+    if (raw.pilot !== 'py21' || typeof raw.canSummarize !== 'boolean' || catalog.sets.length !== PY21_SET_IDS.length ||
+        catalog.sets.some(set => !PY21_SET_IDS.includes(set.setId) || set.questions.length !== sizes[set.setId] ||
+          set.questions.some(q => q.version !== PY21_VERSION || q.kind !== 'code' || !q.questionId.startsWith(set.setId + '_'))) ||
+        raw.assessments.length !== sizes.py21a + sizes.py21b || raw.assessments.some(p => p?.engineVersion !== PY21_ENGINE)) throw invalid();
+  }
   if (!questions.size || raw.assessments.length > questions.size || raw.ratings.length > questions.size) throw invalid();
   const assessments = [], policies = new Map();
   for (const item of raw.assessments) {
-    const value = await validatePolicy(item), key = questionKey(value);
+    const value = item.engineVersion === PY21_ENGINE && raw.pilot === 'py21' ? validatePy21Policy(item) : await validatePolicy(item), key = questionKey(value);
     if (!questions.has(key) || questions.get(key).kind !== value.kind || policies.has(key) || !hex64(value.policyHash)) throw invalid();
     policies.set(key, value); assessments.push(value);
   }
@@ -59,7 +90,7 @@ export async function validateTrialSession(raw, { validatePolicy = validateAsses
   const connection = validateConnection(raw.store?.connection);
   if (connection.actorKey !== raw.actorKey || connection.account !== raw.account) throw invalid();
   return { scope: TRIAL_SCOPE, scopeId: raw.scopeId, trial: true, account: raw.account, actorKey: raw.actorKey, viewerRole: raw.viewerRole,
-    catalog, assessments, ratings, store: { connection } };
+    ...(raw.pilot ? { pilot: raw.pilot, canSummarize: raw.canSummarize } : {}), catalog, assessments, ratings, store: { connection } };
 }
 
 export class TrialClient {
@@ -160,7 +191,15 @@ export class TrialClient {
     return this.locked(async () => {
       const pending = this.pending(q);
       if (!pending) return this.accept(await this.call('questionStatus', { scopeId: this.session.scopeId, questionId: q.questionId, version: q.version }), q);
-      const result = await this.accept(await this.call('lookup', { scopeId: this.session.scopeId, requestId: pending.input.requestId }), q, pending);
+      let reply;
+      try {
+        reply = await this.call('lookup', { scopeId: this.session.scopeId, requestId: pending.input.requestId });
+      } catch (error) {
+        // 確定前に止まった受付は、元の番号・本文による明示再送でだけ仕上げる。
+        if (resend && error.code === 'storage_incomplete') return this.send(pending);
+        throw error;
+      }
+      const result = await this.accept(reply, q, pending);
       if (result.receipt || !resend) return { ...result, unreceived: !result.receipt };
       return this.send(pending);
     });

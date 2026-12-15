@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ToolsBridge } from '../tools-store.mjs?v=20261017-save-events1';
+import { ToolsBridge } from '../tools-store.mjs?v=20261215-py21-live1';
 import { ToolsDraftPanel } from '../tools-store-ui.mjs';
 
 class Storage {

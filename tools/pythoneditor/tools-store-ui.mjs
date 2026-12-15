@@ -1,10 +1,10 @@
 import { questionKey } from './core.mjs';
 import { toolsStoreConfig } from './tools-store-config.mjs?v=20261017-save-events1';
-import { ToolsBridge, ToolsStoreClient, DraftAutosave, validateConnection, gasURL, authErrors } from './tools-store.mjs?v=20261017-save-events1';
-import { ConfirmationCloudClient, ConfirmationSync } from './confirmation-cloud.mjs?v=20261017-save-events1';
+import { ToolsBridge, ToolsStoreClient, DraftAutosave, validateConnection, gasURL, authErrors, TOOLS_CONNECTION_CACHE as CACHE } from './tools-store.mjs?v=20261215-py21-live1';
+import { ConfirmationCloudClient, ConfirmationSync } from './confirmation-cloud.mjs?v=20261215-py21-live1';
+import { py21TrialVersion } from './confirmation-store.mjs?v=20261215-py21-live1';
 const $ = id => document.getElementById(id);
 const date = value => new Date(value).toLocaleString('ja-JP');
-const CACHE = 'joho.pythoneditor.tools-connection.v1.';
 
 export class ToolsDraftPanel {
   constructor(host, render, options = {}) {
@@ -23,7 +23,7 @@ export class ToolsDraftPanel {
   storageWarning() { this.localWarning = true; this.update(); }
   storage() { return this.options?.storage || localStorage; }
   cache(connection) {
-    try { const storage = this.storage(); storage.setItem(CACHE + connection.actorKey, JSON.stringify(connection)); storage.setItem(CACHE + 'last', connection.actorKey); }
+    try { const storage = this.options.cacheStorage || this.storage(); storage.setItem(CACHE + connection.actorKey, JSON.stringify(connection)); storage.setItem(CACHE + 'last', connection.actorKey); }
     catch { this.storageWarning(); }
   }
   async resume() {
@@ -84,7 +84,7 @@ export class ToolsDraftPanel {
       this.auto = new DraftAutosave(client, { ...toolsStoreConfig.autosave, changed: () => this.update(),
         conflict: (q, draft) => { this.conflicts.set(questionKey(q), { q, draft }); this.showConflict(); }, failed: e => this.fail(e) });
     }
-    this.client = client; this.connected = true; this.loads.clear(); this.cache(connection); this.update();
+    this.client = client; this.connected = true; this.lastFailure = null; this.lastError = ''; this.loads.clear(); this.cache(connection); this.update();
     if (session.confirmationJournal?.enabled) {
       const confirmationClient = new ConfirmationCloudClient((...args) => client.call(...args), session, storage, { warn: () => this.storageWarning() });
       try {
@@ -92,6 +92,7 @@ export class ToolsDraftPanel {
         else {
           this.confirmation?.dispose();
           this.confirmation = new ConfirmationSync(this.host.confirmationStore, confirmationClient, { ...toolsStoreConfig.autosave,
+            includesVersion: this.options?.includesVersion || (version => !py21TrialVersion(version)),
             changed: () => this.update(), conflict: () => this.showConfirmationConflict(), failed: e => this.fail(e) });
           await this.confirmation.connect();
         }
@@ -105,14 +106,14 @@ export class ToolsDraftPanel {
   }
   fail(e) {
     if (authErrors.has(e.code) || e.code === 'disconnected') { this.connected = false; if (this.auto) this.auto.connected = false; }
-    this.lastError = e.message; this.update();
+    this.lastFailure = e; this.lastError = e.message; this.update();
   }
   edited(entry) {
     if (!this.connected || this.importing) return;
     const q = this.host.findQuestion(entry); if (q) this.auto.edit(q, entry);
   }
   selected(q) {
-    if (!this.connected || this.importing || q.kind === 'observation' || q.kind === 'confirmation') return Promise.resolve();
+    if (!this.connected || this.importing || q.kind === 'observation' || q.kind === 'confirmation' || q.kind === 'explanation') return Promise.resolve();
     const key = questionKey(q); if (this.loads.has(key)) return this.loads.get(key);
     const generation = this.generation;
     const task = this.auto.inspect(q, this.host.entry(q)).catch(e => { if (generation === this.generation) this.fail(e); }).finally(() => { if (this.loads.get(key) === task) this.loads.delete(key); });
@@ -145,7 +146,7 @@ export class ToolsDraftPanel {
   }
   confirmationsEdited() { this.confirmation?.edit(); }
   unsaved() { return this.auto?.unsaved() || this.confirmation?.unsaved() || false; }
-  status(q) { return q?.kind === 'confirmation' ? this.confirmation?.state() : q && this.auto?.state(q); }
+  status(q) { return q?.kind === 'confirmation' || q?.kind === 'explanation' ? this.confirmation?.state() : q && this.auto?.state(q); }
   badge(q) {
     const state = this.status(q);
     if (['conflict', 'auth', 'error', 'retry'].includes(state?.status)) return { text: '⚠', label: state.status === 'conflict' ? 'クラウドの続きと競合しています' : 'クラウドへの保存を確認してください' };
@@ -213,7 +214,7 @@ export class ToolsDraftPanel {
   }
   async restore() {
     if (!this.connected) return;
-    if (this.host.question()?.kind === 'confirmation') {
+    if (['confirmation', 'explanation'].includes(this.host.question()?.kind)) {
       if (!this.confirmation || this.confirmationUnavailable) throw new Error('この保存先は確認記録の保存準備待ちです。ブラウザまたは保存ファイルの記録を使用してください。');
       await this.confirmation.connect(); this.update(); this.showConfirmationConflict();
       this.host.notice(this.confirmation.state().status === 'conflict' ? '確認記録の回答が競合しています。両方を保護して続きを選んでください。' : 'クラウドと確認記録を照合しました。試行と回答は現在の内容を保護して取り込みます。'); return;

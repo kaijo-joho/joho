@@ -1,5 +1,5 @@
-import { JOURNAL_LIMITS, mergeJournals, validateJournal } from './confirmation-store.mjs?v=20261017-confirmation-sync1';
-import { CloudError, codeHash } from './cloud.mjs?v=20261017-confirmation-sync1';
+import { JOURNAL_LIMITS, mergeJournals, selectJournalVersions, validateJournal } from './confirmation-store.mjs?v=20261215-py21-live1';
+import { CloudError, codeHash } from './cloud.mjs?v=20261215-py21-live1';
 
 const clone = value => structuredClone(value);
 const empty = () => ({ schema: 1, trials: [], responses: {} });
@@ -250,7 +250,8 @@ export class ConfirmationSync {
     Object.assign(this, { store, client, changed: options.changed || (() => {}), conflict: options.conflict || (() => {}), failed: options.failed || (() => {}),
       backup: options.backup, idleMs: options.idleMs ?? 600000, minIntervalMs: options.minIntervalMs ?? 20000, maxWaitMs: options.maxWaitMs ?? 600000,
       jitterMs: options.jitterMs ?? 0, now: options.now || Date.now, random: options.random || Math.random,
-      setTimer: options.setTimer || ((fn, ms) => setTimeout(fn, ms)), clearTimer: options.clearTimer || (id => clearTimeout(id)) });
+      setTimer: options.setTimer || ((fn, ms) => setTimeout(fn, ms)), clearTimer: options.clearTimer || (id => clearTimeout(id)),
+      includesVersion: options.includesVersion });
     this.status = 'disconnected'; this.connected = false; this.ready = false; this.dirty = false; this.generation = 0; this.lastWrite = -Infinity; this.queue = Promise.resolve(); this.failures = 0;
     this.firstDirty = this.lastEdit = this.now(); this.jitter = Math.floor(this.random() * this.jitterMs);
   }
@@ -258,7 +259,16 @@ export class ConfirmationSync {
   enqueue(task) { const result = this.queue.then(task); this.queue = result.catch(() => {}); return result; }
   notify() { this.changed(this.state()); }
   async local() { await this.store.idle?.(); await this.store.refresh?.(); return this.store.snapshot(); }
-  async adopt(remote, generation, { requestId } = {}) {
+  projectRemote(remote) {
+    if (!this.includesVersion) return remote;
+    // 同じGSSを使う別モードの記録は、ブラウザの作業記録へ渡さず、同じ版を基にした次の書込みで保持する。
+    const journal = selectJournalVersions(remote.journal, this.includesVersion);
+    this.otherVersions = selectJournalVersions(remote.journal, version => !this.includesVersion(version));
+    return { ...remote, journal };
+  }
+  async adopt(source, generation, { requestId } = {}) {
+    if (generation !== this.generation) return;
+    const remote = this.projectRemote(source);
     for (let attempt = 0; attempt < 3; attempt++) {
       if (generation !== this.generation) return;
       const local = await this.local(), merged = await mergeConfirmationJournals(local, remote.journal, this.client.base().responseHashes);
@@ -289,7 +299,8 @@ export class ConfirmationSync {
       const generation = this.generation; this.status = 'loading'; this.connected = true; this.ready = false; this.notify();
       try {
         const recovery = await this.client.recover(); if (generation !== this.generation) return;
-        if (recovery?.state === 'saved') await this.client.rememberBase({ journal: recovery.sent, revision: recovery.revision });
+        if (recovery?.state === 'saved')
+          await this.client.rememberBase(this.projectRemote({ journal: recovery.sent, revision: recovery.revision }));
         const remote = recovery?.state === 'conflict' ? recovery : await this.client.read();
         if (generation !== this.generation) return;
         await this.adopt(remote, generation, { requestId: recovery?.state === 'conflict' ? recovery.requestId : undefined });
@@ -329,13 +340,16 @@ export class ConfirmationSync {
         do {
           this.status = 'saving'; this.lastWrite = this.now(); this.notify();
           const sent = await this.local(); this.firstAfterSend = undefined;
-          const result = await this.client.save(sent, { expectedRevision: this.revision });
+          if (generation !== this.generation) return;
+          const envelope = this.otherVersions ? mergeJournals(this.otherVersions, sent) : sent;
+          const result = await this.client.save(envelope, { expectedRevision: this.revision });
           if (generation !== this.generation) return;
           if (result.state === 'conflict') await this.adopt(result, generation, { requestId: result.requestId });
           else {
-            await this.client.rememberBase({ journal: result.sent, revision: result.revision }); this.revision = result.revision;
-            this.dirty = !sameConfirmationJournal(await this.local(), result.sent);
-            if (this.dirty && sameConfirmationJournal(sent, result.sent) && this.firstAfterSend !== undefined) this.firstDirty = this.firstAfterSend;
+            const saved = this.projectRemote({ journal: result.sent, revision: result.revision });
+            await this.client.rememberBase(saved); this.revision = result.revision;
+            this.dirty = !sameConfirmationJournal(await this.local(), saved.journal);
+            if (this.dirty && sameConfirmationJournal(sent, saved.journal) && this.firstAfterSend !== undefined) this.firstDirty = this.firstAfterSend;
             this.status = this.dirty ? 'waiting' : 'saved'; this.failures = 0; this.retryAt = 0; this.lastError = null; this.notify();
           }
         } while (force && generation === this.generation && this.connected && this.dirty && this.status === 'waiting');

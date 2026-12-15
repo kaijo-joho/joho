@@ -1,0 +1,37 @@
+body[data-trial-locked] :is(.layout, .question-actions, #file-menu, #list-toggle) { display: none; }
+
+#legacy-restore { border-block-start: 1px solid var(--line); margin-block: 12px; padding-block-start: 8px; overflow-wrap: anywhere; }
+#legacy-restore-controls label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+#legacy-restore-owner { width: 1em; height: 1em; min-height: 0; flex-shrink: 0; }
+#legacy-restore-options { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 8px; }
+
+body[data-py21]:not([data-py21-ready]) :is(.layout, .question-actions, #file-menu, #list-toggle) { display: none; }
+body[data-py21] #question-nav :is(#set-label, .set-picker) { display: none; }
+#py21-course-title { font-size: 1em; }
+#py21-course-nav { margin-block-start: 10px; }
+.py21-course-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-block-end: 6px; }
+.py21-course-actions button { font-size: .85em; padding-inline: 8px; }
+.py21-course-actions button[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); }
+#question-list .question-group > h4 { font-size: .86em; margin: 0 0 5px; overflow-wrap: anywhere; }
+#question-list .question-group .question-group { margin-block-start: 8px; }
+#py21-check-panel { margin-block-start: 12px; }
+#py21-check-panel .cell-heading { margin-block-end: 5px; padding-block-end: 5px; }
+#py21-checks { display: flex; gap: 6px; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; }
+#py21-checks li { padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; }
+#py21-checks li[data-state="done"] { background: var(--accent-soft); }
+#py21-checks li[data-state="review"] { color: var(--danger); }
+.py21-table-scroll { overflow: auto; }
+#py21-progress-rows .py21-table-scroll { max-height: min(58dvh, 560px); }
+.py21-table-scroll button[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.py21-table-scroll table { border-collapse: collapse; width: 100%; }
+.py21-table-scroll :is(th, td) { padding: 6px; text-align: start; border-bottom: 1px solid var(--line); }
+.py21-table-scroll td:first-child { min-width: 12ch; }
+#py21-teacher-rows :is(th, td:last-child button) { white-space: nowrap; }
+#py21-teacher-dialog, #py21-progress-dialog { max-width: min(940px, calc(100vw - 24px)); }
+@media (max-width: 680px) {
+  .py21-course-actions button { min-height: 44px; }
+}
+@media (max-width: 620px), (max-height: 620px) {
+  body[data-py21] #question-nav[data-lesson] { position: static; max-height: none; }
+  body[data-py21] #question-nav[data-lesson] #question-list { max-height: min(360px, 50dvh); }
+}

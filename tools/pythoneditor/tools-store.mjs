@@ -1,10 +1,11 @@
 import { questionKey, validId, LIMITS } from './core.mjs';
-import { CloudError, codeHash, googleOrigin } from './cloud.mjs';
+import { CloudError, codeHash, googleOrigin } from './cloud.mjs?v=20261215-py21-live1';
 
 const PROTOCOL = 'tools-store-rpc-v1';
 const uuid = () => crypto.randomUUID().replaceAll('-', '');
 const fail = (code, message) => new CloudError(code, message);
 const same = (a, b) => !!a && !!b && a.code === b.code && a.stdin === b.stdin;
+export const TOOLS_CONNECTION_CACHE = 'joho.pythoneditor.tools-connection.v1.';
 export const authErrors = new Set(['login_required', 'auth_required', 'not_allowed', 'actor_mismatch', 'account_mismatch', 'account_denied', 'binding_invalid', 'binding_expired', 'binding_stale', 'permission_denied', 'store_retired', 'store_inactive', 'owner_mismatch', 'execution_mode_mismatch']);
 export const retryErrors = new Set(['timeout', 'transport', 'transport_failed', 'service_unavailable', 'storage_write_uncertain', 'busy', 'lock_busy', 'offline', 'upgrading']);
 

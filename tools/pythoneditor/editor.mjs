@@ -1,19 +1,19 @@
 import { LIMITS, APP, FORMAT, questionKey, validId, validateCatalog, validateDraft, stdinLines } from './core.mjs?v=20261214-py21-lesson1';
-import { demoCatalog } from './demo.mjs?v=20261214-py21-substeps1';
+import { demoCatalog } from './demo.mjs?v=20261215-py21-live1';
 import { PY21_DEMO_SET, PY21_DEMO_VERSION, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks } from './demo-py21.mjs?v=20261214-py21-substeps1';
-import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261214-py21-substeps1';
-import { DraftStore, exportDraft } from './storage.mjs';
+import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261215-py21-live1';
+import { DraftStore, exportDraft } from './storage.mjs?v=20261215-py21-live1';
 import { PythonRunner } from './runner.mjs?v=20261016-confirmation1';
 import { errorHints } from './diagnostics.mjs?v=20261015-errors';
 import { renderPrompt } from './prompt.mjs?v=20261016-prompt-structure1';
-import { CloudPanel } from './cloud-ui.mjs?v=20261017-save-events1';
+import { CloudPanel } from './cloud-ui.mjs?v=20261215-py21-live1';
 import { cloudConfig } from './cloud-config.mjs';
 import { questionGroups, questionStructure, setRating, renderRating } from './navigation.mjs?v=20261017-school-trial1';
 import { demoRatings } from './demo-ratings.mjs';
 import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no-expiry1';
-import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY } from './confirmation-store.mjs?v=20261214-py21-demo1';
+import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=20261215-py21-live1';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261017-confirmation-sync1';
-import { AdvicePanel } from './advice-ui.mjs?v=20261017-advice1';
+import { AdvicePanel } from './advice-ui.mjs?v=20261215-py21-live1';
 const $ = id => document.getElementById(id);
 // Only decoration is shared; the existing handlers retain their actions and labels.
 function addOperationIcon(button, id) {
@@ -28,8 +28,8 @@ function updateThemeIcon() {
   else icon.querySelector('use').setAttribute('href', `../shared/ui-icons.svg?v=20261113#${id}`);
 }
 const entries = new Map(), outputs = new Map(), docs = new Map(), questionGroupTitles = new Map(), trialWrites = new Set(), trialRecordFailures = new Set();
-let catalog, selectedSet, question, cm, store, runSnapshot, busy = false, pendingImport;
-let saveFailed = false;
+let catalog, selectedSet, question, cm, store, runSnapshot, busy = false, pendingImport, pendingLegacySession;
+const unpersistedDrafts = new Set();
 let cloudPanel, confirmationStore, confirmationPanel, pendingConfirmationJournal, pendingJournalStore, advicePanel;
 let demoConfirmationStore, demoProgress = new Map();
 let demoRead = {}, demoMaterial, demoMaterialPending, demoMaterialFailed = false, markingRead = false;
@@ -43,6 +43,9 @@ let showDemoRatings=false;
 const params = new URLSearchParams(location.search);
 const teacherPreviewMode = params.get('mode') === 'teacher-preview';
 const schoolTrialMode = params.get('mode') === 'school-trial';
+const py21Mode = schoolTrialMode && params.get('pilot') === 'py21';
+let py21UI, py21, py21Course, trialStoragePrefix = '', trialSuspended = false, removeJournalListener;
+const includesVersion = version => py21Mode === py21TrialVersion(version);
 const requested = { set: params.get('set'), question: params.get('question') || params.get('practice'), version: params.get('version') };
 for (const value of Object.values(requested)) if (value && !validId(value)) showNotice('URLのIDが不正です。問題一覧から選んでください。', true);
 pendingRequested=(teacherPreviewMode||schoolTrialMode||cloudConfig.enabled)&&!!(requested.set||requested.question);
@@ -85,12 +88,29 @@ function currentEntry(q = question) {
   const key = questionKey(q);
   if (!entries.has(key)) {
     let stored;
-    try { stored = store?.read(q); } catch (e) { saveFailed = true; showNotice(e.message, true); }
+    try { stored = store?.read(q); } catch (e) { showNotice(e.message, true); }
     entries.set(key, stored || { questionId: q.questionId, version: q.version, code: q.templateCode, stdin: '', updatedAt: '', practiced: false });
   }
   return entries.get(key);
 }
 function codeValue() { return cm ? cm.getValue() : $('code').value; }
+function mountCodeMirror() {
+  if (!globalThis.CodeMirror) return;
+  const editor = CodeMirror.fromTextArea($('code'), {
+    mode: 'python', readOnly: true, lineNumbers: true, indentUnit: 4, tabSize: 4, viewportMargin: 20, lineWrapping: true,
+    extraKeys: { Tab: editor => editor.somethingSelected() ? editor.indentSelection('add') : editor.replaceSelection(' '.repeat(4), 'end'),
+      'Cmd-Enter': run, 'Ctrl-Enter': run, 'Shift-Enter': run }
+  });
+  editor.getWrapperElement().setAttribute('aria-label', 'Pythonコード');
+  editor.getInputField().setAttribute('aria-label', 'Pythonコード');
+  editor.on('renderLine', renderIndentGuides);
+  editor.on('change', dirty);
+  editor.on('update', () => {
+    // CodeMirrorのガター内にある警告ボタンを読み上げ対象にする。
+    for (const marker of editor.getWrapperElement().querySelectorAll('.error-hint-marker')) marker.closest('.CodeMirror-gutter-wrapper')?.removeAttribute('aria-hidden');
+  });
+  return editor;
+}
 function setCode(value, q) {
   if (cm) {
     const key = questionKey(q);
@@ -124,17 +144,18 @@ function dirty() {
   saveAuto(e); updateProgress(); renderOutput();cloudPanel?.render();
 }
 function saveAuto(e) {
+  const key = questionKey(e);
   try {
     if (!store) throw new Error('ブラウザ保存が利用できません。ファイルに保存してください。');
-    store.write(e, 'auto'); saveFailed = false;
+    store.write(e, 'auto'); unpersistedDrafts.delete(key);
     $('save-status').textContent = 'ブラウザに自動保存済み';
-  } catch (error) { saveFailed = true; $('save-status').textContent = '自動保存に失敗（コードは保持）'; showNotice(error.message, true); }
+  } catch (error) { unpersistedDrafts.add(key); $('save-status').textContent = '自動保存に失敗（コードは保持）'; showNotice(error.message, true); }
   cloudPanel?.edited(e);
 }
 function stateLabel(q) {
   if (q.kind === 'explanation') return explanationRead(q) ? '確認済み' : '未確認';
-  if (isPy21DemoQuestion(q)) {
-    if (demoProgress.get(q.questionId)?.cleared) return 'クリア';
+  if (isExampleStep(q)) {
+    if (exampleCleared(q)) return 'クリア';
     if (!canOpenQuestion(q)) return '開始待ち';
   }
   const e = currentEntry(q);
@@ -143,24 +164,36 @@ function stateLabel(q) {
   if (e.practiced) return '実行済み';
   return e.code !== q.templateCode || e.updatedAt ? '編集中' : '未入力';
 }
+function lessonReference(q) {
+  return py21Mode ? py21Course.trialLessonReference(q) : q;
+}
+function isExampleStep(q) {
+  return isPy21DemoQuestion(lessonReference(q));
+}
+function exampleCleared(q) {
+  return demoProgress.get(lessonReference(q)?.questionId)?.cleared;
+}
+function isLessonSet(set) {
+  return py21Mode || set?.setId === PY21_DEMO_SET;
+}
 function explanationRead(q) {
   return demoRead[questionKey(q)]?.answer === 'read';
 }
 function firstUnclearedExample(set) {
-  return set.questions.find(q => isPy21DemoQuestion(q) && !demoProgress.get(q.questionId)?.cleared);
+  return set.questions.find(q => isExampleStep(q) && !exampleCleared(q));
 }
 function canOpenQuestion(q) {
   if (!q) return false;
-  if (selectedSet.setId !== PY21_DEMO_SET || q.kind === 'explanation') return true;
+  if (!isExampleStep(q)) return true;
   const index = selectedSet.questions.indexOf(q);
   const uncleared = firstUnclearedExample(selectedSet);
   return index >= 0 && (!uncleared || index <= selectedSet.questions.indexOf(uncleared));
 }
 function demoProgressLabels(set) {
-  const practice = set.questions.filter(isPy21DemoQuestion);
+  const practice = set.questions.filter(isExampleStep);
   const explanations = set.questions.filter(q => q.kind === 'explanation');
   return {
-    practice: `例文練習 ${practice.filter(q => demoProgress.get(q.questionId)?.cleared).length} / ${practice.length} クリア`,
+    practice: `例文練習 ${practice.filter(exampleCleared).length} / ${practice.length} クリア`,
     reading: `解説 ${explanations.filter(explanationRead).length} / ${explanations.length} 確認済み`
   };
 }
@@ -168,7 +201,7 @@ function previousQuestion() {
   return selectedSet?.questions.slice(0, selectedSet.questions.indexOf(question)).findLast(canOpenQuestion);
 }
 function nextQuestion() {
-  if (isPy21DemoQuestion(question) && !demoProgress.get(question.questionId)?.cleared) return;
+  if (isExampleStep(question) && !exampleCleared(question)) return;
   const next = selectedSet?.questions[selectedSet.questions.indexOf(question) + 1];
   if (canOpenQuestion(next)) return next;
 }
@@ -182,7 +215,7 @@ function checkStar(passed) {
 }
 function renderStepStatus(element, q, available) {
   const explanation = q.kind === 'explanation';
-  const checks = explanation ? [explanationRead(q)] : py21DemoChecks(q, demoProgress).map(test => test.passed);
+  const checks = explanation ? [explanationRead(q)] : py21DemoChecks(lessonReference(q), demoProgress).map(test => test.passed);
   const count = checks.filter(Boolean).length;
   const stars = document.createElement('span');
   stars.className = 'py21-step-stars';
@@ -194,9 +227,9 @@ function renderStepStatus(element, q, available) {
 }
 function renderExampleChecks(next, isLast) {
   const panel = $('py21-demo-check');
-  panel.hidden = !isPy21DemoQuestion(question);
+  panel.hidden = !isExampleStep(question);
   if (panel.hidden) return;
-  const cases = py21DemoChecks(question, demoProgress, currentEntry().code);
+  const cases = py21DemoChecks(lessonReference(question), demoProgress, currentEntry().code);
   const passed = cases.filter(test => test.passed).length;
   const progress = $('py21-demo-check-count');
   const label = `${cases.length}件中${passed}件を確認済み`;
@@ -214,7 +247,7 @@ function renderExampleChecks(next, isLast) {
   $('py21-demo-next').disabled = !next;
 }
 function renderExplanationAction(next) {
-  const explanation = !!py21LessonStep(question) && question.kind === 'explanation';
+  const explanation = question?.kind === 'explanation' && !!py21LessonStep(lessonReference(question));
   $('py21-explanation-actions').hidden = !explanation;
   if (!explanation) return;
   const button = $('py21-mark-read');
@@ -224,15 +257,15 @@ function renderExplanationAction(next) {
     : (next ? '確認して次へ' : '確認して練習の続きへ');
 }
 function renderLessonMaterial() {
-  const step = py21LessonStep(question);
-  const content = demoMaterial?.get(question?.questionId);
+  const reference = lessonReference(question), step = py21LessonStep(reference);
+  const content = demoMaterial?.get(reference?.questionId);
   $('py21-lesson-material').hidden = !step || !content;
   $('py21-lesson-material').replaceChildren(...(step && content ? [content.cloneNode(true)] : []));
   $('py21-lesson-loading').hidden = !step || !!content;
   if (!step || content) return;
   $('py21-lesson-recovery').hidden = !demoMaterialFailed;
   $('py21-lesson-status').textContent = demoMaterialFailed ? '教材を読み込めませんでした。' : '教材を読み込んでいます…';
-  $('py21-lesson-source').href = py21SourceLink(question);
+  $('py21-lesson-source').href = py21SourceLink(reference);
 }
 function requestLessonMaterial() {
   if (demoMaterialPending || demoMaterial) return;
@@ -247,18 +280,19 @@ function requestLessonMaterial() {
     });
 }
 function moveToStep(target) {
-  if (!target) return;
+  if (!canOpenQuestion(target)) return;
   selectQuestion(target);
-  if (py21LessonStep(target)) $('question-title').focus();
+  if (isLessonSet(selectedSet)) $('question-title').focus();
 }
 async function markExplanationRead() {
   const step = question;
-  if (markingRead || !demoMaterial || !py21LessonStep(step) || step.kind !== 'explanation') return;
+  if (trialSuspended || markingRead || !demoMaterial || step?.kind !== 'explanation' || !py21LessonStep(lessonReference(step))) return;
+  const journal = currentJournalStore();
   markingRead = true;
   renderExplanationAction(nextQuestion());
   try {
-    if (!explanationRead(step)) await demoConfirmationStore.setResponse(questionKey(step), { answer: 'read' });
-    if (demoConfirmationStore.lastError) showNotice(demoConfirmationStore.lastError.message, true);
+    if (!explanationRead(step)) await journal.setResponse(questionKey(step), { answer: 'read' });
+    if (journal.lastError) showNotice(journal.lastError.message, true);
     if (question === step) moveToStep(nextQuestion() || firstUnclearedExample(selectedSet));
   } catch (error) { showNotice(error.message, true); }
   finally {
@@ -266,13 +300,17 @@ async function markExplanationRead() {
     renderExplanationAction(nextQuestion());
   }
 }
+function renderLessonProgress(set) {
+  const labels = demoProgressLabels(set);
+  const exercises = py21Mode ? py21UI.requirements(set.exerciseSets) : [];
+  $('progress').textContent = [labels.reading, labels.practice, ...exercises].join('\n');
+}
 function updateProgress() {
-  if (!selectedSet) return;
-  const lesson = selectedSet.setId === PY21_DEMO_SET;
+  if (!selectedSet || !question) return;
+  const lesson = isLessonSet(selectedSet);
   $('progress').classList.toggle('py21-progress', lesson);
   if (lesson) {
-    const labels = demoProgressLabels(selectedSet);
-    $('progress').textContent = labels.reading + '\n' + labels.practice;
+    renderLessonProgress(selectedSet);
   }
   else {
     const editable = selectedSet.questions.filter(q => q.kind === 'code');
@@ -290,10 +328,13 @@ function updateProgress() {
     const q = selectedSet.questions.find(q => questionKey(q) === button.dataset.key);
     const state = button.querySelector('.question-item-state');
     const available = canOpenQuestion(q);
-    if (lesson) renderStepStatus(state, q, available);
+    if (q.kind === 'explanation' || isExampleStep(q)) renderStepStatus(state, q, available);
     else state.textContent = stateLabel(q);
     button.disabled = !available;
     button.setAttribute('aria-current', String(q === question));
+  }
+  if (py21Mode) for (const button of $('py21-course-nav').querySelectorAll('[data-py21-section]')) {
+    button.setAttribute('aria-current', String(button.dataset.py21Section === question.setId));
   }
 }
 function revealLessonStep() {
@@ -315,12 +356,13 @@ function selectQuestion(q, updateURL = true) {
   }
   clearErrorMarkers();
   busy = true; question = q;
-  const lesson = !!py21LessonStep(q);
+  const lesson = !!py21LessonStep(lessonReference(q));
   const explanation = q.kind === 'explanation';
-  const practice = isPy21DemoQuestion(q);
+  const practice = isExampleStep(q);
   const view = questionStructure(q, { groupTitle: questionGroupTitles.get(questionKey(q)) });
   $('question-id').textContent = q.questionId; $('question-title').textContent = view.title;
-  $('version').textContent = q.version; $('version').hidden = lesson;
+  $('version').textContent = q.version; $('version').hidden = lesson || py21Mode;
+  $('work-status').hidden = py21Mode && !lesson;
   const prompt = $('prompt'), instruction = $('py21-practice-instruction');
   prompt.hidden = explanation || practice;
   instruction.hidden = !practice;
@@ -339,22 +381,27 @@ function selectQuestion(q, updateURL = true) {
     setCode(currentEntry(source).code, q);
     $('stdin').value = e.stdin;
     $('save-status').textContent = e.updatedAt ? 'ブラウザの下書きから再開' : '雛形を表示中';
-    if (saveFailed) $('save-status').textContent = 'ブラウザ保存を確認してください';
+    if (unpersistedDrafts.has(questionKey(q))) $('save-status').textContent = 'ブラウザ保存を確認してください';
   }
   confirmationPanel?.render(q);
   renderLessonMaterial();
   if (lesson && !demoMaterialFailed) requestLessonMaterial();
   $('interactive-input').hidden = true;
   updateProgress(); renderOutput();
-  if (lesson) revealLessonStep();
+  if (isLessonSet(selectedSet)) revealLessonStep();
   busy = false;
   if (updateURL && !pendingRequested) {
     const url = new URL(location.href); url.search = new URLSearchParams({set: q.setId, question: q.questionId, version: q.version}).toString();
     if (teacherPreviewMode) url.searchParams.set('mode', 'teacher-preview');
     if (schoolTrialMode) url.searchParams.set('mode', 'school-trial');
+    if (py21Mode) url.searchParams.set('pilot', 'py21');
     history.replaceState(null, '', url);
   }
   try { store?.last({ set: q.setId, question: q.questionId, version: q.version }); } catch (e) { showNotice('再開位置の保存に失敗しました。コードは画面に保持しています。', true); }
+  if (py21Mode && !explanation && !py21UI.acquired(q.setId)) {
+    confirmationStore.setResponse(py21.py21AcquisitionKey(q.setId), { answer: 'opened' })
+      .catch(error => showNotice(error.message, true));
+  }
   cloudPanel?.render();
   cloudPanel?.refreshCurrent().catch(e=>cloudPanel.fail(e));
 }
@@ -365,7 +412,7 @@ function ratingFor(q) {
   return showDemoRatings && !schoolTrialMode ? demoRatings.get(questionKey(q)) || null : null;
 }
 function renderSetStatus(element, set) {
-  if (set.setId === PY21_DEMO_SET) {
+  if (isLessonSet(set)) {
     element.textContent = demoProgressLabels(set).practice;
     element.removeAttribute('aria-label');
     element.classList.remove('rating-example');
@@ -373,18 +420,20 @@ function renderSetStatus(element, set) {
 }
 function updateNavigationRatings() {
   if (!catalog) return;
+  py21UI?.render();
+  if (py21Mode && selectedSet) renderLessonProgress(selectedSet);
   for (const button of $('question-list').querySelectorAll('button[data-key]')) {
     const q=selectedSet?.questions.find(q=>questionKey(q)===button.dataset.key);
     if (!q) continue;
-    const lesson = !!py21LessonStep(q);
+    const lesson = !!py21LessonStep(lessonReference(q));
     const rating=ratingFor(q);
     const ratingNode = button.querySelector('.question-item-rating');
     renderRating(ratingNode,rating); ratingNode.hidden = lesson || q.kind === 'confirmation' && !rating?.total;
     button.querySelector('.question-item-state').hidden=!lesson&&q.kind!=='observation'&&rating?.earned!=null&&rating.total>0;
     const hint=button.querySelector('.question-item-formal');
     hint.textContent=cloudPanel?.navigationStatus(q)||'';hint.hidden=!hint.textContent;
-    const journal = lesson ? demoConfirmationStore : confirmationStore;
-    const badge=journal?.lastError && (lesson||q.kind==='confirmation'||referencedByConfirmation(q)) ? {text:'⚠',label:'確認記録のブラウザ保存を確認してください'} : cloudPanel?.draftBadge(q),marker=button.querySelector('.question-item-cloud');
+    const journal = lesson && !py21Mode ? demoConfirmationStore : confirmationStore;
+    const badge=journal?.lastError && (lesson||py21Mode||q.kind==='confirmation'||referencedByConfirmation(q)) ? {text:'⚠',label:'確認記録のブラウザ保存を確認してください'} : cloudPanel?.draftBadge(q),marker=button.querySelector('.question-item-cloud');
     if(marker){marker.textContent=badge?.text||'';marker.hidden=!badge;marker.setAttribute('aria-label',badge?.label||'');marker.title=badge?.label||'';}
   }
   for (const button of $('set-menu').querySelectorAll('button[data-set]')) {
@@ -396,11 +445,12 @@ function updateNavigationRatings() {
     $('set-current-title').textContent=selectedSet.title;
     $('set-trigger').dataset.set=selectedSet.setId;
     $('set-trigger').setAttribute('aria-label',`問題セットを選択：${selectedSet.title}`);
-    const lesson = selectedSet.setId === PY21_DEMO_SET;
+    const lesson = isLessonSet(selectedSet);
     $('set-current-rating').hidden = lesson;
     $('set-trigger').setAttribute('aria-describedby', lesson ? 'progress' : 'set-current-rating');
     const rating=setRating(selectedSet,ratingFor);
     renderSetStatus($('set-current-rating'),selectedSet);
+    if (py21Mode) $('py21-course-title').textContent = selectedSet.title;
     $('rating-note').textContent=selectedSet.setId===PY21_DEMO_SET?'進捗はブラウザに自動保存します。別の端末には「ファイルに保存」で持ち運べます。':schoolTrialMode?'★は受理済みの試用評価です。本番成績へ反映しません。':teacherPreviewMode?'問題配布検証です。今回の接続では★評価を取得しません。':rating?.example?'★は表示例です。実行・編集では変わりません。':'★は締切内最高点の提出で満たしたチェック項目数です。';
   }
 }
@@ -436,7 +486,7 @@ function openSetPicker() {
 }
 function selectSet(set, selected, preserveCurrent=false) {
   selectedSet=set;questionGroupTitles.clear();$('question-list').replaceChildren();
-  const lesson = set.setId === PY21_DEMO_SET;
+  const lesson = isLessonSet(set);
   const listLabel = lesson ? 'ステップ一覧' : '問題一覧';
   $('py21-step-list-title').hidden = !lesson;
   $('question-nav').toggleAttribute('data-lesson', lesson);
@@ -450,31 +500,34 @@ function selectSet(set, selected, preserveCurrent=false) {
     button.title = label;
     button.setAttribute('aria-label', label);
   }
-  const groups = lesson ? py21LessonGroups(set.questions) : questionGroups(set.questions);
-  for (const group of groups) {
-    const li=document.createElement('li'),list=document.createElement('ul');
-    li.className=group.title?'question-group':'question-group ungrouped';
-    if(group.title){const heading=document.createElement('h3');heading.textContent=group.title;li.append(heading);}
-    for (const item of group.items) {
-      const q=item.question,row=document.createElement('li'),button=document.createElement('button');
-      questionGroupTitles.set(questionKey(q),group.title);
-      button.type='button';button.className='question-button';button.dataset.question=q.questionId;button.dataset.key=questionKey(q);
-      const labels=document.createElement('span'),title=document.createElement('span'),state=document.createElement('span'),rating=document.createElement('span'),hint=document.createElement('span');
-      labels.className='question-labels';title.className='question-item-title';title.textContent=item.title;
-      state.className='question-item-state';state.textContent=stateLabel(q);rating.className='question-item-rating';
-      hint.className='question-item-state question-item-formal';hint.hidden=true;
-      const marker=document.createElement('span');marker.className='question-item-cloud';marker.hidden=true;
-      labels.append(title,marker,state,rating,hint);button.append(labels);row.append(button);list.append(row);
-      button.addEventListener('click',()=>{pendingRequested=false;selectQuestion(q);});
-    }
-    li.append(list);$('question-list').append(li);
-  }
+  const groups = py21Mode ? py21Course.py21CourseGroups(set) : lesson ? py21LessonGroups(set.questions) : questionGroups(set.questions);
+  for (const group of groups) $('question-list').append(buildQuestionGroup(group));
   if (preserveCurrent) { updateProgress(); cloudPanel?.render(); }
   else {
-    const first = lesson ? set.questions.find(q => q.kind === 'explanation' ? !explanationRead(q) : !demoProgress.get(q.questionId)?.cleared) || set.questions[0] : set.questions[0];
+    const first = lesson ? set.questions.find(q => q.kind === 'explanation' ? !explanationRead(q) : isExampleStep(q) && !exampleCleared(q)) || set.questions[0] : set.questions[0];
     selectQuestion(canOpenQuestion(selected) ? selected : first);
   }
   updateNavigationRatings();
+}
+function buildQuestionGroup(group, level = 3) {
+  const li=document.createElement('li'),list=document.createElement('ul');
+  li.className=group.title?'question-group':'question-group ungrouped';
+  if(group.title){const heading=document.createElement('h'+level);heading.textContent=group.title;li.append(heading);}
+  for (const nested of group.groups || []) list.append(buildQuestionGroup(nested, level + 1));
+  for (const item of group.items || []) {
+    const q=item.question,row=document.createElement('li'),button=document.createElement('button');
+    questionGroupTitles.set(questionKey(q),group.title);
+    button.type='button';button.className='question-button';button.dataset.question=q.questionId;button.dataset.key=questionKey(q);
+    const labels=document.createElement('span'),title=document.createElement('span'),state=document.createElement('span'),rating=document.createElement('span'),hint=document.createElement('span');
+    labels.className='question-labels';title.className='question-item-title';title.textContent=item.title;
+    state.className='question-item-state';state.textContent=stateLabel(q);rating.className='question-item-rating';
+    hint.className='question-item-state question-item-formal';hint.hidden=true;
+    const marker=document.createElement('span');marker.className='question-item-cloud';marker.hidden=true;
+    labels.append(title,marker,state,rating,hint);button.append(labels);row.append(button);list.append(row);
+    button.addEventListener('click',()=>{pendingRequested=false;moveToStep(q);});
+  }
+  li.append(list);
+  return li;
 }
 function renderOutput() {
   if (question.kind === 'explanation') {
@@ -580,7 +633,7 @@ function effectiveSource(q) {
 function effectiveCode(q) { return currentEntry(effectiveSource(q)).code; }
 function effectiveSetupCode(q) { return q.kind === 'confirmation' ? effectiveSource(q).setupCode : q.setupCode; }
 function adviceSnapshot() {
-  if (!question || question.kind === 'explanation' || !effectiveSource(question)) return null;
+  if (trialSuspended || !question || question.kind === 'explanation' || !effectiveSource(question)) return null;
   const code = effectiveCode(question), setupCode = effectiveSetupCode(question) || '';
   const key = questionKey(question), result = outputs.get(key);
   const matching = result?.code === code && result?.setupCode === setupCode && result.stdin === currentEntry().stdin;
@@ -606,6 +659,7 @@ async function recordTrial(snapshot, result) {
       stdout: result.programStdout, stderr: result.stderr + (result.error ? (result.stderr ? '\n' : '') + result.error : ''),
       outcome: result.outcome, truncated: result.truncated, at: new Date().toISOString() });
     trialRecordFailures.delete(snapshot.runId);
+    if (journal !== confirmationStore && journal !== demoConfirmationStore) return;
     if (journal.lastError) showNotice(journal.lastError.message, true);
     updateProgress(); updateNavigationRatings();
   } catch (error) { trialRecordFailures.add(snapshot.runId); showNotice('試行記録を保存できません。' + error.message, true); }
@@ -637,14 +691,14 @@ const runner = new PythonRunner(event => {
   }
 });
 function run() {
-  if (!question || question.kind === 'explanation' || runner.active) return;
+  if (trialSuspended || !question || question.kind === 'explanation' || runner.active) return;
   const e = currentEntry(), code = effectiveCode(question);
   if (code.length > LIMITS.code || e.stdin.length > LIMITS.code) return showNotice('コードまたは入力値が長すぎます。', true);
   clearErrorMarkers();
   const source = effectiveSource(question);
   const setupCode = effectiveSetupCode(question) || '', runId = crypto.randomUUID();
   runGeneration++;
-  const record = isPy21DemoQuestion(source) || referencedByConfirmation(source);
+  const record = isPy21DemoQuestion(source) || referencedByConfirmation(source) || py21Mode && cloudPanel.hasSchoolQuestion(source);
   runSnapshot = { key: questionKey(question), code, stdin: e.stdin, runId, setupCode, source: { questionId: source.questionId, version: source.version }, recordTrial: record && setupCode === (source.setupCode || '') };
   outputs.set(runSnapshot.key, { code, setupCode, runId, stdin: e.stdin, text: '', stdout:'',programStdout:'',inputs:[],inputEcho:'',stderr: '', error: '', outcome:'not_run',truncated:false,status: '準備中', files: [] });
   runner.run({ code, setupCode, stdin: stdinLines(e.stdin) });
@@ -652,6 +706,7 @@ function run() {
   cloudPanel?.render();
 }
 function addCloudCatalog(incoming) {
+  if (py21Mode) incoming = { ...incoming, sets: [py21Course.buildTrialCourse(incoming)] };
   const existing=catalog?.sets.flatMap(s=>s.questions)||[];
   for(const q of incoming.sets.flatMap(s=>s.questions)) {
     const old=existing.find(p=>questionKey(p)===questionKey(q));
@@ -666,10 +721,17 @@ function addCloudCatalog(incoming) {
     else catalog.sets.push(set);
   }
   buildSetPicker();
-  const wanted=pendingRequested&&catalog.sets.find(s=>(!requested.set||s.setId===requested.set)&&s.questions.some(q=>(!requested.question||q.questionId===requested.question)&&(!requested.version||q.version===requested.version)));
-  if(wanted&&!runner.active&&editGeneration===0) {
-    pendingRequested=false;selectSet(wanted,wanted.questions.find(q=>(!requested.question||q.questionId===requested.question)&&(!requested.version||q.version===requested.version)));
-  } else if(selectedSet)selectSet(selectedSet,question,true);else if(catalog.sets[0])selectSet(catalog.sets[0]);
+  const matchesRequest = (set, q) => (!requested.set || set.setId === requested.set || py21Mode && q.setId === requested.set) &&
+    (!requested.question || q.questionId === requested.question) && (!requested.version || q.version === requested.version);
+  const wanted = pendingRequested && catalog.sets.find(set => set.questions.some(q => matchesRequest(set, q)));
+  if(wanted&&!runner.active&&(!question||editGeneration===0)) {
+    pendingRequested=false;selectSet(wanted,wanted.questions.find(q=>matchesRequest(wanted,q)));
+  } else if(selectedSet)selectSet(selectedSet,question,true);else if(catalog.sets[0]) {
+    let last; try { last = schoolTrialMode ? store?.last() : null; } catch {}
+    const set = catalog.sets.find(item => item.setId === last?.set) || catalog.sets[0];
+    const q = set.questions.find(item => item.questionId === last?.question && item.version === last?.version);
+    selectSet(set, q);
+  }
 }
 function importCloudDraft(incoming) {
   pendingRequested=false;
@@ -680,6 +742,7 @@ function importCloudDraft(incoming) {
   store.prepareImport(before,'GSSの続きの取り込み前');
   const entry={...validated,updatedAt:new Date().toISOString(),practiced:false};
   store.write(entry,'auto');entries.set(questionKey(q),entry);docs.delete(questionKey(q));outputs.delete(questionKey(q));
+  unpersistedDrafts.delete(questionKey(q));
   if(runner.active)runner.stop('GSSの下書きを取り込むため停止しました。');
   selectSet(set,q);
 }
@@ -690,7 +753,12 @@ function download(blob, name) {
 function saveBrowser() {
   if (!question || question.kind === 'explanation') return;
   if (confirmationPanel.unrecorded()) { showNotice('入力中の確認問題の回答があります。「回答を記録」を押してから保存してください。', true); return; }
-  try { if (!store) throw new Error('ブラウザ保存が利用できません。'); store.write({...currentEntry(), updatedAt: new Date().toISOString()}, 'manual'); $('save-status').textContent = 'ブラウザに明示保存済み'; }
+  try {
+    if (!store) throw new Error('ブラウザ保存が利用できません。');
+    store.write({ ...currentEntry(), updatedAt: new Date().toISOString() }, 'manual');
+    unpersistedDrafts.delete(questionKey(question));
+    $('save-status').textContent = 'ブラウザに明示保存済み';
+  }
   catch (e) { showNotice(e.message, true); }
   closeMenus(true);
 }
@@ -699,6 +767,10 @@ async function pendingRecords() {
   await Promise.all([confirmationStore.idle(), demoConfirmationStore?.idle()]);
 }
 function localFileEntries() {
+  if (py21Mode) {
+    return selectedSet.questions.filter(q => q.kind === 'code').map(currentEntry)
+      .filter(entry => entry.updatedAt || entry.practiced || entry.stdin);
+  }
   if (py21LessonStep(question)) {
     // 解説を開き直した直後でも、訪問済みの例文の下書きをすべて書き出す。
     return selectedSet.questions.filter(isPy21DemoQuestion).map(currentEntry)
@@ -707,11 +779,13 @@ function localFileEntries() {
   return [...entries.values()].filter(entry => !py21LessonStep(entry));
 }
 function currentJournalStore() {
-  return py21LessonStep(question) ? demoConfirmationStore : confirmationStore;
+  return py21Mode || !py21LessonStep(question) ? confirmationStore : demoConfirmationStore;
 }
 async function exportLocalFile() {
-  if (!question) throw new Error('問題を開いてからファイルに保存してください。');
+  if (!question || trialSuspended) throw new Error('問題を開いてからファイルに保存してください。');
+  const scope = trialStoragePrefix;
   await pendingRecords();
+  if (trialSuspended || scope !== trialStoragePrefix) throw new Error('試用アカウントが切り替わりました。もう一度ファイルに保存してください。');
   if (confirmationPanel.unrecorded()) throw new Error('入力中の確認問題の回答があります。「回答を記録」を押してからファイルへ保存してください。');
   const snapshot = { edit: editGeneration, run: runGeneration, incompleteTrials: trialRecordFailures.size };
   download(new Blob([JSON.stringify({...exportDraft(localFileEntries()), confirmationJournal: currentJournalStore().snapshot()}, null, 2)], {type:'application/json'}), 'python-draft.json');
@@ -754,12 +828,93 @@ async function finishWork() {
     $('finish-status').classList.add('danger');
   } finally { button.disabled = false; }
 }
+function isCurrentLegacyRecovery(session) {
+  const recovery = cloudPanel?.legacyRecovery?.();
+  return !trialSuspended && recovery?.available && recovery.session === session;
+}
+function legacyJournalForCatalog(journal, keys) {
+  const trials = journal.trials.filter(trial => keys.has(questionKey(trial.source)));
+  const trialIds = new Set(trials.map(trial => trial.id));
+  const responses = Object.fromEntries(Object.entries(journal.responses).filter(([key, response]) =>
+    keys.has(key) && Object.values(response.selections || {}).every(id => trialIds.has(id))));
+  return { schema: journal.schema, trials, responses };
+}
+function showLegacyChoices(recovery) {
+  const root = $('legacy-restore-options'), status = $('legacy-restore-status');
+  root.replaceChildren();
+  let unreadable = false;
+  const keepUnreadable = () => { unreadable = true; };
+  const add = (label, entries, journal) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.addEventListener('click', () => {
+      if (!$('legacy-restore-owner').checked || !isCurrentLegacyRecovery(recovery.session)) return;
+      try {
+        $('restore-dialog').close();
+        prepareImport(entries, '以前の試用の記録', journal, recovery.session);
+      } catch (error) { showNotice(error.message, true); }
+    });
+    root.append(button);
+  };
+  if (question && cloudPanel.hasSchoolQuestion(question) && question.kind === 'code') {
+    const earlier = new DraftStore(recovery.storage);
+    for (const item of earlier.candidates(question, { onError: keepUnreadable }))
+      add(`${item.label}・${item.entry.updatedAt || '日時不明'}`, [item.entry]);
+  }
+  const earlier = new ConfirmationStore(recovery.storage);
+  if (earlier.lastError) keepUnreadable();
+  const keys = new Set(recovery.session.catalog.sets.flatMap(set => set.questions.map(questionKey)));
+  const journals = [{ label: '確認記録', journal: earlier.snapshot() }];
+  try {
+    const old = earlier.legacySnapshot();
+    if (old && JSON.stringify(old) !== JSON.stringify(journals[0].journal)) journals.push({ label: '旧形式の確認記録', journal: old });
+  } catch { keepUnreadable(); }
+  for (const backup of earlier.backups({ onError: keepUnreadable }))
+    journals.push({ label: `確認記録の控え・${backup.at}`, journal: backup.journal });
+  for (const item of journals) {
+    const journal = legacyJournalForCatalog(item.journal, keys);
+    const responses = Object.keys(journal.responses).length;
+    if (journal.trials.length || responses)
+      add(`${item.label}（試行${journal.trials.length}件・回答${responses}件）`, [], journal);
+  }
+  status.textContent = unreadable ? '読み取れない記録はこのブラウザに残しています。'
+    : root.childElementCount ? '取り込む記録を選んでください。コードの候補は、今開いている問題のものです。'
+    : '今開いている問題の下書きと、取り込める確認記録は見つかりませんでした。';
+}
+function setupLegacyRestore() {
+  const recovery = cloudPanel?.legacyRecovery?.(), owner = $('legacy-restore-owner');
+  const controls = $('legacy-restore-controls'), button = $('legacy-restore-list'), status = $('legacy-restore-status');
+  $('legacy-restore').hidden = !recovery;
+  $('legacy-restore-options').replaceChildren();
+  controls.hidden = !recovery?.available;
+  owner.checked = false;
+  button.disabled = true;
+  owner.onchange = () => {
+    button.disabled = !owner.checked;
+    if (!owner.checked) $('legacy-restore-options').replaceChildren();
+  };
+  if (!recovery?.available) {
+    status.textContent = '以前の接続先と本人を照合できません。ご自身で保存した控えは「ファイルから開く」で取り込めます。';
+    button.onclick = null;
+    return;
+  }
+  status.textContent = `このブラウザの以前の試用接続は、現在の学校アカウント（${recovery.session.account}）と一致しています。`;
+  button.onclick = () => {
+    if (!owner.checked || !isCurrentLegacyRecovery(recovery.session)) {
+      setupLegacyRestore();
+      return;
+    }
+    try { showLegacyChoices(recovery); }
+    catch { status.textContent = '以前の試用の記録を読み取れません。元の記録はこのブラウザに残しています。'; }
+  };
+}
 function restoreDialog() {
   closeMenus(true);
   try {
     if (!store) throw new Error('ブラウザ保存が利用できません。');
     const candidates = store.candidates(question); $('restore-options').replaceChildren();
-    if (!candidates.length) { const p = document.createElement('p'); p.textContent = '保存された内容がありません。'; $('restore-options').append(p); }
+    if (!candidates.length) { const p = document.createElement('p'); p.textContent = 'この問題の下書きはありません。'; $('restore-options').append(p); }
     for (const c of candidates) {
       const button = document.createElement('button'); button.textContent = `${c.label} / ${c.entry.updatedAt || '日時不明'}`; button.type = 'button'; addOperationIcon(button, 'open');
       button.addEventListener('click', () => { $('restore-dialog').close(); prepareImport([c.entry], c.label); });
@@ -778,10 +933,13 @@ function restoreDialog() {
       button.addEventListener('click', () => download(new Blob([JSON.stringify({ ...exportDraft(localFileEntries()), confirmationJournal: legacy }, null, 2)], { type: 'application/json' }), 'python-confirmation-legacy.json'));
       $('restore-options').append(button);
     }
+    setupLegacyRestore();
     openDialog($('restore-dialog'));
   } catch (e) { showNotice(e.message, true); }
 }
-function prepareImport(rawEntries, source, confirmationJournal = null) {
+function prepareImport(rawEntries, source, confirmationJournal = null, legacySession = null) {
+  if (confirmationJournal) confirmationJournal = confirmationStore.scopedJournal(confirmationJournal);
+  if (confirmationJournal && !confirmationJournal.trials.length && !Object.keys(confirmationJournal.responses).length) confirmationJournal = null;
   const responses = Object.entries(confirmationJournal?.responses || {});
   const hasDemoRecords = confirmationJournal?.trials.some(({ source }) => source.version === PY21_DEMO_VERSION) ||
     responses.some(([key]) => key.startsWith(PY21_DEMO_VERSION + '/'));
@@ -791,6 +949,7 @@ function prepareImport(rawEntries, source, confirmationJournal = null) {
   const known = new Set(catalog.sets.flatMap(s => s.questions.filter(q => q.kind !== 'explanation').map(questionKey)));
   const matching = rawEntries.filter(e => known.has(questionKey(e)));
   if (!matching.length && !confirmationJournal) throw new Error('現在表示できる問題・版と一致するコードがありません。元のファイルは保持してください。');
+  pendingLegacySession = legacySession;
   pendingImport = matching; pendingConfirmationJournal = confirmationJournal;
   pendingJournalStore = hasDemoRecords ? demoConfirmationStore : confirmationStore;
   const recordNote = hasDemoRecords ? '解説の進捗と練習の試行記録も取り込みます。'
@@ -806,26 +965,85 @@ async function applyImport() {
   if (runner.active) runner.stop('保存内容を取り込むため停止しました。');
   try {
     if (!store) throw new Error('取込み前の控えを保存できません。現在のコードをファイルへ保存してください。');
+    if (pendingLegacySession && !isCurrentLegacyRecovery(pendingLegacySession))
+      throw new Error('以前の接続と学校アカウントをもう一度確認してから取り込んでください。');
+    const destination = store, importing = pendingImport, journal = pendingJournalStore;
     const all = catalog.sets.flatMap(s => s.questions);
     // 全件の元内容を先に退避。退避失敗なら新コードを適用しない。
-    for (const incoming of pendingImport) {
+    for (const incoming of importing) {
       const q=all.find(q => questionKey(q) === questionKey(incoming)),before={...currentEntry(q)};
       store.prepareImport(before, '保存内容の取込み前');
     }
-    if (pendingConfirmationJournal) await pendingJournalStore.restore(pendingConfirmationJournal, { merge: true });
-    let anyFailure=false;
-    for (const incoming of pendingImport) {
+    if (pendingConfirmationJournal) await journal.restore(pendingConfirmationJournal, { merge: true });
+    if (trialSuspended || store !== destination) return;
+    for (const incoming of importing) {
       const e = {...incoming, updatedAt: new Date().toISOString(), practiced: false};
-      entries.set(questionKey(e), e); docs.delete(questionKey(e)); saveAuto(e);anyFailure ||= saveFailed;
+      entries.set(questionKey(e), e); docs.delete(questionKey(e)); saveAuto(e);
     }
-    saveFailed=anyFailure;$('import-dialog').close(); selectQuestion(question);
-    const failed = saveFailed || !!pendingConfirmationJournal && !!pendingJournalStore.lastError;
+    const failed = importing.some(entry => unpersistedDrafts.has(questionKey(entry))) || !!journal?.hasUnpersistedChanges();
+    $('import-dialog').close(); selectQuestion(question);
     showNotice(failed ? '取り込んだ作業のブラウザ保存を確認できません。ファイルに保存してください。' : '控えを残して取り込みました。', failed);
   } catch (e) { showNotice(e.message, true); }
 }
 function openDialog(dialog) {
   const opener = document.activeElement;
   dialog.addEventListener('close', () => {if(opener?.isConnected && opener.getClientRects().length) opener.focus();else if(cm) cm.focus();else $('code').focus();}, {once:true}); dialog.showModal();
+}
+function bindJournal() {
+  removeJournalListener?.();
+  const initial = confirmationStore.snapshot();
+  let lastSnapshot = JSON.stringify(initial);
+  if (py21Mode) {
+    demoProgress = py21Course.summarizeTrialExamples(initial.trials);
+    demoRead = initial.responses;
+  }
+  removeJournalListener = confirmationStore.subscribe(() => {
+    const snapshot = confirmationStore.snapshot(), serialized = JSON.stringify(snapshot);
+    if (serialized !== lastSnapshot) {
+      if (py21Mode) {
+        demoProgress = py21Course.summarizeTrialExamples(snapshot.trials);
+        demoRead = snapshot.responses;
+      }
+      lastSnapshot = serialized; editGeneration++; cloudPanel?.confirmationsEdited?.(); confirmationPanel.render(question);
+    }
+    updateProgress(); updateNavigationRatings(); cloudPanel?.render();
+  });
+}
+function suspendTrialWorkspace() {
+  if (trialSuspended) return;
+  trialSuspended = true;
+  document.body.dataset.trialLocked = '';
+  if (runner.active) runner.stop('試用アカウントの接続を確認するため停止しました。');
+  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+  closeSetPicker();
+  advicePanel?.useTrialWorkspace(null);
+}
+function useTrialStorage(scoped) {
+  suspendTrialWorkspace();
+  store = new DraftStore(scoped);
+  confirmationStore = new ConfirmationStore(scoped, { includesVersion });
+  trialStoragePrefix = scoped.prefix;
+  catalog = null; selectedSet = null; question = null;
+  entries.clear(); docs.clear(); outputs.clear(); adviceDrafts.clear(); questionGroupTitles.clear();
+  // 切替直後が解説でも、非表示の描画に元の利用者のコードを残さない。
+  cm?.toTextArea();
+  $('code').value = '';
+  $('code').readOnly = true;
+  cm = mountCodeMirror();
+  $('stdin').value = '';
+  $('input-line').value = '';
+  pendingImport = null; pendingConfirmationJournal = null; pendingJournalStore = null; pendingLegacySession = null;
+  unpersistedDrafts.clear();
+  for (const id of ['import-preview', 'restore-options', 'legacy-restore-options', 'legacy-restore-status', 'cloud-preview', 'cloud-options', 'conflict-preview',
+    'confirmation-cloud-local-preview', 'confirmation-cloud-remote-preview', 'submit-preview',
+    'py21-progress-rows', 'py21-teacher-rows', 'py21-teacher-detail-rows', 'py21-teacher-detail-title', 'py21-checks', 'py21-receipt',
+    'question-list', 'prompt', 'py21-practice-instruction', 'setup-code', 'output', 'error', 'stderr', 'figures']) $(id).replaceChildren();
+  confirmationPanel.store = confirmationStore;
+  confirmationPanel.selected.clear(); confirmationPanel.answerDrafts.clear();
+  document.body.removeAttribute('data-py21-ready');
+  $('py21-teacher-open').hidden = true;
+  bindJournal();
+  return confirmationStore;
 }
 function initDemoConfirmationStore() {
   // 公開デモの試行記録は、学校連携で同期する確認記録とは別の保存キーを使う。
@@ -850,7 +1068,7 @@ function initDemoConfirmationStore() {
 async function init() {
   $('code').readOnly=true;$('run').disabled=true;
   try { store = new DraftStore(); } catch { showNotice('ブラウザ保存を利用できません。ファイルに保存してください。', true); }
-  confirmationStore = new ConfirmationStore();
+  confirmationStore = new ConfirmationStore(undefined, { includesVersion });
   confirmationPanel = new ConfirmationPanel({
     question: () => question,
     findSource: ref => catalog?.sets.flatMap(set => set.questions).find(q => q.kind === 'code' && questionKey(q) === questionKey(ref)),
@@ -860,34 +1078,59 @@ async function init() {
     changed: () => { editGeneration++; updateProgress(); confirmationPanel.render(question); }
   }, confirmationStore, $('confirmation-panel'));
   if (confirmationStore.lastError) showNotice(confirmationStore.lastError.message, true);
-  if (globalThis.CodeMirror) {
-    cm = CodeMirror.fromTextArea($('code'), {mode:'python', readOnly:true, lineNumbers:true, indentUnit:4, tabSize:4, viewportMargin:20, lineWrapping:true, extraKeys:{Tab: cm => cm.somethingSelected() ? cm.indentSelection('add') : cm.replaceSelection(' '.repeat(4),'end'), 'Cmd-Enter':run, 'Ctrl-Enter':run, 'Shift-Enter':run}});
-    cm.getWrapperElement().setAttribute('aria-label', 'Pythonコード');
-    cm.getInputField().setAttribute('aria-label', 'Pythonコード');
-    cm.on('renderLine', renderIndentGuides);
-    cm.on('change', dirty);
-    cm.on('update', () => {
-      // CodeMirror hides decorative gutters from assistive technology; warning buttons are interactive.
-      for (const marker of cm.getWrapperElement().querySelectorAll('.error-hint-marker')) marker.closest('.CodeMirror-gutter-wrapper')?.removeAttribute('aria-hidden');
-    });
-  }
+  cm = mountCodeMirror();
   $('code').addEventListener('input', dirty); $('stdin').addEventListener('input', dirty);
-  const ConnectionPanel = schoolTrialMode ? (await import('./trial-ui.mjs?v=20261017-school-trial1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  if (py21Mode) {
+    document.body.dataset.py21 = '';
+    const [rules, course, { Py21UI }] = await Promise.all([
+      import('./py21-assessment.mjs?v=20261215-py21-live1'),
+      import('./py21-course.mjs?v=20261215-py21-live1'),
+      import('./py21-ui.mjs?v=20261215-py21-live1')
+    ]);
+    py21 = rules;
+    py21Course = course;
+    $('py21-course-title').hidden = false;
+    $('py21-course-nav').hidden = false;
+    py21UI = new Py21UI({
+      session: () => cloudPanel?.client?.session, question: () => question, set: () => selectedSet, entry: currentEntry,
+      journal: () => confirmationStore.snapshot(), rating: q => cloudPanel?.rating(q),
+      rule: q => q && cloudPanel?.client?.policy(q)?.rule,
+      pendingReceipt: q => cloudPanel?.pendingReceipt(q), openDialog, openQuestion: moveToStep,
+      checkStar, canOpen: canOpenQuestion, explanationRead, isExampleStep,
+      exampleChecks: q => py21DemoChecks(lessonReference(q), demoProgress),
+      teacherSummary: () => cloudPanel.pilotSummary()
+    });
+    for (const button of $('py21-course-nav').querySelectorAll('[data-py21-section]')) {
+      button.addEventListener('click', () => {
+        pendingRequested = false;
+        moveToStep(selectedSet?.questions.find(q => q.setId === button.dataset.py21Section));
+      });
+    }
+  }
+  const ConnectionPanel = schoolTrialMode ? (await import('./trial-ui.mjs?v=20261215-py21-live1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,question:()=>question,entry:q=>({...currentEntry(q)}),run:q=>outputs.get(questionKey(q)),running:()=>!!runner.active,
     notice:(message,danger)=>showNotice(message,danger,true),closeMenus:()=>closeMenus(true),addCatalog:addCloudCatalog,importDraft:importCloudDraft,pendingRecords,
     archive:(e,reason)=>{if(!store)throw new Error('ローカルの控えを保存できません。コードをファイルに保存してください。');store.archive(e,reason);},
     archiveEntries:reason=>{if(!store)throw new Error('切り替え前の控えを保存できません。ファイルに保存してください。');for(const e of entries.values())store.archive(e,reason);},
     findQuestion:e=>catalog?.sets.flatMap(s=>s.questions).find(q=>questionKey(q)===questionKey(e)),
-    draftEntries:()=>catalog?.sets.flatMap(s=>s.questions).filter(q=>q.kind!=='confirmation').map(q=>({q,entry:{...currentEntry(q)}}))||[]});
-  let lastConfirmationSnapshot = JSON.stringify(confirmationStore.snapshot());
-  confirmationStore.subscribe(() => {
-    const snapshot = JSON.stringify(confirmationStore.snapshot());
-    if (snapshot !== lastConfirmationSnapshot) { lastConfirmationSnapshot = snapshot; editGeneration++; cloudPanel?.confirmationsEdited?.(); confirmationPanel.render(question); }
-    updateProgress(); updateNavigationRatings(); cloudPanel?.render();
-  });
+    draftEntries:()=>catalog?.sets.flatMap(s=>s.questions).filter(q=>q.kind!=='confirmation'&&q.kind!=='explanation').map(q=>({q,entry:{...currentEntry(q)}}))||[],
+    pilot: py21Mode ? 'py21' : null, useTrialStorage, suspendTrialWorkspace,
+    workspaceHasUnsaved: () => !!(unpersistedDrafts.size || trialRecordFailures.size || confirmationStore.hasUnpersistedChanges() || confirmationPanel.unrecorded()),
+    onTrialReady: (session, { offline = false } = {}) => {
+      trialSuspended = false;
+      delete document.body.dataset.trialLocked;
+      if (py21Mode) {
+        document.body.dataset.py21Ready = '';
+        $('py21-teacher-open').hidden = offline || !session.canSummarize;
+        py21UI.render();
+      }
+      cm?.refresh();
+      advicePanel.useTrialWorkspace(trialStoragePrefix);
+    }});
+  bindJournal();
   addEventListener('storage', event => {
-    if (event.key === LEGACY_CONFIRMATION_STORAGE_KEY) showNotice('旧版の画面で確認記録が更新されました。その画面の記録をファイルへ保存してから再読み込みしてください。旧版の記録は「ブラウザ保存から復元」からも書き出せます。', true);
-    if ([CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY].includes(event.key)) confirmationStore.refresh();
+    if (event.key === trialStoragePrefix + LEGACY_CONFIRMATION_STORAGE_KEY) showNotice('旧版の画面で確認記録が更新されました。その画面の記録をファイルへ保存してから再読み込みしてください。旧版の記録は「ブラウザ保存から復元」からも書き出せます。', true);
+    if ([CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY].some(key => event.key === trialStoragePrefix + key)) confirmationStore.refresh();
     if (event.key === demoConfirmationStore?.storageKey) demoConfirmationStore.refresh();
   });
   advicePanel = new AdvicePanel({ snapshot: adviceSnapshot, closeMenus: () => closeMenus(true) });
@@ -920,6 +1163,7 @@ async function init() {
   $('restore-browser').addEventListener('click', restoreDialog);
   $('open-file').addEventListener('click', () => {closeMenus(true); $('file-input').click();});
   $('file-input').addEventListener('change', async () => {
+    const scope = trialStoragePrefix;
     const file = $('file-input').files[0]; $('file-input').value = '';
     if (!file || !question) return;
     try {
@@ -928,6 +1172,7 @@ async function init() {
       if (pythonFile && question.kind === 'explanation') throw new Error('例文練習のステップを開いてから .py ファイルを取り込んでください。');
       const target = pythonFile ? { ...currentEntry() } : null;
       const text = await file.text();
+      if (trialSuspended || scope !== trialStoragePrefix) return;
       const imported = pythonFile ? validateDraft({app:APP,version:FORMAT,entries:[{...target,code:text,practiced:false}]}) : validateDraft(JSON.parse(text));
       prepareImport(imported.entries, file.name, imported.confirmationJournal);
     } catch (e) { showNotice(e.message, true); }
@@ -953,6 +1198,7 @@ async function init() {
   $('list-toggle').addEventListener('click', () => { closeSetPicker();const hidden = !$('question-nav').hidden; $('question-nav').hidden = hidden; document.querySelector('.layout').classList.toggle('nav-hidden',hidden); $('list-toggle').setAttribute('aria-expanded',String(!hidden)); closeMenus(); });
   document.addEventListener('keydown', e => {
     if (e.isComposing || help?.root.contains(e.target) || $('advice-panel').contains(e.target) || document.querySelector('dialog[open]')) return;
+    if (trialSuspended && e.key !== 'Escape') return;
     if (e.key === 'Enter' && !e.altKey && (e.metaKey || e.ctrlKey || e.shiftKey) && !e.target.closest('#interactive-input')) {e.preventDefault();run();}
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {e.preventDefault();saveFile();}
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'o') {e.preventDefault();$('file-input').click();}
@@ -962,13 +1208,17 @@ async function init() {
   addEventListener('beforeunload', e => {
     const demoPending = demoConfirmationStore?.pending.size ||
       (demoConfirmationStore?.lastError && (Object.keys(demoRead).length || demoConfirmationStore.snapshot().trials.length));
-    if (saveFailed || trialWrites.size || trialRecordFailures.size || confirmationStore.pending.size ||
-        confirmationStore.lastError || demoPending || confirmationPanel.unrecorded() || cloudPanel?.unsaved()) {
+    if (unpersistedDrafts.size || trialWrites.size || trialRecordFailures.size || confirmationStore.pending.size ||
+        confirmationStore.hasUnpersistedChanges() || demoPending || confirmationPanel.unrecorded() || cloudPanel?.unsaved()) {
       e.preventDefault();
       e.returnValue = '';
     }
   });
   addEventListener('pagehide', () => { runner.dispose(); advicePanel.dispose(); });
+  if (py21Mode) {
+    showNotice('py21の限定試用です。指定の学校アカウントに接続してください。', false, true);
+    return;
+  }
   if (teacherPreviewMode) {
     catalog = validateCatalog({ schema: 'python-editor-catalog-v1', label: '問題配布検証', sets: [] });
     $('catalog-label').textContent = catalog.label;

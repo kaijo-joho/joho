@@ -6,7 +6,8 @@
   <meta name="robots" content="noindex">
   <title>Pythonエディタ｜海城情報科</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="editor.css?v=20261214-py21-substeps1">
+  <link rel="stylesheet" href="editor.css?v=20261215-py21-course1">
+  <link rel="stylesheet" href="py21.css?v=20261215-py21-live1">
   <link rel="stylesheet" href="advice.css?v=20261017-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
   <link rel="stylesheet" href="../shared/help-panel.css">
@@ -21,7 +22,7 @@
   <script defer src="vendor/purify.min.js"></script>
   <script defer src="vendor/katex.min.js"></script>
   <script defer src="vendor/auto-render.min.js"></script>
-  <script type="module" src="editor.mjs?v=20261214-py21-substeps1"></script>
+  <script type="module" src="editor.mjs?v=20261215-py21-live1"></script>
 </head>
 <body>
   <header class="topbar" id="topbar">
@@ -89,11 +90,23 @@
   </header>
   <div class="layout">
     <nav id="question-nav" aria-label="問題一覧">
+      <h2 id="py21-course-title" class="set-label" hidden></h2>
       <span id="set-label" class="set-label">問題セット</span>
       <div class="set-picker"><button id="set-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="set-menu" aria-describedby="set-current-rating" aria-label="問題セットを選択"><span class="set-current"><span id="set-current-title">問題セットを選択</span><span id="set-current-rating" class="set-rating">★—/—</span></span><span class="set-chevron" aria-hidden="true">⌄</span></button><div id="set-menu" role="listbox" aria-labelledby="set-label" hidden></div></div>
       <p id="rating-note" class="muted"></p>
       <p id="catalog-label" class="muted"></p>
       <p id="progress" class="progress"></p>
+      <div id="py21-course-nav" hidden>
+        <div class="py21-course-actions" role="group" aria-label="単元内の移動">
+          <button type="button" data-py21-section="py21nb" aria-label="解説・例文練習へ">解説・例文</button>
+          <button type="button" data-py21-section="py21a" aria-label="A基本問題へ">A基本</button>
+          <button type="button" data-py21-section="py21b" aria-label="B応用問題へ">B応用</button>
+        </div>
+        <div class="py21-course-actions">
+          <button id="py21-progress-open" type="button" aria-haspopup="dialog">進捗一覧</button>
+          <button id="py21-teacher-open" type="button" aria-haspopup="dialog" hidden>教員の集計</button>
+        </div>
+      </div>
       <h2 id="py21-step-list-title" hidden>ステップ一覧</h2>
       <ul id="question-list"></ul>
       <p id="question-nav-note" class="nav-note">進捗はこのブラウザでの作業状況です。</p>
@@ -110,6 +123,7 @@
           </div>
         </div>
         <div id="prompt" class="prompt"></div>
+        <p id="py21-receipt" class="muted" hidden></p>
         <div id="py21-explanation-actions" class="py21-actions" hidden>
           <button id="py21-mark-read" class="primary" type="button">確認して次へ</button>
         </div>
@@ -133,6 +147,10 @@
       </section>
         <div class="code-tools"><span id="result-note" class="muted" hidden></span><button id="find-errors" type="button" hidden>エラーを探す</button><button id="error-line-hint" type="button" aria-haspopup="dialog" aria-controls="error-hint-dialog" hidden></button><button id="open-advice" type="button" aria-controls="advice-panel" aria-expanded="false" disabled>エラー相談室</button><span id="save-status" role="status" class="muted"></span><span id="cloud-inline-status" class="muted" hidden></span></div>
       </div>
+      <section class="cell" id="py21-check-panel" aria-labelledby="py21-check-title" hidden>
+        <div class="cell-heading"><h3 id="py21-check-title">このコードでの確認</h3><span id="py21-check-count" aria-live="polite"></span></div>
+        <ul id="py21-checks"></ul>
+      </section>
       <section id="py21-demo-check" class="cell" aria-labelledby="py21-demo-check-title" hidden>
         <h3 id="py21-demo-check-title">動作確認</h3>
         <p id="py21-demo-check-count" class="sr-only" role="status"></p>
@@ -176,13 +194,41 @@
     </div>
   </aside>
   <dialog id="stdin-dialog"><h2>確認用の入力値</h2><p>同じ値で繰り返し確認する場合だけ指定します。実行するとinput()へ1行ずつ自動で渡し、出力欄にも表示します。空欄なら、実行中に出力欄へ入力します。</p><label for="stdin">この問題の入力値（1回のinput()につき1行）</label><textarea id="stdin" rows="5" spellcheck="false" placeholder="通常は空欄のまま使用します"></textarea><p id="input-mode" class="muted"></p><button id="clear-stdin" type="button">入力値を空にする</button><button class="with-icon" type="button" data-close title="閉じる"><svg class="tool-icon" data-joho-icon="close" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#close"/></svg>閉じる</button></dialog>
-  <dialog id="restore-dialog"><h2>保存内容を選ぶ</h2><p>取り込み前のコードはブラウザの控えに残します。</p><div id="restore-options"></div><button class="with-icon" type="button" data-close title="キャンセル"><svg class="tool-icon" data-joho-icon="close" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#close"/></svg>キャンセル</button></dialog>
+  <dialog id="restore-dialog" aria-labelledby="restore-title">
+    <h2 id="restore-title">保存内容を選ぶ</h2>
+    <p>取り込み前のコードはブラウザの控えに残します。</p>
+    <div id="restore-options"></div>
+    <section id="legacy-restore" aria-labelledby="legacy-restore-title" hidden>
+      <h3 id="legacy-restore-title">以前の試用の記録</h3>
+      <p id="legacy-restore-status" role="status"></p>
+      <div id="legacy-restore-controls" hidden>
+        <label><input id="legacy-restore-owner" type="checkbox"> このブラウザのプロファイルを使用していたのは私だけで、取り込む記録は私の作業です。</label>
+        <button id="legacy-restore-list" type="button">以前の記録を表示</button>
+      </div>
+      <div id="legacy-restore-options"></div>
+    </section>
+    <button class="with-icon" type="button" data-close title="キャンセル"><svg class="tool-icon" data-joho-icon="close" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#close"/></svg>キャンセル</button>
+  </dialog>
   <dialog id="import-dialog"><h2>コードを取り込む</h2><p id="import-description"></p><pre id="import-preview"></pre><button id="confirm-import" type="button" class="primary with-icon" title="控えを残して取り込む"><svg class="tool-icon" data-joho-icon="open" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#open"/></svg>控えを残して取り込む</button><button class="with-icon" type="button" data-close title="キャンセル"><svg class="tool-icon" data-joho-icon="close" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#close"/></svg>キャンセル</button></dialog>
   <dialog id="cloud-dialog"><h2>クラウドの下書きを取り込む</h2><p>内容を選んで確認してください。取り込み前のローカル内容を控えに残します。</p><div id="cloud-options"></div><label for="cloud-revisions">保存履歴</label><select id="cloud-revisions" disabled></select><pre id="cloud-preview"></pre><button id="cloud-import" type="button" class="primary with-icon" disabled title="控えを残して取り込む"><svg class="tool-icon" data-joho-icon="open" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#open"/></svg>控えを残して取り込む</button><button class="with-icon" type="button" data-close title="キャンセル"><svg class="tool-icon" data-joho-icon="close" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#close"/></svg>キャンセル</button></dialog>
   <dialog id="tools-connect-dialog"><h2>学校アカウントに接続</h2><p id="tools-connect-status" role="status">学校アカウントとクラウドの保存先を確認します。</p><div id="tools-connect-frame"></div><p>初回は学校アカウントで利用を許可する必要がある場合があります。</p><p><a id="tools-login" target="_blank" rel="noopener noreferrer">別タブで学校アカウントにログイン</a></p><p><a id="tools-store-login" hidden target="_blank" rel="noopener noreferrer">別タブでクラウド保存の利用を確認</a></p><button id="tools-connect-retry" type="button">再接続</button><button class="with-icon" type="button" data-close title="閉じる"><svg class="tool-icon" data-joho-icon="close" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#close"/></svg>閉じる</button></dialog>
   <dialog id="cloud-conflict"><h2 id="conflict-title">GSS保存の競合</h2><p>別の端末などで保存された内容と異なります。下はGSSの最新の内容です。GSSの履歴とローカルの控えで両方を保護してから選択を反映します。</p><pre id="conflict-preview"></pre><button id="conflict-cloud" type="button">GSSの続きを取り込む</button><button id="conflict-local" type="button">ローカルの続きをGSSに保存</button><button class="with-icon" type="button" data-close title="保留"><svg class="tool-icon" data-joho-icon="close" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#close"/></svg>保留</button></dialog>
   <dialog id="confirmation-cloud-conflict" aria-labelledby="confirmation-cloud-title"><h2 id="confirmation-cloud-title">確認記録の続きを選ぶ</h2><p id="confirmation-cloud-summary"></p><h3>このブラウザの回答</h3><pre id="confirmation-cloud-local-preview"></pre><h3>クラウドの回答</h3><pre id="confirmation-cloud-remote-preview"></pre><button id="confirmation-cloud-local" type="button">このブラウザの回答を残す</button><button id="confirmation-cloud-remote" type="button">クラウドの回答を取り込む</button><button class="with-icon" type="button" data-close title="保留"><svg class="tool-icon" data-joho-icon="close" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#close"/></svg>保留</button></dialog>
   <dialog id="submit-dialog"><h2 id="submit-title">正式提出の確認</h2><p id="submit-description"></p><p id="submit-run-note" class="advice"></p><pre id="submit-preview"></pre><button id="submit-confirm" type="button" class="primary">この全文を正式提出</button><button class="with-icon" type="button" data-close title="キャンセル"><svg class="tool-icon" data-joho-icon="close" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#close"/></svg>キャンセル</button></dialog>
+  <dialog id="py21-progress-dialog" aria-labelledby="py21-progress-title">
+    <h2 id="py21-progress-title">進捗一覧</h2><p id="py21-progress-status"></p>
+    <div id="py21-progress-rows"></div><button type="button" data-close>閉じる</button>
+  </dialog>
+  <dialog id="py21-teacher-dialog" aria-labelledby="py21-teacher-title">
+    <h2 id="py21-teacher-title">py21 試用の集計</h2><p id="py21-teacher-status" role="status"></p>
+    <div id="py21-teacher-rows"></div>
+    <section id="py21-teacher-detail" aria-labelledby="py21-teacher-detail-title" hidden>
+      <button id="py21-teacher-back" type="button">集計一覧に戻る</button>
+      <h3 id="py21-teacher-detail-title"></h3>
+      <div id="py21-teacher-detail-rows"></div>
+    </section>
+    <button type="button" data-close>閉じる</button>
+  </dialog>
   <dialog id="finish-dialog" aria-labelledby="finish-title"><h2 id="finish-title">保存して終了</h2><p>作業の区切りと終了前に、再編集できる保存ファイルをこのMacへ残してください。クラウド接続中は、変更したコードと確認記録も保存します。</p><p id="finish-status" role="status"></p><button id="finish-save" type="button" class="primary with-icon" title="ファイルに保存して終了"><svg class="tool-icon" data-joho-icon="save" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#save"/></svg>ファイルに保存して終了</button><button class="with-icon" type="button" data-close title="作業へ戻る"><svg class="tool-icon" data-joho-icon="close" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#close"/></svg>作業へ戻る</button></dialog>
   <aside id="operation-help" hidden>
     <section data-help-topic="run" data-help-title="実行する"><h3>実行する</h3><ol><li>問題を選び、コードを入力します。</li><li>出力セル左の▶または⌘Enterで実行します。</li><li>input()で止まったら出力欄へ入力し、Enterで続けます。</li></ol><details><summary>停止と再実行</summary><p>実行中は同じ位置の■で計算を終了します。コードは残ります。再実行は共通の準備コードと現在の問題を新しい変数で実行します。</p></details><details><summary>入力を待っているとき</summary><p>Google Chromeでは、出力欄から1回ずつ入力を続けられます。⏏は入力終了（EOF）を渡します。逐次入力が使えない環境や、同じ値で繰り返し確認する場合は、設定の「確認用の入力値」を使用できます。</p></details></section>

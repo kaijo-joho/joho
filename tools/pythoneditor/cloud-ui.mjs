@@ -1,9 +1,9 @@
 import { questionKey, validateCatalog } from './core.mjs';
 import { cloudConfig } from './cloud-config.mjs';
 import { validateRating, ratingKey } from './navigation.mjs?v=20261017-confirmation-sync1';
-import { GoogleBridge, CloudWorkspace, submissionText, confirmationSubmission, confirmationEvidenceHash, canonicalEvidence, codeHash, bridgeURL } from './cloud.mjs?v=20261017-confirmation-sync1';
+import { GoogleBridge, CloudWorkspace, submissionText, confirmationSubmission, confirmationEvidenceHash, canonicalEvidence, codeHash, bridgeURL } from './cloud.mjs?v=20261215-py21-live1';
 import { toolsStoreConfig } from './tools-store-config.mjs?v=20261017-save-events1';
-import { ToolsDraftPanel } from './tools-store-ui.mjs?v=20261017-save-events1';
+import { ToolsDraftPanel } from './tools-store-ui.mjs?v=20261215-py21-live1';
 const $ = id => document.getElementById(id);
 const score = n => n === null || n === undefined ? 'なし' : `${Math.round(n*1000)/10} 点`;
 const date = value => new Date(value).toLocaleString('ja-JP');

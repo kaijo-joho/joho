@@ -42,11 +42,16 @@ export class DraftStore {
     if(this.storage.getItem(key)!==raw)throw new Error('控えの保存中に別タブが更新しました。両方の内容を確認して取り込み直してください。');
     this.resolveConflict(entry);
   }
-  candidates(entry) {
+  candidates(entry, { onError } = {}) {
     const items = [];
     for (const kind of ['auto', 'manual']) {
-      const value = this.read(entry, kind);
-      if (value) items.push({ kind, entry: value, label: kind === 'auto' ? '自動保存' : '明示保存' });
+      try {
+        const value = this.read(entry, kind);
+        if (value) items.push({ kind, entry: value, label: kind === 'auto' ? '自動保存' : '明示保存' });
+      } catch (error) {
+        if (!onError) throw error;
+        onError(error);
+      }
     }
     const prefix = `${PREFIX}archive.${questionKey(entry)}.`;
     for (let i = 0; i < this.storage.length; i++) {
@@ -55,8 +60,9 @@ export class DraftStore {
         try {
           const r = JSON.parse(this.storage.getItem(key));
           const value = validateDraft({ app: APP, version: FORMAT, entries: [r.entry] }).entries[0];
+          if (questionKey(value) !== questionKey(entry)) throw new Error('控えの問題と版が一致しません。');
           items.push({ kind: 'archive', entry: value, label: `取込み前の控え（${r.reason}）` });
-        } catch { /* 壊れた控えを削除しない。 */ }
+        } catch (error) { onError?.(error); /* 壊れた控えを保持する。 */ }
       }
     }
     return items.sort((a, b) => b.entry.updatedAt.localeCompare(a.entry.updatedAt));

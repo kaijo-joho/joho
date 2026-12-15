@@ -7,6 +7,7 @@ const element = (tag, text, className) => {
   if (className) node.className = className; return node;
 };
 const date = value => new Date(value).toLocaleString('ja-JP');
+const copyFields = ['advice-code', 'advice-setup', 'advice-error', 'advice-question'];
 
 export class AdvicePanel {
   constructor(host, { config = adviceConfig, bridge, storage } = {}) {
@@ -14,6 +15,7 @@ export class AdvicePanel {
     try { this.storage = storage === undefined ? globalThis.localStorage : storage; } catch { this.storage = null; }
     this.root = $('advice-panel'); this.records = []; this.epoch = 0;
     this.historyRevision = 0; this.tab = 'compose';
+    this.workspaceCopies = new Map();
     $('open-advice').addEventListener('click', event => this.open(event.currentTarget));
     $('advice-close').addEventListener('click', () => this.close());
     $('advice-connect').addEventListener('click', () => this.connect());
@@ -44,6 +46,26 @@ export class AdvicePanel {
     this.root.hidden = true; $('open-advice').setAttribute('aria-expanded', 'false');
     if (this.opener?.isConnected && this.opener.getClientRects().length) this.opener.focus();
     else $('open-advice').focus();
+  }
+  useTrialWorkspace(workspace) {
+    if (workspace === this.trialWorkspace) return;
+    if (this.trialWorkspace && this.compose) {
+      this.workspaceCopies.set(this.trialWorkspace, {
+        compose: this.compose,
+        values: copyFields.map(id => $(id).value)
+      });
+    }
+    this.trialWorkspace = workspace;
+    const copy = this.workspaceCopies.get(workspace);
+    this.compose = copy?.compose || null;
+    copyFields.forEach((id, index) => { $(id).value = copy?.values[index] ?? ''; });
+    $('advice-share').checked = false;
+    this.root.hidden = true;
+    $('open-advice').setAttribute('aria-expanded', 'false');
+    this.opener = null;
+    this.tab = 'compose';
+    this.message('');
+    this.disconnect(false);
   }
   composeCurrent() {
     const snapshot = this.host.snapshot();

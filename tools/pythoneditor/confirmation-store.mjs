@@ -86,6 +86,18 @@ export function mergeJournals(current, incoming) {
   return withinLimits({ schema: 1, trials: [...trials.values()], responses });
 }
 
+export function py21TrialVersion(version) {
+  return /^py21-pilot-v[0-9]+$/.test(version);
+}
+
+export function selectJournalVersions(journal, includesVersion) {
+  return {
+    schema: journal.schema,
+    trials: journal.trials.filter(trial => includesVersion(trial.source.version)),
+    responses: Object.fromEntries(Object.entries(journal.responses).filter(([key]) => includesVersion(key.split('/', 1)[0])))
+  };
+}
+
 // Nodeでの合成試験用。ブラウザでは同一originのWeb Locksで別タブも排他する。
 const testQueues = new WeakMap();
 function nodeLocks(storage) {
@@ -104,6 +116,7 @@ export class ConfirmationStore {
     this.legacyKey = prefix + LEGACY_CONFIRMATION_STORAGE_KEY;
     this.backupPrefix = prefix + BACKUP_PREFIX;
     this.lastError = null;
+    this.includesVersion = options.includesVersion;
     this.pending = new Set(); this.listeners = new Set();
     this.journal = empty();
     this.baseline = empty();
@@ -118,6 +131,15 @@ export class ConfirmationStore {
     } catch (error) { this.lastError = error; }
   }
   snapshot() { return clone(this.journal); }
+  hasUnpersistedChanges() {
+    const { trials, responses } = this.journal;
+    const saved = this.baseline;
+    if (trials.length !== saved.trials.length || Object.keys(responses).length !== Object.keys(saved.responses).length) return true;
+    const savedTrials = new Map(saved.trials.map(trial => [trial.id, trial]));
+    const differs = (current, before) => JSON.stringify(current) !== JSON.stringify(before);
+    return trials.some(trial => differs(trial, savedTrials.get(trial.id))) ||
+      Object.entries(responses).some(([key, answer]) => differs(answer, saved.responses[key]));
+  }
   subscribe(listener) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
   notify() { for (const listener of this.listeners) listener(); }
   track(task) {
@@ -134,7 +156,11 @@ export class ConfirmationStore {
   response(questionKey) { return clone(this.journal.responses[key(questionKey)] ?? null); }
   legacySnapshot() {
     const raw = this.storage?.getItem(this.legacyKey);
-    return raw == null ? null : validateJournal(JSON.parse(raw));
+    return raw == null ? null : this.scopedJournal(JSON.parse(raw));
+  }
+  scopedJournal(raw) {
+    const journal = validateJournal(raw);
+    return this.includesVersion ? validateJournal(selectJournalVersions(journal, this.includesVersion)) : journal;
   }
   readStored() {
     if (!this.storage || typeof this.storage.getItem !== 'function' || typeof this.storage.setItem !== 'function')
@@ -146,7 +172,12 @@ export class ConfirmationStore {
     }
     catch { throw fail('storage', 'ブラウザ保存を読み取れません。試行記録はこの画面内に保持しています。'); }
     if (raw === null) return { journal: empty(), raw };
-    try { return { journal: validateJournal(JSON.parse(raw)), raw }; }
+    try {
+      const full = validateJournal(JSON.parse(raw));
+      if (!this.includesVersion) return { journal: full, raw };
+      const journal = validateJournal(selectJournalVersions(full, this.includesVersion));
+      return { journal, raw, otherVersions: selectJournalVersions(full, version => !this.includesVersion(version)) };
+    }
     catch { throw fail('storage_invalid', 'ブラウザ内の試行記録を確認できません。元の記録を上書きせず、この画面内に保持します。'); }
   }
   // 別タブで増えた試行を取り込み、回答の変更だけは共通の読込時点から比較する。
@@ -169,7 +200,7 @@ export class ConfirmationStore {
   }
   commit(candidate, options = {}) { return this.track(this.commitAsync(candidate, options)); }
   async commitAsync(candidate, options = {}) {
-    candidate = validateJournal(candidate);
+    candidate = this.scopedJournal(candidate);
     if (!this.storage) return this.commitLocked(candidate, options);
     if (!this.locks?.request) {
       this.journal = candidate;
@@ -193,19 +224,24 @@ export class ConfirmationStore {
       return this.locks?.request ? this.locks.request(this.storageKey, read) : read();
     })());
   }
-  backups() {
+  backups({ onError } = {}) {
     if (!this.storage) return [];
     const values = [];
     for (let index = 0; index < this.storage.length; index++) {
       const name = this.storage.key(index); if (!name?.startsWith(this.backupPrefix)) continue;
-      const value = JSON.parse(this.storage.getItem(name));
-      if (typeof value.reason !== 'string' || !Number.isFinite(Date.parse(value.at))) throw fail('storage_invalid', '確認記録の控えを読み取れません。元の控えは保持しています。');
-      values.push({ id: name, ...value, journal: validateJournal(value.journal) });
+      try {
+        const value = JSON.parse(this.storage.getItem(name));
+        if (typeof value.reason !== 'string' || !Number.isFinite(Date.parse(value.at))) throw fail('storage_invalid', '確認記録の控えを読み取れません。元の控えは保持しています。');
+        values.push({ id: name, ...value, journal: this.scopedJournal(value.journal) });
+      } catch (error) {
+        if (!onError) throw error;
+        onError(error);
+      }
     }
     return values.sort((a, b) => b.at.localeCompare(a.at));
   }
   backup(reason, raw = this.snapshot()) {
-    const value = { reason, at: new Date().toISOString(), journal: validateJournal(raw) };
+    const value = { reason, at: new Date().toISOString(), journal: this.scopedJournal(raw) };
     const name = this.backupPrefix + crypto.randomUUID();
     try {
       const serialized = JSON.stringify(value); this.storage.setItem(name, serialized);
@@ -215,7 +251,7 @@ export class ConfirmationStore {
   }
   // クラウド読込開始後の編集は置換しない。変更する回答の元内容を先に控える。
   adoptRemote(raw, { expectedLocal, isCurrent = () => true } = {}) {
-    const incoming = validateJournal(raw), expected = validateJournal(expectedLocal);
+    const incoming = this.scopedJournal(raw), expected = this.scopedJournal(expectedLocal);
     return this.track((async () => {
       if (!this.locks?.request) throw fail('storage_lock', '安全に取り込むための排他保存を使用できません。元の内容は保持しています。');
       return this.locks.request(this.storageKey, () => {
@@ -263,7 +299,7 @@ export class ConfirmationStore {
           stored = latest;
           continue;
         }
-        const serialized = JSON.stringify(candidate);
+        const serialized = JSON.stringify(stored.otherVersions ? mergeJournals(stored.otherVersions, candidate) : candidate);
         this.storage.setItem(this.storageKey, serialized);
         const readback = this.readStored();
         if (readback.raw !== serialized) {
@@ -306,7 +342,7 @@ export class ConfirmationStore {
   async restore(raw, { merge = true } = {}) {
     try {
       if (merge !== true) throw fail('journal_restore', '既存の試行記録を破棄する取込みには対応していません。');
-      return await this.commit(mergeJournals(this.journal, validateJournal(raw)));
+      return await this.commit(mergeJournals(this.journal, this.scopedJournal(raw)));
     } catch (error) { this.lastError = error; throw error; }
   }
 }

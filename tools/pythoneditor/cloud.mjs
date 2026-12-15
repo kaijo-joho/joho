@@ -1,5 +1,5 @@
 import { questionKey, validId, LIMITS } from './core.mjs';
-import { validateJournal } from './confirmation-store.mjs?v=20261017-confirmation-sync1';
+import { validateJournal } from './confirmation-store.mjs?v=20261215-py21-live1';
 const PROTOCOL = 'python-editor-rpc-v1';
 const uuid = () => crypto.randomUUID().replaceAll('-', '');
 const hex = bytes => [...bytes].map(n => n.toString(16).padStart(2,'0')).join('');
@@ -21,7 +21,7 @@ export class GoogleBridge {
     this.config=config;this.timeout=timeout;this.win=win;this.doc=doc;this.requests=new Map();this.generation=0;
     this.protocol=protocol;this.kind=kind;this.title=title;this.messages=messages;
   }
-  async connect() {
+  async connect(sessionInput = {}) {
     this.dispose();const generation=++this.generation;
     this.channel=hex(crypto.getRandomValues(new Uint8Array(32)));
     const url=bridgeURL(this.config,this.win.location.origin,this.channel,{kind:this.kind,disabledMessage:this.messages.disabled});
@@ -42,7 +42,7 @@ export class GoogleBridge {
       else {const e=error(d.result?.error?.code||'transport',d.result?.error?.message||'接続の応答を確認できません。コードは保持しています。');if(d.result?.error?.intakeTicket)e.intakeTicket=d.result.error.intakeTicket;pending.reject(e);}
     };
     this.win.addEventListener('message',this.listener);this.doc.body.append(this.frame);
-    try {await ready;return await this.call('session',{});} catch(e) {this.dispose();throw e;}
+    try {await ready;return await this.call('session',sessionInput);} catch(e) {this.dispose();throw e;}
   }
   call(action,input,actorKey) {
     if(!this.peer) return Promise.reject(error('disconnected','学校アカウントへ接続してください。'));
