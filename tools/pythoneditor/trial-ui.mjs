@@ -1,7 +1,7 @@
 import { questionKey } from './core.mjs';
 import { CloudError, GoogleBridge, bridgeURL, codeHash, submissionText, confirmationSubmission } from './cloud.mjs?v=20261215-py21-live1';
 import { ToolsDraftPanel } from './tools-store-ui.mjs?v=20261215-py21-live1';
-import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession, TRIAL_PROTOCOL, TRIAL_KIND } from './trial.mjs?v=20261215-py21-live1';
+import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession, TRIAL_PROTOCOL, TRIAL_KIND } from './trial.mjs?v=20261216-py21-quiz1';
 import { authErrors, retryErrors } from './tools-store.mjs?v=20261215-py21-live1';
 import { trialConfig } from './trial-config.mjs?v=20261017-school-trial1';
 import { validateAssessmentPolicy, evaluateAssessment } from './local-assessment.mjs?v=20261017-local-assessment1';

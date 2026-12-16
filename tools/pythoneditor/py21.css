@@ -35,3 +35,16 @@ body[data-py21] #question-nav :is(#set-label, .set-picker) { display: none; }
   body[data-py21] #question-nav[data-lesson] { position: static; max-height: none; }
   body[data-py21] #question-nav[data-lesson] #question-list { max-height: min(360px, 50dvh); }
 }
+
+#workspace[data-active-quiz] > :not(#py21-quiz-panel),
+body:has(#workspace[data-active-quiz]) :is(.question-actions, #formal-submit, #input-settings) { display: none; }
+.py21-quiz-section { margin-block: 1rem; }
+.py21-quiz-section > pre, .py21-quiz-text pre { overflow: auto; }
+.py21-quiz-item { min-inline-size: 0; margin-block: .85rem; padding: .75rem; border: 1px solid var(--line); border-radius: .6rem; }
+.py21-quiz-item legend { padding-inline: .25rem; font-weight: 600; }
+.py21-quiz-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: .35rem; }
+.py21-quiz-option { min-height: 44px; display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; padding-inline: .5rem; cursor: pointer; }
+.py21-quiz-option > code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.py21-quiz-option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.py21-quiz-correct { font-weight: 650; }
+#py21-quiz-status:empty, #py21-quiz-results:empty { display: none; }

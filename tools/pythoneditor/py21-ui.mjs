@@ -104,7 +104,7 @@ export class Py21UI {
     const rows = set.questions.map(q => {
       const button = document.createElement('button');
       button.type = 'button'; button.textContent = q.title; button.disabled = !this.host.canOpen(q);
-      if (q === this.host.question()) button.setAttribute('aria-current', 'true');
+      if (q === this.host.question() && !this.host.quiz?.active) button.setAttribute('aria-current', 'true');
       button.addEventListener('click', () => { $('py21-progress-dialog').close(); this.host.openQuestion(q); });
       if (q.kind === 'explanation') return ['解説', button, '—', this.host.explanationRead(q) ? '確認済み' : '未確認', '—', '—'];
       const acquired = journal.responses[py21AcquisitionKey(q.setId)]?.answer === 'opened' ? '取得済み' : '未取得';
@@ -119,6 +119,15 @@ export class Py21UI {
         this.host.pendingReceipt(q) || (submitted ? '提出済み' : check.required ? '要提出' : '任意'),
         submitted ? `★${rating.earned} / ${rating.total}` : '未採点'];
     });
+    const quiz = this.host.quiz;
+    if (quiz?.available) {
+      const button = document.createElement('button');
+      button.type = 'button'; button.textContent = '条件分岐の確認テスト';
+      if (quiz.active) button.setAttribute('aria-current', 'true');
+      button.addEventListener('click', () => { $('py21-progress-dialog').close(); quiz.show(); });
+      const { acquired, submission, evaluation } = quiz.progress();
+      rows.push(['確認テスト', button, acquired, '—', submission, evaluation]);
+    }
     $('py21-progress-status').textContent = this.requirements(set.exerciseSets).join('　');
     table($('py21-progress-rows'), ['区分', 'ステップ・問題', '取得', '動作確認', '提出', '評価'], rows);
     const scroll = $('py21-progress-rows').firstElementChild;

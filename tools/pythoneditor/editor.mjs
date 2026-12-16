@@ -44,7 +44,8 @@ const params = new URLSearchParams(location.search);
 const teacherPreviewMode = params.get('mode') === 'teacher-preview';
 const schoolTrialMode = params.get('mode') === 'school-trial';
 const py21Mode = schoolTrialMode && params.get('pilot') === 'py21';
-let py21UI, py21, py21Course, trialStoragePrefix = '', trialSuspended = false, removeJournalListener;
+let reopenQuiz = py21Mode && params.get('view') === 'quiz';
+let py21UI, py21Quiz, py21, py21Course, trialStoragePrefix = '', trialSuspended = false, removeJournalListener;
 const includesVersion = version => py21Mode === py21TrialVersion(version);
 const requested = { set: params.get('set'), question: params.get('question') || params.get('practice'), version: params.get('version') };
 for (const value of Object.values(requested)) if (value && !validId(value)) showNotice('URLのIDが不正です。問題一覧から選んでください。', true);
@@ -348,6 +349,7 @@ function revealLessonStep() {
 }
 function selectQuestion(q, updateURL = true) {
   if (!canOpenQuestion(q)) return;
+  if (py21Quiz?.active) { reopenQuiz = false; py21Quiz.leave(); }
   const previous = question;
   if (runner.active) runner.stop('問題を切り替えたため停止しました。');
   if (previous && previous.kind !== 'explanation' && questionKey(previous) !== questionKey(q)) {
@@ -1012,6 +1014,7 @@ function bindJournal() {
 function suspendTrialWorkspace() {
   if (trialSuspended) return;
   trialSuspended = true;
+  py21Quiz?.reset();
   document.body.dataset.trialLocked = '';
   if (runner.active) runner.stop('試用アカウントの接続を確認するため停止しました。');
   for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
@@ -1085,10 +1088,26 @@ async function init() {
     const [rules, course, { Py21UI }] = await Promise.all([
       import('./py21-assessment.mjs?v=20261215-py21-live1'),
       import('./py21-course.mjs?v=20261215-py21-live1'),
-      import('./py21-ui.mjs?v=20261215-py21-live1')
+      import('./py21-ui.mjs?v=20261216-py21-quiz1')
     ]);
     py21 = rules;
     py21Course = course;
+    const { Py21QuizPanel } = await import('./py21-quiz.mjs?v=20261216-py21-quiz1');
+    py21Quiz = new Py21QuizPanel({
+      store: () => confirmationStore, openDialog,
+      open: () => {
+        pendingRequested = false;
+        closeMenus();
+        if (runner.active) runner.stop('確認テストへ移動しました。');
+        reopenQuiz = true;
+        const url = new URL(location.href);
+        url.searchParams.set('view', 'quiz');
+        history.replaceState(null, '', url);
+        for (const button of $('py21-course-nav').querySelectorAll('[data-py21-section]')) button.setAttribute('aria-current', 'false');
+      },
+      changed: () => { if ($('py21-progress-dialog').open) py21UI.renderProgress(); },
+      saveCloud: () => cloudPanel.flushDrafts(question, question && currentEntry())
+    });
     $('py21-course-title').hidden = false;
     $('py21-course-nav').hidden = false;
     py21UI = new Py21UI({
@@ -1098,7 +1117,7 @@ async function init() {
       pendingReceipt: q => cloudPanel?.pendingReceipt(q), openDialog, openQuestion: moveToStep,
       checkStar, canOpen: canOpenQuestion, explanationRead, isExampleStep,
       exampleChecks: q => py21DemoChecks(lessonReference(q), demoProgress),
-      teacherSummary: () => cloudPanel.pilotSummary()
+      teacherSummary: () => cloudPanel.pilotSummary(), quiz: py21Quiz
     });
     for (const button of $('py21-course-nav').querySelectorAll('[data-py21-section]')) {
       button.addEventListener('click', () => {
@@ -1107,7 +1126,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode ? (await import('./trial-ui.mjs?v=20261215-py21-live1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode ? (await import('./trial-ui.mjs?v=20261216-py21-quiz1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,question:()=>question,entry:q=>({...currentEntry(q)}),run:q=>outputs.get(questionKey(q)),running:()=>!!runner.active,
     notice:(message,danger)=>showNotice(message,danger,true),closeMenus:()=>closeMenus(true),addCatalog:addCloudCatalog,importDraft:importCloudDraft,pendingRecords,
     archive:(e,reason)=>{if(!store)throw new Error('ローカルの控えを保存できません。コードをファイルに保存してください。');store.archive(e,reason);},
@@ -1123,6 +1142,8 @@ async function init() {
         document.body.dataset.py21Ready = '';
         $('py21-teacher-open').hidden = offline || !session.canSummarize;
         py21UI.render();
+        py21Quiz.connect(offline ? null : cloudPanel.client, session.py21Quiz === true);
+        if (reopenQuiz) py21Quiz.show();
       }
       cm?.refresh();
       advicePanel.useTrialWorkspace(trialStoragePrefix);
@@ -1198,7 +1219,7 @@ async function init() {
   $('list-toggle').addEventListener('click', () => { closeSetPicker();const hidden = !$('question-nav').hidden; $('question-nav').hidden = hidden; document.querySelector('.layout').classList.toggle('nav-hidden',hidden); $('list-toggle').setAttribute('aria-expanded',String(!hidden)); closeMenus(); });
   document.addEventListener('keydown', e => {
     if (e.isComposing || help?.root.contains(e.target) || $('advice-panel').contains(e.target) || document.querySelector('dialog[open]')) return;
-    if (trialSuspended && e.key !== 'Escape') return;
+    if ((trialSuspended || py21Quiz?.active) && e.key !== 'Escape') return;
     if (e.key === 'Enter' && !e.altKey && (e.metaKey || e.ctrlKey || e.shiftKey) && !e.target.closest('#interactive-input')) {e.preventDefault();run();}
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {e.preventDefault();saveFile();}
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'o') {e.preventDefault();$('file-input').click();}

@@ -90,7 +90,7 @@ export async function validateTrialSession(raw, { validatePolicy = validateAsses
   const connection = validateConnection(raw.store?.connection);
   if (connection.actorKey !== raw.actorKey || connection.account !== raw.account) throw invalid();
   return { scope: TRIAL_SCOPE, scopeId: raw.scopeId, trial: true, account: raw.account, actorKey: raw.actorKey, viewerRole: raw.viewerRole,
-    ...(raw.pilot ? { pilot: raw.pilot, canSummarize: raw.canSummarize } : {}), catalog, assessments, ratings, store: { connection } };
+    ...(raw.pilot ? { pilot: raw.pilot, canSummarize: raw.canSummarize, ...(raw.py21Quiz === true ? { py21Quiz: true } : {}) } : {}), catalog, assessments, ratings, store: { connection } };
 }
 
 export class TrialClient {
