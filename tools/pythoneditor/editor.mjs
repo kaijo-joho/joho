@@ -2,11 +2,11 @@ import { LIMITS, APP, FORMAT, questionKey, validId, validateCatalog, validateDra
 import { demoCatalog } from './demo.mjs?v=20261215-py21-live1';
 import { PY21_DEMO_SET, PY21_DEMO_VERSION, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks } from './demo-py21.mjs?v=20261214-py21-substeps1';
 import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261215-py21-live1';
-import { DraftStore, exportDraft } from './storage.mjs?v=20261215-py21-live1';
+import { DraftStore, exportDraft } from './storage.mjs?v=20261216-production-test1';
 import { PythonRunner } from './runner.mjs?v=20261016-confirmation1';
 import { errorHints } from './diagnostics.mjs?v=20261015-errors';
 import { renderPrompt } from './prompt.mjs?v=20261016-prompt-structure1';
-import { CloudPanel } from './cloud-ui.mjs?v=20261215-py21-live1';
+import { CloudPanel } from './cloud-ui.mjs?v=20261216-production-test1';
 import { cloudConfig } from './cloud-config.mjs';
 import { questionGroups, questionStructure, setRating, renderRating } from './navigation.mjs?v=20261017-school-trial1';
 import { demoRatings } from './demo-ratings.mjs';
@@ -14,6 +14,7 @@ import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no
 import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=20261215-py21-live1';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261017-confirmation-sync1';
 import { AdvicePanel } from './advice-ui.mjs?v=20261215-py21-live1';
+import { loadProductionTest, productionTestPage, productionTestStoragePrefix, productionTestUnit, productionTestUnits } from './production-test.mjs?v=20261216-production-test1';
 const $ = id => document.getElementById(id);
 // Only decoration is shared; the existing handlers retain their actions and labels.
 function addOperationIcon(button, id) {
@@ -41,6 +42,9 @@ let runGeneration=0;
 let catalogGeneration=0;
 let showDemoRatings=false;
 const params = new URLSearchParams(location.search);
+const productionTestMode = params.get('mode') === 'production-test';
+const productionTest = productionTestMode ? productionTestUnit(params.get('unit')) : undefined;
+const productionTestPrefix = productionTest ? productionTestStoragePrefix(productionTest) : '';
 const teacherPreviewMode = params.get('mode') === 'teacher-preview';
 const schoolTrialMode = params.get('mode') === 'school-trial';
 const py21Mode = schoolTrialMode && params.get('pilot') === 'py21';
@@ -397,6 +401,7 @@ function selectQuestion(q, updateURL = true) {
     if (teacherPreviewMode) url.searchParams.set('mode', 'teacher-preview');
     if (schoolTrialMode) url.searchParams.set('mode', 'school-trial');
     if (py21Mode) url.searchParams.set('pilot', 'py21');
+    if (productionTest) url.pathname = new URL(productionTestPage(productionTest), url).pathname;
     history.replaceState(null, '', url);
   }
   try { store?.last({ set: q.setId, question: q.questionId, version: q.version }); } catch (e) { showNotice('再開位置の保存に失敗しました。コードは画面に保持しています。', true); }
@@ -453,6 +458,13 @@ function updateNavigationRatings() {
     const rating=setRating(selectedSet,ratingFor);
     renderSetStatus($('set-current-rating'),selectedSet);
     if (py21Mode) $('py21-course-title').textContent = selectedSet.title;
+    if (productionTestMode) {
+      const hasExercises = catalog.sets.some(set => productionTest.exercises.includes(set.setId));
+      $('rating-note').textContent = hasExercises
+        ? '検証用のブラウザへ保存します。学校接続・提出・確認テストは準備中です。'
+        : '公開例文を試せます。作業はこのブラウザに保存します。演習・確認テストは学校接続の準備中です。';
+      return;
+    }
     $('rating-note').textContent=selectedSet.setId===PY21_DEMO_SET?'進捗はブラウザに自動保存します。別の端末には「ファイルに保存」で持ち運べます。':schoolTrialMode?'★は受理済みの試用評価です。本番成績へ反映しません。':teacherPreviewMode?'問題配布検証です。今回の接続では★評価を取得しません。':rating?.example?'★は表示例です。実行・編集では変わりません。':'★は締切内最高点の提出で満たしたチェック項目数です。';
   }
 }
@@ -1050,7 +1062,7 @@ function useTrialStorage(scoped) {
 }
 function initDemoConfirmationStore() {
   // 公開デモの試行記録は、学校連携で同期する確認記録とは別の保存キーを使う。
-  demoConfirmationStore = new ConfirmationStore(undefined, { keyPrefix: 'demo-py21.' });
+  demoConfirmationStore = new ConfirmationStore(undefined, { keyPrefix: productionTestPrefix + 'demo-py21.' });
   const initial = demoConfirmationStore.snapshot();
   let serialized = JSON.stringify(initial);
   demoProgress = summarizePy21Demo(initial.trials);
@@ -1070,8 +1082,12 @@ function initDemoConfirmationStore() {
 }
 async function init() {
   $('code').readOnly=true;$('run').disabled=true;
-  try { store = new DraftStore(); } catch { showNotice('ブラウザ保存を利用できません。ファイルに保存してください。', true); }
-  confirmationStore = new ConfirmationStore(undefined, { includesVersion });
+  if (productionTestMode && !productionTest) {
+    showNotice('検証する単元が登録されていません。単元別の検証ページを開いてください。', true, true);
+    return;
+  }
+  try { store = new DraftStore(undefined, { keyPrefix: productionTestPrefix }); } catch { showNotice('ブラウザ保存を利用できません。ファイルに保存してください。', true); }
+  confirmationStore = new ConfirmationStore(undefined, { includesVersion, keyPrefix: productionTestPrefix });
   confirmationPanel = new ConfirmationPanel({
     question: () => question,
     findSource: ref => catalog?.sets.flatMap(set => set.questions).find(q => q.kind === 'code' && questionKey(q) === questionKey(ref)),
@@ -1147,14 +1163,15 @@ async function init() {
       }
       cm?.refresh();
       advicePanel.useTrialWorkspace(trialStoragePrefix);
-    }});
+    }}, productionTestMode ? { localOnly: true } : undefined);
   bindJournal();
   addEventListener('storage', event => {
     if (event.key === trialStoragePrefix + LEGACY_CONFIRMATION_STORAGE_KEY) showNotice('旧版の画面で確認記録が更新されました。その画面の記録をファイルへ保存してから再読み込みしてください。旧版の記録は「ブラウザ保存から復元」からも書き出せます。', true);
-    if ([CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY].some(key => event.key === trialStoragePrefix + key)) confirmationStore.refresh();
+    if ([confirmationStore.storageKey, confirmationStore.legacyKey].some(key => event.key === (trialStoragePrefix || '') + key)) confirmationStore.refresh();
     if (event.key === demoConfirmationStore?.storageKey) demoConfirmationStore.refresh();
   });
-  advicePanel = new AdvicePanel({ snapshot: adviceSnapshot, closeMenus: () => closeMenus(true) });
+  advicePanel = new AdvicePanel({ snapshot: adviceSnapshot, closeMenus: () => closeMenus(true) },
+    productionTestMode ? { config: { enabled: false, bridgeURL: '' } } : undefined);
   try { JohoUI.theme({storageKey:'joho.pythoneditor.view.v1',themeSelect:$('theme'),sizeSelect:$('text-size')}); JohoUI.tooltip(); } catch {}
   updateThemeIcon(); $('theme').addEventListener('change', updateThemeIcon);
   if (cm) {
@@ -1251,20 +1268,38 @@ async function init() {
   // 固定した同一originの読取経路だけ。401/403や不正応答では別経路へ取得しない。
   const initialGeneration=catalogGeneration;
   try {
-    const response = await fetch('/__pythoneditor/catalog', {cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(60000)});
-    if(initialGeneration!==catalogGeneration)return;
-    if (response.status === 404) {
-      showDemoRatings = true;
-      const useExampleDemo = !schoolTrialMode && !cloudConfig.enabled;
-      if (useExampleDemo) initDemoConfirmationStore();
-      const sets = useExampleDemo ? demoCatalog.sets : demoCatalog.sets.filter(set => set.setId !== PY21_DEMO_SET);
-      catalog = validateCatalog({ ...demoCatalog, sets });
-      showNotice('独立試作・動作確認サンプル。正式採点とクラウド保存は接続前です。');
-    }
-    else {
-      if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? '問題の取得には認証・権限の確認が必要です。' : '問題データを取得できませんでした。再読み込みしてください。');
-      const raw=await response.json();if(initialGeneration!==catalogGeneration)return;
-      catalog = validateCatalog(raw); showNotice('教員用の問題マスター確認。問題文は編集中です。今年度は旧版を使用します。');
+    if (productionTestMode) {
+      document.querySelector('#topbar h1').textContent = 'Pythonエディタ 本番前検証';
+      document.title = productionTest.title + ' | Pythonエディタ 本番前検証';
+      catalog = await loadProductionTest(productionTest);
+      if (catalog.sets.some(set => set.setId === PY21_DEMO_SET)) initDemoConfirmationStore();
+      const links = document.createElement('p');
+      for (const unit of productionTestUnits) {
+        const link = document.createElement('a');
+        link.href = productionTestPage(unit);
+        link.textContent = unit.id;
+        link.title = unit.title;
+        if (unit === productionTest) link.setAttribute('aria-current', 'page');
+        links.append(link, '　');
+      }
+      $('catalog-label').before(links);
+      showNotice('単元別の本番前検証です。検証用のブラウザへ作業を保存します。');
+    } else {
+      const response = await fetch('/__pythoneditor/catalog', {cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(60000)});
+      if(initialGeneration!==catalogGeneration)return;
+      if (response.status === 404) {
+        showDemoRatings = true;
+        const useExampleDemo = !schoolTrialMode && !cloudConfig.enabled;
+        if (useExampleDemo) initDemoConfirmationStore();
+        const sets = useExampleDemo ? demoCatalog.sets : demoCatalog.sets.filter(set => set.setId !== PY21_DEMO_SET);
+        catalog = validateCatalog({ ...demoCatalog, sets });
+        showNotice('独立試作・動作確認サンプル。正式採点とクラウド保存は接続前です。');
+      }
+      else {
+        if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? '問題の取得には認証・権限の確認が必要です。' : '問題データを取得できませんでした。再読み込みしてください。');
+        const raw=await response.json();if(initialGeneration!==catalogGeneration)return;
+        catalog = validateCatalog(raw); showNotice('教員用の問題マスター確認。問題文は編集中です。今年度は旧版を使用します。');
+      }
     }
     if (!catalog.sets.length || !catalog.sets[0].questions.length) throw new Error('表示できる問題がありません。');
     $('catalog-label').textContent = catalog.label;

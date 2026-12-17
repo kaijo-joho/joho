@@ -1,8 +1,13 @@
 import { APP, FORMAT, questionKey, validateDraft } from './core.mjs';
 const PREFIX = 'joho.pythoneditor.v1.';
 export class DraftStore {
-  constructor(storage = globalThis.localStorage) { this.storage = storage; this.revisions = new Map(); this.blocked = new Set(); }
-  key(entry, kind = 'auto') { return `${PREFIX}${kind}.${questionKey(entry)}`; }
+  constructor(storage = globalThis.localStorage, { keyPrefix = '' } = {}) {
+    this.storage = storage;
+    this.prefix = keyPrefix + PREFIX;
+    this.revisions = new Map();
+    this.blocked = new Set();
+  }
+  key(entry, kind = 'auto') { return `${this.prefix}${kind}.${questionKey(entry)}`; }
   read(entry, kind = 'auto') {
     const key = this.key(entry, kind), raw = this.storage.getItem(key);
     if (!raw) { if (kind === 'auto') this.revisions.set(key, null); return null; }
@@ -29,7 +34,7 @@ export class DraftStore {
   }
   archive(entry, reason) {
     // 復元前の内容は別キーへ残す。容量不足なら置換を行わない。
-    const key = `${PREFIX}archive.${questionKey(entry)}.${crypto.randomUUID()}`;
+    const key = `${this.prefix}archive.${questionKey(entry)}.${crypto.randomUUID()}`;
     this.storage.setItem(key, JSON.stringify({ entry, reason, at: new Date().toISOString() }));
   }
   resolveConflict(entry) { const saved=this.read(entry);this.blocked.delete(this.key(entry));return saved; }
@@ -53,7 +58,7 @@ export class DraftStore {
         onError(error);
       }
     }
-    const prefix = `${PREFIX}archive.${questionKey(entry)}.`;
+    const prefix = `${this.prefix}archive.${questionKey(entry)}.`;
     for (let i = 0; i < this.storage.length; i++) {
       const key = this.storage.key(i);
       if (key?.startsWith(prefix)) {
@@ -68,8 +73,8 @@ export class DraftStore {
     return items.sort((a, b) => b.entry.updatedAt.localeCompare(a.entry.updatedAt));
   }
   last(value) {
-    if (value) this.storage.setItem(PREFIX + 'last', JSON.stringify(value));
-    else return JSON.parse(this.storage.getItem(PREFIX + 'last') || 'null');
+    if (value) this.storage.setItem(this.prefix + 'last', JSON.stringify(value));
+    else return JSON.parse(this.storage.getItem(this.prefix + 'last') || 'null');
   }
 }
 export function exportDraft(entries) {

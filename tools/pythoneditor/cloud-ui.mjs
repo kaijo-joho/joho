@@ -8,9 +8,11 @@ const $ = id => document.getElementById(id);
 const score = n => n === null || n === undefined ? 'なし' : `${Math.round(n*1000)/10} 点`;
 const date = value => new Date(value).toLocaleString('ja-JP');
 export class CloudPanel {
-  constructor(host) {
-    this.host=host;this.bridge=new GoogleBridge(cloudConfig);this.states=new Map();this.ratings=new Map();this.schoolKeys=new Set();this.readRevisions=new Map();this.codeComparisons=new Map();this.working=false;this.opener=null;
-    if(toolsStoreConfig.enabled)this.drafts=new ToolsDraftPanel(host,()=>this.render());
+  constructor(host, { localOnly = false } = {}) {
+    this.config = localOnly ? { enabled: false, bridgeURL: '' } : cloudConfig;
+    this.toolsStoreEnabled = !localOnly && toolsStoreConfig.enabled;
+    this.host=host;this.bridge=new GoogleBridge(this.config);this.states=new Map();this.ratings=new Map();this.schoolKeys=new Set();this.readRevisions=new Map();this.codeComparisons=new Map();this.working=false;this.opener=null;
+    if(this.toolsStoreEnabled)this.drafts=new ToolsDraftPanel(host,()=>this.render());
     $('cloud-connect').addEventListener('click',()=>{host.closeMenus();this.connect();});
     $('save-cloud').addEventListener('click',()=>{host.closeMenus();this.save();});
     $('open-cloud').addEventListener('click',()=>{host.closeMenus();this.restore();});
@@ -21,8 +23,8 @@ export class CloudPanel {
     $('conflict-cloud').addEventListener('click',()=>this.resolveConflict('cloud'));
     $('conflict-local').addEventListener('click',()=>this.resolveConflict('local'));
     for(const dialog of [$('cloud-dialog'),$('cloud-conflict'),$('submit-dialog')])dialog.addEventListener('close',()=>{if(this.opener?.isConnected)this.opener.focus();});
-    if(cloudConfig.enabled) {
-      $('cloud-login').href=bridgeURL(cloudConfig,location.origin,crypto.randomUUID().replaceAll('-','')+crypto.randomUUID().replaceAll('-',''));
+    if(this.config.enabled) {
+      $('cloud-login').href=bridgeURL(this.config,location.origin,crypto.randomUUID().replaceAll('-','')+crypto.randomUUID().replaceAll('-',''));
       $('cloud-login').hidden=false;
     }
     this.render();
@@ -44,7 +46,7 @@ export class CloudPanel {
   }
   async connect() {
     await this.withWork(async()=>{
-      if(this.drafts){await this.drafts.connect();if(!cloudConfig.enabled)return;}
+      if(this.drafts){await this.drafts.connect();if(!this.config.enabled)return;}
       this.connected=false;
       $('cloud-account').textContent='学校アカウントを確認しています…';
       const session=await this.bridge.connect(), catalog=validateCatalog(session.catalog);
@@ -116,17 +118,17 @@ export class CloudPanel {
   }
   render() {
     const q=this.host.question(), policy=q&&this.cloud?.policy(q), enabled=this.connected&&!!policy;
-    $('cloud-connect').disabled=this.working||!(cloudConfig.enabled||toolsStoreConfig.enabled);
+    $('cloud-connect').disabled=this.working||!(this.config.enabled||this.toolsStoreEnabled);
     const connectionLabel=this.connected||this.drafts?.connected?'学校アカウントに再接続':'学校アカウントに接続';
     $('cloud-connect-label').textContent=connectionLabel;
     $('cloud-connect').setAttribute('aria-label',connectionLabel);
-    $('cloud-connect').title=cloudConfig.enabled||toolsStoreConfig.enabled?connectionLabel:'学校アカウント接続は準備中です';
+    $('cloud-connect').title=this.config.enabled||this.toolsStoreEnabled?connectionLabel:'学校アカウント接続は準備中です';
     $('save-cloud').disabled=this.working||!(this.drafts?(q?.kind==='confirmation'?this.drafts.confirmation?.state().connected:this.drafts.connected):enabled&&q?.kind!=='confirmation');
     $('open-cloud').disabled=this.working||!(this.drafts?this.drafts.connected:this.connected);
     $('formal-submit').disabled=this.working||!enabled||!policy?.canSubmit||this.host.running();
     $('formal-query').disabled=this.working||!enabled;
     $('formal-resume').disabled=this.working||!enabled;
-    if(!this.connected)$('cloud-account').textContent ||= cloudConfig.enabled?'未接続':'接続前・本番設定待ち';
+    if(!this.connected)$('cloud-account').textContent ||= this.config.enabled?'未接続':'接続前・本番設定待ち';
     $('cloud-save-status').textContent=this.connected?'GSSへの保存・復元は「ファイル」メニューから行います。':'GSS下書きは別途保存';
     if(this.drafts)this.drafts.render();
     if(q?.kind==='confirmation'&&!this.drafts){
