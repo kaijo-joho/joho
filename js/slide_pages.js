@@ -327,6 +327,10 @@
       const targets = getRenderTargets();
       if (targets.length === 0) return;
 
+      const initialHash = location.hash;
+      const sectionId = /^#headline_\d+$/.test(initialHash) ? initialHash.slice(1) : '';
+      const needsSectionScroll = sectionId && !document.getElementById(sectionId);
+
       targets.forEach(target => target.setAttribute('aria-busy', 'true'));
       const errors = new Set();
       const fallbackSource = getPageId();
@@ -388,6 +392,14 @@
         targetCount: targets.length,
         errors: errorList
       });
+
+      // 読込時に存在しなかった節の見出しへ移動する。
+      if (needsSectionScroll && location.hash === initialHash) {
+        const heading = document.getElementById(sectionId);
+        if (heading?.closest('.slides-container--sections')) {
+          heading.scrollIntoView({ block: 'start', behavior: 'instant' });
+        }
+      }
     })();
 
     return initializationPromise;
