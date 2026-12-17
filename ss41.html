@@ -15,6 +15,53 @@
 	</style>
   <title>海城中学高等学校 情報科</title>
   <link rel="stylesheet" href="./css/css.css">
+  <style>
+    .ss41-view-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .5rem;
+      margin-bottom: .75rem;
+    }
+    .ss41-view-links a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: .25em .75em;
+      border: 1px solid var(--card-border);
+      border-radius: .5rem;
+      color: var(--theme-color);
+      text-decoration: none;
+    }
+    .ss41-view-links a[aria-current="page"] {
+      background: var(--chip-bg);
+      color: var(--font-color-strongest-text);
+      font-weight: 700;
+      box-shadow: inset 0 -2px var(--theme-color);
+    }
+    .ss41-view-links a:hover { text-decoration: underline; }
+    .ss41-view-links a:focus-visible, .ss41-problem > summary:focus-visible {
+      outline: 2px solid var(--theme-color);
+      outline-offset: 2px;
+    }
+    section article > .ss41-problem {
+      max-width: none;
+      margin: 0;
+      padding-inline: .75rem;
+    }
+    .ss41-problem > summary {
+      min-height: 44px;
+      margin: 0;
+      padding-block: .5rem;
+    }
+    [data-ss41-scenario][hidden] { display: none; }
+    @media (max-width: 480px) {
+      .ss41-view-links {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .ss41-view-links a { justify-content: center; }
+    }
+  </style>
   <script defer src="./js/main.js"></script>
 </head>
 <body>
@@ -24,6 +71,14 @@
 	<section>
 
     <article>
+      <template id="ss41-view-controls">
+        <nav class="ss41-view-links" aria-label="シナリオ表示">
+          <a href="./ss41" data-ss41-view="">全体表示</a>
+          <a href="?s=1" data-ss41-view="1">シナリオ1</a>
+          <a href="?s=2" data-ss41-view="2">シナリオ2</a>
+          <a href="?s=3" data-ss41-view="3">シナリオ3</a>
+        </nav>
+      </template>
       <h3>問題文</h3>
       <p>
         あるスーパーマーケットでは、混雑時のレジ待ち時間が長いという課題を抱えている。<br>
@@ -66,7 +121,7 @@
 
     </article>
 
-    <article>
+    <article data-ss41-scenario="1">
       <h2 id="headline_1">シナリオ１ レジ１台の場合</h2>
       <p>まずは、レジ１台の場合をシミュレーションしてみましょう。</p>
       
@@ -149,7 +204,7 @@
 
     
     
-    <article>
+    <article data-ss41-scenario="2">
       <h2 id="headline_2">シナリオ２ レジ２台で待機列が１列の場合</h2>
       
       <p>
@@ -190,7 +245,7 @@
 		</article>
 
 
-    <article>
+    <article data-ss41-scenario="3">
       <h2 id="headline_3">シナリオ３ レジ２台で各レジに待機列をつくる場合</h2>
 
       <p>
@@ -235,5 +290,55 @@
 	
     
     
+  <script>
+    (() => {
+      const controls = document.getElementById('ss41-view-controls');
+      const navigation = controls.content.querySelector('nav');
+      const scenarios = Array.from(document.querySelectorAll('[data-ss41-scenario]'));
+      const requested = new URLSearchParams(window.location.search).get('s');
+      const activeScenario = scenarios.find(scenario => scenario.dataset.ss41Scenario === requested);
+      const selected = activeScenario?.dataset.ss41Scenario ?? '';
+
+      for (const link of navigation.querySelectorAll('[data-ss41-view]')) {
+        if (link.dataset.ss41View === selected) link.setAttribute('aria-current', 'page');
+      }
+
+      if (selected) {
+        for (const scenario of scenarios) {
+          scenario.hidden = scenario !== activeScenario;
+        }
+
+        const problem = document.createElement('details');
+        problem.className = 'ss41-problem';
+        const summary = document.createElement('summary');
+        summary.textContent = '問題文と実習の手順';
+        const content = Array.from(controls.parentElement.childNodes).filter(node => node !== controls);
+        problem.append(summary, ...content);
+        controls.after(problem);
+      }
+
+      controls.replaceWith(navigation);
+      if (!activeScenario) return;
+
+      const heading = activeScenario.querySelector('h2');
+      const revealScenario = () => {
+        if (!window.location.hash && window.scrollY === 0 &&
+            heading.getBoundingClientRect().bottom > window.innerHeight) {
+          const headerHeight = document.getElementById('site-header')?.offsetHeight ?? 0;
+          const top = navigation.getBoundingClientRect().top - headerHeight - 8;
+          window.scrollTo({ top: Math.max(0, top), behavior: 'instant' });
+        }
+      };
+
+      // 共通の教材案内が追加された後、狭い画面では切り替え欄まで移動する。
+      const layoutObserver = new MutationObserver(() => {
+        if (!document.getElementById('page_header')) return;
+        layoutObserver.disconnect();
+        revealScenario();
+      });
+      layoutObserver.observe(document.body, { childList: true });
+      window.addEventListener('load', revealScenario, { once: true });
+    })();
+  </script>
 </body>
 </html>
