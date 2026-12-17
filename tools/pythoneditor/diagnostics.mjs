@@ -41,7 +41,28 @@ def _editor_exception_json(error):
 `;
 
 // Hints stay local and are shown only after the learner opens a line's warning.
-export function errorHints({name, message = ''}) {
+export function errorHints({name, message = ''}, sourceLine = '') {
+  if (name === 'SyntaxError') {
+    const invalidQuote = /^invalid character '([“”‘’])'/.exec(message)?.[1];
+    if (invalidQuote || /^unterminated (?:triple-quoted |f-)?string literal\b/.test(message)) {
+      const curvedQuote = invalidQuote || sourceLine.match(/[“”‘’]/)?.[0];
+      return {
+        summary: '文字列を囲む引用符を確認しましょう。',
+        steps: [
+          curvedQuote
+            ? `この行には曲がった引用符 ${curvedQuote} があります。文字列の始めと終わりで、同じ半角の引用符を使っているか見比べましょう。`
+            : '文字列の始めと終わりで、引用符の種類と個数がそろっているか確認しましょう。',
+          '引用符を見直したら、もう一度実行しましょう。'
+        ],
+        example: curvedQuote ? '半角の引用符    "  \'\n曲がった引用符  “ ”  ‘ ’' : ''
+      };
+    }
+    if (message.startsWith("expected ':'")) return {
+      summary: '行末のコロンを確認しましょう。',
+      steps: ['if や else など、字下げした処理が続く行の末尾を見本と見比べ、半角のコロン（:）を確認しましょう。'],
+      example: ''
+    };
+  }
   if (name === 'ValueError' && /invalid literal for int\(\)/.test(message)) return {
     summary: 'int()に渡した文字列を、整数として読み取れませんでした。',
     steps: ['input()は文字列（str）を返します。文字列であること自体は正常です。',

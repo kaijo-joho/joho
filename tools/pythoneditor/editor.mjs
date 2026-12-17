@@ -4,7 +4,7 @@ import { PY21_DEMO_SET, PY21_DEMO_VERSION, isPy21DemoQuestion, summarizePy21Demo
 import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261215-py21-live1';
 import { DraftStore, exportDraft } from './storage.mjs?v=20261216-production-test1';
 import { PythonRunner } from './runner.mjs?v=20261016-confirmation1';
-import { errorHints } from './diagnostics.mjs?v=20261015-errors';
+import { errorHints } from './diagnostics.mjs?v=20261217-syntax-details1';
 import { renderPrompt } from './prompt.mjs?v=20261016-prompt-structure1';
 import { CloudPanel } from './cloud-ui.mjs?v=20261216-production-test1';
 import { cloudConfig } from './cloud-config.mjs';
@@ -609,8 +609,10 @@ function showErrorHint(location) {
   const errorName = location?.name ?? result.diagnostics?.name;
   const canConsult = !environmentError && !['SyntaxError', 'IndentationError', 'TabError'].includes(errorName);
   let hint;
-  if (location) hint = errorHints(location);
-  else if (environmentError) hint = { summary: '実行環境の準備中に止まりました。通信を確認し、もう一度実行してください。', steps: [] };
+  if (location) {
+    const source = location.source === 'setup' ? result.setupCode : result.code;
+    hint = errorHints(location, source.split('\n')[location.line - 1]);
+  } else if (environmentError) hint = { summary: '実行環境の準備中に止まりました。通信を確認し、もう一度実行してください。', steps: [] };
   else if (result.error) hint = { summary: 'エラーの種類と末尾の説明を読み、実行を止めた処理を確かめましょう。', steps: [] };
   else hint = { summary: '入力値と実際の出力を、問題の入出力例と見比べましょう。', steps: ['予想と違う箇所を見つけたら、その値を作る計算や条件を調べてみましょう。'] };
   diagnosticHint = { runId: result.runId, opener: document.activeElement, canConsult };

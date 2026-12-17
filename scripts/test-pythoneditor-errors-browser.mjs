@@ -109,6 +109,29 @@ try{
   await page.locator('#next').click();assert.equal(await page.locator('.error-hint-marker').count(),0);
   await page.locator('#previous').click();assert.equal(await page.locator('.error-hint-marker').count(),0);
   check('syntax, indentation and tab errors show local hints; switching questions clears the marker');
+  const twoErrors = 'age = 16\n\nif age < 15:\n    print("15歳未満です")\nelse\n    print("15歳以上です”)';
+  await edit(twoErrors); await run(); await page.locator('#find-errors').click();
+  assert.equal(await page.locator('.error-hint-marker').count(), 1);
+  await page.getByRole('button', {name: '6行目のエラーのヒントを表示'}).click();
+  assert.match(await page.locator('#error-hint-type').textContent(), /unterminated string literal/);
+  assert.match(await page.locator('#error-hint-steps').textContent(), /曲がった引用符 ”/);
+  assert.match(await page.locator('#error-hint-example').textContent(), /半角の引用符 +"/);
+  assert.equal(await page.locator('#error-hint-advice').isVisible(), false);
+  await page.keyboard.press('Escape');
+
+  const quoteFixed = twoErrors.replace('”', '"');
+  await edit(quoteFixed); await run(); await page.locator('#find-errors').click();
+  assert.equal(await page.locator('.error-hint-marker').count(), 1);
+  await page.getByRole('button', {name: '5行目のエラーのヒントを表示'}).click();
+  assert.match(await page.locator('#error-hint-type').textContent(), /expected ':'/);
+  assert.match(await page.locator('#error-hint-summary').textContent(), /行末のコロン/);
+  assert.equal(await page.locator('#error-hint-advice').isVisible(), false);
+  await page.keyboard.press('Escape');
+
+  await edit(quoteFixed.replace('\nelse\n', '\nelse:\n')); await run();
+  assert.equal(await page.locator('#output').textContent(), '15歳以上です\n');
+  assert.equal(await page.locator('#error').isVisible(), false);
+  check('the reported quote error is fixed first, then the missing colon, and the program runs');
   await edit('value = "aaa"\nint(value)');await run();await page.locator('#find-errors').click();
   const layouts=[];
   for(const width of [1440,720,390])for(const theme of ['auto','light','dark'])for(const size of ['standard','large','largest']){
