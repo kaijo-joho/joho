@@ -4,7 +4,8 @@ import { PY21_DEMO_SET, PY21_DEMO_VERSION, isPy21DemoQuestion, summarizePy21Demo
 import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261215-py21-live1';
 import { DraftStore, exportDraft } from './storage.mjs?v=20261217-error-search-record1';
 import { PythonRunner } from './runner.mjs?v=20261217-quote-input1';
-import { errorHints } from './diagnostics.mjs?v=20261217-quote-input1';
+import { classifyPythonError, errorHints } from './diagnostics.mjs?v=20261218-error-history1';
+import { ErrorHistoryStore } from './error-history.mjs?v=20261218-error-history1';
 import { renderPrompt } from './prompt.mjs?v=20261016-prompt-structure1';
 import { CloudPanel } from './cloud-ui.mjs?v=20261216-production-test1';
 import { cloudConfig } from './cloud-config.mjs';
@@ -37,6 +38,7 @@ let demoConfirmationStore, demoProgress = new Map();
 let demoRead = {}, demoMaterial, demoMaterialPending, demoMaterialFailed = false, markingRead = false;
 let markedErrors = false, diagnosticHint;
 const quoteMarks = [];
+const errorHistory = new ErrorHistoryStore();
 let pendingRequested=false;
 let editGeneration=0;
 let runGeneration=0;
@@ -672,6 +674,7 @@ function findErrors() {
     }
     renderErrorSearchRecord();
   }
+  rememberErrorReview(result);
   clearErrorMarkers();
   const locations = currentErrorLocations(result);
   if (!locations.length) return showErrorHint();
@@ -738,6 +741,46 @@ function adviceSnapshot() {
 function referencedByConfirmation(q) {
   return catalog?.sets.some(set => set.questions.some(item => item.kind === 'confirmation' && item.codeRefs.some(ref => questionKey(ref) === questionKey(q))));
 }
+function errorHistoryWorkspace() {
+  const prefix = trialStoragePrefix || productionTestPrefix || (teacherPreviewMode ? 'preview.' : 'public.');
+  return prefix + (productionTest?.id || 'editor');
+}
+function trackRunRecord(task) {
+  trialWrites.add(task);
+  task.finally(() => trialWrites.delete(task));
+}
+function errorRecordMessage(workspace, message) {
+  if (!trialSuspended && workspace === errorHistoryWorkspace()) $('error-history-status').textContent = message;
+}
+function updateErrorRecord(workspace, operation, school, message = 'エラー発生時のコードと種類をブラウザに記録しました。') {
+  const task = operation.then(() => {
+    errorRecordMessage(workspace, message);
+    if (school && !trialSuspended && workspace === errorHistoryWorkspace()) productionPanel?.errorsChanged();
+    return true;
+  }, () => {
+    errorRecordMessage(workspace, 'エラー記録をブラウザに保存できませんでした。ブラウザの保存設定を確認してください。');
+    return false;
+  });
+  trackRunRecord(task);
+  return task;
+}
+function recordPythonError(snapshot, result) {
+  if (result.outcome !== 'error' || !result.diagnostics?.name || result.truncated) return;
+  const { workspace, school, reference } = snapshot.errorContext;
+  const run = { ...reference, runId: snapshot.runId.replaceAll('-', ''), code: snapshot.code,
+    occurredAt: new Date().toISOString(), reviewed: false, ...classifyPythonError(result.diagnostics) };
+  result.history = { workspace, school, runId: run.runId,
+    saved: updateErrorRecord(workspace, errorHistory.record(workspace, run, school), school) };
+}
+function rememberErrorReview(result) {
+  const history = result.history;
+  if (!history || history.reviewing) return;
+  history.reviewing = true;
+  const { workspace, school, runId } = history;
+  const task = history.saved.then(saved => saved && updateErrorRecord(workspace, errorHistory.review(workspace, runId),
+    school, '「エラーを探す」の利用をエラー記録に追加しました。'));
+  trackRunRecord(task.then(saved => { if (!saved) history.reviewing = false; }));
+}
 async function recordTrial(snapshot, result) {
   if (!snapshot.recordTrial || result.trialRecorded) return;
   result.trialRecorded = true;
@@ -772,7 +815,11 @@ const runner = new PythonRunner(event => {
   }
   if (event.type === 'error') { result.error = event.error; result.diagnostics = event.diagnostics; result.status = 'エラーで終了しました';result.outcome=event.outcome || 'error';result.truncated=event.error.includes('出力が上限'); }
   if (event.type === 'stopped') {result.status = event.text;result.outcome='stopped';if(event.text.includes('上限'))showNotice(event.text,true);}
-  if (['done', 'error', 'stopped'].includes(event.type)) { $('interactive-input').hidden = true; const task = recordTrial(runSnapshot, result); trialWrites.add(task); task.finally(() => trialWrites.delete(task)); }
+  if (event.type === 'error') recordPythonError(runSnapshot, result);
+  if (['done', 'error', 'stopped'].includes(event.type)) {
+    $('interactive-input').hidden = true;
+    trackRunRecord(recordTrial(runSnapshot, result));
+  }
   if (questionKey(question) === runSnapshot.key) {
     renderOutput(); updateProgress(); cloudPanel?.render();
     if (event.type === 'input') { $('input-line').focus(); $('input-line').scrollIntoView({block:'nearest'}); }
@@ -787,7 +834,12 @@ function run() {
   const setupCode = effectiveSetupCode(question) || '', runId = crypto.randomUUID();
   runGeneration++;
   const record = isPy21DemoQuestion(source) || referencedByConfirmation(source) || py21Mode && cloudPanel.hasSchoolQuestion(source);
-  runSnapshot = { key: questionKey(question), code, stdin: e.stdin, runId, setupCode, source: { questionId: source.questionId, version: source.version }, recordTrial: record && setupCode === (source.setupCode || '') };
+  const errorContext = { workspace: errorHistoryWorkspace(),
+    school: !!(productionPanel && trialStoragePrefix &&
+      (cloudPanel.hasSchoolQuestion(question) || productionPanel.recordsExample(question))),
+    reference: { setId: question.setId, questionId: question.questionId, version: question.version } };
+  runSnapshot = { key: questionKey(question), code, stdin: e.stdin, runId, setupCode,
+    source: { questionId: source.questionId, version: source.version }, recordTrial: record && setupCode === (source.setupCode || ''), errorContext };
   outputs.set(runSnapshot.key, { code, setupCode, runId, stdin: e.stdin, text: '', stdout:'',programStdout:'',inputs:[],inputEcho:'',stderr: '', error: '', outcome:'not_run',truncated:false,status: '準備中', files: [] });
   runner.run({ code, setupCode, stdin: stdinLines(e.stdin) });
   renderOutput();
@@ -1101,6 +1153,7 @@ function bindJournal() {
 function suspendTrialWorkspace() {
   if (trialSuspended) return;
   trialSuspended = true;
+  $('error-history-status').textContent = '';
   renderErrorSearchRecord();
   py21Quiz?.reset();
   productionPanel?.reset();
@@ -1184,14 +1237,14 @@ async function init() {
   let productionOptions;
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
-      import('./production-test-ui.mjs?v=20261217-school-validation1'),
+      import('./production-test-ui.mjs?v=20261218-error-history1'),
       import('./production-test-connection.mjs?v=20261217-school-validation1')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
     productionOptions = { stageUnit:productionTest, bridge, config:productionTestConfig,
       loginLinks:productionTestLoginLinks(productionTestConfig, location.origin) };
     productionPanel = new ProductionTestPanel({
-      store: () => confirmationStore, openDialog,
+      store: () => confirmationStore, errorHistory, openDialog,
       open: () => { closeMenus(); if (runner.active) runner.stop('確認テストへ移動しました。'); },
       leave: () => cm?.refresh(),
       saveCloud: () => cloudPanel.flushDrafts(),
@@ -1241,7 +1294,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261217-school-validation1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261218-error-history1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,question:()=>question,entry:q=>({...currentEntry(q)}),run:q=>outputs.get(questionKey(q)),running:()=>!!runner.active,
     notice:(message,danger)=>showNotice(message,danger,true),closeMenus:()=>closeMenus(true),addCatalog:addCloudCatalog,importDraft:importCloudDraft,pendingRecords,
     archive:(e,reason)=>{if(!store)throw new Error('ローカルの控えを保存できません。コードをファイルに保存してください。');store.archive(e,reason);},
@@ -1249,6 +1302,7 @@ async function init() {
     findQuestion:e=>catalog?.sets.flatMap(s=>s.questions).find(q=>questionKey(q)===questionKey(e)),
     draftEntries:()=>catalog?.sets.flatMap(s=>s.questions).filter(q=>q.kind!=='confirmation'&&q.kind!=='explanation').map(q=>({q,entry:{...currentEntry(q)}}))||[],
     pilot: py21Mode ? 'py21' : null, useTrialStorage, suspendTrialWorkspace,
+    flushErrorHistory: productionPanel ? async () => { await pendingRecords(); return productionPanel.flushErrors(); } : undefined,
     canConnect: () => !productionTestSchool || !!productionPublicCatalog,
     workspaceHasUnsaved: () => !!(unpersistedDrafts.size || trialRecordFailures.size || confirmationStore.hasUnpersistedChanges() || confirmationPanel.unrecorded()),
     onTrialReady: (session, { offline = false } = {}) => {
@@ -1261,7 +1315,7 @@ async function init() {
         py21Quiz.connect(offline ? null : cloudPanel.client, session.py21Quiz === true);
         if (reopenQuiz) py21Quiz.show();
       }
-      if (productionPanel) productionPanel.connect(session, offline ? null : cloudPanel.client, offline);
+      if (productionPanel) productionPanel.connect(session, offline ? null : cloudPanel.client, offline, errorHistoryWorkspace());
       cm?.refresh();
       advicePanel.useTrialWorkspace(trialStoragePrefix);
       renderErrorSearchRecord();

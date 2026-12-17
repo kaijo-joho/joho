@@ -1,7 +1,7 @@
 import { questionKey } from './core.mjs';
 import { CloudError, GoogleBridge, bridgeURL, codeHash, submissionText, confirmationSubmission } from './cloud.mjs?v=20261215-py21-live1';
 import { ToolsDraftPanel } from './tools-store-ui.mjs?v=20261215-py21-live1';
-import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession, TRIAL_PROTOCOL, TRIAL_KIND } from './trial.mjs?v=20261217-school-validation1';
+import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession, TRIAL_PROTOCOL, TRIAL_KIND } from './trial.mjs?v=20261218-error-history1';
 import { authErrors, retryErrors } from './tools-store.mjs?v=20261215-py21-live1';
 import { trialConfig } from './trial-config.mjs?v=20261017-school-trial1';
 import { validateAssessmentPolicy, evaluateAssessment } from './local-assessment.mjs?v=20261017-local-assessment1';
@@ -25,7 +25,10 @@ export class TrialPanel {
     this.bridge = bridge ?? new GoogleBridge(config, { protocol: TRIAL_PROTOCOL, kind: TRIAL_KIND, title: 'Pythonエディタの限定試用' });
     this.connected = false; this.working = false; this.generation = 0; this.keys = new Set(); this.states = new Map(); this.ratings = new Map(); this.readEpochs = new Map(); this.comparisons = new Map();
     $('cloud-connect').addEventListener('click', () => { host.closeMenus(); this.connect(); });
-    $('save-cloud').addEventListener('click', () => { host.closeMenus(); this.withWork(() => this.drafts?.save()); });
+    $('save-cloud').addEventListener('click', () => {
+      host.closeMenus();
+      this.withWork(() => Promise.all([this.drafts?.save(), host.flushErrorHistory?.()]));
+    });
     $('open-cloud').addEventListener('click', () => { host.closeMenus(); this.withWork(() => this.drafts?.restore()); });
     $('formal-submit').addEventListener('click', () => { host.closeMenus(); this.prepareSubmit(); });
     $('submit-confirm').addEventListener('click', () => this.submit());
@@ -294,8 +297,12 @@ export class TrialPanel {
   draftBadge(q) { return this.drafts?.badge(q); }
   async resume() {}
   unsaved() { return this.drafts?.unsaved() || false; }
-  flushDrafts(q, entry) {
+  async flushDrafts(q, entry) {
     const saveCode = !this.stageUnit || q && this.hasSchoolQuestion(q);
-    return this.drafts?.saveAll(saveCode ? q : undefined, saveCode ? entry : undefined) || Promise.resolve({ connected: false, saved: false });
+    const [draft, errors] = await Promise.all([
+      this.drafts?.saveAll(saveCode ? q : undefined, saveCode ? entry : undefined) ?? { connected: false, saved: false },
+      this.host.flushErrorHistory?.()
+    ]);
+    return errors === false ? { ...draft, saved: false } : draft;
   }
 }

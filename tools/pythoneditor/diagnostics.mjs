@@ -120,6 +120,25 @@ def _editor_exception_json(error):
         'diagnostics': {'name': type(error).__name__, 'message': str(error), 'locations': locations}}, ensure_ascii=False)
 `;
 
+const errorCategories = {
+  IndentationError: 'indentation', TabError: 'indentation', NameError: 'undefined-name',
+  UnboundLocalError: 'undefined-name', TypeError: 'type', ValueError: 'value',
+  IndexError: 'index', KeyError: 'key', ZeroDivisionError: 'division-zero',
+  ModuleNotFoundError: 'import', ImportError: 'import', EOFError: 'input-ended'
+};
+export function classifyPythonError(diagnostics) {
+  const { name, message = '', locations = [] } = diagnostics;
+  const errorType = /^[A-Za-z_][A-Za-z0-9_]{0,79}$/.test(name) ? name : 'PythonError';
+  let category = Object.hasOwn(errorCategories, errorType) ? errorCategories[errorType] : 'other';
+  if (name === 'SyntaxError') {
+    if (locations.some(location => location.quoteDelimiters?.length) ||
+        /^unterminated (?:triple-quoted |f-|t-)?string literal\b/.test(message)) category = 'quote';
+    else category = message.startsWith("expected ':'") ? 'colon' : 'syntax';
+  }
+  if (name === 'ValueError' && /invalid literal for int\(\)/.test(message)) category = 'int-value';
+  return { errorType, category };
+}
+
 // Hints stay local and are shown only after the learner opens a line's warning.
 export function errorHints({name, message = '', quoteDelimiters = []}) {
   if (name === 'SyntaxError') {

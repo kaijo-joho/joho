@@ -80,6 +80,11 @@ export async function validateTrialSession(raw, { validatePolicy = validateAsses
   if (stageUnit) {
     stage = raw.stage;
     const quizIds = stage?.quizzes?.map(quiz => quiz?.id);
+    const errorExamples = stage?.errorExamples ?? [];
+    if (!Array.isArray(errorExamples) || errorExamples.length > 30 ||
+        errorExamples.some(q => q?.setId !== 'demo-' + stageUnit.id ||
+          !validId(q.questionId) || !q.questionId.startsWith(q.setId + '-') || q.version !== q.setId + '-v1') ||
+        stage?.errorHistory !== undefined && typeof stage.errorHistory !== 'boolean') throw invalid();
     if (raw.pilot !== undefined || stage?.subject !== stageUnit.id || typeof stage.canCollect !== 'boolean' ||
         stage.canCollect && raw.viewerRole !== 'teacherTrial' || !Array.isArray(quizIds) || new Set(quizIds).size !== quizIds.length ||
         stage.quizzes.some(quiz => !stageUnit.quizzes.includes(quiz.id) || typeof quiz.title !== 'string' || !quiz.title || quiz.title.length > 300) ||

@@ -1,4 +1,5 @@
 import { authErrors } from './tools-store.mjs?v=20261215-py21-live1';
+import { ErrorHistorySync } from './error-history.mjs?v=20261218-error-history1';
 import { Py21QuizPanel } from './py21-quiz.mjs?v=20261217-school-validation1';
 
 const $ = id => document.getElementById(id);
@@ -16,9 +17,14 @@ export class ProductionTestPanel {
     });
     $('production-test-quiz-select').addEventListener('change', () => this.selectQuiz());
     $('production-test-collect').addEventListener('click', () => this.collect());
+    $('production-test-errors-collect').addEventListener('click', () => this.collectErrors());
+    addEventListener('online', () => { void this.flushErrors(); });
   }
   reset() {
+    this.errorSync?.dispose();
+    this.errorSync = null;
     this.client = null;
+    this.errorExamples = [];
     this.quiz.reset();
     this.available = [];
     this.quizStates = new Map();
@@ -26,11 +32,21 @@ export class ProductionTestPanel {
     $('production-test-teacher').hidden = true;
     $('production-test-report').removeAttribute('href');
     $('production-test-collect-status').textContent = '';
+    $('production-test-errors-collect').hidden = true;
+    $('production-test-errors-collect-status').textContent = '';
     $('production-test-quiz-summary').replaceChildren();
   }
-  connect(session, client, offline = false) {
+  connect(session, client, offline = false, errorWorkspace) {
     this.reset();
     this.client = client;
+    this.errorExamples = session.stage.errorExamples ?? [];
+    if (client && session.stage.errorHistory === true) {
+      this.errorSync = new ErrorHistorySync(this.host.errorHistory, errorWorkspace, client,
+        message => { $('error-history-status').textContent = message; }, error => {
+          if (this.client === client && authErrors.has(error.code)) this.host.failed?.(error);
+        });
+      this.errorSync.schedule();
+    }
     const select = $('production-test-quiz-select');
     const previous = select.value;
     this.available = session.stage.quizzes;
@@ -47,6 +63,7 @@ export class ProductionTestPanel {
     if (!offline && session.stage.canCollect) {
       $('production-test-teacher').hidden = false;
       $('production-test-report').href = session.stage.reportURL;
+      $('production-test-errors-collect').hidden = session.stage.errorHistory !== true;
     }
   }
   selectQuiz() {
@@ -89,6 +106,31 @@ export class ProductionTestPanel {
       row.textContent = item.title + '　' + (this.quizStates.get(item.id) ?? '確認待ち');
       return row;
     }));
+  }
+  recordsExample(question) {
+    return this.errorExamples.some(example => example.setId === question.setId &&
+      example.questionId === question.questionId && example.version === question.version);
+  }
+  errorsChanged() { this.errorSync?.schedule(); }
+  flushErrors() { return this.errorSync?.flush(); }
+  async collectErrors() {
+    const client = this.client, button = $('production-test-errors-collect'), status = $('production-test-errors-collect-status');
+    if (!client?.session.stage.canCollect || client.session.stage.errorHistory !== true || button.disabled) return;
+    button.disabled = true;
+    status.textContent = '個人の保存先からエラー記録を集計しています…';
+    try {
+      const result = await client.call('teacherCollectErrors', {});
+      if (this.client === client) {
+        status.textContent = 'エラー記録を集計しました（' + result.runs + '回、' + result.groups + '分類）。' +
+          (result.remaining ? '残り' + result.remaining + '人分はもう一度集計してください。' : '') +
+          (result.pending ? '保存確認待ちが' + result.pending + '人分あります。' : '') +
+          (result.unavailable ? '読み取れなかった保存先が' + result.unavailable + '人分あります。' : '');
+      }
+    } catch (error) {
+      if (this.client === client) status.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
   }
   async collect() {
     const client = this.client;
