@@ -45,6 +45,7 @@ try{
   assert.equal(await page.locator('#error-hint-dialog').isVisible(),false);
   await page.screenshot({path:evidence+'/error-location.png',fullPage:true});
   await marker.press('Enter');assert.equal(await page.locator('#error-hint-dialog').isVisible(),true);
+  assert.equal(await page.locator('#error-hint-advice').isVisible(),true);
   assert.match(await page.locator('#error-hint-summary').textContent(),/整数として読み取れ/);
   assert.match(await page.locator('#error-hint-steps').textContent(),/文字列.*正常/);
   assert.match(await page.locator('#error-hint-example').textContent(),/print\(repr\(value\), type\(value\)\)/);
@@ -92,11 +93,22 @@ try{
   const {errorHints}=await import('../tools/pythoneditor/diagnostics.mjs');
   assert.equal(errorHints({name:'ValueError',message:'math domain error'}).example,'');
   assert.match(errorHints({name:'TypeError'}).example,/type\(value\)/);check('value hints are specific to int conversion; TypeError prompts inspection');
-  await edit('if True\n    print(1)');await run();await page.locator('#find-errors').click();
-  assert.equal(await page.getByRole('button',{name:'1行目のエラーのヒントを表示'}).count(),1);
+  for (const [source, type, line] of [
+    ['if True\n    print(1)', 'SyntaxError', 1],
+    ['if True:\nprint(1)', 'IndentationError', 2],
+    ['if True:\n\tprint(1)\n        print(2)', 'TabError', 3]
+  ]) {
+    await edit(source); await run(); await page.locator('#find-errors').click();
+    await page.getByRole('button', {name: line + '行目のエラーのヒントを表示'}).click();
+    assert.match(await page.locator('#error-hint-type').textContent(), new RegExp('^' + type + ':'));
+    assert.ok((await page.locator('#error-hint-summary').textContent()).trim());
+    assert.equal(await page.locator('#error-hint-advice').isVisible(), false);
+    assert.equal(await page.locator('#error-hint-share').isVisible(), false);
+    await page.keyboard.press('Escape');
+  }
   await page.locator('#next').click();assert.equal(await page.locator('.error-hint-marker').count(),0);
   await page.locator('#previous').click();assert.equal(await page.locator('.error-hint-marker').count(),0);
-  check('syntax line marker is correct and is cleared on question switches');
+  check('syntax, indentation and tab errors show local hints; switching questions clears the marker');
   await edit('value = "aaa"\nint(value)');await run();await page.locator('#find-errors').click();
   const layouts=[];
   for(const width of [1440,720,390])for(const theme of ['auto','light','dark'])for(const size of ['standard','large','largest']){

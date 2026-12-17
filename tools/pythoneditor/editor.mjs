@@ -606,12 +606,14 @@ function showErrorHint(location) {
   const result = diagnosticRun();
   if (!result || (location && !currentErrorLocations(result).includes(location))) return;
   const environmentError = result.outcome === 'environment_error';
+  const errorName = location?.name ?? result.diagnostics?.name;
+  const canConsult = !environmentError && !['SyntaxError', 'IndentationError', 'TabError'].includes(errorName);
   let hint;
   if (location) hint = errorHints(location);
   else if (environmentError) hint = { summary: '実行環境の準備中に止まりました。通信を確認し、もう一度実行してください。', steps: [] };
   else if (result.error) hint = { summary: 'エラーの種類と末尾の説明を読み、実行を止めた処理を確かめましょう。', steps: [] };
   else hint = { summary: '入力値と実際の出力を、問題の入出力例と見比べましょう。', steps: ['予想と違う箇所を見つけたら、その値を作る計算や条件を調べてみましょう。'] };
-  diagnosticHint = { runId: result.runId, opener: document.activeElement };
+  diagnosticHint = { runId: result.runId, opener: document.activeElement, canConsult };
   $('error-hint-title').textContent = location
     ? `${location.source === 'setup' ? '共通の準備コード ' : ''}${location.line}行目のヒント`
     : result.error ? '実行エラーの確認' : '出力の見直し';
@@ -622,9 +624,9 @@ function showErrorHint(location) {
   $('error-hint-steps').hidden = !hint.steps.length;
   $('error-hint-example').hidden = !hint.example; $('error-hint-example').textContent = hint.example || '';
   $('error-hint-advice').textContent = result.error ? 'このエラーを相談する' : '出力について相談する';
-  $('error-hint-advice').hidden = environmentError;
-  $('error-hint-share').hidden = environmentError;
-  $('error-hint-share').textContent = environmentError ? '' : advicePanel.sendNotice(result.error);
+  $('error-hint-advice').hidden = !canConsult;
+  $('error-hint-share').hidden = !canConsult;
+  $('error-hint-share').textContent = canConsult ? advicePanel.sendNotice(result.error) : '';
   openDialog($('error-hint-dialog'));
 }
 function findErrors() {
@@ -1232,7 +1234,7 @@ async function init() {
   $('error-line-hint').addEventListener('click', () => { const locations = currentErrorLocations(); if (locations.length) showErrorHint(locations[0]); });
   $('error-hint-advice').addEventListener('click', () => {
     const hint = diagnosticHint, snapshot = adviceSnapshot(), dialog = $('error-hint-dialog');
-    if (hint && snapshot?.runId === hint.runId) dialog.addEventListener('close', () => {
+    if (hint?.canConsult && snapshot?.runId === hint.runId) dialog.addEventListener('close', () => {
       if (adviceSnapshot()?.runId === snapshot.runId) advicePanel.open(snapshot, hint.opener);
     }, {once: true});
     dialog.close();
