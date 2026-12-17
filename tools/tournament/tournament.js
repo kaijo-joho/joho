@@ -1,0 +1,1197 @@
+// トーナメント表エディタ（index.html）の画面の処理。組み合わせと勝ち上がりの計算は tournament-core.js。
+// 開発資料は docs/design.md（設計）・docs/DEVELOPMENT.md（決定事項・更新の記録）。
+(() => {
+'use strict';
+const T = window.Tournament;
+const $ = id => document.getElementById(id);
+const hasUI = typeof JohoUI !== 'undefined';
+const toast = (msg, ms) => { if (hasUI) JohoUI.toast(msg, ms); else console.log(msg); };
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+const KEY = {tabs: 'joho.tournament.tabs', saves: 'joho.tournament.saves', view: 'joho.tournament.view',
+  side: 'joho.tournament.side', sideW: 'joho.tournament.sideW', help: 'joho.tournament.help.v1', print: 'joho.tournament.print'};
+const lsGet = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+function el(tag, cls, attrs){ const n = document.createElement(tag); if (cls) n.className = cls; if (attrs) for (const k in attrs) n.setAttribute(k, attrs[k]); return n; }
+const ICON = {
+  close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>',
+  rename: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12 4 4L8 20l-5 1zM14 6l4 4"/></svg>'
+};
+
+// ===================== 文書 =====================
+// doc の形は tournament-core.js の blankDoc（参加者・組み合わせ slots・結果 results・表の形 view）
+let doc = T.blankDoc();
+let st = T.compute(doc);   // いまの勝ち上がり（描くたびに計算し直す）
+const contentJSON = d => JSON.stringify(d);
+function sampleDoc(){
+  const d = T.blankDoc();
+  d.name = 'サンプル'; d.title = 'サンプル大会'; d.sub = '左の「参加者」を書きかえて使えます';
+  const list = [['あおば', '1年'], ['さくら', '2年'], ['ひまわり', '3年'], ['もみじ', '1年'], ['すずらん', '2年'], ['つばき', '3年'], ['かえで', '1年']];
+  const used = new Set();
+  d.entries = list.map(([name, affil]) => ({id: T.newId(used), name, affil}));
+  d.slots = T.place(d.entries, d.draw);
+  const s = T.compute(d), m = s.all[0];
+  d.results[m.id] = {w: m.a, sc: {[m.a]: '3', [m.b]: '1'}, note: '', p: [m.a, m.b]};
+  return d;
+}
+
+// ===================== 変更・元に戻す =====================
+// 変更はいつも edit() を通す。変更がなければ履歴を増やさない。同じ欄に打ち続ける間は 1 回の変更にまとめる
+const hist = {undo: [], redo: []};
+let typing = null;
+function edit(fn, o = {}){
+  const before = contentJSON(doc);
+  fn();
+  const pruned = T.prune(doc);
+  if (contentJSON(doc) === before) return false;
+  if (!(o.typing && typing === o.typing)){ hist.undo.push(before); if (hist.undo.length > 300) hist.undo.shift(); }
+  hist.redo.length = 0;
+  typing = o.typing || null;
+  // 知らせは 1 つずつしか出せないので、呼び出し元の知らせ（o.msg）と、消した結果の知らせをまとめる
+  const prunedMsg = pruned ? '勝ち上がりが変わったので、' + pruned + ' 試合の結果を消しました（元に戻すで戻せます）' : '';
+  if (o.msg || prunedMsg) toast([o.msg, prunedMsg].filter(Boolean).join('。'), prunedMsg ? 5000 : undefined);
+  refresh(o.keep);
+  changed();
+  return true;
+}
+function undo(){ if (!hist.undo.length) return; hist.redo.push(contentJSON(doc)); doc = T.sanitize(JSON.parse(hist.undo.pop())); typing = null; closePops(); refresh(); changed(); }
+function redo(){ if (!hist.redo.length) return; hist.undo.push(contentJSON(doc)); doc = T.sanitize(JSON.parse(hist.redo.pop())); typing = null; closePops(); refresh(); changed(); }
+function syncUndo(){ $('btnUndo').disabled = !hist.undo.length; $('btnRedo').disabled = !hist.redo.length; }
+// 描き直し。keep：いま打っている欄を壊さないよう、描き直さない場所（'entries'）
+function refresh(keep){
+  st = T.compute(doc);
+  if (keep !== 'entries') renderEntries(); else syncEntryMeta();
+  renderSheet(); renderInfo(); renderSide(); syncView(); syncUndo(); syncTabs();
+  document.title = doc.name + ' – トーナメント表エディタ';
+}
+// 日本語の変換中は確定させない（共通仕様 6 章）
+function onText(input, apply){
+  input.addEventListener('input', e => { if (!e.isComposing) apply(input.value); });
+  input.addEventListener('compositionend', () => apply(input.value));
+}
+
+// ===================== 左：大会の情報・参加者 =====================
+const nameOf = id => { const e = doc.entries.find(x => x.id === id); return e && e.name.trim() ? e.name.trim() : '（名前なし）'; };
+function renderEntries(){
+  if (document.activeElement !== $('inTitle')) $('inTitle').value = doc.title;
+  if (document.activeElement !== $('inSub')) $('inSub').value = doc.sub;
+  const box = $('entryList'); box.replaceChildren();
+  if (!doc.entries.length){
+    const p = el('p', 'empty-note'); p.textContent = 'まだ参加者がいません。［＋ 参加者を追加］か［まとめて入力…］で入れます。';
+    box.append(p);
+  }
+  doc.entries.forEach((e, i) => {
+    const row = el('div', 'entry'); row.dataset.id = e.id;
+    const no = el('span', 'no'); no.textContent = i + 1;
+    const nm = el('input', 'nm', {type: 'text', maxlength: T.LIMIT.name, 'aria-label': (i + 1) + ' 番目の参加者の名前', placeholder: '名前'}); nm.value = e.name;
+    const af = el('input', 'af', {type: 'text', maxlength: T.LIMIT.affil, 'aria-label': (i + 1) + ' 番目の参加者の所属', placeholder: '所属'}); af.value = e.affil;
+    const del = el('button', 'del', {title: '「' + (e.name || '名前なし') + '」を外す', 'aria-label': (i + 1) + ' 番目の参加者を外す'}); del.textContent = '×';
+    onText(nm, v => edit(() => { e.name = v.slice(0, T.LIMIT.name); }, {typing: 'n:' + e.id, keep: 'entries'}));
+    onText(af, v => edit(() => { e.affil = v.slice(0, T.LIMIT.affil); }, {typing: 'a:' + e.id, keep: 'entries'}));
+    nm.addEventListener('keydown', ev => {   // Enter で次の人へ。最後の人なら 1 人増やす
+      if (ev.key !== 'Enter' || ev.isComposing) return;
+      ev.preventDefault();
+      const next = box.querySelectorAll('input.nm')[i + 1];
+      if (next) next.focus(); else addEntry();
+    });
+    del.onclick = () => removeEntry(e.id);
+    row.append(no, nm, af, del);
+    box.append(row);
+  });
+  syncEntryMeta();
+}
+// 参加者の一覧を描き直さずに、数・シードの印・組み合わせの説明だけを合わせる
+function syncEntryMeta(){
+  const n = doc.entries.length, k = Math.min(doc.draw.seeds, n);
+  $('entryCount').textContent = '参加者（' + n + (n >= T.MAX ? '・上限' : '') + '）';
+  document.querySelectorAll('#entryList .entry').forEach((row, i) => {
+    const no = row.querySelector('.no'); no.classList.toggle('seed', i < k);
+    no.title = i < k ? '第 ' + (i + 1) + ' シード' : '';
+  });
+  const parts = [n ? n + ' 人・' + st.S + ' 枠' + (st.S > n ? '（不戦勝 ' + (st.S - n) + '）' : '') : 'まだ参加者がいません'];
+  parts.push(doc.draw.mode === 'random' ? '抽選' + (doc.draw.avoid ? '（同じ所属を離す）' : '') : '入力順');
+  if (k) parts.push('シード ' + k + ' 人');
+  $('drawInfo').textContent = parts.join('・');
+  $('optThird').checked = doc.third;
+  $('optThird').disabled = st.R < 2;
+  const nt = $('drawNotice');
+  nt.hidden = !st.oversize;
+  if (st.oversize) nt.innerHTML = '<b>枠が大きすぎます</b>：参加者が減ったので、試合のない回戦があります。［組み合わせを作る…］で作り直すと詰まります。';
+  $('btnAddEntry').disabled = n >= T.MAX;
+}
+onText($('inTitle'), v => edit(() => { doc.title = v.slice(0, T.LIMIT.title); }, {typing: 'title', keep: 'entries'}));
+onText($('inSub'), v => edit(() => { doc.sub = v.slice(0, T.LIMIT.sub); }, {typing: 'sub', keep: 'entries'}));
+
+// 参加者を入れ替える（まとめて入力・追加・外す）。いまの組み合わせをなるべく保ち、枠が足りなければ作り直す
+async function setEntries(next, msg){
+  const fit = T.fitSlots(doc.slots, next);
+  if (!fit && Object.keys(doc.results).length){
+    const v = await confirmDialog('組み合わせを作り直します', '参加者が ' + st.S + ' 枠に入りきらないので、' + T.pow2(next.length) + ' 枠で組み合わせを作り直します。入れてある試合の結果は消えます（元に戻すで戻せます）。',
+      [['やめる', null], ['作り直す', 'ok', true]]);
+    if (v !== 'ok') return false;
+  }
+  return edit(() => {
+    doc.entries = next;
+    if (fit) doc.slots = fit; else { doc.slots = T.place(next, doc.draw); doc.results = {}; }
+  }, {msg: fit ? msg : [msg, '枠が足りなくなったので、' + T.pow2(next.length) + ' 枠で組み合わせを作り直しました'].filter(Boolean).join('。')});
+}
+async function addEntry(){
+  if (doc.entries.length >= T.MAX) return toast('参加者は ' + T.MAX + ' 人までです');
+  const used = new Set(doc.entries.map(e => e.id));
+  const e = {id: T.newId(used), name: '', affil: ''};
+  if (await setEntries(doc.entries.concat([e]))){
+    const inp = document.querySelector('#entryList .entry[data-id="' + e.id + '"] input.nm');
+    if (inp){ inp.focus(); inp.scrollIntoView({block: 'nearest'}); }
+  }
+}
+async function removeEntry(id){
+  const name = nameOf(id);
+  hideLeafPop();
+  await setEntries(doc.entries.filter(e => e.id !== id), '「' + name + '」を外しました（元に戻すで戻せます）');
+}
+$('btnAddEntry').onclick = addEntry;
+$('optThird').onchange = e => edit(() => { doc.third = e.target.checked; });
+
+// まとめて入力
+function syncBulkInfo(){
+  const list = T.parseBulk($('bulkText').value);
+  $('bulkInfo').textContent = list.length + ' 人' + (list.length ? '（' + T.pow2(list.length) + ' 枠）' : '') + (list.length >= T.MAX ? '。' + T.MAX + ' 人より後は入りません' : '');
+}
+$('btnBulk').onclick = () => { $('bulkText').value = T.bulkText(doc.entries); syncBulkInfo(); $('dlgBulk').showModal(); $('bulkText').focus(); };
+$('bulkText').addEventListener('input', syncBulkInfo);
+$('bulkOk').onclick = async () => {
+  const lines = T.parseBulk($('bulkText').value);
+  $('dlgBulk').close();
+  const next = T.matchEntries(doc.entries, lines);
+  const before = doc.entries.length;
+  await setEntries(next, next.length + ' 人にしました' + (next.length !== before ? '（' + (next.length > before ? '+' : '') + (next.length - before) + ' 人）' : ''));
+};
+
+// 組み合わせを作る
+$('btnDraw').onclick = () => {
+  const f = $('dlgDraw');
+  f.querySelectorAll('input[name=drawMode]').forEach(r => { r.checked = r.value === doc.draw.mode; });
+  $('drawAvoid').checked = doc.draw.avoid;
+  $('drawSeeds').value = Math.min(doc.draw.seeds, doc.entries.length);
+  $('drawSeeds').max = doc.entries.length;
+  $('drawWarn').hidden = !Object.keys(doc.results).length;
+  syncDrawForm();
+  f.showModal();
+};
+function syncDrawForm(){ $('drawAvoid').disabled = !$('dlgDraw').querySelector('input[value=random]').checked; }
+$('dlgDraw').addEventListener('change', syncDrawForm);
+$('drawOk').onclick = () => {
+  const mode = $('dlgDraw').querySelector('input[name=drawMode]:checked').value;
+  // 入力途中の空欄・範囲外は丸めてから使う
+  const seeds = Math.max(0, Math.min(doc.entries.length, Math.floor(+$('drawSeeds').value) || 0));
+  $('dlgDraw').close();
+  edit(() => { doc.draw = {mode, seeds, avoid: $('drawAvoid').checked}; doc.slots = T.place(doc.entries, doc.draw); doc.results = {}; },
+    {msg: mode === 'random' ? '抽選で組み合わせを作りました' : '組み合わせを作り直しました'});
+};
+
+// ===================== 中央：トーナメント表を描く =====================
+const FONT = '-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif';
+const SZ = {name: 13, affil: 11, num: 9.5, score: 11, round: 11.5, title: 18, sub: 12.5, champ: 14};
+const mctx = document.createElement('canvas').getContext('2d');
+const tw = (s, px, bold) => { mctx.font = (bold ? '700 ' : '') + px + 'px ' + FONT; return mctx.measureText(String(s)).width; };
+const f1 = v => Math.round(v * 10) / 10;
+// 縦書き：字を 1 つずつ縦に積む。のばす棒・かっこは縦向きの字に置きかえる
+const VMAP = {'ー': '｜', '－': '｜', '-': '｜', '―': '｜', '—': '｜', '‐': '｜', '〜': '≀', '~': '≀', '（': '︵', '(': '︵', '）': '︶', ')': '︶', '「': '﹁', '」': '﹂', '…': '︙'};
+const vChars = s => Array.from(s).map(c => VMAP[c] || c);
+
+// 表の部品を集めて SVG の文字列にする。o.screen：画面用（クリックの当たり・CSS の色）、o.pal：色
+function buildSheet(o){
+  const v = doc.view, R = st.R, pal = o.pal, screen = o.screen;
+  const ents = new Map(doc.entries.map(e => [e.id, e]));
+  const nm = id => { const e = ents.get(id); return e && e.name.trim() ? e.name.trim() : '（名前なし）'; };
+  const af = id => { const e = ents.get(id); return v.affil && e ? e.affil.trim() : ''; };
+  const bg = [], norm = [], win = [], txt = [];
+  const seg = (p, q, w) => { if (Math.abs(p[0] - q[0]) < .01 && Math.abs(p[1] - q[1]) < .01) return; (w ? win : norm).push('M' + f1(p[0]) + ' ' + f1(p[1]) + 'L' + f1(q[0]) + ' ' + f1(q[1])); };
+  const text = (x, y, s, t = {}) => txt.push('<text x="' + f1(x) + '" y="' + f1(y) + '" dy=".35em" font-size="' + (t.size || SZ.name) + '"' +
+    (t.anchor ? ' text-anchor="' + t.anchor + '"' : '') + (t.bold ? ' font-weight="700"' : '') + ' fill="' + (t.fill || pal.ink) + '">' + s + '</text>');
+  const label = id => esc(nm(id)) + (af(id) ? '<tspan font-size="' + SZ.affil + '" fill="' + pal.mute + '">（' + esc(af(id)) + '）</tspan>' : '');
+  const labelW = id => tw(nm(id), SZ.name) + (af(id) ? tw('（' + af(id) + '）', SZ.affil) : 0);
+  const numMark = (x, y, no, anchor) => {   // 試合番号：小さな丸（3 けたは横長）
+    const s = String(no), w = Math.max(15, tw(s, SZ.num) + 7);
+    const cx = anchor === 'start' ? x + w / 2 : anchor === 'end' ? x - w / 2 : x;
+    txt.push('<rect x="' + f1(cx - w / 2) + '" y="' + f1(y - 7.5) + '" width="' + f1(w) + '" height="15" rx="7.5" fill="none" stroke="' + pal.mute + '" stroke-width=".9"/>');
+    text(cx, y, s, {size: SZ.num, anchor: 'middle', fill: pal.mute});
+  };
+  const hit = (m, x1, y1, x2, y2) => {
+    if (!screen) return;
+    const [ax, bx] = [Math.min(x1, x2), Math.max(x1, x2)], [ay, by] = [Math.min(y1, y2), Math.max(y1, y2)];
+    const ready = m.a !== undefined && m.b !== undefined;
+    const who = s => s ? nm(s) : 'まだ決まっていない';
+    const lbl = (m.id === '3rd' ? '3位決定戦' : T.roundName(m.r, R)) + (m.no ? '・試合 ' + m.no : '') + '：' + who(m.a) + ' 対 ' + who(m.b) + (m.w ? '。勝ち：' + nm(m.w) : '');
+    bg.push('<rect class="mhit' + (m.id === selMatch ? ' sel' : '') + (ready ? '' : ' wait') + '" data-m="' + m.id + '" x="' + f1(ax) + '" y="' + f1(ay) + '" width="' + f1(bx - ax) + '" height="' + f1(by - ay) +
+      '" rx="5" tabindex="0" role="button" aria-label="' + esc(lbl) + '"/>');
+  };
+  const leafHit = (n, x1, y1, x2, y2) => {
+    if (!screen || n.pseudo) return;
+    bg.push('<g class="leaf' + (n.id === selLeaf ? ' sel' : '') + '" data-p="' + n.p + '" data-id="' + n.id + '" tabindex="0" role="button" aria-label="' + esc((v.nums ? n.no + '番 ' : '') + nm(n.id) + (af(n.id) ? '（' + af(n.id) + '）' : '')) + '。Enter で名前の変更・入れ替え">' +
+      '<rect class="lhit" x="' + f1(Math.min(x1, x2)) + '" y="' + f1(Math.min(y1, y2)) + '" width="' + f1(Math.abs(x2 - x1)) + '" height="' + f1(Math.abs(y2 - y1)) + '" rx="5"/></g>');
+  };
+
+  // 木を作る：葉（参加者）と、両側に人が来るつなぎ目（試合）。片方が空きの試合は、来る側の線をそのまま上へのばす
+  const tree = (r, i, leaves) => {
+    if (r === 0){ const id = doc.slots[i]; if (!id) return null; const n = {leaf: true, p: i, id, d: 0}; leaves.push(n); return n; }
+    const a = tree(r - 1, 2 * i, leaves), b = tree(r - 1, 2 * i + 1, leaves);
+    if (a && b) return {m: st.rounds[r - 1][i], kids: [a, b], d: r};
+    return a || b;
+  };
+  const setB = n => n.leaf ? n.b : (n.b = (setB(n.kids[0]) + setB(n.kids[1])) / 2);
+  const won = (P, side) => !!(P.m.w && P.m.w === (side ? P.m.b : P.m.a));
+  // 線を引く：n の線を toD の深さまでのばし、つなぎ目 P の横（縦）棒の半分まで。勝った側は太い線
+  const walk = (n, toD, map, P, side, rootWin, leafLabel) => {
+    const w = P ? won(P, side) : rootWin;
+    seg(map.pt(n.b, n.d), map.pt(n.b, toD), w);
+    if (P) seg(map.pt(n.b, P.d), map.pt(P.b, P.d), w);
+    if (n.leaf) leafLabel(n, map);
+    else { walk(n.kids[0], n.d, map, n, 0, false, leafLabel); walk(n.kids[1], n.d, map, n, 1, false, leafLabel); deco(n, map); }
+  };
+  // 試合の得点・番号・クリックの当たり
+  const COL = 74, U = v.layout === 'v' ? 34 : 30, ROW = 58;
+  const deco = (n, map) => {
+    const m = n.m, [jx, jy] = map.pt(n.b, n.d), sc = (m.res && m.res.sc) || {};
+    for (const s of [0, 1]){
+      const pid = s ? m.b : m.a, t = pid && sc[pid]; if (!t) continue;
+      const [kx, ky] = map.pt(n.kids[s].b, n.d), fill = m.w ? (m.w === pid ? pal.win : pal.mute) : pal.ink;
+      if (map.kind === 'v') text(kx + (s ? -4 : 4), ky + 11, esc(t), {size: SZ.score, anchor: s ? 'end' : 'start', fill, bold: m.w === pid});
+      else text(kx + (map.kind === 'h' ? -5 : 5), ky + (s ? -9 : 9), esc(t), {size: SZ.score, anchor: map.kind === 'h' ? 'end' : 'start', fill, bold: m.w === pid});
+    }
+    if (v.nums && m.no){
+      if (map.kind === 'v') numMark(jx + 5, jy - 11, m.no, 'start');
+      else numMark(jx + (map.kind === 'h' ? 5 : -5), jy - 10, m.no, map.kind === 'h' ? 'start' : 'end');
+    }
+    const [k0x, k0y] = map.pt(n.kids[0].b, n.d), [k1x, k1y] = map.pt(n.kids[1].b, n.d);
+    if (map.kind === 'v') hit(m, k0x - 4, jy - 6, k1x + 4, jy + ROW * .62);
+    else if (map.kind === 'h') hit(m, jx - COL * .62, k0y - 5, jx + 6, k1y + 5);
+    else hit(m, jx + COL * .62, k0y - 5, jx - 6, k1y + 5);
+  };
+
+  const pad = 16, title = doc.title.trim(), sub = doc.sub.trim();
+  let y0 = pad;
+  const titleY = y0 + 11, subY = y0 + (title ? 34 : 9);
+  y0 += (title ? 30 : 0) + (sub ? 22 : 0) + (title || sub ? 10 : 0);
+  const numW = v.nums ? tw(String(Math.max(st.n, 1)), SZ.num + 1) + 12 : 0;
+  const champText = st.champion ? esc(nm(st.champion)) : '';
+  const champW = st.champion ? tw(nm(st.champion), SZ.champ, true) : 0;
+  const roundsWithMatch = st.rounds.map(rr => rr.some(m => m.kind === 'match'));
+  let W = 0, bottom = 0, no = 0;
+  const leaves = [];
+  // ---- 横向き・左右から：名前は横書き ----
+  const hLeaf = (n, map) => {
+    const [x, y] = map.pt(n.b, 0), right = map.kind === 'm';
+    if (n.pseudo){
+      text(x + (right ? 6 : -6), y, n.text, {anchor: right ? 'start' : 'end', fill: n.id ? pal.ink : pal.mute, size: n.id ? SZ.name : SZ.affil});
+      return;
+    }
+    n.no = ++no;
+    text(x + (right ? 6 : -6), y, label(n.id), {anchor: right ? 'start' : 'end'});
+    if (v.nums) text(right ? x + o.nameW + 8 : x - o.nameW - 8, y, String(n.no), {size: SZ.num + 1, anchor: right ? 'start' : 'end', fill: pal.mute});
+    if (right) leafHit(n, x - 2, y - U / 2 + 2, x + o.nameW + numW + 4, y + U / 2 - 2);
+    else leafHit(n, x - o.nameW - numW - 4, y - U / 2 + 2, x + 2, y + U / 2 - 2);
+  };
+  const thirdBlock = (xName, yTop) => {   // 3 位決定戦（準決勝で負けた 2 人）
+    const m = st.third;
+    const semis = st.rounds[R - 2];
+    const ph = s => semis[s].no ? '（試合 ' + semis[s].no + ' の負け）' : '（準決勝の負け）';
+    const kids = [0, 1].map(s => { const id = s ? m.b : m.a; return {leaf: true, pseudo: true, b: s, d: 0, id, text: id ? label(id) : ph(s)}; });
+    const node = {m, kids, d: 1, b: .5};
+    text(xName - o.nameW, yTop, '3位決定戦', {size: SZ.round, bold: true, fill: pal.mute});
+    const X = d => xName + d * COL, Y = b => yTop + 22 + b * U;
+    const map = {pt: (b, d) => [X(d), Y(b)], kind: 'h'};
+    walk(node, 1.45, map, null, 0, !!m.w, hLeaf);
+    if (m.w) text(X(1.45) + 6, Y(.5), esc(nm(m.w)), {size: SZ.champ, bold: true, fill: pal.win});
+    text(X(1.45) + 6, Y(.5) - 17, '3位', {size: SZ.round, fill: pal.mute});
+    return {bottom: Y(1) + U / 2, right: X(1.45) + 6 + Math.max(m.w ? tw(nm(m.w), SZ.champ, true) : 0, 30)};
+  };
+  const thirdNameW = () => { const m = st.third; return Math.max(...[m.a, m.b].map(id => id ? labelW(id) : tw('（試合 99 の負け）', SZ.affil))) + 10; };
+
+  if (!doc.entries.length) return null;
+  if (v.layout === 'h'){
+    const root = tree(R, 0, leaves); leaves.forEach((l, k) => { l.b = k; }); setB(root);
+    o.nameW = Math.max(40, ...leaves.map(l => labelW(l.id))) + 10;
+    if (st.third) o.nameW = Math.max(o.nameW, thirdNameW());
+    const x0 = pad + numW + o.nameW, roundY = y0 + 8, top = y0 + 34;
+    const X = d => x0 + d * COL, Y = b => top + b * U;
+    const map = {pt: (b, d) => [X(d), Y(b)], kind: 'h'};
+    for (let r = 1; r <= R; r++) if (roundsWithMatch[r - 1]) text(X(r - .5), roundY, T.roundName(r, R), {size: SZ.round, anchor: 'middle', fill: pal.mute});
+    text(X(R + .45) + 6, roundY, '優勝', {size: SZ.round, fill: pal.mute});
+    walk(root, R + .45, map, null, 0, !!st.champion, hLeaf);
+    if (champText) text(X(R + .45) + 6, Y(root.b), champText, {size: SZ.champ, bold: true, fill: pal.win});
+    W = X(R + .45) + 6 + Math.max(champW, 30) + pad;
+    bottom = Y(leaves.length - 1) + U / 2;
+    if (st.third){ const t = thirdBlock(x0, bottom + 22); bottom = t.bottom; W = Math.max(W, t.right + pad); }
+  } else if (v.layout === 'both'){
+    const lL = [], lR = [];
+    const rootL = tree(R - 1, 0, lL), rootR = tree(R - 1, 1, lR);
+    lL.forEach((l, k) => { l.b = k; }); lR.forEach((l, k) => { l.b = k; });
+    if (rootL) setB(rootL); if (rootR) setB(rootR);
+    leaves.push(...lL, ...lR);
+    o.nameW = Math.max(40, ...leaves.map(l => labelW(l.id))) + 10;
+    if (st.third) o.nameW = Math.max(o.nameW, thirdNameW());
+    const xL0 = pad + numW + o.nameW, XL = d => xL0 + d * COL, cx = XL(R), XR = d => 2 * cx - XL(d);
+    const champLY = y0 + 4, champY = y0 + 22, stubY = y0 + 36, roundY = y0 + 52, top = y0 + 72;
+    const maxN = Math.max(lL.length, lR.length);
+    const YL = b => top + (maxN - lL.length) * U / 2 + b * U, YR = b => top + (maxN - lR.length) * U / 2 + b * U;
+    const mapL = {pt: (b, d) => [XL(d), YL(b)], kind: 'h'}, mapR = {pt: (b, d) => [XR(d), YR(b)], kind: 'm'};
+    for (let r = 1; r < R; r++) if (roundsWithMatch[r - 1]){
+      text(XL(r - .5), roundY, T.roundName(r, R), {size: SZ.round, anchor: 'middle', fill: pal.mute});
+      text(XR(r - .5), roundY, T.roundName(r, R), {size: SZ.round, anchor: 'middle', fill: pal.mute});
+    }
+    const fm = st.final;
+    if (rootL) walk(rootL, R, mapL, null, 0, !!(fm.w && fm.w === fm.a), hLeaf);
+    if (rootR) walk(rootR, R, mapR, null, 0, !!(fm.w && fm.w === fm.b), hLeaf);
+    const yA = rootL ? YL(rootL.b) : null, yB = rootR ? YR(rootR.b) : null;
+    const ys = [yA, yB].filter(y => y !== null), yT = Math.min(...ys), yM = Math.max(...ys);
+    if (yA !== null) seg([cx, yA], [cx, yT], !!(fm.w && fm.w === fm.a));
+    if (yB !== null) seg([cx, yB], [cx, yT], !!(fm.w && fm.w === fm.b));
+    seg([cx, yT], [cx, stubY], !!st.champion);
+    if (fm.kind === 'match'){
+      const sc = (fm.res && fm.res.sc) || {};
+      [[fm.a, yA, -1], [fm.b, yB, 1]].forEach(([pid, y, s]) => {
+        const t = pid && sc[pid]; if (!t) return;
+        text(cx + s * 6, y - 9, esc(t), {size: SZ.score, anchor: s < 0 ? 'end' : 'start', fill: fm.w ? (fm.w === pid ? pal.win : pal.mute) : pal.ink, bold: fm.w === pid});
+      });
+      if (v.nums && fm.no) numMark(cx, yM + 15, fm.no, 'middle');
+      text(cx, yM + (v.nums ? 33 : 16), '決勝', {size: SZ.round, anchor: 'middle', fill: pal.mute});
+      hit(fm, cx - COL * .5, yT - 16, cx + COL * .5, yM + (v.nums ? 42 : 24));
+    }
+    text(cx, champLY, '優勝', {size: SZ.round, anchor: 'middle', fill: pal.mute});
+    if (champText) text(cx, champY, champText, {size: SZ.champ, bold: true, anchor: 'middle', fill: pal.win});
+    W = 2 * cx;
+    if (champW + 2 * pad > W){ W = champW + 2 * pad; }
+    bottom = top + Math.max(maxN - 1, 0) * U + U / 2 + (fm.kind === 'match' ? 30 : 0);
+    if (st.third){
+      const bw = o.nameW + COL * 1.45 + 6 + 90;
+      const t = thirdBlock(Math.max(pad + o.nameW, (W - bw) / 2 + o.nameW), bottom + 22);
+      bottom = t.bottom; W = Math.max(W, t.right + pad);
+    }
+  } else {
+    // ---- 縦向き：名前は縦書きで下に並べ、上へ勝ち上がる ----
+    const root = tree(R, 0, leaves); leaves.forEach((l, k) => { l.b = k; }); setB(root);
+    const lineH = 15, labelColW = Math.max(tw('優勝', SZ.round), ...Array.from({length: R}, (_, i) => tw(T.roundName(i + 1, R), SZ.round))) + 14;
+    const left = pad + labelColW, X = b => left + U / 2 + b * U;
+    const champLY = y0 + 4, champY = y0 + 22, stubY = y0 + 36;
+    const Y = d => stubY + (R + .45 - d) * ROW;
+    const map = {pt: (b, d) => [X(b), Y(d)], kind: 'v'};
+    for (let r = 1; r <= R; r++) if (roundsWithMatch[r - 1]) text(pad, Y(r - .5), T.roundName(r, R), {size: SZ.round, fill: pal.mute});
+    let maxLen = 0;
+    const vLeaf = (n, mp) => {
+      const [x, y] = mp.pt(n.b, 0);
+      n.no = ++no;
+      let yy = y + (v.nums ? 22 : 8);
+      if (v.nums) text(x, y + 10, String(n.no), {size: SZ.num + 1, anchor: 'middle', fill: pal.mute});
+      const startY = yy;
+      const tsp = [];
+      for (const c of vChars(nm(n.id))){ yy += c === ' ' || c === '　' ? lineH / 2 : lineH; if (c.trim()) tsp.push('<tspan x="' + f1(x) + '" y="' + f1(yy - lineH / 2) + '">' + esc(c) + '</tspan>'); }
+      if (af(n.id)){
+        yy += 5;
+        for (const c of vChars(af(n.id))){ yy += 12.5; if (c.trim()) tsp.push('<tspan x="' + f1(x) + '" y="' + f1(yy - 6) + '" font-size="' + SZ.affil + '" fill="' + pal.mute + '">' + esc(c) + '</tspan>'); }
+      }
+      txt.push('<text dy=".35em" font-size="' + SZ.name + '" text-anchor="middle" fill="' + pal.ink + '">' + tsp.join('') + '</text>');
+      maxLen = Math.max(maxLen, yy - y);
+      leafHit(n, x - U / 2 + 2, y - 4, x + U / 2 - 2, Math.max(yy + 4, startY + 30));
+    };
+    text(pad, champLY, '優勝', {size: SZ.round, fill: pal.mute});
+    walk(root, R + .45, map, null, 0, !!st.champion, vLeaf);
+    const rx = X(root.b);
+    if (champText) text(rx, champY, champText, {size: SZ.champ, bold: true, anchor: 'middle', fill: pal.win});
+    W = Math.max(X(leaves.length - 1) + U / 2 + pad, rx + champW / 2 + pad);
+    bottom = Y(0) + maxLen + 6;
+    if (st.third){
+      o.nameW = thirdNameW();
+      const bw = o.nameW + COL * 1.45 + 6 + 90;
+      const t = thirdBlock(Math.max(pad + o.nameW, (W - bw) / 2 + o.nameW), bottom + 22);
+      bottom = t.bottom; W = Math.max(W, t.right + pad);
+    }
+  }
+  // 大会の名前（いちばん上のまん中）
+  if (title){ W = Math.max(W, tw(title, SZ.title, true) + 2 * pad); txt.push('<text x="' + f1(W / 2) + '" y="' + f1(titleY) + '" dy=".35em" font-size="' + SZ.title + '" font-weight="700" text-anchor="middle" fill="' + pal.ink + '">' + esc(title) + '</text>'); }
+  if (sub){ W = Math.max(W, tw(sub, SZ.sub) + 2 * pad); txt.push('<text x="' + f1(W / 2) + '" y="' + f1(subY) + '" dy=".35em" font-size="' + SZ.sub + '" text-anchor="middle" fill="' + pal.mute + '">' + esc(sub) + '</text>'); }
+  const H = Math.ceil(bottom + pad);
+  W = Math.ceil(W);
+  const winW = v.red ? 2.6 : 3.2;
+  const body = (o.paper ? '<rect width="' + W + '" height="' + H + '" fill="' + o.paper + '"/>' : '') + bg.join('') +
+    '<path d="' + norm.join('') + '" fill="none" stroke="' + pal.ink + '" stroke-width="1.3" stroke-linecap="square"/>' +
+    '<path d="' + win.join('') + '" fill="none" stroke="' + pal.win + '" stroke-width="' + winW + '" stroke-linecap="square" stroke-linejoin="miter"/>' +
+    '<g font-family="' + esc(FONT) + '">' + txt.join('') + '</g>';
+  return {W, H, body};
+}
+const PAL_SCREEN = () => ({ink: 'var(--ink)', mute: 'var(--ink-mute)', win: doc.view.red ? 'var(--win)' : 'var(--ink)'});
+const PAL_PRINT = () => ({ink: '#1f2933', mute: '#5f6873', win: doc.view.red ? '#d61f1f' : '#1f2933'});
+
+// ===================== 表示の倍率 =====================
+const zoom = {z: 1, fit: true};
+let sheetSize = {W: 0, H: 0};
+function renderSheet(){
+  const box = $('sheet');
+  const s = buildSheet({screen: true, pal: PAL_SCREEN()});
+  if (!s){
+    box.innerHTML = '<div class="empty"><b>まだ参加者がいません</b><br>左の「参加者」に名前を入れるか、［まとめて入力…］で<br>1 行に 1 人ずつ貼り付けると、ここに表ができます。</div>';
+    sheetSize = {W: 0, H: 0}; syncZoom(); setHint(); return;
+  }
+  sheetSize = {W: s.W, H: s.H};
+  if (zoom.fit) zoom.z = fitZoom();
+  box.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + s.W + ' ' + s.H + '" width="' + f1(s.W * zoom.z) + '" height="' + f1(s.H * zoom.z) + '" role="group" aria-label="トーナメント表">' + s.body + '</svg>';
+  syncZoom();
+  setHint();
+}
+function fitZoom(){
+  const r = $('wrap').getBoundingClientRect();
+  if (!sheetSize.W || r.width < 50) return 1;
+  return Math.max(.15, Math.min(1.6, (r.width - 36) / sheetSize.W, (r.height - 36) / sheetSize.H));
+}
+function setZoom(z, at){
+  const svg = $('sheet').querySelector('svg'); if (!svg) return;
+  const box = $('sheet'), r0 = svg.getBoundingClientRect();
+  const px = at ? (at.x - r0.left) / zoom.z : 0, py = at ? (at.y - r0.top) / zoom.z : 0;
+  zoom.z = Math.max(.15, Math.min(4, z)); zoom.fit = false;
+  svg.setAttribute('width', f1(sheetSize.W * zoom.z)); svg.setAttribute('height', f1(sheetSize.H * zoom.z));
+  if (at){ const r1 = svg.getBoundingClientRect(); box.scrollLeft += r1.left + px * zoom.z - at.x; box.scrollTop += r1.top + py * zoom.z - at.y; }
+  syncZoom();
+}
+function fitNow(){ zoom.fit = true; renderSheet(); }
+function syncZoom(){ $('zoomVal').textContent = Math.round(zoom.z * 100) + '%'; $('btnFit').classList.toggle('on', zoom.fit); $('btnFit').setAttribute('aria-pressed', String(zoom.fit)); }
+const ZSTEPS = [.25, .33, .5, .67, .75, .9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
+$('btnZoomIn').onclick = () => setZoom(ZSTEPS.find(s => s > zoom.z + .001) || 4);
+$('btnZoomOut').onclick = () => setZoom([...ZSTEPS].reverse().find(s => s < zoom.z - .001) || .15);
+$('btnFit').onclick = fitNow;
+$('sheet').addEventListener('wheel', e => {
+  if (!(e.ctrlKey || e.metaKey)) return;   // ピンチ・⌘＋ホイールで拡大縮小。ふつうのスクロールは表を動かす
+  e.preventDefault();
+  setZoom(zoom.z * Math.exp(-e.deltaY * (e.ctrlKey && !e.metaKey ? .01 : .0025)), {x: e.clientX, y: e.clientY});
+}, {passive: false});
+let gestZ = 1;   // Safari のピンチ
+$('sheet').addEventListener('gesturestart', e => { e.preventDefault(); gestZ = zoom.z; });
+$('sheet').addEventListener('gesturechange', e => { e.preventDefault(); setZoom(gestZ * e.scale, {x: e.clientX, y: e.clientY}); });
+
+// ===================== 表の操作：試合をクリック・名前をドラッグ・何もないところで表を動かす =====================
+let selMatch = null, selLeaf = null;
+let drag = null;
+function setHint(t){
+  $('hint').textContent = t !== undefined ? t : !doc.entries.length ? '' :
+    '試合（線のつなぎ目）をクリックして結果を入れる　名前をドラッグして入れ替える';
+}
+$('sheet').addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  const leaf = e.target.closest('.leaf'), mh = e.target.closest('.mhit');
+  if (mh) return;   // 試合は click で開く
+  const box = $('sheet');
+  drag = {x: e.clientX, y: e.clientY, sl: box.scrollLeft, st: box.scrollTop, leaf, moved: false, id: e.pointerId, over: null};
+  box.setPointerCapture(e.pointerId);
+  if (!leaf) box.classList.add('panning');
+});
+$('sheet').addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+  if (!drag.moved){ drag.moved = true; if (drag.leaf){ drag.leaf.classList.add('dragging'); hideLeafPop(); setHint('入れ替える相手の名前の上で離します（Esc でやめる）'); } }
+  if (!drag.leaf){ $('sheet').scrollLeft = drag.sl - dx; $('sheet').scrollTop = drag.st - dy; return; }
+  const t = document.elementFromPoint(e.clientX, e.clientY), over = t && t.closest ? t.closest('.leaf') : null;
+  if (drag.over && drag.over !== over) drag.over.classList.remove('drop');
+  drag.over = over && over !== drag.leaf ? over : null;
+  if (drag.over) drag.over.classList.add('drop');
+});
+function endDrag(e, cancel){
+  if (!drag || (e && e.pointerId !== drag.id)) return;
+  const d = drag; drag = null;
+  $('sheet').classList.remove('panning');
+  if (d.leaf) d.leaf.classList.remove('dragging');
+  if (d.over) d.over.classList.remove('drop');
+  setHint();
+  if (cancel || !d.leaf) return;
+  if (!d.moved){ openLeafPop(d.leaf.dataset.id); return; }
+  if (d.over) swapSlots(+d.leaf.dataset.p, +d.over.dataset.p);
+}
+$('sheet').addEventListener('pointerup', e => endDrag(e, false));
+$('sheet').addEventListener('pointercancel', e => endDrag(e, true));
+$('sheet').addEventListener('lostpointercapture', e => { if (drag && e.pointerId === drag.id) endDrag(e, true); });
+$('sheet').addEventListener('click', e => {
+  const mh = e.target.closest('.mhit');
+  if (mh) openMatchPop(mh.dataset.m);
+});
+$('sheet').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const mh = e.target.closest('.mhit'), leaf = e.target.closest('.leaf');
+  if (mh){ e.preventDefault(); openMatchPop(mh.dataset.m); }
+  else if (leaf){ e.preventDefault(); openLeafPop(leaf.dataset.id); }
+});
+function swapSlots(p, q){
+  if (p === q || !doc.slots[p] || !doc.slots[q]) return;
+  const a = nameOf(doc.slots[p]), b = nameOf(doc.slots[q]);
+  edit(() => { [doc.slots[p], doc.slots[q]] = [doc.slots[q], doc.slots[p]]; }, {msg: '「' + a + '」と「' + b + '」を入れ替えました'});
+}
+
+// ===================== 小窓：試合の結果・参加者 =====================
+function placePop(pop, anchor){
+  pop.hidden = false;
+  const r = anchor ? anchor.getBoundingClientRect() : $('wrap').getBoundingClientRect();
+  const pw = pop.offsetWidth, ph = pop.offsetHeight, vw = innerWidth, vh = innerHeight;
+  let x = r.right + 10, y = r.top + r.height / 2 - ph / 2;
+  if (x + pw > vw - 8) x = r.left - pw - 10;   // 右に入らなければ左
+  if (x < 8){ x = Math.min(Math.max(8, r.left + r.width / 2 - pw / 2), vw - pw - 8); y = r.bottom + 8; if (y + ph > vh - 8) y = r.top - ph - 8; }
+  pop.style.left = Math.round(x) + 'px';
+  pop.style.top = Math.round(Math.max(8, Math.min(vh - ph - 8, y))) + 'px';
+}
+function popHead(title, onClose){
+  const h = el('div', 'fp-head'), t = el('div', 'fp-title'); t.textContent = title;
+  const x = el('button', 'fp-x', {title: '閉じる (Esc)', 'aria-label': '閉じる'}); x.innerHTML = ICON.close; x.onclick = onClose;
+  h.append(t, x); return h;
+}
+const matchTitle = m => (m.id === '3rd' ? '3位決定戦' : T.roundName(m.r, st.R)) + (m.no ? '・試合 ' + m.no : '');
+// 結果を書くときは、いまの対戦の 2 人（p）も記録する。あとで組み合わせが変わったら、その結果は自動で消える
+const ensureRes = id => {
+  const m = st.byId.get(id), r = doc.results[id] = doc.results[id] || {w: '', sc: {}, note: ''};
+  if (m) r.p = [m.a, m.b];
+  return r;
+};
+function openMatchPop(id, from){
+  const m = st.byId.get(id); if (!m || m.kind !== 'match') return;
+  hideLeafPop();
+  selMatch = id; popReturn = from || null;
+  document.querySelectorAll('#sheet .mhit.sel').forEach(n => n.classList.remove('sel'));
+  const hitEl = $('sheet').querySelector('.mhit[data-m="' + id + '"]');
+  if (hitEl) hitEl.classList.add('sel');
+  const pop = $('matchPop'); pop.replaceChildren();
+  pop.append(popHead(matchTitle(m), hideMatchPop));
+  const ready = m.a !== undefined && m.b !== undefined;
+  for (const pid of [m.a, m.b]){
+    const row = el('div', 'fp-side');
+    const wb = el('button', 'win-btn', {'aria-pressed': 'false'}); wb.textContent = '勝ち';
+    const nmEl = el('div', 'fp-name' + (pid ? '' : ' tbd'));
+    const sc = el('input', 'sc', {type: 'text', maxlength: T.LIMIT.score, placeholder: '得点'});
+    if (pid){
+      const e = doc.entries.find(x => x.id === pid);
+      nmEl.innerHTML = esc(nameOf(pid)) + (e && e.affil.trim() ? ' <small>（' + esc(e.affil.trim()) + '）</small>' : '');
+      wb.dataset.pid = pid;   // 説明は読み上げ用の名前だけ（ツールチップがもう一方の行を隠さないように）
+      wb.setAttribute('aria-label', nameOf(pid) + 'の勝ちにする（もう一度押すと取り消す）');
+      sc.value = (m.res && m.res.sc && m.res.sc[pid]) || '';
+      sc.setAttribute('aria-label', nameOf(pid) + 'の得点');
+      wb.onclick = () => { edit(() => { const r = ensureRes(id); r.w = r.w === pid ? '' : pid; }, {keep: 'pop'}); syncMatchPop(); };
+      onText(sc, v => edit(() => { const r = ensureRes(id); const t = v.trim().slice(0, T.LIMIT.score); if (t) r.sc[pid] = t; else delete r.sc[pid]; }, {typing: 'sc:' + id + ':' + pid}));
+      sc.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing){ ev.preventDefault(); hideMatchPop(); } });
+    } else {
+      nmEl.textContent = '（まだ決まっていません）'; wb.disabled = true; sc.disabled = true;
+    }
+    row.append(wb, nmEl, sc); pop.append(row);
+  }
+  const nr = el('div', 'fp-row'), nl = el('label'); nl.textContent = 'メモ';
+  const note = el('input', '', {type: 'text', maxlength: T.LIMIT.note, placeholder: '不戦勝・延長・棄権など'}); note.value = (m.res && m.res.note) || '';
+  note.id = 'popNote'; nl.htmlFor = 'popNote';
+  note.disabled = !ready;
+  onText(note, v => edit(() => { const r = ensureRes(id); r.note = v.slice(0, T.LIMIT.note); }, {typing: 'note:' + id}));
+  note.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing){ ev.preventDefault(); hideMatchPop(); } });
+  nr.append(nl, note); pop.append(nr);
+  if (!ready){ const p = el('p', 'fp-note'); p.textContent = '前の試合の結果が入ると、対戦する 2 人が決まります。'; pop.append(p); }
+  const foot = el('div', 'fp-foot');
+  const clr = el('button', 'sbtn danger', {title: 'この試合の勝ち・得点・メモを消す'}); clr.textContent = '結果を消す'; clr.id = 'popClear';
+  clr.onclick = () => { edit(() => { delete doc.results[id]; }); hideMatchPop(); };
+  const ok = el('button', 'sbtn primary'); ok.textContent = '閉じる'; ok.onclick = hideMatchPop;
+  foot.append(clr, ok); pop.append(foot);
+  placePop(pop, hitEl);
+  syncMatchPop();
+  syncListSel();
+  const first = pop.querySelector('.win-btn:not(:disabled)') || ok;
+  first.focus();
+}
+// 勝ちのボタンと「結果を消す」を、いまの結果に合わせる（打っている欄は描き直さない）
+function syncMatchPop(){
+  const pop = $('matchPop'); if (pop.hidden || !selMatch) return;
+  const r = doc.results[selMatch];
+  pop.querySelectorAll('.win-btn[data-pid]').forEach(b => b.setAttribute('aria-pressed', String(!!(r && r.w === b.dataset.pid))));
+  const c = $('popClear'); if (c) c.disabled = !r;
+}
+let popReturn = null;
+function hideMatchPop(){
+  const pop = $('matchPop'); if (pop.hidden) return;
+  const id = selMatch, back = popReturn; popReturn = null;
+  pop.hidden = true; selMatch = null; typing = null;
+  document.querySelectorAll('#sheet .mhit.sel').forEach(n => n.classList.remove('sel'));
+  syncListSel();
+  const f = back && back.isConnected ? back : $('sheet').querySelector('.mhit[data-m="' + id + '"]');
+  if (f) f.focus({preventScroll: true});
+}
+function openLeafPop(id){
+  const p = doc.slots.indexOf(id), e = doc.entries.find(x => x.id === id); if (p < 0 || !e) return;
+  hideMatchPop();
+  selLeaf = id;
+  document.querySelectorAll('#sheet .leaf.sel').forEach(n => n.classList.remove('sel'));
+  const g = $('sheet').querySelector('.leaf[data-id="' + id + '"]'); if (g) g.classList.add('sel');
+  const pop = $('leafPop'); pop.replaceChildren();
+  pop.append(popHead('参加者', hideLeafPop));
+  const mk = (label, key, max, ph) => {
+    const r = el('div', 'fp-row'), l = el('label'); l.textContent = label;
+    const inp = el('input', '', {type: 'text', maxlength: max, placeholder: ph}); inp.value = e[key]; inp.id = 'leaf_' + key; l.htmlFor = inp.id;
+    onText(inp, v => edit(() => { e[key] = v.slice(0, max); }, {typing: key[0] + ':' + id}));
+    inp.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing){ ev.preventDefault(); hideLeafPop(); } });
+    r.append(l, inp); pop.append(r); return inp;
+  };
+  const first = mk('名前', 'name', T.LIMIT.name, '名前');
+  mk('所属', 'affil', T.LIMIT.affil, '学校・クラス・チームなど');
+  // 入れ替え（ドラッグの代わりにキーボードでもできるように）
+  const sr = el('div', 'fp-row'), sl = el('label'); sl.textContent = '入れ替え';
+  const sel = el('select', '', {'aria-label': '入れ替える相手'}); sel.id = 'leafSwap'; sl.htmlFor = 'leafSwap';
+  sel.append(new Option('相手を選ぶ…', ''));
+  let k = 0;
+  doc.slots.forEach((x, q) => { if (!x) return; k++; if (x !== id) sel.append(new Option(k + '番　' + nameOf(x), String(q))); });
+  const sb = el('button', 'sbtn'); sb.textContent = '入れ替える';
+  sb.onclick = () => { if (sel.value === '') return sel.focus(); swapSlots(p, +sel.value); hideLeafPop(); };
+  sr.append(sl, sel, sb); pop.append(sr);
+  const hint = el('p', 'fp-note'); hint.textContent = '表の名前を、ほかの名前の上へドラッグしても入れ替えられます。'; pop.append(hint);
+  const foot = el('div', 'fp-foot');
+  const del = el('button', 'sbtn danger', {title: 'この参加者をトーナメントから外す（その枠は不戦勝になる）'}); del.textContent = 'この参加者を外す';
+  del.onclick = () => removeEntry(id);
+  const ok = el('button', 'sbtn primary'); ok.textContent = '閉じる'; ok.onclick = hideLeafPop;
+  foot.append(del, ok); pop.append(foot);
+  placePop(pop, g);
+  first.focus(); first.select();
+}
+function hideLeafPop(){
+  const pop = $('leafPop'); if (pop.hidden) return;
+  const id = selLeaf; pop.hidden = true; selLeaf = null; typing = null;
+  document.querySelectorAll('#sheet .leaf.sel').forEach(n => n.classList.remove('sel'));
+  const g = $('sheet').querySelector('.leaf[data-id="' + id + '"]'); if (g) g.focus({preventScroll: true});
+}
+function closePops(){ const a = document.activeElement; hideMatchPop(); hideLeafPop(); if (a && a.isConnected && !a.closest('.float-pop')) a.focus({preventScroll: true}); }
+// 小窓の外を押したら閉じる（表の中の別の試合・名前を押したときは、そちらを開く）
+document.addEventListener('pointerdown', e => {
+  if (e.target.closest('.float-pop, dialog, .tool-help')) return;
+  if (!$('matchPop').hidden && !e.target.closest('.mhit')) hideMatchPop();
+  if (!$('leafPop').hidden && !e.target.closest('.leaf')) hideLeafPop();
+}, true);
+// 左の一覧の名前を選んでいる間は、表のその名前を強調する
+$('entryList').addEventListener('focusin', e => {
+  const row = e.target.closest('.entry'); document.querySelectorAll('#sheet .leaf.sel').forEach(n => n.classList.remove('sel'));
+  if (row){ const g = $('sheet').querySelector('.leaf[data-id="' + row.dataset.id + '"]'); if (g) g.classList.add('sel'); }
+});
+$('entryList').addEventListener('focusout', () => { if (!selLeaf) document.querySelectorAll('#sheet .leaf.sel').forEach(n => n.classList.remove('sel')); });
+
+// ===================== 下：状態 =====================
+function renderInfo(){
+  const c = $('chips'); c.replaceChildren();
+  const chip = (t, cls, title) => { const s = el('span', 'chip' + (cls ? ' ' + cls : '')); s.textContent = t; if (title) s.title = title; c.append(s); };
+  if (!doc.entries.length){ chip('参加者 0'); return; }
+  chip('参加者 ' + st.n);
+  chip('試合 ' + st.done + ' / ' + st.all.length, 'opt', '結果を入れた試合 / 全部の試合');
+  if (st.champion) chip('優勝 ' + nameOf(st.champion), 'win');
+  if (st.runnerUp) chip('準優勝 ' + nameOf(st.runnerUp), 'opt');
+  if (st.thirdPlace) chip('3位 ' + nameOf(st.thirdPlace), 'opt');
+  else if (!st.third && st.R >= 2 && st.champion){
+    const ls = st.rounds[st.R - 2].map(m => m.l).filter(Boolean);
+    if (ls.length) chip('3位 ' + ls.map(nameOf).join('・'), 'opt');
+  }
+}
+
+// ===================== 上：表の形 =====================
+const LAYOUT_NAME = {h: '横向き', both: '左右から', v: '縦向き'};
+function syncView(){
+  const v = doc.view;
+  $('viewName').textContent = LAYOUT_NAME[v.layout];
+  document.querySelectorAll('#layoutSeg [data-layout]').forEach(b => { b.classList.toggle('on', b.dataset.layout === v.layout); b.setAttribute('aria-pressed', String(b.dataset.layout === v.layout)); });
+  $('optNums').checked = v.nums; $('optAffil').checked = v.affil; $('optRed').checked = v.red;
+}
+$('layoutSeg').onclick = e => { const b = e.target.closest('[data-layout]'); if (b){ zoom.fit = true; edit(() => { doc.view.layout = b.dataset.layout; }); } };
+$('optNums').onchange = e => edit(() => { doc.view.nums = e.target.checked; });
+$('optAffil').onchange = e => edit(() => { doc.view.affil = e.target.checked; });
+$('optRed').onchange = e => edit(() => { doc.view.red = e.target.checked; });
+
+// ===================== 右：試合の一覧・書き出し・印刷 =====================
+let openPane = '';
+function openSide(p){
+  openPane = openPane === p ? '' : p;
+  $('sidePanel').classList.toggle('open', !!openPane);
+  $('paneList').hidden = openPane !== 'list'; $('paneExp').hidden = openPane !== 'exp';
+  document.querySelectorAll('.side-tab').forEach(t => { t.classList.toggle('on', t.dataset.pane === openPane); t.setAttribute('aria-selected', String(t.dataset.pane === openPane)); });
+  try { localStorage.setItem(KEY.side, openPane); } catch {}
+  renderSide();
+  requestAnimationFrame(() => { if (zoom.fit) renderSheet(); });
+}
+document.querySelectorAll('.side-tab').forEach(t => { t.onclick = () => openSide(t.dataset.pane); });
+document.querySelectorAll('.side-close').forEach(b => { b.onclick = () => openSide(''); });
+function setSideW(w){ w = Math.max(240, Math.min(620, w)); document.documentElement.style.setProperty('--side-w', w + 'px'); return w; }
+$('sideResize').addEventListener('pointerdown', e => {
+  const r = $('sideResize'); r.classList.add('drag'); r.setPointerCapture(e.pointerId);
+  const x0 = e.clientX, w0 = $('sidePanel').querySelector('.side-main').getBoundingClientRect().width;
+  const mv = ev => { setSideW(w0 + (x0 - ev.clientX)); };
+  const up = ev => { r.classList.remove('drag'); r.removeEventListener('pointermove', mv); r.removeEventListener('pointerup', up);
+    try { localStorage.setItem(KEY.sideW, String(Math.round(setSideW(w0 + (x0 - ev.clientX))))); } catch {} if (zoom.fit) renderSheet(); };
+  r.addEventListener('pointermove', mv); r.addEventListener('pointerup', up);
+});
+function renderSide(){ if (openPane === 'list') renderList(); if (openPane === 'exp') drawExportPreview(); }
+function renderList(){
+  const box = $('matchList'); box.replaceChildren();
+  if (!st.all.length){ const p = el('p', 'muted'); p.textContent = doc.entries.length < 2 ? '参加者が 2 人以上になると、試合が並びます。' : '試合がありません。'; box.append(p); return; }
+  let lastHead = '';
+  for (const m of st.all){
+    const head = m.id === '3rd' ? '3位決定戦' : T.roundName(m.r, st.R);
+    if (head !== lastHead){ const h = el('div', 'ml-round'); h.textContent = head; box.append(h); lastHead = head; }
+    const b = el('button', 'ml-item' + (m.id === selMatch ? ' sel' : '')); b.dataset.m = m.id;
+    const no = el('span', 'ml-no'); no.textContent = m.no;
+    const vs = el('span', 'ml-vs');
+    const sc = (m.res && m.res.sc) || {};
+    for (const pid of [m.a, m.b]){
+      const s = el('span', pid === undefined ? 'tbd' : m.w && m.w === pid ? 'w' : '');
+      s.textContent = pid === undefined ? '（未定）' : nameOf(pid);
+      vs.append(s);
+    }
+    const right = el('span', 'ml-sc');
+    right.textContent = m.a && m.b && (sc[m.a] || sc[m.b]) ? (sc[m.a] || '–') + ' − ' + (sc[m.b] || '–') : m.w ? '' : m.a !== undefined && m.b !== undefined ? '未入力' : '';
+    if (m.res && m.res.note){ const n = el('div', 'ml-state'); n.textContent = m.res.note; right.append(n); }
+    b.append(no, vs, right);
+    b.title = matchTitle(m) + '：クリックで結果を入れる';
+    b.onclick = () => {
+      const hitEl = $('sheet').querySelector('.mhit[data-m="' + m.id + '"]');
+      if (hitEl) hitEl.scrollIntoView({block: 'nearest', inline: 'nearest'});
+      openMatchPop(m.id, b);
+    };
+    box.append(b);
+  }
+}
+function syncListSel(){ document.querySelectorAll('#matchList .ml-item').forEach(b => b.classList.toggle('sel', b.dataset.m === selMatch)); }
+$('btnCopyTable').onclick = async () => {
+  const tsv = T.toTSV(T.resultRows(doc, st));
+  try { await navigator.clipboard.writeText(tsv); toast('試合の結果を表としてコピーしました（Excel・スプレッドシートに貼り付けられます）', 3500); }
+  catch { toast('コピーできませんでした。［CSV に保存］を使ってください', 4000); }
+};
+$('btnSaveCSV').onclick = () => {
+  const csv = '﻿' + T.toCSV(T.resultRows(doc, st));   // 先頭の BOM：Excel で文字化けしないように
+  download(new Blob([csv], {type: 'text/csv'}), safeName(doc.name || 'トーナメント') + '_試合結果.csv');
+  toast('ダウンロードのフォルダに保存しました');
+};
+
+// 書き出し
+function exportSheet(trans){
+  const s = buildSheet({screen: false, pal: PAL_PRINT(), paper: trans ? '' : '#ffffff'});
+  if (!s) return null;
+  return {W: s.W, H: s.H, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + s.W + ' ' + s.H + '" width="' + s.W + '" height="' + s.H + '">' + s.body + '</svg>'};
+}
+function drawExportPreview(){
+  const s = exportSheet(false);
+  $('expPrev').innerHTML = s ? s.svg : '<p class="muted">参加者を入れると、ここに表の見本が出ます。</p>';
+  if (!$('expName').value || $('expName').dataset.auto === '1'){ $('expName').value = safeName(doc.title.trim() || doc.name); $('expName').dataset.auto = '1'; }
+}
+$('expName').addEventListener('input', () => { $('expName').dataset.auto = ''; });
+async function pngBlob(s, scale){
+  const img = new Image();
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s.svg);
+  await img.decode();
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(s.W * scale); cv.height = Math.round(s.H * scale);
+  const g = cv.getContext('2d'); g.drawImage(img, 0, 0, cv.width, cv.height);
+  return new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('画像を作れませんでした')), 'image/png'));
+}
+$('expSave').onclick = async () => {
+  const s = exportSheet($('expTrans').checked); if (!s) return toast('参加者がいないので、書き出すものがありません');
+  const name = safeName($('expName').value.trim() || 'トーナメント表');
+  try {
+    if ($('expFmt').value === 'svg') download(new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + s.svg], {type: 'image/svg+xml'}), name + '.svg');
+    else download(await pngBlob(s, +$('expScale').value), name + '.png');
+    toast('ダウンロードのフォルダに保存しました');
+  } catch (e){ toast('書き出せませんでした：' + e.message, 4000); }
+};
+$('expCopy').onclick = async () => {
+  const s = exportSheet($('expTrans').checked); if (!s) return toast('参加者がいないので、コピーするものがありません');
+  try {
+    await navigator.clipboard.write([new ClipboardItem({'image/png': pngBlob(s, +$('expScale').value)})]);
+    toast('画像をコピーしました（Word・PowerPoint に貼り付けられます）');
+  } catch (e){ toast('コピーできませんでした：' + e.message, 4000); }
+};
+// 印刷：表だけを 1 枚に収める。向きは自動なら表の縦横の長い方に合わせる
+const prPref = Object.assign({paper: 'A4', orient: 'auto'}, lsGet(KEY.print) || {});
+$('prPaper').value = ['A4', 'A3', 'B4'].includes(prPref.paper) ? prPref.paper : 'A4';
+$('prOrient').value = ['auto', 'landscape', 'portrait'].includes(prPref.orient) ? prPref.orient : 'auto';
+$('prPaper').onchange = $('prOrient').onchange = () => lsSet(KEY.print, {paper: $('prPaper').value, orient: $('prOrient').value});
+// 用紙の大きさ（mm、縦向き）。余白 10mm を除いた範囲に、表の縦横比を保って収める（印刷の vh は用紙の高さにならないので、mm で指定する）
+const PAPER = {A4: [210, 297], A3: [297, 420], B4: [257, 364]}, MARGIN = 10;
+function printLayout(W, H, paper, orient){
+  const [pw, ph] = PAPER[paper] || PAPER.A4;
+  const fit = o => { const cw = (o === 'landscape' ? ph : pw) - 2 * MARGIN - 1, ch = (o === 'landscape' ? pw : ph) - 2 * MARGIN - 1;
+    const k = Math.min(cw / W, ch / H); return {orient: o, w: W * k, h: H * k, k}; };
+  if (orient !== 'auto') return fit(orient);
+  const a = fit('portrait'), b = fit('landscape');
+  return b.k > a.k ? b : a;   // 大きく印刷できる向き
+}
+$('btnPrint').onclick = () => {
+  const s = exportSheet(false); if (!s) return toast('参加者がいないので、印刷するものがありません');
+  const L = printLayout(s.W, s.H, $('prPaper').value, $('prOrient').value);
+  $('printStyle').textContent = '@page{size:' + $('prPaper').value + ' ' + L.orient + ';margin:' + MARGIN + 'mm}';
+  $('printArea').innerHTML = s.svg.replace(/ width="\d+" height="\d+"/, ' style="width:' + L.w.toFixed(1) + 'mm;height:' + L.h.toFixed(1) + 'mm"');
+  window.print();
+};
+addEventListener('afterprint', () => { $('printArea').replaceChildren(); });
+
+// ===================== 保存・タブ =====================
+// 1 タブ = 1 つのトーナメント表（共通仕様 4.5）。いま選んでいるタブの中身が doc・hist・save に入っていて、切り替えるときにタブへ書き戻す。
+// save.mark：最後に明示的に保存したときの中身。いまの中身と違えば「保存していない変更あり」
+const save = {mark: '', where: '', time: 0, fileHandle: null, autoFile: false, fileTimer: 0, autoTimer: 0};
+const tabs = []; let cur = 0, tabSeq = 1;
+const newTabObj = (d, o = {}) => ({id: Date.now().toString(36) + (tabSeq++), doc: d, hist: {undo: [], redo: []}, zoom: {z: 1, fit: true},
+  mark: typeof o.mark === 'string' ? o.mark : contentJSON(d), where: o.where || '', time: o.time || 0, fileHandle: o.fileHandle || null, autoFile: false});
+function stashTab(){
+  const t = tabs[cur]; if (!t) return;
+  t.doc = doc; t.hist = {undo: hist.undo, redo: hist.redo}; t.zoom = {z: zoom.z, fit: zoom.fit};
+  Object.assign(t, {mark: save.mark, where: save.where, time: save.time, fileHandle: save.fileHandle, autoFile: save.autoFile});
+}
+function showTab(){
+  const t = tabs[cur];
+  clearTimeout(save.fileTimer);
+  closePops();
+  doc = t.doc; hist.undo = t.hist.undo; hist.redo = t.hist.redo; zoom.z = t.zoom.z; zoom.fit = t.zoom.fit;
+  Object.assign(save, {mark: t.mark, where: t.where, time: t.time, fileHandle: t.fileHandle, autoFile: t.autoFile});
+  typing = null;
+  refresh(); syncAutoItem(); syncSaveStatus();
+}
+// タブを切り替える前に、書きかけの内容を保存先へ出しておく
+function flushTab(){
+  if (save.autoFile && save.fileHandle){ clearTimeout(save.fileTimer); writeFile(save.fileHandle, true); }
+  stashTab();
+}
+function switchTab(i){
+  if (i === cur || !tabs[i]) return syncTabs();
+  flushTab(); cur = i; showTab(); autoSave();
+}
+function addTab(d, o = {}){
+  flushTab();
+  const t = newTabObj(d, o); tabs.push(t); cur = tabs.length - 1;
+  showTab(); autoSave();
+  return t;
+}
+// 同じ名前のタブがあるときは「名前 2」のようにして見分ける
+function uniqueName(base){
+  stashTab();
+  const used = new Set(tabs.map(t => t.doc.name));
+  if (!used.has(base)) return base;
+  let n = 2; while (used.has(base + ' ' + n)) n++;
+  return base + ' ' + n;
+}
+const isBlank = d => !d.entries.length && !d.title.trim() && !d.sub.trim();
+const dirty = () => contentJSON(doc) !== save.mark;
+const tabDirty = i => i === cur ? dirty() : contentJSON(tabs[i].doc) !== tabs[i].mark;
+async function closeTab(i){
+  const t = tabs[i]; if (!t) return;
+  stashTab();
+  if (tabDirty(i) && !isBlank(t.doc)){
+    if (i !== cur) switchTab(i);   // 保存の対象が見えるように、そのタブを表示する
+    const v = await confirmDialog('保存していない変更があります', '「' + doc.name + '」を閉じる前に、どうしますか。',
+      [['キャンセル', null], ['保存せずに閉じる', 'drop'], ['保存して閉じる', 'save', true]]);
+    if (v === null) return;
+    if (v === 'save' && !await saveMain()) return;   // 保存できなければ閉じない
+  }
+  stashTab();
+  i = tabs.indexOf(t); if (i < 0) return;
+  const wasCur = i === cur;
+  clearTimeout(save.fileTimer);
+  tabs.splice(i, 1);
+  if (!tabs.length){ tabs.push(newTabObj(Object.assign(T.blankDoc(), {name: '無題'}))); cur = 0; }
+  else if (wasCur) cur = Math.min(i, tabs.length - 1);
+  else if (i < cur) cur--;
+  showTab(); autoSave();
+}
+function syncTabs(){
+  const name = i => i === cur ? doc.name : tabs[i].doc.name;
+  $('tabStrip').innerHTML = tabs.map((t, i) => {
+    const d = tabDirty(i), on = i === cur;
+    return '<button class="dtab' + (on ? ' on' : '') + '" role="tab" aria-selected="' + on + '" data-tab="' + i + '" title="' + esc(name(i)) + (d ? '（保存していない変更があります）' : '') + (on ? '　ダブルクリック・F2 で名前を変更' : '') + '">' +
+      '<span class="nm">' + esc(name(i)) + '</span>' + (d ? '<span class="dot" aria-label="保存していない変更あり"></span>' : '') +
+      (on ? '<span class="rn" role="button" tabindex="0" data-rename-tab aria-label="名前を変更…" title="名前を変更…">' + ICON.rename + '</span>' : '') +
+      '<span class="x" role="button" tabindex="0" data-close-tab="' + i + '" aria-label="「' + esc(name(i)) + '」を閉じる" title="閉じる">×</span></button>';
+  }).join('');
+  $('tabList').innerHTML = tabs.map((t, i) =>
+    '<button class="mi" data-tab="' + i + '"><span class="dot" style="' + (tabDirty(i) ? '' : 'visibility:hidden') + '"></span><span>' + esc(name(i)) + '</span><kbd>' + (i === cur ? '表示中' : '') + '</kbd></button>').join('') +
+    '<button class="mi" id="tabListRename"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12 4 4L8 20l-5 1zM14 6l4 4"/></svg><span>表示中の表の名前を変更…</span><kbd></kbd></button>';
+  const on = $('tabStrip').querySelector('.dtab.on'); if (on) on.scrollIntoView({block: 'nearest', inline: 'nearest'});
+}
+$('tabStrip').addEventListener('click', e => {
+  const x = e.target.closest('[data-close-tab]');
+  if (x){ e.stopPropagation(); closeTab(+x.dataset.closeTab); return; }
+  if (e.target.closest('[data-rename-tab]')){ e.stopPropagation(); rename(e.target.closest('[data-rename-tab]')); return; }
+  const b = e.target.closest('[data-tab]'); if (b) switchTab(+b.dataset.tab);
+});
+$('tabStrip').addEventListener('keydown', e => {
+  const x = e.target.closest('[data-close-tab]'), rn = e.target.closest('[data-rename-tab]');
+  if ((x || rn) && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); e.stopPropagation(); if (x) closeTab(+x.dataset.closeTab); else rename(rn); return; }
+  const b = e.target.closest('[data-tab]');
+  if (b && e.key === 'F2'){ e.preventDefault(); switchTab(+b.dataset.tab); rename($('tabStrip').querySelector('.dtab.on')); }
+});
+$('tabStrip').addEventListener('dblclick', e => { const b = e.target.closest('[data-tab]'); if (b && !e.target.closest('[data-close-tab]')){ switchTab(+b.dataset.tab); rename($('tabStrip').querySelector('.dtab.on')); } });
+$('tabList').addEventListener('click', e => {
+  if (e.target.closest('#tabListRename')){ rename($('btnFile')); return; }
+  const b = e.target.closest('[data-tab]'); if (b) switchTab(+b.dataset.tab);
+});
+$('btnNewTab').onclick = () => newDoc();
+
+function changed(){
+  clearTimeout(save.autoTimer); save.autoTimer = setTimeout(autoSave, 300);
+  if (save.autoFile){ clearTimeout(save.fileTimer); save.fileTimer = setTimeout(() => writeFile(save.fileHandle, true), 1200); }
+  syncSaveStatus(); syncTabs();
+}
+// 開いているタブぜんぶを、このブラウザへ自動で保存する（次に開いたときの続き）
+function autoSave(){
+  stashTab();
+  const ok = lsSet(KEY.tabs, {cur, at: Date.now(), tabs: tabs.map(t => ({id: t.id, doc: t.doc, mark: t.mark, where: t.where, time: t.time}))});
+  syncSaveStatus(ok); syncTabs();
+}
+const timeText = t => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
+function syncSaveStatus(okAuto = true){
+  const s = $('saveStatus');
+  s.classList.toggle('warn', !okAuto);
+  if (!okAuto){ s.textContent = 'ブラウザに自動保存できません（保存の容量・設定を確かめます）'; return; }
+  if (save.autoFile) s.textContent = 'ファイル「' + save.fileHandle.name + '」に自動保存中';
+  else if (!dirty() && save.time) s.textContent = (save.where || '保存') + '済み（' + timeText(save.time) + '）';
+  else s.textContent = '自動保存済み・' + (save.time ? '保存後に変更あり' : 'まだ保存していません');
+}
+function markSaved(where){ save.mark = contentJSON(doc); save.where = where; save.time = Date.now(); autoSave(); }
+function saveBrowser(){
+  const list = lsGet(KEY.saves) || [];
+  const i = list.findIndex(x => x.name === doc.name);
+  const item = {name: doc.name, time: Date.now(), doc};
+  if (i >= 0) list.splice(i, 1);
+  list.unshift(item);
+  if (list.length > 30) list.length = 30;
+  if (!lsSet(KEY.saves, list)){ toast('ブラウザに保存できませんでした（容量がいっぱいかもしれません）。ファイルに保存してください', 4500); return false; }
+  markSaved('ブラウザに保存');
+  toast('ブラウザに「' + doc.name + '」を保存しました');
+  return true;
+}
+const safeName = s => String(s || '').replace(/[\\/:*?"<>|]/g, '_').trim() || 'トーナメント表';
+const fileName = () => safeName(doc.name) + '.json';
+async function writeFile(h, quiet){
+  const t = tabs[cur], body = JSON.stringify(doc, null, 1), snap = contentJSON(doc);   // 書き始めの内容と、そのタブを覚えておく
+  try {
+    const w = await h.createWritable(); await w.write(body); await w.close();
+    if (tabs[cur] === t){ Object.assign(save, {fileHandle: h, where: 'ファイルに保存', time: Date.now(), mark: snap}); autoSave(); }   // 書いている間に打った分は、まだ「保存していない変更」のまま
+    else { t.fileHandle = h; t.mark = snap; t.where = 'ファイルに保存'; t.time = Date.now(); autoSave(); }
+    if (!quiet) toast('ファイル「' + h.name + '」に保存しました');
+    return true;
+  } catch (e){
+    if (tabs[cur] === t && save.autoFile){ save.autoFile = false; syncAutoItem(); }
+    toast('ファイルに保存できませんでした：' + e.message + '（ほかの保存先を選んでください）', 5000); return false;
+  }
+}
+const FILE_TYPES = [{description: 'トーナメント表（JSON）', accept: {'application/json': ['.json']}}];
+async function saveFile(){
+  if (window.showSaveFilePicker){
+    try { return await writeFile(await showSaveFilePicker({suggestedName: fileName(), types: FILE_TYPES})); }
+    catch (e){ if (e.name !== 'AbortError') toast('保存できませんでした：' + e.message); return false; }
+  }
+  download(new Blob([JSON.stringify(doc, null, 1)], {type: 'application/json'}), fileName());
+  markSaved('ファイルに保存'); toast('ダウンロードのフォルダに保存しました');
+  return true;
+}
+async function saveMain(){ return save.fileHandle ? writeFile(save.fileHandle) : saveBrowser(); }
+function download(blob, name){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function toggleAutoFile(){
+  if (save.autoFile){ save.autoFile = false; syncAutoItem(); syncSaveStatus(); return toast('ファイルへの自動保存を止めました'); }
+  if (!window.showSaveFilePicker) return toast('このブラウザでは、ファイルへの自動保存は使えません（Chrome で使えます）', 4000);
+  try {
+    const h = await showSaveFilePicker({suggestedName: fileName(), types: FILE_TYPES});
+    if (await writeFile(h, true)){ save.autoFile = true; syncAutoItem(); syncSaveStatus(); toast('ファイル「' + h.name + '」への自動保存を始めました'); }
+  } catch (e){ if (e.name !== 'AbortError') toast('始められませんでした：' + e.message); }
+}
+function syncAutoItem(){
+  $('miAutoLabel').textContent = save.autoFile ? 'ファイルへの自動保存を停止' : 'ファイルへの自動保存を開始…';
+  $('icAutoStart').hidden = save.autoFile; $('icAutoStop').hidden = !save.autoFile;
+}
+function confirmDialog(title, text, buttons){
+  return new Promise(res => {
+    const dlg = $('dlgConfirm'), back = document.activeElement;
+    $('cfTitle').textContent = title; $('cfText').textContent = text;
+    const row = $('cfRow'); row.replaceChildren();
+    for (const [label, val, primary] of buttons){
+      const b = el('button', 'sbtn' + (primary ? ' primary' : '')); b.textContent = label;
+      b.onclick = () => { dlg.onclose = null; dlg.close(); if (back && back.isConnected) back.focus(); res(val); }; row.append(b);
+    }
+    dlg.onclose = () => { if (back && back.isConnected) back.focus(); res(null); };
+    dlg.showModal();
+  });
+}
+// 新規作成・読み込みは、いつも新しいタブで開く（共通仕様 4.5）。いまのタブの内容は置き換えない
+function newDoc(){
+  addTab(Object.assign(T.blankDoc(), {name: uniqueName('無題')}));
+  if (narrow()) openTools(true);
+  $('inTitle').focus();
+}
+async function openFile(){
+  try {
+    let text, handle = null;
+    if (window.showOpenFilePicker){
+      [handle] = await showOpenFilePicker({types: FILE_TYPES});
+      text = await (await handle.getFile()).text();
+    } else {
+      text = await new Promise((res, rej) => {
+        const inp = el('input', '', {type: 'file', accept: '.json,application/json'});
+        inp.onchange = () => inp.files[0] ? inp.files[0].text().then(res, rej) : rej(Object.assign(new Error(''), {name: 'AbortError'}));
+        inp.click();
+      });
+    }
+    const d = T.sanitize(JSON.parse(text)); d.name = uniqueName(d.name);
+    addTab(d, {where: 'ファイルから開いた', time: Date.now(), fileHandle: handle && handle.createWritable ? handle : null});
+    toast('「' + doc.name + '」を新しいタブで開きました');
+  } catch (e){
+    if (e.name !== 'AbortError') toast('開けませんでした：' + (e instanceof SyntaxError ? 'ファイルの形式が違います' : e.message), 4500);
+  }
+}
+function openSavedDialog(){
+  const list = lsGet(KEY.saves) || [];
+  const box = $('openList'); box.replaceChildren();
+  const fmt = t => new Date(t).toLocaleString('ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'});
+  list.forEach((it, i) => {
+    const c = el('div', 'cand'), d = el('div'), b = el('b'), s = el('span');
+    b.textContent = it.name; s.textContent = fmt(it.time) + '・明示保存' + (it.doc && Array.isArray(it.doc.entries) ? '・参加者 ' + it.doc.entries.length : '');
+    d.append(b, s);
+    const ob = el('button', 'sbtn primary'); ob.textContent = '開く';
+    ob.onclick = () => {
+      $('dlgOpen').close();
+      try { const x = T.sanitize(it.doc); x.name = uniqueName(x.name); addTab(x, {where: 'ブラウザに保存', time: it.time}); toast('「' + it.name + '」を新しいタブで開きました'); }
+      catch (e){ toast('開けませんでした：' + e.message, 4000); }
+    };
+    const db = el('button', 'sbtn'); db.textContent = '消す'; db.title = 'ブラウザから消す';
+    db.onclick = async () => {
+      const v = await confirmDialog('ブラウザから消す', '「' + it.name + '」を消します。元に戻せません。', [['やめる', null], ['消す', 'del', true]]);
+      if (v === 'del'){ const l = lsGet(KEY.saves) || []; l.splice(i, 1); lsSet(KEY.saves, l); }
+      openSavedDialog();
+    };
+    c.append(d, ob, db); box.append(c);
+  });
+  if (!list.length){ const p = el('p', 'dlg-note'); p.textContent = 'ブラウザに保存した内容はまだありません。いま開いている表は、自動で保存されています。'; box.append(p); }
+  if (!$('dlgOpen').open) $('dlgOpen').showModal();
+}
+let renameFrom = null;
+function rename(from){
+  renameFrom = from || document.activeElement;
+  $('nameInput').value = doc.name;
+  $('dlgName').showModal(); $('nameInput').select();
+}
+$('dlgName').addEventListener('close', () => { const f = renameFrom; renameFrom = null; const t = f && f.isConnected ? f : $('tabStrip').querySelector('.dtab.on'); if (t) t.focus(); });
+$('nameOk').onclick = () => {
+  const v = $('nameInput').value.trim().slice(0, 60);
+  if (v && v !== doc.name) edit(() => { doc.name = v; });
+  $('dlgName').close();
+};
+$('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing){ e.preventDefault(); $('nameOk').click(); } });
+document.querySelectorAll('dialog [data-close]').forEach(b => { b.onclick = () => b.closest('dialog').close(); });
+
+$('miNew').onclick = newDoc; $('miRename').onclick = () => rename($('btnFile'));
+$('miSave').onclick = saveMain; $('miSaveBrowser').onclick = saveBrowser; $('miSaveFile').onclick = saveFile;
+$('miOpenSaved').onclick = openSavedDialog; $('miOpen').onclick = openFile; $('miAuto').onclick = toggleAutoFile;
+$('saveStatus').onclick = openSavedDialog;
+$('kbSave').textContent = isMac ? '⌘S' : 'Ctrl+S'; $('kbOpen').textContent = isMac ? '⌘O' : 'Ctrl+O';
+$('btnUndo').onclick = undo; $('btnRedo').onclick = redo;
+if (!isMac){ $('btnUndo').title = '元に戻す (Ctrl+Z)'; $('btnRedo').title = 'やり直し (Ctrl+Shift+Z)'; }
+// メニューの項目を押したら、いったん閉じる（ホバーで開いたままにしない）。Esc で閉じて入口へ戻る
+document.querySelectorAll('.hmenu').forEach(m => {
+  const opener = m.querySelector(':scope > button');
+  m.addEventListener('click', e => { if (e.target.closest('.mi')){ m.classList.add('closed'); document.activeElement && document.activeElement.blur(); } });
+  m.addEventListener('mouseleave', () => m.classList.remove('closed'));
+  opener.addEventListener('click', () => { m.classList.remove('closed'); opener.setAttribute('aria-expanded', 'true'); });
+  m.addEventListener('focusout', () => setTimeout(() => { if (!m.contains(document.activeElement)) opener.setAttribute('aria-expanded', 'false'); }));
+  m.addEventListener('keydown', e => {
+    const items = [...m.querySelectorAll('.menu button:not([disabled]), .menu input')].filter(x => x.offsetParent);
+    if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); m.classList.add('closed'); opener.focus(); opener.setAttribute('aria-expanded', 'false'); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){
+      e.preventDefault(); m.classList.remove('closed');
+      const i = items.indexOf(document.activeElement);
+      const n = e.key === 'ArrowDown' ? items[(i + 1) % items.length] : items[(i - 1 + items.length) % items.length];
+      if (n) n.focus();
+    }
+  });
+});
+
+// ===================== 狭い画面：左の一覧を引き出しにする =====================
+const narrow = () => matchMedia('(max-width:900px)').matches;
+function openTools(on){ $('app').classList.toggle('tools-open', on); $('btnTools').setAttribute('aria-expanded', String(on)); }
+$('btnTools').onclick = () => openTools(!$('app').classList.contains('tools-open'));
+$('toolsBack').onclick = () => openTools(false);
+// 上部のバーは、文字を大きくしても 1 行に保つ（共通仕様 2.1）。入りきらないときは、アプリ名 → 表示の名前 → タブの列の順に隠す
+function fitBar(){
+  const bar = $('topBar');
+  bar.classList.remove('tight', 'tighter', 'tightest');
+  for (const c of ['tight', 'tighter', 'tightest']){
+    if (bar.scrollWidth <= bar.clientWidth + 1) return;
+    bar.classList.add(c);
+  }
+}
+let resizeTimer = 0;
+function onResize(){
+  fitBar();
+  document.documentElement.style.setProperty('--top-h', $('topBar').getBoundingClientRect().height + 'px');
+  if (!narrow()) openTools(false);
+  clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (zoom.fit) renderSheet(); }, 60);
+}
+addEventListener('resize', onResize);
+new ResizeObserver(() => { if (zoom.fit && sheetSize.W){ const z = fitZoom(); if (Math.abs(z - zoom.z) > .005) renderSheet(); } }).observe($('wrap'));
+
+// ===================== キーボード =====================
+let help = null;
+document.addEventListener('keydown', e => {
+  if (help && help.root.contains(e.target)) return;
+  const mod = isMac ? e.metaKey : e.ctrlKey;
+  const k = e.key.toLowerCase();
+  const inField = e.target.matches && e.target.matches('input, textarea, select');
+  if (mod && k === 's'){ e.preventDefault(); saveMain(); return; }
+  if (mod && k === 'o'){ e.preventDefault(); openFile(); return; }
+  if (e.isComposing || document.querySelector('dialog[open]')) return;
+  if (mod && k === 'z' && !inField){ e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+  if (mod && k === 'y' && !inField && !isMac){ e.preventDefault(); redo(); return; }
+  if (!inField && !mod && e.key === '?'){ e.preventDefault(); $('btnHelp').click(); return; }
+  if (e.key === 'Escape' && drag){ endDrag(null, true); return; }
+  if (e.key === 'Escape' && !$('matchPop').hidden){ e.preventDefault(); hideMatchPop(); return; }
+  if (e.key === 'Escape' && !$('leafPop').hidden){ e.preventDefault(); hideLeafPop(); return; }
+  if (e.key === 'Escape' && $('app').classList.contains('tools-open')) openTools(false);
+});
+
+// ===================== 起動 =====================
+// アイコンだけのボタンに、読み上げ用の短い名前を付ける（title の先頭）
+for (const b of document.querySelectorAll('button[title]')){
+  if (b.getAttribute('aria-label') || b.textContent.trim()) continue;
+  const t = b.getAttribute('title').split(/[（(：:]/)[0].trim(); if (t) b.setAttribute('aria-label', t);
+}
+if (hasUI) JohoUI.tooltip({keyboard: true, skip: n => n.closest('.tool-help') || n.closest('#sheet')});
+try { $('favicon').href = 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString($('appIcon'))); } catch {}
+try {
+  help = JohoToolHelp.create({
+    root: $('operation-help'), opener: $('btnHelp'), title: 'トーナメント表エディタの使い方', storageKey: KEY.help,
+    bounds: () => ({top: $('topBar').getBoundingClientRect().bottom + 8, bottom: $('wrap').getBoundingClientRect().bottom - 8}),
+    initialRight: () => $('wrap').getBoundingClientRect().right - 12,
+    returnToEditor: () => { const f = $('sheet').querySelector('.mhit, .leaf') || $('inTitle'); f.focus(); }
+  });
+} catch {   // ヘルプが読めなくても、表を作る・保存はできるようにする
+  $('operation-help').hidden = true;
+  $('btnHelp').onclick = () => toast('使い方を読み込めませんでした（../shared/help-panel.js が必要です）');
+}
+let view = null;
+function syncSetMenu(v){
+  document.querySelectorAll('#themeSeg [data-theme]').forEach(b => { b.classList.toggle('on', b.dataset.theme === v.theme); b.setAttribute('aria-pressed', String(b.dataset.theme === v.theme)); });
+  document.querySelectorAll('#sizeSeg [data-size]').forEach(b => { b.classList.toggle('on', b.dataset.size === v.textSize); b.setAttribute('aria-pressed', String(b.dataset.size === v.textSize)); });
+}
+try {
+  view = JohoUI.theme({storageKey: KEY.view, onChange: v => { syncSetMenu(v); onResize(); }});
+  $('themeSeg').onclick = e => { const b = e.target.closest('[data-theme]'); if (b) view.set({theme: b.dataset.theme}); };
+  $('sizeSeg').onclick = e => { const b = e.target.closest('[data-size]'); if (b) view.set({textSize: b.dataset.size}); };
+} catch { document.querySelectorAll('#themeSeg, #sizeSeg').forEach(n => { n.previousElementSibling.hidden = true; n.hidden = true; }); }
+
+// 直前に開いていたタブ（自動保存）をそのまま表示する（共通仕様 4.2・4.5）。はじめての人にはサンプルを 1 つ出しておく
+const savedTabs = lsGet(KEY.tabs);
+if (savedTabs && Array.isArray(savedTabs.tabs)){
+  for (const x of savedTabs.tabs.slice(0, 30)){
+    try { tabs.push(newTabObj(T.sanitize(x.doc), {mark: x.mark, where: x.where, time: x.time})); } catch { toast('読めないタブがあったので、とばしました'); }
+  }
+}
+if (!tabs.length) tabs.push(newTabObj(sampleDoc()));
+cur = savedTabs && isFinite(savedTabs.cur) && savedTabs.cur >= 0 && savedTabs.cur < tabs.length ? savedTabs.cur : 0;
+try { const w = +localStorage.getItem(KEY.sideW); if (w) setSideW(w); } catch {}
+let savedPane = ''; try { savedPane = localStorage.getItem(KEY.side) || ''; } catch {}
+showTab();
+if (['list', 'exp'].includes(savedPane) && !narrow()) openSide(savedPane);
+onResize();
+if (!hasUI) setTimeout(() => alert('共通部品（../shared/ui-kit.js）を読み込めませんでした。ページを再読み込みしてください。'), 200);
+
+// 検証用（最後まで読み込めたことの印にもする）
+window.__tournament = {T, get doc(){ return doc; }, get st(){ return st; }, get tabs(){ return tabs; }, get cur(){ return cur; }, get zoom(){ return zoom; },
+  edit, undo, redo, setEntries, printLayout, swapSlots, openMatchPop, openLeafPop, buildSheet, exportSheet, addTab, switchTab, closeTab, sampleDoc};
+})();

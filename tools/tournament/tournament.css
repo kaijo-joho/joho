@@ -1,0 +1,304 @@
+/* トーナメント表エディタの画面。見た目は構造式エディタ・エネルギー図エディタにそろえる（共通仕様 tools/docs/README.md 2 章）
+   ダークの色・文字サイズ・ツールチップ・知らせは ../shared/ui-kit.css */
+:root{
+  --bg:#eef0f3; --panel:#ffffff; --line:#d9dde3; --text:#1f2933; --muted:#6b7480;
+  --accent:#2563eb; --accent-soft:#e3ecff; --danger:#d61f1f; --ok:#16803c; --warn:#b45309;
+  --hover:#f4f6f9; --shadow:0 6px 22px #14233724;
+  --paper:#ffffff;
+  /* 表の色：線と文字・勝ち上がりの線・補助の文字 */
+  --ink:#1f2933; --win:#e03131; --ink-mute:#7b8490;
+}
+:root[data-theme="dark"], :root[data-resolved-theme="dark"]{
+  --ok:#6fd08c; --warn:#f5b453;
+  --ink:#e8edf4; --win:#ff6b6b; --ink-mute:#9aa4b2;
+}
+/* 操作部だけを拡大する（表の大きさは下の倍率で変える） */
+.top,.tools,.side,.info,#hint{zoom:var(--ui-k, 1)}
+.tool-help{font-size:var(--ui-size, 14px)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font:14px/1.4 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif}
+button,select,input,textarea{font:inherit;color:inherit}
+#app{display:grid;height:100vh;max-width:100vw;overflow:hidden;
+  grid-template:"top top top" auto "tools canvas side" 1fr "tools info side" auto / calc(300px*var(--ui-k, 1)) 1fr auto}
+svg{flex:none}
+
+/* ---- 上部バー（1 行） ---- */
+.top{grid-area:top;display:flex;align-items:center;gap:5px;padding:5px 10px;font-size:13px;background:var(--panel);border-bottom:1px solid var(--line);min-width:0}
+.top > *{flex:none}
+.brand{display:flex;align-items:center;gap:7px;font-weight:700;font-size:15px;margin-right:6px;white-space:nowrap}
+.brand .app-icon{width:24px;height:24px;flex:none}
+.app-home{display:inline-flex;border-radius:7px}
+.beta{font-size:10px;font-weight:700;color:#fff;background:#ea7a00;border-radius:4px;padding:1px 5px;letter-spacing:.5px}
+.top button.ic{width:32px;height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);
+  background:var(--panel);border-radius:7px;cursor:pointer;font-size:13px;font-weight:600}
+.top button.ic:hover{background:var(--hover)}
+.top button.ic svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.top button.ic.wide{width:auto;padding:0 8px;gap:4px;font-size:12.5px;font-weight:500}
+.top button.ic.wide .caret{font-size:9px;color:var(--muted)}
+.top button:disabled{opacity:.4;cursor:default}
+.sep{width:1px;height:22px;background:var(--line);margin:0 2px}
+.spacer{flex:1 1 0!important;min-width:0}
+/* ホバー・クリックで開くメニュー */
+.hmenu{position:relative;display:inline-flex}
+.hmenu > .menu{display:none;position:absolute;top:100%;left:0;margin-top:6px;z-index:25;background:var(--panel);border:1px solid var(--line);border-radius:10px;
+  box-shadow:0 8px 24px rgba(20,30,50,.16);padding:10px 12px;min-width:250px;flex-direction:column;gap:9px;font-size:13px;max-height:calc(100vh - 60px);overflow-y:auto}
+.hmenu > .menu::before{content:'';position:absolute;left:0;right:0;top:-9px;height:9px}
+.hmenu:hover > .menu,.hmenu:focus-within > .menu,.hmenu.open > .menu{display:flex}
+.hmenu.closed > .menu{display:none!important}
+.hmenu > .menu.mlist{min-width:0;padding:6px;gap:2px}
+.hmenu .mi{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:8px;padding:6px 10px;min-height:30px;border:0;background:none;text-align:left;border-radius:6px;cursor:pointer;font-size:13px;white-space:nowrap}
+.hmenu .mi:hover,.hmenu .mi:focus-visible{background:var(--accent-soft);color:var(--accent)}
+.hmenu .mi svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.hmenu .mi kbd{border:0;background:none;color:var(--muted);font:12px Menlo,monospace;padding:0;justify-self:end}
+.hmenu .msep{height:1px;background:var(--line);margin:4px 2px}
+#setMenu > .menu{left:auto;right:0}
+.gl{font-size:11px;color:var(--muted);margin:2px 2px 0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;align-self:flex-start}
+.seg button{border:0;background:var(--panel);color:var(--text);padding:5px 11px;cursor:pointer;border-right:1px solid var(--line);white-space:nowrap}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--accent-soft);color:var(--accent);font-weight:700}
+.seg button.on::before{content:'✓ ';font-weight:700}
+.seg.iseg button.on::before{content:none}
+.seg.iseg button{padding:5px 10px;display:inline-flex;align-items:center}
+.seg.iseg button.on{box-shadow:inset 0 -2px 0 var(--accent)}
+.seg.iseg svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.chk{display:flex;align-items:flex-start;gap:6px;cursor:pointer;line-height:1.45}
+.chk input{margin-top:3px}
+.chk small{display:block;color:var(--muted);font-size:11.5px}
+.chk.indent{margin-left:22px}
+
+/* ---- 左：大会の情報・参加者 ---- */
+.tools{grid-area:tools;background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:8px 10px 16px;display:flex;flex-direction:column;gap:7px;min-height:0}
+.sec-title{font-size:11px;color:var(--muted);margin:8px 2px 0;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.fld{width:100%;border:1px solid var(--line);border-radius:7px;padding:6px 8px;background:var(--panel);font-size:13.5px}
+.fld.sub{font-size:12.5px}
+.fld:focus,.entry input:focus,.float-pop input:focus,textarea:focus{border-color:var(--accent);outline:none}
+.entry-list{display:flex;flex-direction:column;gap:3px}
+.entry{display:grid;grid-template-columns:26px 1fr 34% 24px;gap:4px;align-items:center}
+.entry .no{font-size:11.5px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.entry .no.seed{color:var(--accent);font-weight:700}
+.entry input{min-width:0;width:100%;border:1px solid var(--line);border-radius:6px;padding:4px 6px;background:var(--panel);font-size:13px}
+.entry input.af{font-size:12px}
+.entry.hl input{border-color:var(--accent);background:var(--accent-soft)}
+.entry .del{border:0;background:none;color:var(--muted);cursor:pointer;font-size:16px;line-height:1;padding:3px 0;border-radius:5px;min-height:24px}
+.entry .del:hover{background:var(--hover);color:var(--danger)}
+.empty-note{color:var(--muted);font-size:12.5px;line-height:1.6;margin:2px}
+.addbtn{border:1px dashed var(--line);background:none;border-radius:8px;padding:7px;cursor:pointer;color:var(--muted);font-size:13px}
+.addbtn:hover{border-color:var(--accent);color:var(--accent)}
+.draw-box{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+.draw-box .sbtn{align-self:flex-start}
+.draw-info{font-size:12.5px;line-height:1.5}
+.notice{font-size:12.5px;line-height:1.5;color:var(--text);border:1px solid var(--warn);border-radius:8px;padding:6px 8px;background:color-mix(in srgb,var(--warn) 9%,transparent)}
+.notice b{color:var(--warn)}
+.tools-note{font-size:12px;color:var(--muted);line-height:1.55;margin:6px 2px 0}
+
+/* ---- 中央：トーナメント表 ---- */
+#wrap{grid-area:canvas;position:relative;overflow:hidden;background:var(--bg);min-width:0;min-height:0;outline:none}
+#sheet{position:absolute;inset:0;overflow:auto;display:flex;padding:18px;cursor:grab}
+#sheet.panning{cursor:grabbing}
+#sheet > svg{margin:auto;background:var(--paper);box-shadow:0 1px 6px rgba(20,30,50,.12);border-radius:4px}
+:root[data-theme="dark"] #sheet > svg,:root[data-resolved-theme="dark"] #sheet > svg{background:#1c2430}
+#sheet .empty{margin:auto;color:var(--muted);text-align:center;line-height:1.9;max-width:440px;cursor:default}
+#sheet svg text,#sheet svg path{pointer-events:none}
+#sheet svg .mhit{fill:transparent;cursor:pointer;outline:none;pointer-events:all}
+#sheet svg .mhit:hover,#sheet svg .mhit:focus-visible{fill:var(--accent-soft)}
+#sheet svg .mhit:focus-visible{stroke:var(--accent);stroke-width:1.5}
+#sheet svg .mhit.sel{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5}
+#sheet svg .mhit.wait{cursor:default}
+#sheet svg .leaf{cursor:grab;outline:none}
+#sheet svg .leaf .lhit{fill:transparent;pointer-events:all}
+#sheet svg .leaf:hover .lhit,#sheet svg .leaf:focus-visible .lhit{fill:var(--accent-soft)}
+#sheet svg .leaf:focus-visible .lhit{stroke:var(--accent);stroke-width:1.5}
+#sheet svg .leaf.sel .lhit{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5}
+#sheet svg .leaf.drop .lhit{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2;stroke-dasharray:4 3}
+#sheet svg .leaf.dragging{opacity:.45}
+#hint{position:absolute;left:10px;bottom:8px;font-size:12px;color:var(--muted);background:var(--panel);opacity:.94;
+  padding:3px 8px;border-radius:6px;pointer-events:none;max-width:calc(100% - 20px)}
+#hint:empty{display:none}
+
+/* ---- 下：状態・倍率 ---- */
+.info{grid-area:info;display:flex;align-items:center;gap:10px;padding:5px 10px;background:var(--panel);border-top:1px solid var(--line);min-height:42px;min-width:0}
+.chips{display:flex;gap:6px;flex-wrap:wrap;min-width:0;flex:1}
+.chip{border-radius:14px;padding:2px 10px;font-size:12.5px;white-space:nowrap;border:1px solid var(--line);background:var(--bg)}
+button.chip{cursor:pointer}
+button.chip:hover{border-color:var(--accent)}
+.chip.win{border-color:var(--win);color:var(--win);font-weight:700}
+#saveStatus{border:0;background:none;padding:2px 4px;cursor:pointer;font-size:12px;color:var(--muted);white-space:nowrap;min-width:0;max-width:40%;overflow:hidden;text-overflow:ellipsis}
+#saveStatus:hover{text-decoration:underline}
+#saveStatus.warn{color:var(--danger)}
+.zoom{display:flex;align-items:center;gap:3px;margin-left:auto;flex:none}
+.zb{width:30px;height:28px;border:1px solid var(--line);background:var(--panel);border-radius:7px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.zb:hover{background:var(--hover)}
+.zb svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.zb.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.zval{min-width:44px;text-align:center;font-size:12.5px;font-variant-numeric:tabular-nums}
+
+/* ---- 右：試合の一覧・書き出し（右端のタブで開閉） ---- */
+.side{grid-area:side;display:flex;flex-direction:row;min-height:0;background:var(--panel);border-left:1px solid var(--line)}
+.side-main{display:none;flex-direction:column;min-height:0;width:var(--side-w, 320px)}
+.side.open > .side-main{display:flex}
+.side-pane{display:flex;flex-direction:column;min-height:0;flex:1}
+.side-resize{display:none;width:6px;margin-right:-6px;position:relative;z-index:2;cursor:col-resize;flex:none}
+.side-resize:hover,.side-resize.drag{background:var(--accent-soft)}
+.side.open > .side-resize{display:block}
+.side-tabs{width:26px;flex:none;display:flex;flex-direction:column;background:var(--bg);border-left:1px solid var(--line)}
+.side-tab{border:0;border-bottom:1px solid var(--line);background:none;cursor:pointer;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 0;font-size:12px}
+.side-tab:hover,.side-tab.on{background:var(--accent-soft);color:var(--accent)}
+.side-tab.on{font-weight:700;box-shadow:inset 3px 0 0 var(--accent)}
+.side-tab .vt{writing-mode:vertical-rl;letter-spacing:3px}
+.side-tab svg{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.side header{display:flex;align-items:center;justify-content:space-between;padding:6px 8px 6px 12px;border-bottom:1px solid var(--line);font-weight:700;font-size:13px}
+.side-close{border:0;background:none;cursor:pointer;color:var(--muted);width:30px;height:28px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center}
+.side-close:hover{background:var(--hover)}
+.side-close svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round}
+.side-body{overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;font-size:13px}
+.side-body .sec-title{margin-top:6px}
+.sbtn{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:7px;padding:4px 10px;cursor:pointer;font-size:12.5px;min-height:28px}
+.sbtn:hover{background:var(--hover)}
+.sbtn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.sbtn.primary:hover{filter:brightness(1.08)}
+.sbtn.mini{padding:1px 8px;font-size:12px;min-height:24px}
+.sbtn:disabled{opacity:.45;cursor:default}
+.frow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.frow select,.frow input[type=text],.frow input[type=number]{border:1px solid var(--line);border-radius:7px;padding:4px 6px;background:var(--panel)}
+.exp-prev{border:1px solid var(--line);border-radius:8px;background:#fff;padding:6px;display:flex;justify-content:center}
+.exp-prev svg{max-width:100%;height:auto;max-height:220px}
+.muted{font-size:12px;color:var(--muted);margin:0;line-height:1.5}
+.ml-round{font-size:11.5px;color:var(--muted);margin:8px 2px 2px;font-weight:700}
+.ml-item{display:grid;grid-template-columns:32px 1fr auto;align-items:center;gap:6px;width:100%;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:5px 8px;cursor:pointer;font-size:12.5px;margin-bottom:4px}
+.ml-item:hover{border-color:var(--accent);background:var(--hover)}
+.ml-item.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.ml-no{font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.ml-vs{display:flex;flex-direction:column;min-width:0}
+.ml-vs span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ml-vs .w{font-weight:700;color:var(--win)}
+.ml-vs .w::after{content:' ○';font-size:11px}
+.ml-vs .tbd{color:var(--muted)}
+.ml-sc{font-size:12px;color:var(--muted);text-align:right;white-space:nowrap}
+.ml-state{font-size:11px;color:var(--muted)}
+
+/* ---- 試合・参加者の小窓 ---- */
+.float-pop{position:fixed;z-index:34;background:var(--panel);color:var(--text);border:1px solid var(--accent);border-radius:10px;box-shadow:0 8px 24px rgba(20,30,50,.22);
+  padding:8px 10px 10px;font-size:calc(13px*var(--ui-k, 1));line-height:1.4;display:flex;flex-direction:column;gap:7px;width:min(340px,calc(100vw - 16px))}
+.float-pop[hidden]{display:none}
+.fp-head{display:flex;align-items:center;gap:6px}
+.fp-title{font-weight:700;flex:1}
+.fp-x{border:0;background:none;cursor:pointer;color:var(--muted);width:28px;height:26px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.fp-x:hover{background:var(--hover)}
+.fp-x svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
+.fp-side{display:grid;grid-template-columns:auto 1fr 4.6em;gap:6px;align-items:center}
+.fp-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fp-name small{color:var(--muted)}
+.fp-name.tbd{color:var(--muted)}
+.float-pop input[type=text]{border:1px solid var(--line);border-radius:6px;padding:4px 6px;background:var(--panel);color:inherit;min-width:0;width:100%}
+.float-pop .sc{text-align:center}
+.win-btn{border:1px solid var(--line);background:var(--panel);color:inherit;border-radius:7px;padding:3px 9px;cursor:pointer;min-height:calc(28px*var(--ui-k, 1));white-space:nowrap}
+.win-btn:hover{border-color:var(--win)}
+.win-btn[aria-pressed="true"]{background:var(--win);border-color:var(--win);color:#fff;font-weight:700}
+.win-btn[aria-pressed="true"]::before{content:'✓ '}
+:root[data-theme="dark"] .win-btn[aria-pressed="true"],:root[data-resolved-theme="dark"] .win-btn[aria-pressed="true"]{color:#111}
+.win-btn:disabled{opacity:.4;cursor:default}
+.fp-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.fp-row label{color:var(--muted);font-size:.92em;white-space:nowrap}
+.fp-row input[type=text]{flex:1}
+.fp-foot{display:flex;gap:6px;justify-content:space-between;flex-wrap:wrap;margin-top:2px}
+.fp-note{color:var(--muted);font-size:.9em;line-height:1.5;margin:0}
+.float-pop select{border:1px solid var(--line);border-radius:6px;padding:3px 4px;background:var(--panel);min-width:0;flex:1}
+.sbtn.danger:hover{border-color:var(--danger);color:var(--danger);background:transparent}
+
+/* ---- ダイアログ ---- */
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);padding:16px 18px;max-width:min(540px,92vw);width:min(540px,92vw);box-shadow:var(--shadow)}
+dialog::backdrop{background:rgba(20,25,35,.35)}
+dialog h2{margin:0 0 8px;font-size:15px}
+dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+dialog input[type=text]{width:100%;border:1px solid var(--line);border-radius:7px;padding:6px 8px;background:var(--panel)}
+dialog textarea{width:100%;border:1px solid var(--line);border-radius:7px;padding:6px 8px;background:var(--panel);font:13px/1.5 Menlo,Consolas,"Hiragino Sans",monospace;resize:vertical}
+dialog input[type=number]{width:5em}
+.dlg-note{margin:0 0 8px;font-size:12.5px;color:var(--muted);line-height:1.55}
+.dlg-text{margin:0;font-size:13px;line-height:1.6}
+.dlg-warn{margin:6px 0 0;font-size:12.5px;color:var(--danger)}
+.draw-form{display:flex;flex-direction:column;gap:7px}
+.cand{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:8px}
+.cand div{flex:1;min-width:0}
+.cand b{font-size:13px}
+.cand span{display:block;font-size:12px;color:var(--muted)}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;font:12px Menlo,monospace;background:var(--bg)}
+.credit{margin:18px 0 4px;text-align:center;font-size:12px;color:var(--muted);line-height:1.8}
+
+/* ---- タブ（1 タブ＝1 つのトーナメント表） ---- */
+.top > .tabs{flex:0 1 auto;min-width:40px}
+.tabs{display:flex;align-items:center;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabstrip{display:flex;align-items:center;gap:3px;flex:none}
+.dtab{display:flex;align-items:center;gap:5px;max-width:200px;height:30px;padding:0 4px 0 9px;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:7px;cursor:pointer;font-size:13px;white-space:nowrap;flex:none}
+.dtab:hover{background:var(--hover)}
+.dtab.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:700}
+.dtab .nm{overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.dtab .dot,#tabList .dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:none}   /* 保存していない変更がある印 */
+.dtab .x,.dtab .rn{border:0;background:none;color:inherit;cursor:pointer;font-size:14px;line-height:1;padding:2px 4px;border-radius:5px;opacity:.6;display:inline-flex}
+.dtab .rn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dtab .x:hover,.dtab .rn:hover{background:var(--line);opacity:1}
+#tabList .mi{grid-template-columns:14px 1fr auto}
+#tabList .dot{justify-self:center}
+.narrow-only{display:none}
+
+/* キーボードで移動したとき、どこにいるか分かるようにする（共通仕様 2.9） */
+button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:7px}
+.side-tab:focus-visible{outline-offset:-2px}
+#sheet svg :focus-visible{outline:none}
+
+/* ---- 狭い画面（共通仕様 2.9）：上部は 1 行。左の参加者の一覧は引き出しにする ---- */
+#btnTools{display:none!important}
+.tools-back{display:none;position:fixed;inset:0;z-index:29;background:rgba(0,0,0,.25)}
+#app.tools-open .tools-back{display:block}
+@media (max-width:900px){
+  #app{grid-template:"top top top" auto "canvas canvas side" 1fr "info info side" auto / 0 1fr auto}
+  .tools{position:fixed;left:0;top:var(--top-h, 41px);bottom:0;width:min(calc(300px*var(--ui-k, 1)), 88vw);z-index:30;
+    transform:translateX(-102%);transition:transform .15s;box-shadow:2px 0 18px rgba(0,0,0,.28)}
+  #app.tools-open .tools{transform:none}
+  #btnTools{display:inline-flex!important}
+  .side.open > .side-main{width:min(var(--side-w, 320px), 70vw)}
+}
+@media (max-width:700px){
+  .app-name,.beta{display:none}
+  .top .tabs,.top button.tabadd,.top .tabs-only{display:none}
+  .narrow-only{display:flex;flex-direction:column}
+  .gl.narrow-only{display:block}
+  #saveStatus{display:none}
+}
+@media (max-width:560px){
+  .top{gap:3px;padding:5px 6px}
+  .top .sep{display:none}
+  .top button.ic{width:30px}
+  #viewName{display:none}
+  .top button.ic.wide{padding:0 5px}
+  .brand{margin-right:2px}
+  .side.open > .side-main{width:calc(100vw - 27px)}
+  .side.open > .side-resize{display:none}
+  #hint{display:none}
+  .info{gap:6px;padding:5px 6px}
+  .chip{font-size:11.5px;padding:2px 7px}
+  .chip.opt{display:none}
+  #sheet{padding:8px}
+}
+@media (pointer:coarse){
+  .top button.ic,.zb{min-height:40px}
+  .win-btn,.sbtn,.entry .del{min-height:40px}
+}
+@media (prefers-reduced-motion:reduce){ .tools{transition:none} }
+.top.tight .app-name,.top.tight .beta{display:none}
+.top.tighter #viewName{display:none}
+.top.tightest .tabs,.top.tightest button.tabadd,.top.tightest .tabs-only{display:none!important}
+.top.tightest .narrow-only{display:flex;flex-direction:column}
+.top.tightest .gl.narrow-only{display:block}
+
+/* ---- 印刷：トーナメント表だけを用紙 1 枚に ---- */
+#printArea{display:none}
+@media print{
+  html,body{height:auto;margin:0;background:#fff}
+  body > *:not(#printArea){display:none!important}
+  #printArea{display:block!important}
+  #printArea svg{display:block;margin:0 auto}   /* 大きさは印刷の直前に mm で決める（tournament.js の printLayout） */
+}
