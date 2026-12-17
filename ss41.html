@@ -16,13 +16,16 @@
   <title>海城中学高等学校 情報科</title>
   <link rel="stylesheet" href="./css/css.css">
   <style>
-    .ss41-view-links {
+    .ss41-view-links,
+    .ss41-material-links {
       display: flex;
       flex-wrap: wrap;
       gap: .5rem;
       margin-bottom: .75rem;
     }
-    .ss41-view-links a {
+    .ss41-material-links { margin-top: .5rem; }
+    .ss41-view-links a,
+    .ss41-material-links a {
       display: inline-flex;
       align-items: center;
       min-height: 44px;
@@ -38,8 +41,11 @@
       font-weight: 700;
       box-shadow: inset 0 -2px var(--theme-color);
     }
-    .ss41-view-links a:hover { text-decoration: underline; }
-    .ss41-view-links a:focus-visible, .ss41-problem > summary:focus-visible {
+    .ss41-view-links a:hover,
+    .ss41-material-links a:hover { text-decoration: underline; }
+    .ss41-view-links a:focus-visible,
+    .ss41-material-links a:focus-visible,
+    .ss41-problem > summary:focus-visible {
       outline: 2px solid var(--theme-color);
       outline-offset: 2px;
     }
@@ -118,12 +124,17 @@
 
       <h3>実習の手順</h3>
       <p>まず、配布された<strong>ワークシート</strong>を用いて、手書きで表を埋めてみましょう。</p>
-      <p>次に、上記の<strong>3つの実習ファイル</strong>（スプレッドシート）をダウンロードし、表を完成させてみましょう。</p>
+      <p>次に、各シナリオの見出しの下にある<strong>課題用スプレッドシート</strong>を開き、表を完成させてみましょう。</p>
 
     </article>
 
     <article data-ss41-scenario="1">
       <h2 id="headline_1">シナリオ１ レジ１台の場合</h2>
+      <nav class="ss41-material-links" aria-label="シナリオ1の教材">
+        <a href="./link.html?f=ss41t1" target="_blank" rel="noopener">課題用スプレッドシート</a>
+        <a href="https://script.google.com/macros/s/AKfycbxtFZbgO-jXlvg5NcgS75GhwoC_608hl5ze9FxQQou26SmopWJYVl7ToenIbTTYJOXX4g/exec?id=ss41s1"
+           target="_blank" rel="noopener">ワークシート</a>
+      </nav>
       <p>まずは、レジ１台の場合をシミュレーションしてみましょう。</p>
       
       <p class="center">
@@ -208,6 +219,11 @@
     
     <article data-ss41-scenario="2">
       <h2 id="headline_2">シナリオ２ レジ２台で待機列が１列の場合</h2>
+      <nav class="ss41-material-links" aria-label="シナリオ2の教材">
+        <a href="./link.html?f=ss41t2" target="_blank" rel="noopener">課題用スプレッドシート</a>
+        <a href="https://script.google.com/macros/s/AKfycbxtFZbgO-jXlvg5NcgS75GhwoC_608hl5ze9FxQQou26SmopWJYVl7ToenIbTTYJOXX4g/exec?id=ss41s2"
+           target="_blank" rel="noopener">ワークシート</a>
+      </nav>
       
       <p>
         次に、レジ を2台に増やし、待機列は1列の場合を考える。
@@ -250,6 +266,11 @@
 
     <article data-ss41-scenario="3">
       <h2 id="headline_3">シナリオ３ レジ２台で各レジに待機列をつくる場合</h2>
+      <nav class="ss41-material-links" aria-label="シナリオ3の教材">
+        <a href="./link.html?f=ss41t3" target="_blank" rel="noopener">課題用スプレッドシート</a>
+        <a href="https://script.google.com/macros/s/AKfycbxtFZbgO-jXlvg5NcgS75GhwoC_608hl5ze9FxQQou26SmopWJYVl7ToenIbTTYJOXX4g/exec?id=ss41s3"
+           target="_blank" rel="noopener">ワークシート</a>
+      </nav>
 
       <p>
         次に、レジ 2台で各レジに待ち行列を作る場合を考える。
