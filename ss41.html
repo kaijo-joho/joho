@@ -53,6 +53,7 @@
       margin: 0;
       padding-block: .5rem;
     }
+    .ss41-scenario-diagram { height: auto; }
     [data-ss41-scenario][hidden] { display: none; }
     @media (max-width: 480px) {
       .ss41-view-links {
@@ -126,7 +127,8 @@
       <p>まずは、レジ１台の場合をシミュレーションしてみましょう。</p>
       
       <p class="center">
-        <img src="./img/ss41_001.png" class="" alt="レジ1台に対して1列で並ぶ待ち行列" decoding="async">
+        <img class="ss41-scenario-diagram" src="./img/ss41_001.svg" width="640" height="136"
+          alt="客が1列に並び、先頭から順番にレジへ進む。" decoding="async">
       </p>
       
 
@@ -213,7 +215,8 @@
       </p>
 
       <p class="center">
-        <img src="./img/ss41_002.png" class="" alt="レジ2台に対して1列で並ぶ待ち行列" decoding="async" loading="lazy">
+        <img class="ss41-scenario-diagram" src="./img/ss41_002.svg" width="640" height="228"
+          alt="共通の待機列の先頭から、空いたレジAまたはBへ進む。" decoding="async" loading="lazy">
       </p>
 
       <h3>① 待ち行列表</h3>
@@ -255,7 +258,8 @@
       </p>
 
       <p class="center">
-        <img src="./img/ss41_003.png" class="" alt="レジ2台それぞれに並ぶ2列の待ち行列" decoding="async" loading="lazy">
+        <img class="ss41-scenario-diagram" src="./img/ss41_003.svg" width="640" height="252"
+          alt="到着した客が待機列AかBを選び、それぞれの列は対応するレジに進む。" decoding="async" loading="lazy">
       </p>
 
       <h3>① 待ち行列表</h3>

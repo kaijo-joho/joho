@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="252" viewBox="0 0 640 252"
+     role="img" aria-labelledby="ss41-3-title ss41-3-desc"
+     font-family="'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle">
+  <title id="ss41-3-title">レジごとに待機列を作る</title>
+  <desc id="ss41-3-desc">到着した客は、サービス中と待機中の客の合計が少ない列に並ぶ。同数なら列Aに並び、一度並んだ列からは移動しない。</desc>
+  <defs>
+    <g id="ss41-3-customer">
+      <circle r="22" fill="#fff" stroke="#334155" stroke-width="2"/>
+      <text y="8" fill="#172334" font-size="22">客</text>
+    </g>
+    <marker id="ss41-3-arrow" markerUnits="userSpaceOnUse" viewBox="0 0 12 12"
+            refX="11" refY="6" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M0 0 12 6 0 12Z" fill="#334155"/>
+    </marker>
+  </defs>
+
+  <rect x="1" y="1" width="638" height="250" rx="12" fill="#fff" stroke="#cbd5e1" stroke-width="2"/>
+  <g fill="#172334" font-size="24" font-weight="700">
+    <text x="350" y="33">待機列 A</text>
+    <text x="350" y="137">待機列 B</text>
+  </g>
+
+  <g fill="#edf2f7" stroke="#64748b" stroke-width="2">
+    <rect x="22" y="40" width="142" height="56" rx="8"/>
+    <rect x="22" y="144" width="142" height="56" rx="8"/>
+  </g>
+  <g fill="#172334" font-size="24" font-weight="700">
+    <text x="64" y="76">レジ A</text>
+    <text x="64" y="180">レジ B</text>
+  </g>
+  <use href="#ss41-3-customer" x="132" y="68"/>
+  <use href="#ss41-3-customer" x="132" y="172"/>
+
+  <g fill="none" stroke="#334155" stroke-width="3" stroke-linecap="round">
+    <path d="M233 68H183" marker-end="url(#ss41-3-arrow)"/>
+    <path d="M233 172H183" marker-end="url(#ss41-3-arrow)"/>
+    <path d="M571 120H555"/>
+    <path d="M555 120C532 120 536 68 504 68" marker-end="url(#ss41-3-arrow)"/>
+    <path d="M555 120C532 120 536 172 504 172" marker-end="url(#ss41-3-arrow)"/>
+  </g>
+  <use href="#ss41-3-customer" x="268" y="68"/>
+  <use href="#ss41-3-customer" x="323" y="68"/>
+  <use href="#ss41-3-customer" x="378" y="68"/>
+  <use href="#ss41-3-customer" x="433" y="68"/>
+  <use href="#ss41-3-customer" x="268" y="172"/>
+  <use href="#ss41-3-customer" x="323" y="172"/>
+  <use href="#ss41-3-customer" x="378" y="172"/>
+  <use href="#ss41-3-customer" x="433" y="172"/>
+  <g fill="#334155">
+    <circle cx="467" cy="68" r="3"/>
+    <circle cx="477" cy="68" r="3"/>
+    <circle cx="487" cy="68" r="3"/>
+    <circle cx="467" cy="172" r="3"/>
+    <circle cx="477" cy="172" r="3"/>
+    <circle cx="487" cy="172" r="3"/>
+  </g>
+  <use href="#ss41-3-customer" x="604" y="120"/>
+  <text x="604" y="168" fill="#334155" font-size="22">到着</text>
+  <text x="320" y="232" fill="#334155" font-size="22">サービス中も含め、客数が少ない列へ（同数なら列A）</text>
+</svg>

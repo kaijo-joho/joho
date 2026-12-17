@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="228" viewBox="0 0 640 228"
+     role="img" aria-labelledby="ss41-2-title ss41-2-desc"
+     font-family="'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle">
+  <title id="ss41-2-title">レジ2台で待機列を共用</title>
+  <desc id="ss41-2-desc">共通の待機列の先頭の客が空いたレジに進む。両方が空いていればレジAへ進む。</desc>
+  <defs>
+    <g id="ss41-2-customer">
+      <circle r="22" fill="#fff" stroke="#334155" stroke-width="2"/>
+      <text y="8" fill="#172334" font-size="22">客</text>
+    </g>
+    <marker id="ss41-2-arrow" markerUnits="userSpaceOnUse" viewBox="0 0 12 12"
+            refX="11" refY="6" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M0 0 12 6 0 12Z" fill="#334155"/>
+    </marker>
+  </defs>
+
+  <rect x="1" y="1" width="638" height="226" rx="12" fill="#fff" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="399" y="73" fill="#172334" font-size="24" font-weight="700">共通の待機列</text>
+
+  <g fill="#edf2f7" stroke="#64748b" stroke-width="2">
+    <rect x="22" y="39" width="142" height="56" rx="8"/>
+    <rect x="22" y="133" width="142" height="56" rx="8"/>
+  </g>
+  <g fill="#172334" font-size="24" font-weight="700">
+    <text x="64" y="75">レジ A</text>
+    <text x="64" y="169">レジ B</text>
+  </g>
+  <use href="#ss41-2-customer" x="132" y="67"/>
+  <use href="#ss41-2-customer" x="132" y="161"/>
+
+  <g fill="none" stroke="#334155" stroke-width="3" stroke-linecap="round">
+    <path d="M268 114H248"/>
+    <path d="M248 114C221 114 225 67 183 67" marker-end="url(#ss41-2-arrow)"/>
+    <path d="M248 114C221 114 225 161 183 161" marker-end="url(#ss41-2-arrow)"/>
+  </g>
+  <use href="#ss41-2-customer" x="300" y="114"/>
+  <use href="#ss41-2-customer" x="366" y="114"/>
+  <use href="#ss41-2-customer" x="432" y="114"/>
+  <use href="#ss41-2-customer" x="498" y="114"/>
+  <g fill="#334155">
+    <circle cx="544" cy="114" r="3"/>
+    <circle cx="556" cy="114" r="3"/>
+    <circle cx="568" cy="114" r="3"/>
+  </g>
+  <text x="413" y="172" fill="#334155" font-size="22">空いたレジへ（両方空いていればA）</text>
+</svg>
