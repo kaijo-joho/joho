@@ -72,6 +72,16 @@ export class DraftStore {
     }
     return items.sort((a, b) => b.entry.updatedAt.localeCompare(a.entry.updatedAt));
   }
+  recordErrorSearch(entry) {
+    this.storage.setItem(this.key(entry, 'error-search'), new Date().toISOString());
+  }
+  errorSearchUsedAt(entry) {
+    const value = this.storage.getItem(this.key(entry, 'error-search'));
+    if (value === null) return null;
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime()) || date.toISOString() !== value) throw new Error('利用記録の日時を読み取れません。');
+    return date;
+  }
   last(value) {
     if (value) this.storage.setItem(this.prefix + 'last', JSON.stringify(value));
     else return JSON.parse(this.storage.getItem(this.prefix + 'last') || 'null');

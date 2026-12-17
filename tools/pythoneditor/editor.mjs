@@ -2,7 +2,7 @@ import { LIMITS, APP, FORMAT, questionKey, validId, validateCatalog, validateDra
 import { demoCatalog } from './demo.mjs?v=20261215-py21-live1';
 import { PY21_DEMO_SET, PY21_DEMO_VERSION, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks } from './demo-py21.mjs?v=20261214-py21-substeps1';
 import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261215-py21-live1';
-import { DraftStore, exportDraft } from './storage.mjs?v=20261216-production-test1';
+import { DraftStore, exportDraft } from './storage.mjs?v=20261217-error-search-record1';
 import { PythonRunner } from './runner.mjs?v=20261217-quote-input1';
 import { errorHints } from './diagnostics.mjs?v=20261217-quote-input1';
 import { renderPrompt } from './prompt.mjs?v=20261016-prompt-structure1';
@@ -375,6 +375,7 @@ function selectQuestion(q, updateURL = true) {
   }
   clearErrorMarkers();
   busy = true; question = q;
+  renderErrorSearchRecord();
   const lesson = !!py21LessonStep(lessonReference(q));
   const explanation = q.kind === 'explanation';
   const practice = isExampleStep(q);
@@ -640,9 +641,37 @@ function showErrorHint(location) {
   $('error-hint-share').textContent = canConsult ? advicePanel.sendNotice(result.error) : '';
   openDialog($('error-hint-dialog'));
 }
+function renderErrorSearchRecord() {
+  const record = $('error-search-record');
+  let message = '';
+  if (question && question.kind !== 'explanation' && !trialSuspended && !py21Quiz?.active && !productionPanel?.quiz.active) {
+    if (outputs.get(questionKey(question))?.errorSearchRecord === 'failed') {
+      message = '「エラーを探す」の利用記録をブラウザに保存できませんでした。';
+    } else {
+      try {
+        const usedAt = store?.errorSearchUsedAt(question);
+        if (usedAt) message = `「エラーを探す」の最終利用　${usedAt.toLocaleString('ja-JP')}`;
+      } catch {
+        message = '「エラーを探す」の利用記録を読み取れませんでした。';
+      }
+    }
+  }
+  record.textContent = message;
+  record.hidden = !message;
+}
 function findErrors() {
   const result = diagnosticRun();
   if (!result) return;
+  if (result.errorSearchRecord !== 'saved') {
+    try {
+      if (!store) throw new Error('ブラウザ保存を利用できません。');
+      store.recordErrorSearch(question);
+      result.errorSearchRecord = 'saved';
+    } catch {
+      result.errorSearchRecord = 'failed';
+    }
+    renderErrorSearchRecord();
+  }
   clearErrorMarkers();
   const locations = currentErrorLocations(result);
   if (!locations.length) return showErrorHint();
@@ -1072,6 +1101,7 @@ function bindJournal() {
 function suspendTrialWorkspace() {
   if (trialSuspended) return;
   trialSuspended = true;
+  renderErrorSearchRecord();
   py21Quiz?.reset();
   productionPanel?.reset();
   document.body.dataset.trialLocked = '';
@@ -1234,6 +1264,7 @@ async function init() {
       if (productionPanel) productionPanel.connect(session, offline ? null : cloudPanel.client, offline);
       cm?.refresh();
       advicePanel.useTrialWorkspace(trialStoragePrefix);
+      renderErrorSearchRecord();
     }}, productionOptions ?? (productionTestMode ? { localOnly: true } : undefined));
   bindJournal();
   addEventListener('storage', event => {
@@ -1258,6 +1289,9 @@ async function init() {
   $('input-mode').textContent = interactive ? '空欄のまま実行すると、出力欄からその都度入力できます。まとめて渡す場合は1回分ずつ改行してください。' : 'このブラウザでは、値を1回分ずつ改行して指定してください。出力欄での逐次入力にはGoogle Chromeを使用できます。';
   $('run').addEventListener('click', () => runner.active ? runner.stop() : run());
   $('find-errors').addEventListener('click', findErrors);
+  $('status-menu').addEventListener('toggle', event => {
+    if (event.currentTarget.open) renderErrorSearchRecord();
+  });
   $('error-line-hint').addEventListener('click', () => { const locations = currentErrorLocations(); if (locations.length) showErrorHint(locations[0]); });
   $('error-hint-advice').addEventListener('click', () => {
     const hint = diagnosticHint, snapshot = adviceSnapshot(), dialog = $('error-hint-dialog');

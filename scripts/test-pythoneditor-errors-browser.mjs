@@ -13,6 +13,9 @@ const context=await browser.newContext({viewport:{width:1440,height:1000}}),page
 const pageErrors=[];page.on('pageerror',e=>pageErrors.push(e.message));
 async function edit(code){await page.evaluate(code=>document.querySelector('.CodeMirror').CodeMirror.setValue(code),code);}
 async function run(){await page.locator('#run').click();await page.waitForFunction(()=>document.querySelector('#run').dataset.state==='run',null,{timeout:125000});}
+async function errorSearchRecords() {
+  return page.evaluate(() => Object.entries(localStorage).filter(([key]) => key.includes('.error-search.')));
+}
 async function apiRun(request){return page.evaluate(async request=>{
   const {PythonRunner}=await import('/tools/pythoneditor/runner.mjs');
   return new Promise(resolve=>{
@@ -56,7 +59,13 @@ try{
   assert.equal(await page.locator('#error-hint-dialog').isVisible(),false);assert.equal(await page.locator('.error-hint-marker').count(),0);
   check('interactive int input uses standard Python traceback, source and exact line; no permanent hint');
   await page.screenshot({path:evidence+'/plain-error.png',fullPage:true});
+  assert.deepEqual(await errorSearchRecords(), []);
+  const firstQuestionURL = page.url();
   await page.locator('#find-errors').click();assert.equal(await page.locator('.error-hint-marker').count(),1);
+  const firstSearch = await errorSearchRecords();
+  assert.equal(firstSearch.length, 1);
+  assert.ok(Number.isFinite(Date.parse(firstSearch[0][1])));
+  assert.match(await page.locator('#error-search-record').textContent(), /最終利用/);
   const marker=page.getByRole('button',{name:'2行目のエラーのヒントを表示'});
   assert.equal(await marker.evaluate(el=>el===document.activeElement),true);
   assert.equal(await page.locator('#error-hint-dialog').isVisible(),false);
@@ -69,9 +78,26 @@ try{
   await page.screenshot({path:evidence+'/value-hint.png',fullPage:true});
   await page.keyboard.press('Escape');assert.equal(await marker.evaluate(el=>el===document.activeElement),true);
   check('find marks only the failed line; warning opens value/type hint; keyboard and Escape restore focus');
+  await page.locator('#find-errors').click();
+  assert.deepEqual(await errorSearchRecords(), firstSearch);
   await edit('print("修正後")');assert.equal(await page.locator('.error-hint-marker').count(),0);assert.equal(await page.locator('#find-errors').isVisible(),false);
   assert.match(await page.locator('#output-status').textContent(),/変更前/);await run();assert.equal(await page.locator('#error').isVisible(),false);
   check('editing invalidates warnings and old result; rerun removes old errors');
+  await page.locator('#find-errors').click();
+  assert.match(await page.locator('#error-hint-title').textContent(), /出力の見直し/);
+  await page.keyboard.press('Escape');
+  const latestSearch = await errorSearchRecords();
+  assert.equal(latestSearch.length, 1);
+  assert.ok(Date.parse(latestSearch[0][1]) > Date.parse(firstSearch[0][1]));
+  await page.locator('#next').click();
+  assert.equal(await page.locator('#error-search-record').evaluate(el => el.hidden), true);
+  await page.goto(firstQuestionURL);
+  await page.waitForSelector('#question-list button');
+  await page.locator('#status-menu > summary').click();
+  await page.locator('#error-search-record').waitFor({ state: 'visible' });
+  assert.deepEqual(await errorSearchRecords(), latestSearch);
+  await page.locator('#status-menu > summary').click();
+  check('error review records the last use once per run, persists after reload and stays on the same question');
   const cases=[
     {id:'nested',code:'def convert(text):\n    return int(text)\ndef main():\n    return convert("abc")\nmain()',name:'ValueError',line:2,include:[/in main/,/in convert/,/return int\(text\)/]},
     {id:'syntax',code:'n = 1\nif n > 0\n    print(n)',name:'SyntaxError',line:2,include:[/\^/,/expected/],exclude:[/^Traceback/]},
@@ -200,11 +226,19 @@ try{
   assert.match(await setup.locator('#error-hint-title').textContent(),/準備コード 2行目/);await setup.keyboard.press('Escape');await setup.close();
   check('setup exceptions open preparation code and do not mark an unrelated student line');
   const fallback=await context.newPage();await fallback.route('**/htmleditor/vendor/*.js',r=>r.abort());
+  await fallback.addInitScript(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key.includes('.error-search.')) throw new DOMException('No space', 'QuotaExceededError');
+      return setItem.call(this, key, value);
+    };
+  });
   await fallback.goto(server.url);await fallback.waitForSelector('#question-list button');
   await fallback.locator('#code').fill('int("aaa")');await fallback.locator('#run').click();await fallback.waitForFunction(()=>document.querySelector('#run').dataset.state==='run',null,{timeout:125000});
   await fallback.locator('#find-errors').click();assert.equal(await fallback.locator('#error-line-hint').isVisible(),true);
+  assert.match(await fallback.locator('#error-search-record').textContent(), /ブラウザに保存できませんでした/);
   await fallback.locator('#error-line-hint').click();assert.equal(await fallback.locator('#error-hint-dialog').isVisible(),true);await fallback.keyboard.press('Escape');await fallback.close();
-  check('textarea fallback can locate a line and open its hint without CodeMirror');
+  check('textarea fallback still opens the local hint when saving the usage record fails');
   const offline=await context.newPage();await offline.route('https://cdn.jsdelivr.net/pyodide/**',r=>r.abort());
   await offline.goto(server.url);await offline.waitForSelector('#question-list button');await offline.locator('#run').click();await offline.waitForFunction(()=>document.querySelector('#run').dataset.state==='run',null,{timeout:125000});
   assert.equal(await offline.locator('#error').isVisible(),true);

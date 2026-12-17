@@ -22,7 +22,7 @@
   <script defer src="vendor/purify.min.js"></script>
   <script defer src="vendor/katex.min.js"></script>
   <script defer src="vendor/auto-render.min.js"></script>
-  <script type="module" src="editor.mjs?v=20261217-quote-input1"></script>
+  <script type="module" src="editor.mjs?v=20261217-error-search-record1"></script>
 </head>
 <body>
   <header class="topbar" id="topbar">
@@ -52,6 +52,7 @@
     <details id="status-menu" class="menu"><summary aria-label="接続・採点結果とお知らせ" title="接続・採点結果とお知らせ"><span aria-hidden="true">ⓘ</span></summary><div class="menu-body status-body">
       <h2>接続・採点結果とお知らせ</h2>
       <div class="notice" id="notice" role="status">エディタを準備しています…</div>
+      <p id="error-search-record" class="muted" hidden></p>
       <section class="cloud-state" aria-label="学校アカウントとGSS保存">
         <div class="cloud-controls"><span id="cloud-account" role="status"></span><a id="cloud-login" hidden target="_blank" rel="noopener noreferrer">連携画面だけを開き直す</a><a id="production-test-store-login" hidden target="_blank" rel="noopener noreferrer">保存用の承認画面を開く</a></div>
         <div id="school-login-guide" class="school-login-guide" hidden>
@@ -281,7 +282,7 @@
       <details><summary>保存して終了</summary><p>「ファイル → 作業を終了」からファイルに保存します。クラウド接続中は、変更の保存状態も確認します。ダウンロード先と画面の結果を確認してからタブを閉じてください。タブの×を押す瞬間だけで、クラウド保存を完了させることは保証できません。</p></details>
       <details><summary>正式提出と結果照会</summary><p>提出は下書き保存と別の操作です。接続・提出・前後移動は上部ツールバー、提出結果と履歴はⓘで確認します。今年度は従来のColabで提出してください。未確認の送信は結果照会から確認できます。</p></details>
     </section>
-    <section data-help-topic="errors" data-help-title="エラーを調べる"><h3>エラーを調べる</h3><p>実行後、コード・出力欄の下の「エラーを探す」を押します。該当する行に⚠が付いたら、クリックしてヒントを開きます。文法や字下げのエラーは、表示された行をヒントで見直し、もう一度実行します。全角や曲がった引用符を文字列の区切りに使った場合は、該当する記号に下線が付きます。行を特定できない場合や、出力が予想と違う場合にも、確認するポイントが表示されます。</p><details><summary>エラー相談室</summary><p>実行中に起きたエラーは、ヒントの下の「このエラーを相談する」から、そのときのコードとエラーを送れます。学校アカウントへの接続が必要です。出力についての相談では、期待した結果を補足できます。相談内容と回答は他の生徒も相談例として閲覧できます。</p><p>回答に示された原因を手がかりに、自分でコードを見直します。応答を確認できないときは「結果を照会」を押します。接続が準備中の間は、画面に表示されるヒントを使ってください。</p></details></section>
+    <section data-help-topic="errors" data-help-title="エラーを調べる"><h3>エラーを調べる</h3><p>実行後、コード・出力欄の下の「エラーを探す」を押します。該当する行に⚠が付いたら、クリックしてヒントを開きます。文法や字下げのエラーは、表示された行をヒントで見直し、もう一度実行します。全角や曲がった引用符を文字列の区切りに使った場合は、該当する記号に下線が付きます。行を特定できない場合や、出力が予想と違う場合にも、確認するポイントが表示されます。</p><p>「エラーを探す」を使うと、この問題での最終利用日時をブラウザに保存します。上部のⓘから確認できます。</p><details><summary>エラー相談室</summary><p>実行中に起きたエラーは、ヒントの下の「このエラーを相談する」から、そのときのコードとエラーを送れます。学校アカウントへの接続が必要です。出力についての相談では、期待した結果を補足できます。相談内容と回答は他の生徒も相談例として閲覧できます。</p><p>回答に示された原因を手がかりに、自分でコードを見直します。応答を確認できないときは「結果を照会」を押します。接続が準備中の間は、画面に表示されるヒントを使ってください。</p></details></section>
     <section data-help-topic="about" data-help-title="このアプリについて"><h3>このアプリについて</h3><p>Pythonエディタ 0.1.2 BETA・独立試作。海城中学高等学校 情報科 © 2026。</p><p>推奨環境：学校MacのGoogle Chrome。PythonはPyodideによりブラウザ内で実行します。GSS下書き保存・正式提出で明示したテキストを学校のGASへ送ります。Pythonと数値計算のライブラリはjsDelivrから取得し、日本語化パッケージとフォントは同梱しています。</p><p>ブラウザ保存は同じ端末・同じブラウザ内の控えです。正式提出・GSS保存とは別です。今年度のColab・従来の提出方法は引き続き使用できます。</p></section>
   </aside>
   <noscript><p>PythonエディタにはJavaScriptが必要です。現在のColab教材は引き続き利用できます。</p></noscript>

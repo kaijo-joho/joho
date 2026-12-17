@@ -32,6 +32,12 @@ assert.throws(()=>b.write({...entry,code:'still competing'}),/競合/);assert.eq
 assert.equal(a.read(q).code,'first');assert.equal(a.candidates(q).find(c=>c.kind==='archive').entry.code,'competing');
 a.archive(entry,'取込み前');a.write({...entry,code:'new'});assert.equal(a.read(q,'manual').code,'first');
 assert.equal(a.read({...q,version:'demo-v2'}),null);
+assert.equal(a.errorSearchUsedAt(q), null);
+a.recordErrorSearch(q);
+assert.equal(b.errorSearchUsedAt(q).toISOString(), data.getItem(a.key(q, 'error-search')));
+assert.equal(b.errorSearchUsedAt({...q, version:'demo-v2'}), null);
+assert.equal(new DraftStore(data, { keyPrefix:'separate-workspace.' }).errorSearchUsedAt(q), null);
+assert.equal(a.candidates(q).some(candidate => candidate.kind === 'error-search'), false);
 const corrupt=new Storage();corrupt.setItem(a.key(q),'broken');
 assert.throws(()=>new DraftStore(corrupt).read(q));assert.equal(corrupt.getItem(a.key(q)),'broken');
 assert.equal(adaptColab('!pip install japanize-matplotlib\nprint(1)').split('\n').length,2);
