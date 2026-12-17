@@ -20,7 +20,7 @@ export async function prepareConsultation(raw, questionText = '') {
   const question = text(questionText, ADVICE_LIMITS.question, '相談文');
   if (!source.code.trim() && !source.setupCode.trim()) fail('相談するコードを入力してください。');
   if (source.code.length + source.setupCode.length + source.errorText.length + question.length > ADVICE_LIMITS.input)
-    fail('相談内容が長すぎます。相談用のコピーを必要な範囲に絞ってください。');
+    fail('相談内容が長すぎます。短いコードで実行し直してください。');
   return Object.freeze({ requestId: uuid(), ...source, questionText: question,
     codeHash: await codeHash(JSON.stringify([source.code, source.setupCode])),
     snapshotHash: await codeHash(JSON.stringify([source.setId, source.questionId, source.version,

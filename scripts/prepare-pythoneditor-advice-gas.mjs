@@ -17,19 +17,31 @@ export function transformAdviceSources(original) {
   changed.set('00_code.gs', entry);
   let main = original.get('10_main.gs');
   main = replaceOnce(main, 'function getGeminiAdvice(studentCode, errorMessage) {', `function getGeminiAdvice(studentCode, errorMessage) {
-  return buildAdviceHtml(getPythonEditorAdviceData_(studentCode, errorMessage, ''));
+  return buildAdviceHtml(getPythonEditorAdviceData_(studentCode, errorMessage, '', false));
 }
 
 // private: google.script.runから直接呼ばせず、既存画面か認証済みエディタ窓口を通す。
-function getPythonEditorAdviceData_(studentCode, errorMessage, questionText) {`, '相談core');
+function getPythonEditorAdviceData_(studentCode, errorMessage, questionText, diagnoseOnly = true) {`, '相談core');
   main = replaceOnce(main, '  const inputHash = makeInputHash_(code, errMsg);', `  const question = String(questionText || '');
-  const inputHash = makePythonEditorAdviceInputHash_(code, errMsg, question);
+  const inputHash = diagnoseOnly ? makePythonEditorAdviceInputHash_(code, errMsg, question) : makeInputHash_(code, errMsg);
   const logAdvice_ = function (email, sourceCode, sourceError, data, status, meta) {
     return logToSheet_(email, sourceCode, sourceError, data, status,
       Object.assign({}, meta || {}, { inputHash: inputHash, questionText: question }));
   };`, '質問のキャッシュ・ログ');
   main = replaceOnce(main, '(code + errMsg).length > MAX_INPUT_LENGTH', '(code + errMsg + question).length > MAX_INPUT_LENGTH', '入力上限');
-  main = replaceOnce(main, 'prompt = buildGeminiPrompt_(code, errMsg);', 'prompt = buildPythonEditorAdvicePrompt_(code, errMsg, question);', '質問のプロンプト');
+  main = replaceOnce(main, 'prompt = buildGeminiPrompt_(code, errMsg);', `prompt = diagnoseOnly
+      ? buildPythonEditorAdvicePrompt_(code, errMsg, question) : buildGeminiPrompt_(code, errMsg);`, 'エディタ用の診断プロンプト');
+  main = replaceOnce(main, '  if (!errorMessageCheck.ok) {', `  const editorException = diagnoseOnly && errMsg.length <= 4000 &&
+    /^(?:[A-Z][\\w.]*(?:Error|Exception|Warning)|Exception|StopIteration|SystemExit)(?::|$)/.test(errMsg.trim());
+  if (!errorMessageCheck.ok && !editorException) {`, '行番号がないPython例外');
+  main = replaceOnce(main, 'const localIssue = detectLocalPythonIssue_(code, errMsg);',
+    'const localIssue = diagnoseOnly ? { detected: false } : detectLocalPythonIssue_(code, errMsg);', 'ローカル判定');
+  main = replaceOnce(main, '    const normalizedData = normalizeAdviceData_(checkedData);', `    const normalizedData = normalizeAdviceData_(checkedData);
+    if (diagnoseOnly) {
+      normalizedData.cause = normalizedData.cause.replace(/\\x60{3}[\\s\\S]*?(?:\\x60{3}|$)/g, "").trim()
+        || "この実行の原因を特定できませんでした。エラーが出た行と、そのときの値を確認してください。";
+      normalizedData.advice = "";
+    }`, '診断では原因だけを保存する');
   // 20の既存分岐をそのままデータで返す。追加のHTML呼出しは互換wrapperの1か所だけ。
   if ([...main.matchAll(/return buildAdviceHtml\((\w+)\);/g)].length !== 20 || [...main.matchAll(/logToSheet_\(/g)].length !== 21)
     throw new Error('相談の戻り値・ログ分岐が変わっています。変換を見直してください。');
@@ -128,7 +140,7 @@ function run_stopPythonEditorAdvice() {
   const at = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Tokyo' });
   for (const [name, line] of [
     ['_CHANGELOG.html', `${at} | Codex | Pythonエディタ相談JSON窓口・版固定・再送照会を追加した未配置コピー。既存HTML窓口・共有ログ・上限維持。接続既定無効。`],
-    ['AI_NOTES.md', `${at} | Codex | 既存getGeminiAdviceをHTML互換wrapperとして保持しprivateデータcoreを抽出。質問文をprompt/cache/logへ含め、kind=pythoneditor-adviceを追加。明示allowlistとorigin・Session本人を毎RPCで照合。UserPropertiesはactor別の予約と再実行禁止記録のみ（1値2000bytes/全体450KB）、回答はScriptCacheへ6h一時保存。消失時は再AIせず過去相談を案内。20分経過した未完了予約は期限切れ記録へ縮小し再実行しない。旧Colab/grade/GSSスキーマ/manifest不変。実AI・本番・権限変更は未実施。所有者実行時の共有容量と40人実負荷は実機要確認。`]
+    ['AI_NOTES.md', `${at} | Codex | 既存getGeminiAdviceをHTML互換wrapperとして保持しprivateデータcoreを抽出。エディタでは原因の説明に絞り、任意の補足と診断専用のhashで回答を再利用する。kind=pythoneditor-adviceを追加。明示allowlistとorigin・Session本人を毎RPCで照合。UserPropertiesはactor別の予約と再実行禁止記録のみ（1値2000bytes/全体450KB）、回答はScriptCacheへ6h一時保存。消失時は再AIせず過去相談を案内。20分経過した未完了予約は期限切れ記録へ縮小し再実行しない。旧Colab/grade/GSSスキーマ/manifest不変。実AI・本番・権限変更は未実施。所有者実行時の共有容量と40人実負荷は実機要確認。`]
   ]) {
     let before = ''; try { before = await readFile(join(target, name), 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
     await writeFile(join(target, name), before + '\n' + line + '\n', { mode: 0o600 });

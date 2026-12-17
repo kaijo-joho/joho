@@ -130,8 +130,13 @@ try{
   check('textarea fallback can locate a line and open its hint without CodeMirror');
   const offline=await context.newPage();await offline.route('https://cdn.jsdelivr.net/pyodide/**',r=>r.abort());
   await offline.goto(server.url);await offline.waitForSelector('#question-list button');await offline.locator('#run').click();await offline.waitForFunction(()=>document.querySelector('#run').dataset.state==='run',null,{timeout:125000});
-  assert.equal(await offline.locator('#error').isVisible(),true);assert.equal(await offline.locator('#find-errors').isVisible(),false);await offline.close();
-  check('environment download errors do not invent a student error line');
+  assert.equal(await offline.locator('#error').isVisible(),true);
+  await offline.locator('#find-errors').click();
+  assert.equal(await offline.locator('.error-hint-marker').count(),0);
+  assert.match(await offline.locator('#error-hint-summary').textContent(),/通信を確認/);
+  assert.equal(await offline.locator('#error-hint-advice').isVisible(),false);
+  await offline.close();
+  check('environment download errors show local recovery without marking a line or offering code consultation');
   assert.deepEqual(pageErrors,[]);check('no page errors');
   report.result='passed';
 }catch(error){report.result='failed';report.failure=error.stack;await page.screenshot({path:evidence+'/failure.png',fullPage:true}).catch(()=>{});throw error;}

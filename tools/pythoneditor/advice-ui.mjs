@@ -1,5 +1,5 @@
 import { AdviceBridge, AdviceJournal, prepareConsultation, sourceSnapshot,
-  consultationResult, contextNotice, historyRecords } from './advice.mjs?v=20261017-advice1';
+  consultationResult, contextNotice, historyRecords } from './advice.mjs?v=20261217-error-advice1';
 import { adviceConfig } from './advice-config.mjs?v=20261017-advice1';
 const $ = id => document.getElementById(id);
 const element = (tag, text, className) => {
@@ -7,7 +7,6 @@ const element = (tag, text, className) => {
   if (className) node.className = className; return node;
 };
 const date = value => new Date(value).toLocaleString('ja-JP');
-const copyFields = ['advice-code', 'advice-setup', 'advice-error', 'advice-question'];
 
 export class AdvicePanel {
   constructor(host, { config = adviceConfig, bridge, storage } = {}) {
@@ -15,20 +14,15 @@ export class AdvicePanel {
     try { this.storage = storage === undefined ? globalThis.localStorage : storage; } catch { this.storage = null; }
     this.root = $('advice-panel'); this.records = []; this.epoch = 0;
     this.historyRevision = 0; this.tab = 'compose';
-    this.workspaceCopies = new Map();
-    $('open-advice').addEventListener('click', event => this.open(event.currentTarget));
     $('advice-close').addEventListener('click', () => this.close());
     $('advice-connect').addEventListener('click', () => this.connect());
     $('advice-disconnect').addEventListener('click', () => this.disconnect());
-    $('advice-new').addEventListener('click', () => this.composeCurrent());
     $('advice-send').addEventListener('click', () => this.send());
     $('advice-query').addEventListener('click', () => this.query());
     $('advice-recent').addEventListener('change', () => this.select($('advice-recent').value));
     $('advice-refresh-history').addEventListener('click', () => this.loadTypes());
     $('advice-history-type').addEventListener('change', () => this.search());
     for (const tab of ['compose', 'history']) $('advice-tab-' + tab).addEventListener('click', () => this.showTab(tab));
-    for (const id of ['advice-code', 'advice-setup', 'advice-error', 'advice-question', 'advice-share'])
-      $(id).addEventListener('input', () => this.render());
     this.root.addEventListener('keydown', event => {
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); this.close(); }
       // The question field must not run the Python cell via its global shortcuts.
@@ -36,48 +30,54 @@ export class AdvicePanel {
     });
     this.render();
   }
-  open(opener = document.activeElement) {
-    this.opener = opener?.matches('button,a[href],input,textarea,select,[tabindex]') ? opener : $('open-advice'); this.host.closeMenus?.();
-    this.root.hidden = false; $('open-advice').setAttribute('aria-expanded', 'true');
-    if (!this.compose && !this.selected) this.composeCurrent();
-    this.render(); $('advice-title').focus();
+  open(snapshot, opener) {
+    this.opener = opener;
+    this.host.closeMenus?.();
+    this.root.hidden = false;
+    this.tab = 'compose';
+    if (!this.working) {
+      this.selected = null;
+      if (this.compose?.runId !== snapshot.runId) this.clearCompose();
+      this.message('');
+      try {
+        this.compose = { ...sourceSnapshot(snapshot), title: snapshot.title || snapshot.questionId };
+        this.selected = this.records.find(record => record.payload.runId === this.compose.runId)?.payload.requestId || null;
+      } catch (error) { this.message(error.message, true); }
+    }
+    this.render();
+    $('advice-title').focus();
+    if (this.compose?.errorText && this.session && !this.selected) void this.send();
   }
   close() {
-    this.root.hidden = true; $('open-advice').setAttribute('aria-expanded', 'false');
+    this.root.hidden = true;
     if (this.opener?.isConnected && this.opener.getClientRects().length) this.opener.focus();
-    else $('open-advice').focus();
+    else if (!$('find-errors').hidden && $('find-errors').getClientRects().length) $('find-errors').focus();
+    else this.host.returnFocus?.();
   }
   useTrialWorkspace(workspace) {
     if (workspace === this.trialWorkspace) return;
-    if (this.trialWorkspace && this.compose) {
-      this.workspaceCopies.set(this.trialWorkspace, {
-        compose: this.compose,
-        values: copyFields.map(id => $(id).value)
-      });
-    }
     this.trialWorkspace = workspace;
-    const copy = this.workspaceCopies.get(workspace);
-    this.compose = copy?.compose || null;
-    copyFields.forEach((id, index) => { $(id).value = copy?.values[index] ?? ''; });
-    $('advice-share').checked = false;
+    this.clearCompose();
+    this.lastActorKey = null;
     this.root.hidden = true;
-    $('open-advice').setAttribute('aria-expanded', 'false');
     this.opener = null;
     this.tab = 'compose';
     this.message('');
     this.disconnect(false);
   }
-  composeCurrent() {
-    const snapshot = this.host.snapshot();
-    if (!snapshot) return this.message('相談する問題を選択してください。', true);
-    try { this.compose = { ...sourceSnapshot(snapshot), title: snapshot.title || snapshot.questionId }; }
-    catch (error) { this.message(error.message, true); return; }
-    this.selected = null; this.showTab('compose');
-    $('advice-code').value = this.compose.code; $('advice-setup').value = this.compose.setupCode;
-    $('advice-error').value = this.compose.errorText; $('advice-question').value = '';
-    $('advice-share').checked = false;
-    this.message('送信するコピーを確認してください。必要な部分に絞って編集できます。');
-    this.render();
+  clearCompose() {
+    this.compose = null;
+    $('advice-question').value = '';
+    $('advice-question-details').open = false;
+  }
+  sendNotice(errorText) {
+    if (!this.config.enabled) return 'エラー相談室は接続準備中です。';
+    return errorText
+      ? 'コードとエラーを学校の相談室へ送り、AIで原因を調べます。相談と回答は他の生徒も相談例として閲覧できます。'
+      : 'コードと任意の補足を学校の相談室へ送り、AIで原因を調べます。相談と回答は他の生徒も相談例として閲覧できます。';
+  }
+  canSend(current) {
+    return Boolean(this.session && this.compose && !this.working && !this.selected && current?.runId === this.compose.runId);
   }
   message(text, danger = false) {
     $('advice-status').textContent = text; $('advice-status').classList.toggle('danger', danger);
@@ -95,8 +95,11 @@ export class AdvicePanel {
       if (!/^[a-f0-9]{64}$/.test(session?.actorKey) || !Number.isInteger(session.maxInputLength) || session.maxInputLength < 1)
         throw new Error('相談室の接続情報を確認できません。');
       const journal = new AdviceJournal(this.storage, session.actorKey), records = journal.read();
+      if (this.lastActorKey && this.lastActorKey !== session.actorKey) this.clearCompose();
+      this.lastActorKey = session.actorKey;
       this.session = session; this.journal = journal; this.records = records;
-      this.message('相談室に接続しました。送信内容と共有について確認してから送ってください。');
+      this.selected = records.find(record => record.payload.runId === this.compose?.runId)?.payload.requestId || null;
+      this.message('相談室に接続しました。');
     } catch (error) { if (epoch === this.epoch) { this.bridge.dispose(); this.message(error.message, true); } }
     finally { if (epoch === this.epoch) { this.working = false; this.render(); } }
   }
@@ -109,20 +112,20 @@ export class AdvicePanel {
   }
   async rpc(action, input) { return this.bridge.call(action, input, this.session.actorKey); }
   async send() {
-    if (!this.session || !this.compose || this.working || this.selected || !$('advice-share').checked) return;
-    const epoch = this.epoch, source = { ...this.compose, code: $('advice-code').value,
-      setupCode: $('advice-setup').value, errorText: $('advice-error').value };
+    if (!this.canSend(this.host.snapshot())) return;
+    const epoch = this.epoch, source = this.compose;
+    const question = source.errorText ? '' : $('advice-question').value.trim();
     this.working = true; this.render(); let record;
     try {
-      const payload = await prepareConsultation(source, $('advice-question').value);
+      const payload = await prepareConsultation(source, question);
       if (epoch !== this.epoch) return;
       if (payload.code.length + payload.setupCode.length + payload.errorText.length + payload.questionText.length > this.session.maxInputLength)
-        throw new Error(`相談内容を合計${this.session.maxInputLength}文字以内に絞ってください。`);
+        throw new Error(`送信できるのは合計${this.session.maxInputLength}文字までです。短いコードで実行し直してください。`);
       record = { payload, title: source.title, state: 'pending' };
       this.records.push(record);
       try { this.persist(); } catch (error) { this.records = this.records.filter(r => r !== record); throw error; }
-      this.selected = payload.requestId; $('advice-share').checked = false;
-      this.message('相談を送信しました。回答を待つ間もコードを編集できます。'); this.render();
+      this.selected = payload.requestId;
+      this.message('原因を調べています…'); this.render();
       this.accept(record, await this.rpc('consult', payload), epoch);
     } catch (error) { if (epoch === this.epoch) this.failure(record, error); }
     finally { if (epoch === this.epoch) { this.working = false; this.render(); } }
@@ -139,7 +142,10 @@ export class AdvicePanel {
       record.state = ['result_unavailable', 'expired'].includes(error.code) ? 'unavailable' : 'unknown';
       try { this.persist(); } catch (saveError) { this.message(saveError.message, true); return; }
     }
-    if (['actor_changed', 'forbidden', 'login_required', 'not_allowed'].includes(error.code)) this.disconnect(false);
+    if (['actor_changed', 'forbidden', 'login_required', 'not_allowed'].includes(error.code)) {
+      this.clearCompose();
+      this.disconnect(false);
+    }
     this.message(error.message + (record && record.state !== 'unavailable' ? ' 「結果を照会」で同じ相談を確認できます。' : ''), true);
   }
   async query() {
@@ -181,25 +187,24 @@ export class AdvicePanel {
     } catch (error) { if (epoch === this.epoch) this.failure(null, error); }
     finally { if (epoch === this.epoch) { this.working = false; this.render(); } }
   }
-  addDetails(parent, data) {
-    for (const [key, label] of [['code', '送信したコード'], ['setupCode', '準備コード'], ['errorText', 'エラー'], ['questionText', '相談文']]) {
+  addDetails(parent, data, codeLabel = '送信したコード') {
+    for (const [key, label] of [['code', codeLabel], ['setupCode', '準備コード'], ['errorText', 'エラー'], ['questionText', '補足']]) {
       if (!data[key]) continue;
       const details = element('details'); details.append(element('summary', label), element('pre', data[key])); parent.append(details);
     }
   }
   addAnswer(parent, data) {
-    for (const [label, value] of [['エラーの種類', data.errorType || data.errorKey], ['原因', data.cause], ['修正を考えるヒント', data.advice]])
+    for (const [label, value] of [['エラーの種類', data.errorType || data.errorKey], ['原因', data.cause], ['確認すること', data.advice]])
       if (value) parent.append(element('h3', label), element('p', value, 'advice-answer-text'));
   }
-  contextChanged() { this.renderContext(); $('open-advice').disabled = !this.host.snapshot(); }
+  contextChanged() { this.renderContext(); }
   renderContext() {
-    const source = this.record()?.payload || (this.compose && { ...this.compose,
-      code: $('advice-code').value, setupCode: $('advice-setup').value, errorText: $('advice-error').value });
-    $('advice-context-note').textContent = source ? contextNotice(source, this.host.snapshot()) : '';
+    const source = this.record()?.payload || this.compose, current = this.host.snapshot();
+    $('advice-context-note').textContent = source ? contextNotice(source, current) : '';
+    $('advice-send').disabled = !this.canSend(current);
   }
   render() {
     const record = this.record(); this.renderContext();
-    $('open-advice').disabled = !this.host.snapshot();
     for (const tab of ['compose', 'history']) {
       $('advice-tab-' + tab).setAttribute('aria-pressed', String(this.tab === tab));
       $('advice-' + tab + '-panel').hidden = tab !== this.tab;
@@ -207,8 +212,14 @@ export class AdvicePanel {
     $('advice-connection').textContent = !this.storage ? 'ブラウザに送信控えを保存できないため、相談の送信は無効です。' : this.session ? '学校アカウント接続済み' : this.config.enabled ? '相談室は未接続です。' : 'エラー相談室は接続準備中です。送信は無効です。';
     $('advice-connect').disabled = !this.config.enabled || this.working || !this.storage;
     $('advice-connect').textContent = this.session ? '学校アカウントに再接続' : '学校アカウントに接続';
-    $('advice-disconnect').hidden = !this.session; $('advice-new').disabled = !this.host.snapshot() || this.working;
-    $('advice-compose-form').hidden = !!record; $('advice-response').hidden = !record;
+    $('advice-disconnect').hidden = !this.session;
+    $('advice-compose-form').hidden = !!record || !this.compose; $('advice-response').hidden = !record;
+    $('advice-preview').replaceChildren();
+    if (this.compose && !record) this.addDetails($('advice-preview'), this.compose, '今回送るコード');
+    $('advice-question-details').hidden = this.compose?.errorText !== '';
+    $('advice-question').disabled = this.working || this.compose?.errorText !== '';
+    $('advice-send').textContent = this.compose?.errorText ? 'このエラーを相談する' : '出力について相談する';
+    $('advice-send-note').textContent = this.sendNotice(this.compose?.errorText);
     $('advice-source-title').textContent = this.compose ? `${this.compose.title} ／ ${this.compose.version}` : '';
     const options = [element('option', '送信した相談を選択')]; options[0].value = '';
     for (const r of [...this.records].reverse()) {
@@ -217,8 +228,6 @@ export class AdvicePanel {
     }
     $('advice-recent').replaceChildren(...options); $('advice-recent').value = this.selected || '';
     $('advice-recent').disabled = !this.records.length;
-    $('advice-send').disabled = !this.session || !this.compose || !!record || this.working || !$('advice-share').checked;
-    for (const id of ['advice-code', 'advice-setup', 'advice-error', 'advice-question', 'advice-share']) $(id).disabled = this.working;
     $('advice-query').hidden = !record || ['complete', 'unavailable'].includes(record.state);
     $('advice-query').disabled = !this.session || this.working;
     $('advice-response-body').replaceChildren();

@@ -13,7 +13,7 @@ import { demoRatings } from './demo-ratings.mjs';
 import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no-expiry1';
 import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=20261215-py21-live1';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261017-confirmation-sync1';
-import { AdvicePanel } from './advice-ui.mjs?v=20261215-py21-live1';
+import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { loadProductionTest, productionTestPage, productionTestStoragePrefix, productionTestUnit, productionTestUnits } from './production-test.mjs?v=20261217-school-validation1';
 import { productionTestConfig } from './production-test-config.mjs?v=20261217-school-validation1';
 const $ = id => document.getElementById(id);
@@ -35,8 +35,7 @@ const unpersistedDrafts = new Set();
 let cloudPanel, confirmationStore, confirmationPanel, pendingConfirmationJournal, pendingJournalStore, advicePanel;
 let demoConfirmationStore, demoProgress = new Map();
 let demoRead = {}, demoMaterial, demoMaterialPending, demoMaterialFailed = false, markingRead = false;
-const adviceDrafts = new Map();
-let markedErrors = false;
+let markedErrors = false, diagnosticHint;
 let pendingRequested=false;
 let editGeneration=0;
 let runGeneration=0;
@@ -561,10 +560,11 @@ function renderOutput() {
   $('input-settings').title = prepared ? `この問題には確認用の入力値が${prepared}行あります` : '通常は出力欄へ入力します';
   $('stderr-section').hidden = !result?.stderr; $('stderr').textContent = result?.stderr || '';
   $('error').hidden = !result?.error; $('error').textContent = result?.error || '';
-  const changed = result && (result.code !== effectiveCode(question) || result.stdin !== currentEntry().stdin);
+  const changed = result && (result.code !== effectiveCode(question) ||
+    result.setupCode !== (effectiveSetupCode(question) || '') || result.stdin !== currentEntry().stdin);
   $('result-note').hidden = !changed;
   $('result-note').textContent = changed ? '表示中の出力は変更前の結果です。' : '';
-  $('find-errors').hidden = !result?.diagnostics?.locations?.length || !!changed || runner.active;
+  $('find-errors').hidden = !diagnosticRun();
   $('output-status').textContent = changed ? 'コードまたは入力を変更しました。下は変更前の実行結果です。' : result?.status || (prepared ? '確認用の入力値を使用します（設定から変更できます）。' : 'ここに実行結果が表示されます。');
   $('run-status').textContent = result?.status || '未実行';
   $('run').disabled = !question || !effectiveSource(question);
@@ -588,28 +588,51 @@ function renderOutput() {
 function clearErrorMarkers() {
   if (markedErrors) cm?.clearGutter('CodeMirror-linenumbers');
   markedErrors = false;
+  diagnosticHint = null;
   $('error-line-hint').hidden = true;
 }
-function currentErrorLocations() {
-  const result = question && outputs.get(questionKey(question));
-  if (!result || runner.active || result.code !== effectiveCode(question) || result.stdin !== currentEntry().stdin) return [];
-  return (result.diagnostics?.locations || []).filter(item => Number.isInteger(item.line) && item.line > 0 &&
-    item.line <= (item.source === 'setup' ? effectiveSetupCode(question) : effectiveCode(question)).split('\n').length);
+function diagnosticRun() {
+  if (!question || question.kind === 'explanation' || trialSuspended || runner.active || !effectiveSource(question)) return null;
+  const result = outputs.get(questionKey(question));
+  if (!result || (!result.error && result.outcome !== 'success')) return null;
+  return result.code === effectiveCode(question) && result.setupCode === (effectiveSetupCode(question) || '') &&
+    result.stdin === currentEntry().stdin ? result : null;
+}
+function currentErrorLocations(result = diagnosticRun()) {
+  return (result?.diagnostics?.locations || []).filter(item => Number.isInteger(item.line) && item.line > 0 &&
+    item.line <= (item.source === 'setup' ? result.setupCode : result.code).split('\n').length);
 }
 function showErrorHint(location) {
-  if (!currentErrorLocations().includes(location)) return;
-  const hint = errorHints(location);
-  $('error-hint-title').textContent = `${location.source === 'setup' ? '共通の準備コード ' : ''}${location.line}行目のヒント`;
-  $('error-hint-type').textContent = `${location.name}: ${location.message}`;
+  const result = diagnosticRun();
+  if (!result || (location && !currentErrorLocations(result).includes(location))) return;
+  const environmentError = result.outcome === 'environment_error';
+  let hint;
+  if (location) hint = errorHints(location);
+  else if (environmentError) hint = { summary: '実行環境の準備中に止まりました。通信を確認し、もう一度実行してください。', steps: [] };
+  else if (result.error) hint = { summary: 'エラーの種類と末尾の説明を読み、実行を止めた処理を確かめましょう。', steps: [] };
+  else hint = { summary: '入力値と実際の出力を、問題の入出力例と見比べましょう。', steps: ['予想と違う箇所を見つけたら、その値を作る計算や条件を調べてみましょう。'] };
+  diagnosticHint = { runId: result.runId, opener: document.activeElement };
+  $('error-hint-title').textContent = location
+    ? `${location.source === 'setup' ? '共通の準備コード ' : ''}${location.line}行目のヒント`
+    : result.error ? '実行エラーの確認' : '出力の見直し';
+  $('error-hint-type').textContent = location ? `${location.name}: ${location.message}` : result.error;
+  $('error-hint-type').hidden = !result.error;
   $('error-hint-summary').textContent = hint.summary;
   $('error-hint-steps').replaceChildren(...hint.steps.map(text => { const li = document.createElement('li'); li.textContent = text; return li; }));
-  $('error-hint-example').hidden = !hint.example; $('error-hint-example').textContent = hint.example;
+  $('error-hint-steps').hidden = !hint.steps.length;
+  $('error-hint-example').hidden = !hint.example; $('error-hint-example').textContent = hint.example || '';
+  $('error-hint-advice').textContent = result.error ? 'このエラーを相談する' : '出力について相談する';
+  $('error-hint-advice').hidden = environmentError;
+  $('error-hint-share').hidden = environmentError;
+  $('error-hint-share').textContent = environmentError ? '' : advicePanel.sendNotice(result.error);
   openDialog($('error-hint-dialog'));
 }
 function findErrors() {
-  const locations = currentErrorLocations();
-  if (!locations.length) return;
+  const result = diagnosticRun();
+  if (!result) return;
   clearErrorMarkers();
+  const locations = currentErrorLocations(result);
+  if (!locations.length) return showErrorHint();
   const byLine = new Map();
   for (const item of locations) if (item.source === 'code' && !byLine.has(item.line)) byLine.set(item.line, item);
   if (cm && byLine.size) {
@@ -653,18 +676,11 @@ function effectiveCode(q) { return currentEntry(effectiveSource(q)).code; }
 function effectiveSetupCode(q) { return q.kind === 'confirmation' ? effectiveSource(q).setupCode : q.setupCode; }
 function adviceSnapshot() {
   if (trialSuspended || !question || question.kind === 'explanation' || !effectiveSource(question)) return null;
-  const code = effectiveCode(question), setupCode = effectiveSetupCode(question) || '';
-  const key = questionKey(question), result = outputs.get(key);
-  const matching = result?.code === code && result?.setupCode === setupCode && result.stdin === currentEntry().stdin;
-  if (!matching) {
-    const previous = adviceDrafts.get(key);
-    if (!previous || previous.code !== code || previous.setupCode !== setupCode)
-      adviceDrafts.set(key, { code, setupCode, runId: 'draft:' + crypto.randomUUID() });
-  }
+  const result = diagnosticRun();
   return { setId: question.setId, questionId: question.questionId, version: question.version,
     title: $('question-title').textContent || question.title,
-    code, setupCode, runId: matching ? result.runId : adviceDrafts.get(key).runId,
-    errorText: matching ? result.error || result.stderr || '' : '' };
+    code: result?.code ?? effectiveCode(question), setupCode: result?.setupCode ?? (effectiveSetupCode(question) || ''),
+    runId: result?.runId || '', errorText: result?.error || '' };
 }
 function referencedByConfirmation(q) {
   return catalog?.sets.some(set => set.questions.some(item => item.kind === 'confirmation' && item.codeRefs.some(ref => questionKey(ref) === questionKey(q))));
@@ -1046,7 +1062,7 @@ function useTrialStorage(scoped) {
   confirmationStore = new ConfirmationStore(scoped, { includesVersion });
   trialStoragePrefix = scoped.prefix;
   catalog = null; selectedSet = null; question = null;
-  entries.clear(); docs.clear(); outputs.clear(); adviceDrafts.clear(); questionGroupTitles.clear();
+  entries.clear(); docs.clear(); outputs.clear(); questionGroupTitles.clear();
   // 切替直後が解説でも、非表示の描画に元の利用者のコードを残さない。
   cm?.toTextArea();
   $('code').value = '';
@@ -1196,7 +1212,8 @@ async function init() {
     if ([confirmationStore.storageKey, confirmationStore.legacyKey].some(key => event.key === (trialStoragePrefix || '') + key)) confirmationStore.refresh();
     if (event.key === demoConfirmationStore?.storageKey) demoConfirmationStore.refresh();
   });
-  advicePanel = new AdvicePanel({ snapshot: adviceSnapshot, closeMenus: () => closeMenus(true) },
+  advicePanel = new AdvicePanel({ snapshot: adviceSnapshot, closeMenus: () => closeMenus(true),
+    returnFocus: () => cm ? cm.focus() : $('code').focus() },
     productionTestMode ? { config: { enabled: false, bridgeURL: '' } } : undefined);
   try { JohoUI.theme({storageKey:'joho.pythoneditor.view.v1',themeSelect:$('theme'),sizeSelect:$('text-size')}); JohoUI.tooltip(); } catch {}
   updateThemeIcon(); $('theme').addEventListener('change', updateThemeIcon);
@@ -1214,7 +1231,11 @@ async function init() {
   $('find-errors').addEventListener('click', findErrors);
   $('error-line-hint').addEventListener('click', () => { const locations = currentErrorLocations(); if (locations.length) showErrorHint(locations[0]); });
   $('error-hint-advice').addEventListener('click', () => {
-    $('error-hint-dialog').close(); setTimeout(() => advicePanel.open(), 0);
+    const hint = diagnosticHint, snapshot = adviceSnapshot(), dialog = $('error-hint-dialog');
+    if (hint && snapshot?.runId === hint.runId) dialog.addEventListener('close', () => {
+      if (adviceSnapshot()?.runId === snapshot.runId) advicePanel.open(snapshot, hint.opener);
+    }, {once: true});
+    dialog.close();
   });
   $('input-settings').addEventListener('click', () => { closeMenus(); openDialog($('stdin-dialog')); });
   $('clear-stdin').addEventListener('click', () => { $('stdin').value = ''; dirty(); $('stdin').focus(); });

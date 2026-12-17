@@ -76,7 +76,7 @@ URLは`?set=<setId>&question=<questionId>&version=<version>`。将来の写経�
 - `editor.mjs` / `editor.css` / `index.html`: 縦並びの問題・コード・出力、選択、進捗、復元、表示。
 - `runner.mjs` / `worker.mjs` / `runtime.mjs`: PyodideのWorker実行、世代照合、停止、入力、ライブラリ準備、Colab互換処理。
 - `diagnostics.mjs`: Python標準の例外整形と、端末内だけの行別ヒント。
-- `advice.mjs` / `advice-ui.mjs` / `advice.css`: 相談用コピーの確認、共有確認、JSON回答、本人別の送信控えと結果照会、過去の相談。接続は`advice-config.mjs`で既定無効。
+- `advice.mjs` / `advice-ui.mjs` / `advice.css`: 実行結果からコード・エラーを引き継ぐ相談、本人別の送信控えと結果照会、過去の相談。接続は`advice-config.mjs`で既定無効。
 - `scripts/pythoneditor-advice-gas/` / `scripts/prepare-pythoneditor-advice-gas.mjs`: pyerrのHTML互換を維持する追加窓口と、原本を変更せず私有の配置候補を作る準備処理。
 - `storage.mjs` / `core.mjs`: 問題・版ごとの保存、競合検知、形式・上限の検査。
 - `confirmation-store.mjs` / `confirmation-cloud.mjs`: 確認記録の排他保存、分割送信、同一要求の照会・再送、版固定の取得、回答の三方向マージ。
@@ -122,7 +122,7 @@ input("名前: ")の出力に余分な改行を加えず、同じ行に入力ボ
 
 Python標準のtracebackで、例外の種類・本文・ソース・行番号・矢印を表示する。学生コードの関数呼び出し、ライブラリ内の履歴、例外の連鎖・補足・ExceptionGroupは残し、エディタの実行ブリッジとPyodideの評価用フレームだけを除く。Python内で捕捉するため、標準エラー欄にも内部トレースを重複出力しない。学生がstderrへ出した文字列やライブラリの警告はそのまま保持する。
 
-常設の日本語アドバイスは置かない。現在のコード・入力による実行エラーに行番号がある場合だけ、コード・出力欄の下にある「エラーを探す」を表示する。押すと該当行の番号を⚠付きのボタンへ替え、クリックまたはEnterでローカルのヒントを開く。Escapeで閉じ、警告へフォーカスを戻す。編集・入力変更・再実行・問題切替で印を消す。構文の静的検査を別に走らせる機能ではなく、直前の実行結果を調べる。準備コードのエラーは準備欄を開き、準備コードの行番号付きボタンで案内する。CodeMirrorの読込失敗時もtextareaで行を選びヒントを開ける。
+現在のコード・入力で実行したあと、コード・出力欄の下の「エラーを探す」から調べる。該当行の⚠をクリックまたはEnterで開くと、ブラウザ内のヒントを表示する。行番号のないエラーはエラー本文と確認する箇所、実行できた場合は出力の見直し方を表示する。編集・入力変更・再実行・問題切替で印を消す。準備コードのエラーは準備欄を開いて行を案内する。CodeMirrorの読込に失敗した場合はtextareaで行を選びヒントを開く。
 
 int()の変換で「aaa」などを渡したValueErrorには、input()の戻り値を一度変数へ受け、print(repr(value), type(value))で値の中身と型を確認する例を示す。input()がstrを返すこと自体を誤りとせず、整数として読める中身かを考える。一般のValueErrorへint()専用の説明を流用しない。自動修正やAI送信は行わない。ヒントを開いたことは正式得点・提出内容へ追加しない。
 

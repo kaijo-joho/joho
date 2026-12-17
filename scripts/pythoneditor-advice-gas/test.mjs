@@ -192,7 +192,12 @@ check('20個の既存分岐のデータ化と互換HTML wrapperを限定変換�
   const code = String(studentCode || ""), errMsg = String(errorMessage || ""), userEmail = 'test';
   const inputHash = makeInputHash_(code, errMsg);
   if ((code + errMsg).length > MAX_INPUT_LENGTH) {}
+  const errorMessageCheck = { ok: true };
+  if (!errorMessageCheck.ok) {}
+  const localIssue = detectLocalPythonIssue_(code, errMsg);
   var prompt; prompt = buildGeminiPrompt_(code, errMsg);
+  const checkedData = { cause: 'cause' };
+    const normalizedData = normalizeAdviceData_(checkedData);
   ${Array.from({ length: 20 }, (_, i) => `if (code === '${i}') { var data = { advice: '${i}' }; logToSheet_(userEmail, code, errMsg, data, 'test', {}); return buildAdviceHtml(data); }`).join('\n')}
 }`],
     ['40_logging.gs', 'function logToSheet_(userEmail, code, errorMessage, data, status, meta = {}) { const inputHash = makeInputHash_(code, errorMessage); const rawJson = JSON.stringify({\n      errorKey, advice: data.advice }); }'],
@@ -201,7 +206,9 @@ check('20個の既存分岐のデータ化と互換HTML wrapperを限定変換�
   const transformed = transformAdviceSources(original);
   for (const [name, value] of transformed) new vm.Script(value, { filename: name });
   const sandbox = { MAX_INPUT_LENGTH: 8000, makePythonEditorAdviceInputHash_: () => 'hash', buildPythonEditorAdvicePrompt_: () => 'prompt',
-    getUserEmail_: () => 'test', logToSheet_: () => {}, buildAdviceHtml: data => 'HTML:' + data.advice };
+    getUserEmail_: () => 'test', logToSheet_: () => {}, buildAdviceHtml: data => 'HTML:' + data.advice,
+    makeInputHash_: () => 'old-hash', buildGeminiPrompt_: () => 'old-prompt',
+    detectLocalPythonIssue_: () => ({ detected: false }), normalizeAdviceData_: data => ({ ...data }) };
   vm.createContext(sandbox); vm.runInContext(transformed.get('10_main.gs'), sandbox);
   for (let i = 0; i < 20; i++) assert.equal(sandbox.getGeminiAdvice(String(i), ''), 'HTML:' + i);
   assert.equal(sandbox.getPythonEditorAdviceData_('1', '', 'question').advice, '1');
@@ -232,11 +239,11 @@ if (baselineIndex >= 0) {
     assert.equal([...realMain.matchAll(/logAdvice_\(userEmail,/g)].length, 20);
     const e = environment();
     e.sandbox.makeInputHash_ = (code, error) => 'legacy:' + code + ':' + error;
-    assert.equal(e.sandbox.makePythonEditorAdviceInputHash_('x', '', ''), 'legacy:x:');
+    assert.match(e.sandbox.makePythonEditorAdviceInputHash_('x', '', ''), /^pe-cause-v1-[a-f0-9]{64}$/);
     assert.notEqual(e.sandbox.makePythonEditorAdviceInputHash_('x', '', '質問1'), e.sandbox.makePythonEditorAdviceInputHash_('x', '', '質問2'));
     e.sandbox.buildGeminiPrompt_ = () => 'prompt\n【授業方針】\nJSON only';
     assert.match(e.sandbox.buildPythonEditorAdvicePrompt_('x', '', '質問1'), /質問1/);
-    assert.equal(e.sandbox.buildPythonEditorAdvicePrompt_('x', '', ''), 'prompt\n【授業方針】\nJSON only');
+    assert.match(e.sandbox.buildPythonEditorAdvicePrompt_('x', '', ''), /修正手順.*完成コード.*出さない/);
     assert(e.sandbox.buildPythonEditorAdvicePrompt_('x', '', '$& $` $\'').includes(JSON.stringify('$& $` $\'')), '相談文の置換記号を展開しない');
   });
   check('実データcoreでも質問をprompt/hash/cache/logへ通し既存HTMLを返す', () => {
@@ -257,7 +264,8 @@ if (baselineIndex >= 0) {
       withInputErrorClassification_: data => data,
       callOpenAIForPythonErrorRoom_: options => {
         calls++; prompts.push(options.prompt);
-        return { ok: true, httpStatus: 200, outputText: JSON.stringify({ errorKey: 'LogicError', errorType: 'Logic', cause: '条件を確認', advice: '境界を試す', fixedCode: '' }) };
+        return { ok: true, httpStatus: 200, outputText: JSON.stringify({ errorKey: 'LogicError', errorType: 'Logic',
+          cause: '条件を確認\n```python\nprint(99)\n```', advice: '境界を試す', fixedCode: 'print(99)' }) };
       },
       buildAdviceHtml: data => 'HTML:' + data.cause
     });
@@ -266,9 +274,12 @@ if (baselineIndex >= 0) {
     const repeated = e.sandbox.getPythonEditorAdviceData_('print(1)', '', '期待は2');
     assert.equal(calls, 2); assert.equal(first.errorKey, 'LogicError'); assert.equal(second.errorKey, first.errorKey);
     assert.equal(repeated.errorKey, first.errorKey); assert(prompts[0].includes('期待は2')); assert(prompts[1].includes('期待は3'));
+    assert.equal(first.cause, '条件を確認'); assert.equal(repeated.advice, ''); assert.equal(repeated.fixedCode, '');
     assert.equal(logs[0][5].questionText, '期待は2'); assert.equal(logs[1][5].questionText, '期待は3');
     assert.notEqual(logs[0][5].inputHash, logs[1][5].inputHash); assert.equal(logs[0][5].inputHash, logs[2][5].inputHash);
-    assert.equal(e.sandbox.getGeminiAdvice('print(1)', ''), 'HTML:条件を確認');
+    assert.equal(e.sandbox.getGeminiAdvice('print(1)', ''), 'HTML:条件を確認\n```python\nprint(99)\n```');
+    assert.doesNotMatch(prompts.at(-1), /エディタでの原因の確認/);
+    assert.equal(logs.at(-1)[3].advice, '境界を試す');
     assert.equal(logs[3][5].questionText, '');
     assert.equal(logs[3][5].inputHash, e.sandbox.makeInputHash_('print(1)', ''));
     assert.equal(logs[0][0], emails[0]); assert(quotaActors.every(user => user === emails[0])); assert(safetyActors.every(user => user === emails[0]));
@@ -283,6 +294,11 @@ if (baselineIndex >= 0) {
     const studentResult = e.rpc('consult', consultation(99, { code: 'print(3)', errorText: '', questionText: '本人一致の確認' }), student);
     assert.equal(studentResult.ok, true); assert.equal(studentResult.value.state, 'complete');
     assert.equal(logs.at(-1)[0], emails[1]); assert.equal(quotaActors.at(-1), emails[1]); assert.equal(safetyActors.at(-1), emails[1]);
+    e.sandbox.checkPythonErrorMessageInput_ = () => ({ ok: false });
+    const lineLess = e.rpc('consult', consultation(100, { code: 'print(1)', errorText: 'RuntimeError: fixture without line', questionText: '' }), student);
+    assert.equal(lineLess.value.result.cause, '条件を確認');
+    assert.equal(logs.at(-1)[5].questionText, '');
+    assert.match(e.sandbox.getGeminiAdvice('print(1)', 'RuntimeError: fixture without line'), /相談文/);
   });
   if (names.includes('pyerr_local_tests.cjs')) {
     // 原本の試験ファイルは保持。API本体の静的参照だけを抽出先へ向ける。

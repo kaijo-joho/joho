@@ -8,7 +8,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="editor.css?v=20261215-py21-course1">
   <link rel="stylesheet" href="py21.css?v=20261217-school-validation1">
-  <link rel="stylesheet" href="advice.css?v=20261017-advice1">
+  <link rel="stylesheet" href="advice.css?v=20261217-error-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
   <link rel="stylesheet" href="../shared/help-panel.css">
   <link rel="stylesheet" href="../htmleditor/vendor/codemirror.min.css">
@@ -22,7 +22,7 @@
   <script defer src="vendor/purify.min.js"></script>
   <script defer src="vendor/katex.min.js"></script>
   <script defer src="vendor/auto-render.min.js"></script>
-  <script type="module" src="editor.mjs?v=20261217-school-validation1"></script>
+  <script type="module" src="editor.mjs?v=20261217-error-advice1"></script>
 </head>
 <body>
   <header class="topbar" id="topbar">
@@ -180,7 +180,7 @@
         <pre id="error" class="error" tabindex="0" hidden></pre><div id="figures"></div>
         </div>
       </section>
-        <div class="code-tools"><span id="result-note" class="muted" hidden></span><button id="find-errors" type="button" hidden>エラーを探す</button><button id="error-line-hint" type="button" aria-haspopup="dialog" aria-controls="error-hint-dialog" hidden></button><button id="open-advice" type="button" aria-controls="advice-panel" aria-expanded="false" disabled>エラー相談室</button><span id="save-status" role="status" class="muted"></span><span id="cloud-inline-status" class="muted" hidden></span></div>
+        <div class="code-tools"><span id="result-note" class="muted" hidden></span><button id="find-errors" type="button" hidden>エラーを探す</button><button id="error-line-hint" type="button" aria-haspopup="dialog" aria-controls="error-hint-dialog" hidden></button><span id="save-status" role="status" class="muted"></span><span id="cloud-inline-status" class="muted" hidden></span></div>
       </div>
       <section class="cell" id="py21-check-panel" aria-labelledby="py21-check-title" hidden>
         <div class="cell-heading"><h3 id="py21-check-title">このコードでの確認</h3><span id="py21-check-count" aria-live="polite"></span></div>
@@ -205,23 +205,23 @@
     </main>
   </div>
   <input id="file-input" type="file" accept=".json,.py,text/plain,application/json" hidden>
-  <dialog id="error-hint-dialog" aria-labelledby="error-hint-title"><h2 id="error-hint-title">エラーのヒント</h2><pre id="error-hint-type"></pre><p id="error-hint-summary"></p><ol id="error-hint-steps"></ol><pre id="error-hint-example" hidden></pre><button id="error-hint-advice" type="button">エラー相談室で相談する</button><button class="with-icon" type="button" data-close autofocus title="閉じる"><svg class="tool-icon" data-joho-icon="close" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#close"/></svg>閉じる</button></dialog>
+  <dialog id="error-hint-dialog" aria-labelledby="error-hint-title"><h2 id="error-hint-title">エラーのヒント</h2><pre id="error-hint-type"></pre><p id="error-hint-summary"></p><ol id="error-hint-steps"></ol><pre id="error-hint-example" hidden></pre><p id="error-hint-share" class="muted"></p><button id="error-hint-advice" type="button" aria-controls="advice-panel" aria-describedby="error-hint-share">このエラーを相談する</button><button class="with-icon" type="button" data-close autofocus title="閉じる"><svg class="tool-icon" data-joho-icon="close" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#close"/></svg>閉じる</button></dialog>
   <aside id="advice-panel" class="advice-panel" aria-labelledby="advice-title" hidden>
     <header><h2 id="advice-title" tabindex="-1">エラー相談室</h2><button id="advice-close" type="button" aria-label="エラー相談室を閉じる" title="エラー相談室を閉じる"><svg class="tool-icon" data-joho-icon="close" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#close"/></svg></button></header>
     <div class="advice-panel-body">
       <p id="advice-connection" class="muted"></p><div class="advice-actions"><button id="advice-connect" type="button">学校アカウントに接続</button><button id="advice-disconnect" type="button" hidden>接続を終了</button></div>
-      <div class="advice-actions advice-tabs" role="group" aria-label="相談の表示"><button id="advice-tab-compose" type="button" aria-pressed="true">このコードを相談</button><button id="advice-tab-history" type="button" aria-pressed="false">過去の相談</button></div>
+      <div class="advice-actions advice-tabs" role="group" aria-label="相談の表示"><button id="advice-tab-compose" type="button" aria-pressed="true">相談と回答</button><button id="advice-tab-history" type="button" aria-pressed="false">過去の相談</button></div>
       <p id="advice-status" role="status"></p><p id="advice-context-note"></p>
       <section id="advice-compose-panel" aria-label="相談する内容">
-        <label for="advice-recent">この端末で送信した相談</label><select id="advice-recent" disabled></select><button id="advice-new" type="button">現在のコードで相談を準備</button>
+        <label for="advice-recent">この端末で送信した相談</label><select id="advice-recent" disabled></select>
         <div id="advice-compose-form">
-          <h3 id="advice-source-title"></h3><p>以下は相談用のコピーです。編集してもエディタのコードは変更しません。実行していないコードや、期待と異なる動作も相談できます。</p>
-          <label for="advice-code">送信するコード</label><textarea id="advice-code" rows="7" maxlength="40000" spellcheck="false"></textarea>
-          <details><summary>共通の準備コード</summary><label class="sr-only" for="advice-setup">送信する準備コード</label><textarea id="advice-setup" rows="4" maxlength="40000" spellcheck="false"></textarea></details>
-          <label for="advice-error">送信するエラー・警告</label><textarea id="advice-error" rows="4" maxlength="40000" spellcheck="false"></textarea>
-          <label for="advice-question">相談文（任意）</label><textarea id="advice-question" rows="3" maxlength="3000" placeholder="何をしようとして、予想とどう違ったかを書いてください。"></textarea>
-          <label class="advice-share"><input id="advice-share" type="checkbox"><span>コード・エラー・相談文・回答を学校の相談室へ送信し、他の生徒も相談例として閲覧できることを確認しました。</span></label>
-          <button id="advice-send" type="button" class="primary" disabled>確認した内容を送信</button>
+          <h3 id="advice-source-title"></h3>
+          <div id="advice-preview"></div>
+          <details id="advice-question-details" hidden><summary>結果について補足する（任意）</summary>
+            <label for="advice-question">期待した結果と実際の結果</label><textarea id="advice-question" rows="3" maxlength="3000"></textarea>
+          </details>
+          <p id="advice-send-note" class="muted"></p>
+          <button id="advice-send" type="button" class="primary" aria-describedby="advice-send-note" disabled>このエラーを相談する</button>
         </div>
         <section id="advice-response" aria-label="送信した相談と回答" hidden><h3 id="advice-response-title"></h3><p id="advice-request-id" class="muted"></p><div id="advice-response-body"></div><button id="advice-query" type="button">結果を照会</button></section>
       </section>
@@ -281,7 +281,7 @@
       <details><summary>保存して終了</summary><p>「ファイル → 作業を終了」からファイルに保存します。クラウド接続中は、変更の保存状態も確認します。ダウンロード先と画面の結果を確認してからタブを閉じてください。タブの×を押す瞬間だけで、クラウド保存を完了させることは保証できません。</p></details>
       <details><summary>正式提出と結果照会</summary><p>提出は下書き保存と別の操作です。接続・提出・前後移動は上部ツールバー、提出結果と履歴はⓘで確認します。今年度は従来のColabで提出してください。未確認の送信は結果照会から確認できます。</p></details>
     </section>
-    <section data-help-topic="errors" data-help-title="エラーを調べる"><h3>エラーを調べる</h3><p>まずエラー末尾の種類・説明と行番号を読んで見直します。必要なときにコード・出力欄の下にある「エラーを探す」を押すと、該当行の行番号に⚠が付きます。⚠をクリックすると修正を考えるヒントを開きます。編集すると印は消えます。</p><p>エラーの種類・本文・コードの呼び出し履歴をPython標準の形式で表示し、エディタとPyodideの内部実行行は省きます。ヒントは端末内で表示します。</p><details><summary>エラー相談室</summary><p>コード・出力欄の下の「エラー相談室」から、送るコード・エラー・相談文を確認できます。接続が有効な環境では、共有について確認してから送信します。相談と回答は他の生徒も相談例として閲覧できます。回答は修正を考えるヒントとして表示し、コードは自分で直します。</p><p>応答を確認できない場合は「結果を照会」を押します。同じ相談の結果だけを調べ、AIへ自動で再問い合わせは行いません。接続準備中は送信できません。</p></details></section>
+    <section data-help-topic="errors" data-help-title="エラーを調べる"><h3>エラーを調べる</h3><p>実行後、コード・出力欄の下の「エラーを探す」を押します。該当する行に⚠が付いたら、クリックしてヒントを開きます。行を特定できない場合や、出力が予想と違う場合は、確認するポイントが表示されます。</p><details><summary>エラー相談室</summary><p>ヒントの下の「このエラーを相談する」から、そのときのコードとエラーを送れます。学校アカウントへの接続が必要です。出力についての相談では、期待した結果を補足できます。相談内容と回答は他の生徒も相談例として閲覧できます。</p><p>回答に示された原因を手がかりに、自分でコードを見直します。応答を確認できないときは「結果を照会」を押します。接続が準備中の間は、画面に表示されるヒントを使ってください。</p></details></section>
     <section data-help-topic="about" data-help-title="このアプリについて"><h3>このアプリについて</h3><p>Pythonエディタ 0.1.2 BETA・独立試作。海城中学高等学校 情報科 © 2026。</p><p>推奨環境：学校MacのGoogle Chrome。PythonはPyodideによりブラウザ内で実行します。GSS下書き保存・正式提出で明示したテキストを学校のGASへ送ります。Pythonと数値計算のライブラリはjsDelivrから取得し、日本語化パッケージとフォントは同梱しています。</p><p>ブラウザ保存は同じ端末・同じブラウザ内の控えです。正式提出・GSS保存とは別です。今年度のColab・従来の提出方法は引き続き使用できます。</p></section>
   </aside>
   <noscript><p>PythonエディタにはJavaScriptが必要です。現在のColab教材は引き続き利用できます。</p></noscript>
