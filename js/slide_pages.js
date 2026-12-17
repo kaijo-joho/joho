@@ -320,6 +320,34 @@
     }
   }
 
+  async function scrollToInitialSection(heading, container, hash) {
+    const pendingImages = Array.from(container.querySelectorAll('img')).filter(image =>
+      !image.complete &&
+      (image.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+      !image.closest('details:not([open])')
+    );
+
+    const scrollOptions = { block: 'start', behavior: 'instant' };
+    heading.scrollIntoView(scrollOptions);
+    if (!pendingImages.length) return;
+
+    const navigation = new AbortController();
+    const cancel = () => navigation.abort();
+    for (const eventName of ['wheel', 'pointerdown', 'keydown', 'hashchange']) {
+      window.addEventListener(eventName, cancel, { passive: true, signal: navigation.signal });
+    }
+
+    // 先にある画像の高さが確定したあと、対象の節に位置を合わせる。
+    await Promise.allSettled(pendingImages.map(async image => {
+      image.loading = 'eager';
+      await image.decode();
+    }));
+    if (!navigation.signal.aborted && location.hash === hash && heading.isConnected) {
+      heading.scrollIntoView(scrollOptions);
+    }
+    cancel();
+  }
+
   async function initializeSlidePages() {
     if (initializationPromise) return initializationPromise;
 
@@ -396,9 +424,8 @@
       // 読込時に存在しなかった節の見出しへ移動する。
       if (needsSectionScroll && location.hash === initialHash) {
         const heading = document.getElementById(sectionId);
-        if (heading?.closest('.slides-container--sections')) {
-          heading.scrollIntoView({ block: 'start', behavior: 'instant' });
-        }
+        const container = heading?.closest('.slides-container--sections');
+        if (container) await scrollToInitialSection(heading, container, initialHash);
       }
     })();
 
