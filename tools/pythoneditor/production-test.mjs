@@ -5,13 +5,13 @@ const units = [
     id: 'py21',
     title: '2-1. 条件分岐（if文）',
     lesson: 'py21.html',
-    exercises: ['py21a', 'py21b']
+    exercises: ['py21a', 'py21b'], quizzes: ['py21']
   },
   {
     id: 'py22',
     title: '2-2. 繰り返し処理（while文）①',
     lesson: 'py22.html',
-    exercises: ['py22a', 'py22b'],
+    exercises: ['py22a', 'py22b'], quizzes: ['py22a', 'py22b'],
     examples: [
       { id: 'loop-counter', heading: 'while文の例（ループ変数）' },
       { id: 'loop-condition-1', heading: 'while文の例（繰り返し条件①）' },
@@ -21,7 +21,7 @@ const units = [
 ];
 
 export const productionTestUnits = Object.freeze(units.map(unit => Object.freeze({
-  ...unit, exercises: Object.freeze(unit.exercises),
+  ...unit, exercises: Object.freeze(unit.exercises), quizzes: Object.freeze(unit.quizzes),
   ...(unit.examples ? { examples: Object.freeze(unit.examples.map(example => Object.freeze(example))) } : {})
 })));
 
@@ -98,12 +98,12 @@ async function lessonExamples(unit) {
     })
   };
 }
-export async function loadProductionTest(unit) {
-  const response = await fetch(productionTestCatalogPath(unit), {
+export async function loadProductionTest(unit, { publicOnly = false } = {}) {
+  const response = publicOnly ? null : await fetch(productionTestCatalogPath(unit), {
     cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(60000)
   });
   let exercises = productionTestCatalog(unit);
-  if (response.status !== 404) {
+  if (response && response.status !== 404) {
     if (!response.ok) throw new Error('検証用の演習問題を取得できませんでした。');
     const raw = await response.json();
     if (raw.unit !== unit.id) throw new Error('取得した演習問題の単元を確認できません。');

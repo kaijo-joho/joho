@@ -7,7 +7,7 @@
   <title>Pythonエディタ｜海城情報科</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="editor.css?v=20261215-py21-course1">
-  <link rel="stylesheet" href="py21.css?v=20261216-py21-quiz1">
+  <link rel="stylesheet" href="py21.css?v=20261217-school-validation1">
   <link rel="stylesheet" href="advice.css?v=20261017-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
   <link rel="stylesheet" href="../shared/help-panel.css">
@@ -22,7 +22,7 @@
   <script defer src="vendor/purify.min.js"></script>
   <script defer src="vendor/katex.min.js"></script>
   <script defer src="vendor/auto-render.min.js"></script>
-  <script type="module" src="editor.mjs?v=20261216-production-test1"></script>
+  <script type="module" src="editor.mjs?v=20261217-school-validation1"></script>
 </head>
 <body>
   <header class="topbar" id="topbar">
@@ -53,7 +53,7 @@
       <h2>接続・採点結果とお知らせ</h2>
       <div class="notice" id="notice" role="status">エディタを準備しています…</div>
       <section class="cloud-state" aria-label="学校アカウントとGSS保存">
-        <div class="cloud-controls"><span id="cloud-account" role="status"></span><a id="cloud-login" hidden target="_blank" rel="noopener noreferrer">連携画面だけを開き直す</a></div>
+        <div class="cloud-controls"><span id="cloud-account" role="status"></span><a id="cloud-login" hidden target="_blank" rel="noopener noreferrer">連携画面だけを開き直す</a><a id="production-test-store-login" hidden target="_blank" rel="noopener noreferrer">保存用の承認画面を開く</a></div>
         <div id="school-login-guide" class="school-login-guide" hidden>
           <p id="school-login-intro">Chromeで学校のGoogleアカウントにログインしてください。学校用のChromeプロファイルでの利用がおすすめです。</p>
           <details id="school-login-profile"><summary>学校用プロファイルの作り方</summary>
@@ -110,11 +110,22 @@
       </div>
       <h2 id="py21-step-list-title" hidden>ステップ一覧</h2>
       <ul id="question-list"></ul>
+      <section id="production-test-quiz-links" class="production-test-actions" aria-label="確認テスト" hidden>
+        <label id="production-test-quiz-select-label">確認テスト<select id="production-test-quiz-select"></select></label>
+        <button id="production-test-quiz-open" type="button" hidden>確認テストを開く</button>
+        <ul id="production-test-quiz-summary" class="muted"></ul>
+      </section>
+      <section id="production-test-teacher" class="production-test-actions" aria-label="教員の集計" hidden>
+        <button id="production-test-collect" type="button">確定済みの提出を集計</button>
+        <p><a id="production-test-report" target="_blank" rel="noopener noreferrer">集計GSSを開く</a></p>
+        <p id="production-test-collect-status" role="status"></p>
+      </section>
       <p id="question-nav-note" class="nav-note">進捗はこのブラウザでの作業状況です。</p>
     </nav>
     <main id="workspace">
       <section id="py21-quiz-panel" class="cell" aria-labelledby="py21-quiz-title" hidden>
         <div class="cell-heading"><h2 id="py21-quiz-title" tabindex="-1">確認テスト</h2><span class="badge">試用</span></div>
+        <button id="production-test-quiz-back" type="button" hidden>エディタへ戻る</button>
         <details class="py21-quiz-help">
           <summary>受験と再開のしかた</summary>
           <p>回答はブラウザに自動保存します。別の端末で続けるときは「途中の回答をクラウドに保存」を押し、同じ学校アカウントで確認テストを開きます。受験の有効時間は開始から2時間です。</p>

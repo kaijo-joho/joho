@@ -14,7 +14,8 @@ import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no
 import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=20261215-py21-live1';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261017-confirmation-sync1';
 import { AdvicePanel } from './advice-ui.mjs?v=20261215-py21-live1';
-import { loadProductionTest, productionTestPage, productionTestStoragePrefix, productionTestUnit, productionTestUnits } from './production-test.mjs?v=20261216-production-test1';
+import { loadProductionTest, productionTestPage, productionTestStoragePrefix, productionTestUnit, productionTestUnits } from './production-test.mjs?v=20261217-school-validation1';
+import { productionTestConfig } from './production-test-config.mjs?v=20261217-school-validation1';
 const $ = id => document.getElementById(id);
 // Only decoration is shared; the existing handlers retain their actions and labels.
 function addOperationIcon(button, id) {
@@ -44,16 +45,18 @@ let showDemoRatings=false;
 const params = new URLSearchParams(location.search);
 const productionTestMode = params.get('mode') === 'production-test';
 const productionTest = productionTestMode ? productionTestUnit(params.get('unit')) : undefined;
+const productionTestSchool = !!productionTest && productionTestConfig.enabled;
 const productionTestPrefix = productionTest ? productionTestStoragePrefix(productionTest) : '';
 const teacherPreviewMode = params.get('mode') === 'teacher-preview';
 const schoolTrialMode = params.get('mode') === 'school-trial';
 const py21Mode = schoolTrialMode && params.get('pilot') === 'py21';
 let reopenQuiz = py21Mode && params.get('view') === 'quiz';
+let productionPanel, productionPublicCatalog;
 let py21UI, py21Quiz, py21, py21Course, trialStoragePrefix = '', trialSuspended = false, removeJournalListener;
 const includesVersion = version => py21Mode === py21TrialVersion(version);
 const requested = { set: params.get('set'), question: params.get('question') || params.get('practice'), version: params.get('version') };
 for (const value of Object.values(requested)) if (value && !validId(value)) showNotice('URLのIDが不正です。問題一覧から選んでください。', true);
-pendingRequested=(teacherPreviewMode||schoolTrialMode||cloudConfig.enabled)&&!!(requested.set||requested.question);
+pendingRequested=(teacherPreviewMode||schoolTrialMode||productionTestSchool||cloudConfig.enabled)&&!!(requested.set||requested.question);
 function showNotice(message, danger = false, reveal = false) {
   $('notice').textContent = message; $('notice').classList.toggle('danger', danger);
   $('status-menu').classList.toggle('has-alert', danger);
@@ -354,6 +357,7 @@ function revealLessonStep() {
 function selectQuestion(q, updateURL = true) {
   if (!canOpenQuestion(q)) return;
   if (py21Quiz?.active) { reopenQuiz = false; py21Quiz.leave(); }
+  if (productionPanel?.quiz.active) productionPanel.leaveQuiz();
   const previous = question;
   if (runner.active) runner.stop('問題を切り替えたため停止しました。');
   if (previous && previous.kind !== 'explanation' && questionKey(previous) !== questionKey(q)) {
@@ -460,9 +464,10 @@ function updateNavigationRatings() {
     if (py21Mode) $('py21-course-title').textContent = selectedSet.title;
     if (productionTestMode) {
       const hasExercises = catalog.sets.some(set => productionTest.exercises.includes(set.setId));
-      $('rating-note').textContent = hasExercises
-        ? '検証用のブラウザへ保存します。学校接続・提出・確認テストは準備中です。'
-        : '公開例文を試せます。作業はこのブラウザに保存します。演習・確認テストは学校接続の準備中です。';
+      $('rating-note').textContent = productionTestSchool
+        ? cloudPanel?.connected ? '演習の★は検証用GSSに受理された提出の結果です。' : '公開例文を試せます。演習と確認テストには学校アカウントで接続してください。'
+        : hasExercises ? '検証用のブラウザへ保存します。学校接続・提出・確認テストは準備中です。'
+          : '公開例文を試せます。作業はこのブラウザに保存します。演習・確認テストは学校接続の準備中です。';
       return;
     }
     $('rating-note').textContent=selectedSet.setId===PY21_DEMO_SET?'進捗はブラウザに自動保存します。別の端末には「ファイルに保存」で持ち運べます。':schoolTrialMode?'★は受理済みの試用評価です。本番成績へ反映しません。':teacherPreviewMode?'問題配布検証です。今回の接続では★評価を取得しません。':rating?.example?'★は表示例です。実行・編集では変わりません。':'★は締切内最高点の提出で満たしたチェック項目数です。';
@@ -720,6 +725,7 @@ function run() {
   cloudPanel?.render();
 }
 function addCloudCatalog(incoming) {
+  if (productionTestSchool && !catalog && productionPublicCatalog) catalog = structuredClone(productionPublicCatalog);
   if (py21Mode) incoming = { ...incoming, sets: [py21Course.buildTrialCourse(incoming)] };
   const existing=catalog?.sets.flatMap(s=>s.questions)||[];
   for(const q of incoming.sets.flatMap(s=>s.questions)) {
@@ -741,7 +747,7 @@ function addCloudCatalog(incoming) {
   if(wanted&&!runner.active&&(!question||editGeneration===0)) {
     pendingRequested=false;selectSet(wanted,wanted.questions.find(q=>matchesRequest(wanted,q)));
   } else if(selectedSet)selectSet(selectedSet,question,true);else if(catalog.sets[0]) {
-    let last; try { last = schoolTrialMode ? store?.last() : null; } catch {}
+    let last; try { last = schoolTrialMode || productionTestSchool ? store?.last() : null; } catch {}
     const set = catalog.sets.find(item => item.setId === last?.set) || catalog.sets[0];
     const q = set.questions.find(item => item.questionId === last?.question && item.version === last?.version);
     selectSet(set, q);
@@ -1027,6 +1033,7 @@ function suspendTrialWorkspace() {
   if (trialSuspended) return;
   trialSuspended = true;
   py21Quiz?.reset();
+  productionPanel?.reset();
   document.body.dataset.trialLocked = '';
   if (runner.active) runner.stop('試用アカウントの接続を確認するため停止しました。');
   for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
@@ -1099,6 +1106,23 @@ async function init() {
   if (confirmationStore.lastError) showNotice(confirmationStore.lastError.message, true);
   cm = mountCodeMirror();
   $('code').addEventListener('input', dirty); $('stdin').addEventListener('input', dirty);
+  let productionOptions;
+  if (productionTestSchool) {
+    const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
+      import('./production-test-ui.mjs?v=20261217-school-validation1'),
+      import('./production-test-connection.mjs?v=20261217-school-validation1')
+    ]);
+    const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
+    productionOptions = { stageUnit:productionTest, bridge, config:productionTestConfig,
+      loginLinks:productionTestLoginLinks(productionTestConfig, location.origin) };
+    productionPanel = new ProductionTestPanel({
+      store: () => confirmationStore, openDialog,
+      open: () => { closeMenus(); if (runner.active) runner.stop('確認テストへ移動しました。'); },
+      leave: () => cm?.refresh(),
+      saveCloud: () => cloudPanel.flushDrafts(),
+      failed: error => cloudPanel.fail(error)
+    });
+  }
   if (py21Mode) {
     document.body.dataset.py21 = '';
     const [rules, course, { Py21UI }] = await Promise.all([
@@ -1142,7 +1166,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode ? (await import('./trial-ui.mjs?v=20261216-py21-quiz1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261217-school-validation1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,question:()=>question,entry:q=>({...currentEntry(q)}),run:q=>outputs.get(questionKey(q)),running:()=>!!runner.active,
     notice:(message,danger)=>showNotice(message,danger,true),closeMenus:()=>closeMenus(true),addCatalog:addCloudCatalog,importDraft:importCloudDraft,pendingRecords,
     archive:(e,reason)=>{if(!store)throw new Error('ローカルの控えを保存できません。コードをファイルに保存してください。');store.archive(e,reason);},
@@ -1150,6 +1174,7 @@ async function init() {
     findQuestion:e=>catalog?.sets.flatMap(s=>s.questions).find(q=>questionKey(q)===questionKey(e)),
     draftEntries:()=>catalog?.sets.flatMap(s=>s.questions).filter(q=>q.kind!=='confirmation'&&q.kind!=='explanation').map(q=>({q,entry:{...currentEntry(q)}}))||[],
     pilot: py21Mode ? 'py21' : null, useTrialStorage, suspendTrialWorkspace,
+    canConnect: () => !productionTestSchool || !!productionPublicCatalog,
     workspaceHasUnsaved: () => !!(unpersistedDrafts.size || trialRecordFailures.size || confirmationStore.hasUnpersistedChanges() || confirmationPanel.unrecorded()),
     onTrialReady: (session, { offline = false } = {}) => {
       trialSuspended = false;
@@ -1161,9 +1186,10 @@ async function init() {
         py21Quiz.connect(offline ? null : cloudPanel.client, session.py21Quiz === true);
         if (reopenQuiz) py21Quiz.show();
       }
+      if (productionPanel) productionPanel.connect(session, offline ? null : cloudPanel.client, offline);
       cm?.refresh();
       advicePanel.useTrialWorkspace(trialStoragePrefix);
-    }}, productionTestMode ? { localOnly: true } : undefined);
+    }}, productionOptions ?? (productionTestMode ? { localOnly: true } : undefined));
   bindJournal();
   addEventListener('storage', event => {
     if (event.key === trialStoragePrefix + LEGACY_CONFIRMATION_STORAGE_KEY) showNotice('旧版の画面で確認記録が更新されました。その画面の記録をファイルへ保存してから再読み込みしてください。旧版の記録は「ブラウザ保存から復元」からも書き出せます。', true);
@@ -1236,7 +1262,7 @@ async function init() {
   $('list-toggle').addEventListener('click', () => { closeSetPicker();const hidden = !$('question-nav').hidden; $('question-nav').hidden = hidden; document.querySelector('.layout').classList.toggle('nav-hidden',hidden); $('list-toggle').setAttribute('aria-expanded',String(!hidden)); closeMenus(); });
   document.addEventListener('keydown', e => {
     if (e.isComposing || help?.root.contains(e.target) || $('advice-panel').contains(e.target) || document.querySelector('dialog[open]')) return;
-    if ((trialSuspended || py21Quiz?.active) && e.key !== 'Escape') return;
+    if ((trialSuspended || py21Quiz?.active || productionPanel?.quiz.active) && e.key !== 'Escape') return;
     if (e.key === 'Enter' && !e.altKey && (e.metaKey || e.ctrlKey || e.shiftKey) && !e.target.closest('#interactive-input')) {e.preventDefault();run();}
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {e.preventDefault();saveFile();}
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'o') {e.preventDefault();$('file-input').click();}
@@ -1271,7 +1297,10 @@ async function init() {
     if (productionTestMode) {
       document.querySelector('#topbar h1').textContent = 'Pythonエディタ 本番前検証';
       document.title = productionTest.title + ' | Pythonエディタ 本番前検証';
-      catalog = await loadProductionTest(productionTest);
+      const publicCatalog = await loadProductionTest(productionTest, { publicOnly:productionTestSchool });
+      if (initialGeneration !== catalogGeneration) return;
+      catalog = publicCatalog;
+      if (productionTestSchool) productionPublicCatalog = structuredClone(publicCatalog);
       if (catalog.sets.some(set => set.setId === PY21_DEMO_SET)) initDemoConfirmationStore();
       const links = document.createElement('p');
       for (const unit of productionTestUnits) {
@@ -1283,7 +1312,8 @@ async function init() {
         links.append(link, '　');
       }
       $('catalog-label').before(links);
-      showNotice('単元別の本番前検証です。検証用のブラウザへ作業を保存します。');
+      showNotice(productionTestSchool ? '学校アカウントに接続すると、検証用の演習と確認テストを開けます。' :
+        '単元別の本番前検証です。検証用のブラウザへ作業を保存します。');
     } else {
       const response = await fetch('/__pythoneditor/catalog', {cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(60000)});
       if(initialGeneration!==catalogGeneration)return;
@@ -1310,7 +1340,7 @@ async function init() {
     const set = catalog.sets.find(s => s.setId === selection.set && (!selection.question || s.questions.some(matchesSelection)))
       || catalog.sets.find(s => s.questions.some(matchesSelection)) || catalog.sets.find(s => s.setId === selection.set) || catalog.sets[0];
     const selected = set.questions.find(q => q.questionId === selection.question && (!selection.version || q.version === selection.version));
-    pendingRequested=(schoolTrialMode||teacherPreviewMode||cloudConfig.enabled)&&!!(requested.set||requested.question)&&(!catalog.sets.some(s=>(!requested.set||s.setId===requested.set)&&s.questions.some(q=>(!requested.question||q.questionId===requested.question)&&(!requested.version||q.version===requested.version))));
+    pendingRequested=(schoolTrialMode||teacherPreviewMode||productionTestSchool||cloudConfig.enabled)&&!!(requested.set||requested.question)&&(!catalog.sets.some(s=>(!requested.set||s.setId===requested.set)&&s.questions.some(q=>(!requested.question||q.questionId===requested.question)&&(!requested.version||q.version===requested.version))));
     if ((selection.version || selection.question) && !selected) showNotice('指定した問題・版がありません。別版の下書きを上書きせず、一覧を表示します。',true);
     selectSet(set,selected);
     await cloudPanel.resume();

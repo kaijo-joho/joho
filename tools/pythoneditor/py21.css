@@ -48,3 +48,18 @@ body:has(#workspace[data-active-quiz]) :is(.question-actions, #formal-submit, #i
 .py21-quiz-option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .py21-quiz-correct { font-weight: 650; }
 #py21-quiz-status:empty, #py21-quiz-results:empty { display: none; }
+
+.production-test-actions {
+  border-block-start: 1px solid var(--line);
+  margin-block-start: 0.8rem;
+  padding-block-start: 0.8rem;
+}
+.production-test-actions select {
+  width: 100%;
+  margin-block: 0.3rem 0.6rem;
+}
+#production-test-quiz-summary {
+  font-size: 0.9em;
+  padding-inline-start: 1.2em;
+}
+#production-test-quiz-back { margin-block-end: 0.6rem; }

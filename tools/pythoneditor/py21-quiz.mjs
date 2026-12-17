@@ -19,20 +19,22 @@ function markdown(text) {
   } else node.textContent = text;
   return node;
 }
-function storedDraft(store) {
+function storedDraft(store, key) {
   try {
-    const value = JSON.parse(store.snapshot().responses[DRAFT]?.answer ?? 'null');
+    const value = JSON.parse(store.snapshot().responses[key]?.answer ?? 'null');
     return requestId(value?.attempt?.requestId) && value.answers && !Array.isArray(value.answers) &&
       typeof value.answers === 'object' && typeof value.pending === 'boolean' ? value : null;
   } catch { return null; }
 }
 
 export class Py21QuizPanel {
-  constructor(host) {
+  constructor(host, { opener = $('py21-quiz-open') } = {}) {
     this.host = host;
+    this.opener = opener;
+    this.draftKey = DRAFT;
     this.active = false;
     this.reset();
-    $('py21-quiz-open').addEventListener('click', () => this.show());
+    this.opener.addEventListener('click', () => this.show());
     $('py21-quiz-start').addEventListener('click', () => this.load(true));
     $('py21-quiz-save').addEventListener('click', () => this.saveCloud());
     $('py21-quiz-lookup').addEventListener('click', () => this.load());
@@ -73,18 +75,20 @@ export class Py21QuizPanel {
     this.unavailable = false;
     this.busy = false;
     this.writes = Promise.resolve();
-    $('py21-quiz-open').hidden = true;
+    this.opener.hidden = true;
     $('py21-quiz-questions').replaceChildren();
     $('py21-quiz-status').textContent = '';
     $('py21-quiz-results').replaceChildren();
   }
-  connect(client, available) {
+  connect(client, available, { draftKey = DRAFT, title = '確認テスト' } = {}) {
     this.reset();
+    this.draftKey = draftKey;
+    $('py21-quiz-title').textContent = title;
     this.client = client;
     this.available = available;
     if (!available) return;
-    this.draft = storedDraft(this.host.store());
-    $('py21-quiz-open').hidden = false;
+    this.draft = storedDraft(this.host.store(), this.draftKey);
+    this.opener.hidden = false;
     if (!client) return;
     client.call('py21QuizStatus', { scopeId: client.session.scopeId }).then(value => {
       if (this.client !== client || this.statusKnown) return;
@@ -110,7 +114,7 @@ export class Py21QuizPanel {
     this.host.open();
     $('workspace').setAttribute('data-active-quiz', '');
     $('py21-quiz-panel').hidden = false;
-    $('py21-quiz-open').setAttribute('aria-current', 'true');
+    this.opener.setAttribute('aria-current', 'true');
     $('py21-quiz-title').focus();
     this.load();
   }
@@ -119,7 +123,7 @@ export class Py21QuizPanel {
     this.active = false;
     $('workspace').removeAttribute('data-active-quiz');
     $('py21-quiz-panel').hidden = true;
-    $('py21-quiz-open').removeAttribute('aria-current');
+    this.opener.removeAttribute('aria-current');
   }
   leave() {
     const client = this.client;
@@ -138,7 +142,7 @@ export class Py21QuizPanel {
       return;
     }
     const store = this.host.store();
-    const draft = this.draft ?? storedDraft(store);
+    const draft = this.draft ?? storedDraft(store, this.draftKey);
     this.busy = true;
     this.render();
     this.note('確認テストを読み込んでいます…');
@@ -179,8 +183,9 @@ export class Py21QuizPanel {
   note(message) { $('py21-quiz-status').textContent = message; }
   persist(draft, store = this.host.store()) {
     const record = { answer: JSON.stringify(draft) };
+    const key = this.draftKey;
     const save = this.writes.catch(() => {}).then(async () => {
-      await store.setResponse(DRAFT, record);
+      await store.setResponse(key, record);
       if (store.lastError) throw store.lastError;
     });
     this.writes = save;
@@ -188,7 +193,9 @@ export class Py21QuizPanel {
   }
   change(id, index) {
     if (!this.draft || this.draft.pending || this.finished || this.busy) return;
-    this.draft = { ...this.draft, answers: { ...this.draft.answers, [id]: index } };
+    const answers = { ...this.draft.answers, [id]: index };
+    if (typeof index === 'string' && !index.trim()) delete answers[id];
+    this.draft = { ...this.draft, answers };
     this.render();
     const draft = this.draft;
     this.persist(draft).then(() => {
@@ -234,6 +241,7 @@ export class Py21QuizPanel {
       this.draft = { ...frozen, pending: false };
       this.note('試用提出を受け付け、採点結果を保存しました。');
       this.renderFields();
+      this.host.changed();
       await this.persist(this.draft);
       if (this.client === client) await this.host.saveCloud().catch(() => {});
     } catch (error) {
@@ -253,21 +261,35 @@ export class Py21QuizPanel {
     if (!this.quiz || !(this.draft || this.result)) return;
     const review = new Map((this.result?.details ?? []).map(item => [item.id, item]));
     const explanations = new Map((this.result?.explanations ?? []).map(item => [item.number, item.text]));
+    function sample(parent, code, output) {
+      for (const [value, label] of [[code, 'コード'], [output, '出力例']]) {
+        if (!value) continue;
+        const pre = element('pre');
+        pre.setAttribute('aria-label', label);
+        pre.append(element('code', value));
+        parent.append(pre);
+      }
+    }
     for (const section of this.quiz.sections) {
       const block = element('section', undefined, 'py21-quiz-section');
       block.append(element('h3', '問' + section.number));
       if (section.prompt) block.append(markdown(section.prompt));
-      if (section.code) {
-        const code = element('code', section.code);
-        const pre = element('pre');
-        pre.append(code);
-        block.append(pre);
-      }
+      sample(block, section.code, section.output);
       for (const item of section.items) {
         const field = element('fieldset', undefined, 'py21-quiz-item');
         field.append(element('legend', '(' + item.number + ') ' + item.prompt));
         const list = element('div', undefined, 'py21-quiz-choices');
         const mark = review.get(item.id);
+        sample(field, item.code, item.output);
+        if (item.type === 'NUMBER') {
+          const label = element('label', '数値の回答 ');
+          const input = element('input');
+          input.type = 'text'; input.inputMode = 'decimal'; input.maxLength = 80; input.autocomplete = 'off';
+          input.value = mark?.selected ?? this.draft?.answers[item.id] ?? '';
+          input.addEventListener('input', () => this.change(item.id, input.value));
+          label.append(input); list.append(label);
+          if (mark) list.append(element('p', '正解 ' + mark.correct.join(' / ')));
+        }
         for (const [index, choice] of item.choices.entries()) {
           const label = element('label', undefined, 'py21-quiz-option');
           const radio = element('input');

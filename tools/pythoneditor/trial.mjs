@@ -25,7 +25,7 @@ function rating(raw, version) {
 // 接続cache、下書きの再送、試用提出の控えを通常環境から分ける。
 export class TrialStorage {
   constructor(storage, scopeId, actorKey = null, mode = 'py21') {
-    if (!hex32(scopeId) || (actorKey !== null && !hex64(actorKey)) || !['legacy', 'py21'].includes(mode)) throw invalid();
+    if (!hex32(scopeId) || (actorKey !== null && !hex64(actorKey)) || !['legacy', 'py21', 'production-test'].includes(mode)) throw invalid();
     this.storage = storage;
     const workspace = actorKey === null ? '' : `${mode}.${actorKey}.`;
     this.prefix = `joho.pythoneditor.school-trial.v1.${scopeId}.${workspace}`;
@@ -64,7 +64,7 @@ export function canRecoverLegacyTrial(storage, connection) {
   }
 }
 
-export async function validateTrialSession(raw, { validatePolicy = validateAssessmentPolicy } = {}) {
+export async function validateTrialSession(raw, { validatePolicy = validateAssessmentPolicy, stageUnit } = {}) {
   if (raw?.scope !== TRIAL_SCOPE || !hex32(raw.scopeId) || raw.trial !== true || !hex64(raw.actorKey) ||
       !['teacherTrial', 'demo'].includes(raw.viewerRole) || !/^[a-z0-9._+-]+@gfe\.kaijo\.ed\.jp$/.test(raw.account || '') ||
       await codeHash(raw.account) !== raw.actorKey || !Array.isArray(raw.assessments) || !Array.isArray(raw.ratings) || typeof validatePolicy !== 'function') throw invalid();
@@ -76,7 +76,18 @@ export async function validateTrialSession(raw, { validatePolicy = validateAsses
           set.questions.some(q => q.version !== PY21_VERSION || q.kind !== 'code' || !q.questionId.startsWith(set.setId + '_'))) ||
         raw.assessments.length !== sizes.py21a + sizes.py21b || raw.assessments.some(p => p?.engineVersion !== PY21_ENGINE)) throw invalid();
   }
-  if (!questions.size || raw.assessments.length > questions.size || raw.ratings.length > questions.size) throw invalid();
+  let stage;
+  if (stageUnit) {
+    stage = raw.stage;
+    const quizIds = stage?.quizzes?.map(quiz => quiz?.id);
+    if (raw.pilot !== undefined || stage?.subject !== stageUnit.id || typeof stage.canCollect !== 'boolean' ||
+        stage.canCollect && raw.viewerRole !== 'teacherTrial' || !Array.isArray(quizIds) || new Set(quizIds).size !== quizIds.length ||
+        stage.quizzes.some(quiz => !stageUnit.quizzes.includes(quiz.id) || typeof quiz.title !== 'string' || !quiz.title || quiz.title.length > 300) ||
+        catalog.sets.some(set => !stageUnit.exercises.includes(set.setId)) ||
+        (stage.canCollect ? !/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[A-Za-z0-9_-]+\/edit$/.test(stage.reportURL) : stage.reportURL !== null))
+      throw invalid();
+  }
+  if ((!questions.size && !stage?.quizzes.length) || raw.assessments.length > questions.size || raw.ratings.length > questions.size) throw invalid();
   const assessments = [], policies = new Map();
   for (const item of raw.assessments) {
     const value = item.engineVersion === PY21_ENGINE && raw.pilot === 'py21' ? validatePy21Policy(item) : await validatePolicy(item), key = questionKey(value);
@@ -90,7 +101,7 @@ export async function validateTrialSession(raw, { validatePolicy = validateAsses
   const connection = validateConnection(raw.store?.connection);
   if (connection.actorKey !== raw.actorKey || connection.account !== raw.account) throw invalid();
   return { scope: TRIAL_SCOPE, scopeId: raw.scopeId, trial: true, account: raw.account, actorKey: raw.actorKey, viewerRole: raw.viewerRole,
-    ...(raw.pilot ? { pilot: raw.pilot, canSummarize: raw.canSummarize, ...(raw.py21Quiz === true ? { py21Quiz: true } : {}) } : {}), catalog, assessments, ratings, store: { connection } };
+    ...(stage ? { stage } : {}), ...(raw.pilot ? { pilot: raw.pilot, canSummarize: raw.canSummarize, ...(raw.py21Quiz === true ? { py21Quiz: true } : {}) } : {}), catalog, assessments, ratings, store: { connection } };
 }
 
 export class TrialClient {
@@ -145,7 +156,7 @@ export class TrialClient {
         raw.questionId !== q.questionId || raw.version !== q.version || !hex32(raw.requestId) || !hex64(raw.policyHash) || !hex64(raw.payloadHash) || !hex64(raw.signature) ||
         !score(raw.score) || !Number.isFinite(raw.earned) || !Number.isFinite(raw.total) || raw.earned < 0 || raw.earned > raw.total || raw.total > 100000 ||
         !Number.isInteger(raw.starEarned) || !Number.isInteger(raw.starTotal) || raw.starEarned < 0 || raw.starEarned > raw.starTotal || raw.starTotal > 10000 ||
-        typeof raw.receivedAt !== 'string' || !Number.isFinite(Date.parse(raw.receivedAt)) || raw.dueAt !== null || !Array.isArray(raw.checks) || raw.checks.length > 10000 ||
+        typeof raw.receivedAt !== 'string' || !Number.isFinite(Date.parse(raw.receivedAt)) || raw.dueAt !== null && (!this.session.stage || typeof raw.dueAt !== 'string' || !Number.isFinite(Date.parse(raw.dueAt))) || !Array.isArray(raw.checks) || raw.checks.length > 10000 ||
         record && (raw.requestId !== record.input.requestId || raw.policyHash !== record.input.policyHash || raw.payloadHash !== record.payloadHash)) throw invalid();
     const checks = raw.checks.map(check => {
       if (!check || typeof check.label !== 'string' || check.label.length > 1000 || !(typeof check.passed === 'boolean' || check.passed === null && check.eligible === false) ||
@@ -155,7 +166,7 @@ export class TrialClient {
     if (raw.codeHash !== undefined && !hex64(raw.codeHash)) throw invalid();
     return { state: 'submitted', scopeId: raw.scopeId, actorKey: raw.actorKey, questionId: raw.questionId, version: raw.version, requestId: raw.requestId,
       policyHash: raw.policyHash, payloadHash: raw.payloadHash, signature: raw.signature, score: raw.score, earned: raw.earned, total: raw.total, starEarned: raw.starEarned, starTotal: raw.starTotal, checks,
-      receivedAt: raw.receivedAt, dueAt: null, trial: true, assessmentSource: 'local-report', ...(raw.codeHash ? { codeHash: raw.codeHash } : {}) };
+      receivedAt: raw.receivedAt, dueAt: raw.dueAt, trial: true, assessmentSource: 'local-report', ...(raw.codeHash ? { codeHash: raw.codeHash } : {}) };
   }
   async accept(raw, q, record) {
     const missing = record && raw?.receipt === null && raw.questionId === undefined && raw.version === undefined && raw.rating == null && raw.bestScore === null && Array.isArray(raw.history) && raw.history.length === 0;
