@@ -67,6 +67,7 @@
 /* Warning buttons replace line numbers only after the learner asks for locations. */
 #code-cell .error-hint-marker{display:flex;align-items:center;justify-content:flex-end;gap:3px;width:100%;min-height:1.7em;padding:0 6px 0 1px;border:0;border-radius:3px;background:var(--accent-soft);color:var(--danger);font:inherit;font-size:.9em;line-height:1.7}
 #code-cell .error-hint-marker svg{width:1em;height:1em;flex:none}
+#code-cell .quote-delimiter-warning{ text-decoration: underline wavy var(--danger); text-underline-offset: .22em }
 #code-cell .error-hint-marker:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 #code-cell .error-hint-marker:hover{background:var(--hover)}
 #error-hint-dialog{width:min(650px,calc(100vw - 24px));overflow-wrap:anywhere}

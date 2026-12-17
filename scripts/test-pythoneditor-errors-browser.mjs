@@ -25,6 +25,23 @@ async function apiRun(request){return page.evaluate(async request=>{
 try{
   await page.goto(server.url);await page.waitForSelector('#question-list button');
   assert.equal(await page.locator('#find-errors').isVisible(),false);
+  await edit('');
+  await page.evaluate(() => {
+    window.testQuoteEvents = [];
+    document.querySelector('.CodeMirror').CodeMirror.on('keydown', (_editor, event) => {
+      if (event.key === '"' || event.key === "'") window.testQuoteEvents.push(event.defaultPrevented);
+    });
+  });
+  await page.locator('.CodeMirror textarea').focus();
+  await page.keyboard.press('Shift+Quote');
+  await page.keyboard.press('Quote');
+  assert.equal(await page.evaluate(() => document.querySelector('.CodeMirror').CodeMirror.getValue()), "\"'");
+  await page.locator('.CodeMirror textarea').dispatchEvent('keydown', {key: '"', isComposing: true, cancelable: true});
+  assert.equal(await page.evaluate(() => document.querySelector('.CodeMirror').CodeMirror.getValue()), "\"'");
+  assert.deepEqual(await page.evaluate(() => window.testQuoteEvents), [true, true, false]);
+  await page.evaluate(() => document.querySelector('.CodeMirror').CodeMirror.undo());
+  assert.equal(await page.evaluate(() => document.querySelector('.CodeMirror').CodeMirror.getValue()), '');
+  check('keyboard inserts ASCII quotes with undo and leaves composed inputs alone');
   await edit('name = input("名前: ")\nn = int(input("整数: "))\nprint(name,n)');
   await page.locator('#run').click();await page.waitForSelector('#interactive-input:not([hidden])');
   await page.locator('#input-line').fill('海城');await page.locator('#input-line').press('Enter');
@@ -114,7 +131,8 @@ try{
   assert.equal(await page.locator('.error-hint-marker').count(), 1);
   await page.getByRole('button', {name: '6行目のエラーのヒントを表示'}).click();
   assert.match(await page.locator('#error-hint-type').textContent(), /unterminated string literal/);
-  assert.match(await page.locator('#error-hint-steps').textContent(), /曲がった引用符 ”/);
+  assert.match(await page.locator('#error-hint-steps').textContent(), /区切りの引用符.*”/);
+  assert.deepEqual(await page.locator('.quote-delimiter-warning').allTextContents(), ['”']);
   assert.match(await page.locator('#error-hint-example').textContent(), /半角の引用符 +"/);
   assert.equal(await page.locator('#error-hint-advice').isVisible(), false);
   await page.keyboard.press('Escape');
@@ -132,6 +150,30 @@ try{
   assert.equal(await page.locator('#output').textContent(), '15歳以上です\n');
   assert.equal(await page.locator('#error').isVisible(), false);
   check('the reported quote error is fixed first, then the missing colon, and the program runs');
+  for (const [source, delimiters] of [
+    ['print(“文字列”)  # ＂メモ＂','“”'],
+    ['print(＂「引用」“を含む”文＂)','＂＂'],
+    ['print(＇文字列＇)','＇＇'],
+    ['print(\'文字列’)', '’'],
+    ['print(“文字列")','“'],
+    ['print("😀“文字”") + print(“外側”)', '“”'],
+    ['print(“一つ目”, ＂二つ目＂)', '“”']
+  ]) {
+    await edit(source); await run(); await page.locator('#find-errors').click();
+    assert.equal((await page.locator('.quote-delimiter-warning').allTextContents()).join(''), delimiters, source);
+    assert.equal(await page.evaluate(() => document.querySelector('.CodeMirror').CodeMirror.getValue()), source);
+  }
+  await edit('print("文字として“引用”と＂全角＂") # “コメント”');
+  assert.equal(await page.locator('.quote-delimiter-warning').count(), 0);
+  await run();
+  assert.equal(await page.locator('#output').textContent(), '文字として“引用”と＂全角＂\n');
+  await page.locator('#find-errors').click();
+  assert.equal(await page.locator('.quote-delimiter-warning').count(), 0);
+  await page.keyboard.press('Escape');
+  await edit('print("曲がった引用符 ” が途中にあるが、閉じ忘れ');
+  await run(); await page.locator('#find-errors').click();
+  assert.equal(await page.locator('.quote-delimiter-warning').count(), 0);
+  check('only the wrong delimiters are marked and code, comments and literal contents are preserved');
   await edit('value = "aaa"\nint(value)');await run();await page.locator('#find-errors').click();
   const layouts=[];
   for(const width of [1440,720,390])for(const theme of ['auto','light','dark'])for(const size of ['standard','large','largest']){

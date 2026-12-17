@@ -3,8 +3,8 @@ import { demoCatalog } from './demo.mjs?v=20261215-py21-live1';
 import { PY21_DEMO_SET, PY21_DEMO_VERSION, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks } from './demo-py21.mjs?v=20261214-py21-substeps1';
 import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261215-py21-live1';
 import { DraftStore, exportDraft } from './storage.mjs?v=20261216-production-test1';
-import { PythonRunner } from './runner.mjs?v=20261016-confirmation1';
-import { errorHints } from './diagnostics.mjs?v=20261217-syntax-details1';
+import { PythonRunner } from './runner.mjs?v=20261217-quote-input1';
+import { errorHints } from './diagnostics.mjs?v=20261217-quote-input1';
 import { renderPrompt } from './prompt.mjs?v=20261016-prompt-structure1';
 import { CloudPanel } from './cloud-ui.mjs?v=20261216-production-test1';
 import { cloudConfig } from './cloud-config.mjs';
@@ -36,6 +36,7 @@ let cloudPanel, confirmationStore, confirmationPanel, pendingConfirmationJournal
 let demoConfirmationStore, demoProgress = new Map();
 let demoRead = {}, demoMaterial, demoMaterialPending, demoMaterialFailed = false, markingRead = false;
 let markedErrors = false, diagnosticHint;
+const quoteMarks = [];
 let pendingRequested=false;
 let editGeneration=0;
 let runGeneration=0;
@@ -101,6 +102,10 @@ function currentEntry(q = question) {
   return entries.get(key);
 }
 function codeValue() { return cm ? cm.getValue() : $('code').value; }
+function literalQuoteKey(event) {
+  return !event.defaultPrevented && event.cancelable && !event.isComposing && event.keyCode !== 229
+    && !event.altKey && !event.ctrlKey && !event.metaKey && (event.key === '"' || event.key === "'");
+}
 function mountCodeMirror() {
   if (!globalThis.CodeMirror) return;
   const editor = CodeMirror.fromTextArea($('code'), {
@@ -110,6 +115,11 @@ function mountCodeMirror() {
   });
   editor.getWrapperElement().setAttribute('aria-label', 'Pythonコード');
   editor.getInputField().setAttribute('aria-label', 'Pythonコード');
+  editor.on('keydown', (active, event) => {
+    if (!literalQuoteKey(event) || active.isReadOnly()) return;
+    event.preventDefault();
+    active.replaceSelections(active.listSelections().map(() => event.key), 'end', '+input');
+  });
   editor.on('renderLine', renderIndentGuides);
   editor.on('change', dirty);
   editor.on('update', () => {
@@ -588,6 +598,7 @@ function renderOutput() {
 function clearErrorMarkers() {
   if (markedErrors) cm?.clearGutter('CodeMirror-linenumbers');
   markedErrors = false;
+  for (const mark of quoteMarks.splice(0)) mark.clear();
   diagnosticHint = null;
   $('error-line-hint').hidden = true;
 }
@@ -609,10 +620,8 @@ function showErrorHint(location) {
   const errorName = location?.name ?? result.diagnostics?.name;
   const canConsult = !environmentError && !['SyntaxError', 'IndentationError', 'TabError'].includes(errorName);
   let hint;
-  if (location) {
-    const source = location.source === 'setup' ? result.setupCode : result.code;
-    hint = errorHints(location, source.split('\n')[location.line - 1]);
-  } else if (environmentError) hint = { summary: '実行環境の準備中に止まりました。通信を確認し、もう一度実行してください。', steps: [] };
+  if (location) hint = errorHints(location);
+  else if (environmentError) hint = { summary: '実行環境の準備中に止まりました。通信を確認し、もう一度実行してください。', steps: [] };
   else if (result.error) hint = { summary: 'エラーの種類と末尾の説明を読み、実行を止めた処理を確かめましょう。', steps: [] };
   else hint = { summary: '入力値と実際の出力を、問題の入出力例と見比べましょう。', steps: ['予想と違う箇所を見つけたら、その値を作る計算や条件を調べてみましょう。'] };
   diagnosticHint = { runId: result.runId, opener: document.activeElement, canConsult };
@@ -655,6 +664,13 @@ function findErrors() {
       const number = document.createElement('span'); number.textContent = line;
       marker.append(icon, number); marker.addEventListener('click', () => showErrorHint(location));
       cm.setGutterMarker(line - 1, 'CodeMirror-linenumbers', marker);
+      const text = Array.from(cm.getLine(line - 1));
+      for (const {column, character} of location.quoteDelimiters || []) {
+        if (text[column - 1] !== character) continue;
+        const ch = text.slice(0, column - 1).join('').length;
+        quoteMarks.push(cm.markText({line: line - 1, ch},
+          {line: line - 1, ch: ch + character.length}, {className: 'quote-delimiter-warning'}));
+      }
     }
     markedErrors = true;
     const first = [...byLine.keys()][0] - 1;
@@ -664,8 +680,12 @@ function findErrors() {
     const location = locations[0];
     if (location.source === 'setup') { $('setup').open = true; $('setup-code').focus(); $('setup').scrollIntoView({block: 'nearest'}); }
     else {
-      const start = codeValue().split('\n').slice(0, location.line - 1).reduce((sum, line) => sum + line.length + 1, 0);
-      $('code').focus(); $('code').setSelectionRange(start, start + codeValue().split('\n')[location.line - 1].length);
+      const lines = codeValue().split('\n');
+      const line = lines[location.line - 1];
+      const offset = lines.slice(0, location.line - 1).reduce((sum, text) => sum + text.length + 1, 0);
+      const quote = location.quoteDelimiters?.[0];
+      const start = quote ? Array.from(line).slice(0, quote.column - 1).join('').length : 0;
+      $('code').focus(); $('code').setSelectionRange(offset + start, offset + (quote ? start + quote.character.length : line.length));
     }
     $('error-line-hint').textContent = `⚠ ${location.source === 'setup' ? '準備コード ' : ''}${location.line}行目のヒント`;
     $('error-line-hint').hidden = false; $('error-line-hint').focus();
@@ -1126,6 +1146,11 @@ async function init() {
   if (confirmationStore.lastError) showNotice(confirmationStore.lastError.message, true);
   cm = mountCodeMirror();
   $('code').addEventListener('input', dirty); $('stdin').addEventListener('input', dirty);
+  $('code').addEventListener('keydown', event => {
+    if (cm || event.currentTarget.readOnly || !literalQuoteKey(event)) return;
+    // テキスト欄のネイティブのやり直し履歴に載せる。
+    if (document.execCommand('insertText', false, event.key)) event.preventDefault();
+  });
   let productionOptions;
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([

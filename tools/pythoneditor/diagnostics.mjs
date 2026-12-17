@@ -1,9 +1,85 @@
 // Format with Python's own traceback module; filter only the editor execution bridge.
 export const PYTHON_DIAGNOSTICS = String.raw`
 import traceback as _editor_traceback, json as _editor_json, linecache as _editor_linecache
+import ast as _editor_ast, io as _editor_io, tokenize as _editor_tokenize
 
 def _editor_cache_source(filename, source):
     _editor_linecache.cache[filename] = (len(source), None, source.splitlines(True), filename)
+
+_editor_quote_ascii = {mark: '"' for mark in '“”„‟＂'} | {mark: "'" for mark in '‘’‚‛＇'}
+
+def _editor_quote_delimiters(error):
+    if not isinstance(error, SyntaxError) or error.filename not in ('<コード>', '<準備コード>'):
+        return []
+    lines = _editor_linecache.getlines(error.filename)
+    row = (error.lineno or 0) - 1
+    pivot = (error.offset or 0) - 1
+    line = (error.text or '').rstrip('\r\n')
+    if not (0 <= row < len(lines) and 0 <= pivot < len(line)) or lines[row].rstrip('\r\n') != line:
+        return []
+
+    quote = _editor_quote_ascii.get(line[pivot])
+    if quote and error.msg.startswith('invalid character'):
+        pairs = [(pivot, index) for index in range(pivot + 1, len(line))
+                 if _editor_quote_ascii.get(line[index], line[index]) == quote]
+    elif error.msg.startswith(('unterminated string literal', 'unterminated f-string literal', 'unterminated t-string literal')):
+        while pivot < len(line) and line[pivot] in 'rRfFbBuUtT':
+            pivot += 1
+        if pivot >= len(line) or line[pivot] not in ('"', "'"):
+            return []
+        quote = line[pivot]
+        pairs = [(min(pivot, index), max(pivot, index)) for index, char in enumerate(line)
+                 if _editor_quote_ascii.get(char) == quote]
+    else:
+        return []
+
+    # エラー位置に近い組から確認する。多数の候補を試し続けない。
+    if len(pairs) > 32:
+        return []
+    for left, right in sorted(pairs, key=lambda pair: pair[1] - pair[0]):
+        repaired = line[:left] + quote + line[left + 1:right] + quote + line[right + 1:]
+        if not _editor_is_quote_pair(repaired, left, right):
+            continue
+        if not _editor_parses_repaired_line(repaired, lines, row, right):
+            continue
+        return [{'column': index + 1, 'character': line[index], 'replacement': quote}
+                for index in (left, right) if line[index] != quote]
+    return []
+
+def _editor_is_quote_pair(line, left, right):
+    # 内容やコメント内の引用符を、候補の文字列の両端として数えない。
+    templates = []
+    try:
+        for token in _editor_tokenize.generate_tokens(_editor_io.StringIO(line).readline):
+            kind = _editor_tokenize.tok_name[token.type]
+            first = token.start[1] + len(token.string) - len(token.string.lstrip('rRfFbBuUtT'))
+            if kind == 'STRING' and first == left and token.end[1] == right + 1:
+                return True
+            if kind in ('FSTRING_START', 'TSTRING_START'):
+                templates.append(first)
+            elif kind in ('FSTRING_END', 'TSTRING_END') and templates:
+                if templates.pop() == left and token.end[1] == right + 1:
+                    return True
+    except (SyntaxError, _editor_tokenize.TokenError):
+        pass
+    return False
+
+def _editor_parses_repaired_line(line, lines, row, right):
+    standalone = line.lstrip(' \t')
+    try:
+        _editor_ast.parse(standalone)
+        return True
+    except SyntaxError as remaining:
+        next_column = len(line) - len(standalone) + (remaining.offset or 0) - 1
+        # 同じ行に次の文字列が続くときは、先に見つけた組を案内する。
+        if right < next_column < len(line) and line[right + 1:next_column].strip() in ('', ',', '+', ':', ';'):
+            if remaining.msg.startswith('invalid character') and line[next_column] in _editor_quote_ascii:
+                return True
+    try:
+        _editor_ast.parse(''.join(lines[:row] + [line + '\n'] + lines[row + 1:]))
+        return True
+    except SyntaxError:
+        return False
 
 def _editor_exception_json(error):
     if error is None: return 'null'
@@ -31,8 +107,12 @@ def _editor_exception_json(error):
                 if frame.filename in ('<コード>', '<準備コード>'):
                     filename, line = frame.filename, frame.lineno
         if filename in ('<コード>', '<準備コード>') and line and len(locations) < 20:
-            locations.append({'source': 'code' if filename == '<コード>' else 'setup',
-                              'line': line, 'name': type(exception).__name__, 'message': str(exception)})
+            location = {'source': 'code' if filename == '<コード>' else 'setup',
+                        'line': line, 'name': type(exception).__name__, 'message': str(exception)}
+            quotes = _editor_quote_delimiters(exception)
+            if quotes:
+                location['quoteDelimiters'] = quotes
+            locations.append(location)
         for child in getattr(exception, 'exceptions', ()):
             locate(child)
     locate(error)
@@ -41,20 +121,18 @@ def _editor_exception_json(error):
 `;
 
 // Hints stay local and are shown only after the learner opens a line's warning.
-export function errorHints({name, message = ''}, sourceLine = '') {
+export function errorHints({name, message = '', quoteDelimiters = []}) {
   if (name === 'SyntaxError') {
-    const invalidQuote = /^invalid character '([“”‘’])'/.exec(message)?.[1];
-    if (invalidQuote || /^unterminated (?:triple-quoted |f-)?string literal\b/.test(message)) {
-      const curvedQuote = invalidQuote || sourceLine.match(/[“”‘’]/)?.[0];
+    if (quoteDelimiters.length || /^unterminated (?:triple-quoted |f-|t-)?string literal\b/.test(message)) {
       return {
         summary: '文字列を囲む引用符を確認しましょう。',
         steps: [
-          curvedQuote
-            ? `この行には曲がった引用符 ${curvedQuote} があります。文字列の始めと終わりで、同じ半角の引用符を使っているか見比べましょう。`
+          quoteDelimiters.length
+            ? `区切りの引用符 ${quoteDelimiters.map(({column, character}) => `${column}文字目の ${character}`).join('、')} を、半角の ${quoteDelimiters[0].replacement} と見比べましょう。`
             : '文字列の始めと終わりで、引用符の種類と個数がそろっているか確認しましょう。',
           '引用符を見直したら、もう一度実行しましょう。'
         ],
-        example: curvedQuote ? '半角の引用符    "  \'\n曲がった引用符  “ ”  ‘ ’' : ''
+        example: quoteDelimiters.length ? '半角の引用符    "  \'\n全角・曲がった引用符  ＂ ＇  “ ”  ‘ ’' : ''
       };
     }
     if (message.startsWith("expected ':'")) return {

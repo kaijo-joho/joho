@@ -1,6 +1,6 @@
 import { LIMITS, PYODIDE_URL } from './core.mjs';
 import { adaptColab, PYTHON_BRIDGE } from './runtime.mjs?v=20261016-confirmation1';
-import { PYTHON_DIAGNOSTICS } from './diagnostics.mjs?v=20261015-errors';
+import { PYTHON_DIAGNOSTICS } from './diagnostics.mjs?v=20261217-quote-input1';
 let pyodide, generation, count, figures, current;
 let inputSequence = 0, pendingInput, inputPrompt = '', inputPromptActive = false;
 globalThis._pythonEditorInputPrompt = (value, active) => { flush(); inputPrompt = String(value); inputPromptActive = !!active; };
