@@ -302,3 +302,10 @@ button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visi
   #printArea{display:block!important}
   #printArea svg{display:block;margin:0 auto}   /* 大きさは印刷の直前に mm で決める（tournament.js の printLayout） */
 }
+
+/* 線を押して勝ちを入れる（0.2） */
+#sheet svg .shit{fill:transparent;cursor:pointer;pointer-events:all}
+#sheet svg .shit:hover{fill:var(--accent-soft)}
+#sheet svg .shit.won:hover{fill:color-mix(in srgb, var(--win) 14%, transparent)}
+/* タッチでも名前をドラッグして入れ替えられるように（表のスクロールにしない） */
+#sheet svg .leaf{touch-action:none}

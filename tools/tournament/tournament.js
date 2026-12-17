@@ -226,6 +226,20 @@ function buildSheet(o){
     bg.push('<rect class="mhit' + (m.id === selMatch ? ' sel' : '') + (ready ? '' : ' wait') + '" data-m="' + m.id + '" x="' + f1(ax) + '" y="' + f1(ay) + '" width="' + f1(bx - ax) + '" height="' + f1(by - ay) +
       '" rx="5" tabindex="0" role="button" aria-label="' + esc(lbl) + '"/>');
   };
+  // 線の当たり：試合 m の側 s（0＝a・1＝b）の線を押すと、その人の勝ちにする（もう一度で取り消す）
+  const sideHit = (m, s, p1, p2) => {
+    if (!screen || !m || m.kind !== 'match' || m.a === undefined || m.b === undefined) return;
+    const pid = s ? m.b : m.a, T0 = 7, B = 9;
+    const horiz = Math.abs(p1[1] - p2[1]) < .01;
+    const k = horiz ? 0 : 1, dir = Math.sign(p2[k] - p1[k]) || 1;
+    const a = p1[k] + dir * T0, b = p2[k] - dir * T0;   // 両端の試合のつなぎ目は、試合の当たりに残す
+    if ((b - a) * dir < 6) return;
+    const [lo, hi] = [Math.min(a, b), Math.max(a, b)];
+    const rc = horiz ? [lo, p1[1] - B, hi - lo, 2 * B] : [p1[0] - B, lo, 2 * B, hi - lo];
+    const won = m.w === pid;
+    bg.push('<rect class="shit' + (won ? ' won' : '') + '" data-m="' + m.id + '" data-s="' + s + '" x="' + f1(rc[0]) + '" y="' + f1(rc[1]) + '" width="' + f1(rc[2]) + '" height="' + f1(rc[3]) + '" rx="4">' +
+      '<title>' + esc(won ? '押すと「' + nm(pid) + '」の勝ちを取り消す' : '押すと「' + nm(pid) + '」の勝ち') + '</title></rect>');
+  };
   const leafHit = (n, x1, y1, x2, y2) => {
     if (!screen || n.pseudo) return;
     bg.push('<g class="leaf' + (n.id === selLeaf ? ' sel' : '') + '" data-p="' + n.p + '" data-id="' + n.id + '" tabindex="0" role="button" aria-label="' + esc((v.nums ? n.no + '番 ' : '') + nm(n.id) + (af(n.id) ? '（' + af(n.id) + '）' : '')) + '。Enter で名前の変更・入れ替え">' +
@@ -245,7 +259,7 @@ function buildSheet(o){
   const walk = (n, toD, map, P, side, rootWin, leafLabel) => {
     const w = P ? won(P, side) : rootWin;
     seg(map.pt(n.b, n.d), map.pt(n.b, toD), w);
-    if (P) seg(map.pt(n.b, P.d), map.pt(P.b, P.d), w);
+    if (P){ seg(map.pt(n.b, P.d), map.pt(P.b, P.d), w); sideHit(P.m, side, map.pt(n.b, n.d), map.pt(n.b, P.d)); }
     if (n.leaf) leafLabel(n, map);
     else { walk(n.kids[0], n.d, map, n, 0, false, leafLabel); walk(n.kids[1], n.d, map, n, 1, false, leafLabel); deco(n, map); }
   };
@@ -264,9 +278,11 @@ function buildSheet(o){
       else numMark(jx + (map.kind === 'h' ? 5 : -5), jy - 10, m.no, map.kind === 'h' ? 'start' : 'end');
     }
     const [k0x, k0y] = map.pt(n.kids[0].b, n.d), [k1x, k1y] = map.pt(n.kids[1].b, n.d);
-    if (map.kind === 'v') hit(m, k0x - 4, jy - 6, k1x + 4, jy + ROW * .62);
-    else if (map.kind === 'h') hit(m, jx - COL * .62, k0y - 5, jx + 6, k1y + 5);
-    else hit(m, jx + COL * .62, k0y - 5, jx - 6, k1y + 5);
+    // 試合の当たりはつなぎ目（と番号）のまわりだけ。手前の線は「勝ち」の当たり（sideHit）
+    const nw = v.nums && m.no ? Math.max(15, tw(String(m.no), SZ.num) + 7) + 6 : 2;
+    if (map.kind === 'v') hit(m, k0x - 6, jy - (v.nums && m.no ? 20 : 7), k1x + 6, jy + 7);
+    else if (map.kind === 'h') hit(m, jx - 7, k0y - 7, jx + Math.max(7, nw), k1y + 7);
+    else hit(m, jx + 7, k0y - 7, jx - Math.max(7, nw), k1y + 7);
   };
 
   const pad = 16, title = doc.title.trim(), sub = doc.sub.trim();
@@ -341,6 +357,9 @@ function buildSheet(o){
       text(XR(r - .5), roundY, T.roundName(r, R), {size: SZ.round, anchor: 'middle', fill: pal.mute});
     }
     const fm = st.final;
+    // 決勝の線の当たりは先に置く（準決勝のつなぎ目の当たりを上に重ねるため）
+    if (rootL) sideHit(fm, 0, mapL.pt(rootL.b, rootL.d), [cx - 10, YL(rootL.b)]);
+    if (rootR) sideHit(fm, 1, mapR.pt(rootR.b, rootR.d), [cx + 10, YR(rootR.b)]);
     if (rootL) walk(rootL, R, mapL, null, 0, !!(fm.w && fm.w === fm.a), hLeaf);
     if (rootR) walk(rootR, R, mapR, null, 0, !!(fm.w && fm.w === fm.b), hLeaf);
     const yA = rootL ? YL(rootL.b) : null, yB = rootR ? YR(rootR.b) : null;
@@ -356,7 +375,7 @@ function buildSheet(o){
       });
       if (v.nums && fm.no) numMark(cx, yM + 15, fm.no, 'middle');
       text(cx, yM + (v.nums ? 33 : 16), '決勝', {size: SZ.round, anchor: 'middle', fill: pal.mute});
-      hit(fm, cx - COL * .5, yT - 16, cx + COL * .5, yM + (v.nums ? 42 : 24));
+      hit(fm, cx - 17, yT - 8, cx + 17, yM + (v.nums ? 42 : 24));
     }
     text(cx, champLY, '優勝', {size: SZ.round, anchor: 'middle', fill: pal.mute});
     if (champText) text(cx, champY, champText, {size: SZ.champ, bold: true, anchor: 'middle', fill: pal.win});
@@ -472,12 +491,12 @@ let selMatch = null, selLeaf = null;
 let drag = null;
 function setHint(t){
   $('hint').textContent = t !== undefined ? t : !doc.entries.length ? '' :
-    '試合（線のつなぎ目）をクリックして結果を入れる　名前をドラッグして入れ替える';
+    '線を押すとその人の勝ち・つなぎ目で得点を入れる　名前をドラッグして入れ替える';
 }
 $('sheet').addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
-  const leaf = e.target.closest('.leaf'), mh = e.target.closest('.mhit');
-  if (mh) return;   // 試合は click で開く
+  const leaf = e.target.closest('.leaf'), mh = e.target.closest('.mhit, .shit');
+  if (mh) return;   // 試合・線は click で
   const box = $('sheet');
   drag = {x: e.clientX, y: e.clientY, sl: box.scrollLeft, st: box.scrollTop, leaf, moved: false, id: e.pointerId, over: null};
   box.setPointerCapture(e.pointerId);
@@ -509,19 +528,40 @@ $('sheet').addEventListener('pointerup', e => endDrag(e, false));
 $('sheet').addEventListener('pointercancel', e => endDrag(e, true));
 $('sheet').addEventListener('lostpointercapture', e => { if (drag && e.pointerId === drag.id) endDrag(e, true); });
 $('sheet').addEventListener('click', e => {
-  const mh = e.target.closest('.mhit');
+  const mh = e.target.closest('.mhit'), sh = e.target.closest('.shit');
   if (mh) openMatchPop(mh.dataset.m);
+  else if (sh) toggleWin(sh.dataset.m, +sh.dataset.s);
 });
+// 線を押したとき：その側の人を勝ちにする。すでに勝ちならもとに戻す（得点・メモは残す）
+function toggleWin(id, s){
+  const m = st.byId.get(id); if (!m || m.kind !== 'match') return;
+  const pid = s ? m.b : m.a; if (!pid) return;
+  const was = doc.results[id] && doc.results[id].w === pid;
+  const where = m.no ? '（試合 ' + m.no + '）' : '';
+  edit(() => { const r = ensureRes(id); r.w = was ? '' : pid; if (!r.w && !Object.keys(r.sc).length && !r.note) delete doc.results[id]; },
+    {msg: was ? '「' + nameOf(pid) + '」の勝ちを取り消しました' + where : '「' + nameOf(pid) + '」の勝ち' + where});
+}
 $('sheet').addEventListener('keydown', e => {
   if (e.key !== 'Enter' && e.key !== ' ') return;
   const mh = e.target.closest('.mhit'), leaf = e.target.closest('.leaf');
   if (mh){ e.preventDefault(); openMatchPop(mh.dataset.m); }
   else if (leaf){ e.preventDefault(); openLeafPop(leaf.dataset.id); }
 });
-function swapSlots(p, q){
-  if (p === q || !doc.slots[p] || !doc.slots[q]) return;
-  const a = nameOf(doc.slots[p]), b = nameOf(doc.slots[q]);
-  edit(() => { [doc.slots[p], doc.slots[q]] = [doc.slots[q], doc.slots[p]]; }, {msg: '「' + a + '」と「' + b + '」を入れ替えました'});
+// 2 つの枠を入れ替える。相手の枠が空き（不戦）なら、そこへ移す
+function swapSlots(p, q, msg){
+  if (p === q || !doc.slots[p] || q < 0 || q >= doc.slots.length) return;
+  const a = nameOf(doc.slots[p]), b = doc.slots[q] ? nameOf(doc.slots[q]) : '';
+  edit(() => { [doc.slots[p], doc.slots[q]] = [doc.slots[q], doc.slots[p]]; },
+    {msg: msg || (b ? '「' + a + '」と「' + b + '」を入れ替えました' : '「' + a + '」を移しました')});
+}
+// シード：枠の上から何番目かで決まる番号（標準の並び。第 1 と第 2 は反対の山）。
+// 出す数は、組み合わせで決めたシードの数・不戦勝の数・4 のうち大きい方（参加者の数まで）
+function seedInfo(){
+  const S = doc.slots.length, n = doc.entries.length, order = T.seedOrder(S);
+  const K = Math.min(n, Math.max(doc.draw.seeds, S - n, Math.min(4, S / 2)));
+  const slotOf = j => order.indexOf(j);
+  const bye = q => !doc.slots[q ^ 1];
+  return {K, order, slotOf, bye, seedAt: q => order[q] <= K ? order[q] : 0};
 }
 
 // ===================== 小窓：試合の結果・参加者 =====================
@@ -630,6 +670,24 @@ function openLeafPop(id){
   };
   const first = mk('名前', 'name', T.LIMIT.name, '名前');
   mk('所属', 'affil', T.LIMIT.affil, '学校・クラス・チームなど');
+  // シード：選んだ番号の位置へ移す（そこにいた人と入れ替える）
+  const si = seedInfo(), cur = si.seedAt(p);
+  const dr = el('div', 'fp-row'), dl = el('label'); dl.textContent = 'シード';
+  const ds = el('select', '', {'aria-label': 'シードの番号'}); ds.id = 'leafSeed'; dl.htmlFor = 'leafSeed';
+  if (!cur) ds.append(new Option('なし', ''));
+  for (let j = 1; j <= si.K; j++){
+    const q = si.slotOf(j), who = doc.slots[q];
+    const t = '第' + j + 'シード' + (si.bye(q) ? '（不戦勝）' : '') + (who && who !== id ? '　いま：' + nameOf(who) : '');
+    ds.append(new Option(t, String(j)));
+  }
+  ds.value = cur ? String(cur) : '';
+  ds.onchange = () => {
+    const j = +ds.value; if (!j || j === cur) return;
+    const q = si.slotOf(j), who = doc.slots[q];
+    swapSlots(p, q, '「' + nameOf(id) + '」を第' + j + 'シードにしました' + (who ? '（「' + nameOf(who) + '」と入れ替え）' : ''));
+    openLeafPop(id); const d2 = $('leafSeed'); if (d2) d2.focus();
+  };
+  dr.append(dl, ds); pop.append(dr);
   // 入れ替え（ドラッグの代わりにキーボードでもできるように）
   const sr = el('div', 'fp-row'), sl = el('label'); sl.textContent = '入れ替え';
   const sel = el('select', '', {'aria-label': '入れ替える相手'}); sel.id = 'leafSwap'; sl.htmlFor = 'leafSwap';
@@ -639,7 +697,7 @@ function openLeafPop(id){
   const sb = el('button', 'sbtn'); sb.textContent = '入れ替える';
   sb.onclick = () => { if (sel.value === '') return sel.focus(); swapSlots(p, +sel.value); hideLeafPop(); };
   sr.append(sl, sel, sb); pop.append(sr);
-  const hint = el('p', 'fp-note'); hint.textContent = '表の名前を、ほかの名前の上へドラッグしても入れ替えられます。'; pop.append(hint);
+  const hint = el('p', 'fp-note'); hint.textContent = '表の名前を、ほかの名前の上へドラッグしても入れ替えられます（不戦勝の人と入れ替えると、シードが入れ替わります）。'; pop.append(hint);
   const foot = el('div', 'fp-foot');
   const del = el('button', 'sbtn danger', {title: 'この参加者をトーナメントから外す（その枠は不戦勝になる）'}); del.textContent = 'この参加者を外す';
   del.onclick = () => removeEntry(id);
