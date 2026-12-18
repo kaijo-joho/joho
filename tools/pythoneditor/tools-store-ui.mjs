@@ -1,6 +1,6 @@
 import { questionKey } from './core.mjs';
 import { toolsStoreConfig } from './tools-store-config.mjs?v=20261017-save-events1';
-import { ToolsBridge, ToolsStoreClient, DraftAutosave, validateConnection, gasURL, authErrors, TOOLS_CONNECTION_CACHE as CACHE } from './tools-store.mjs?v=20261215-py21-live1';
+import { ToolsBridge, ToolsStoreClient, DraftAutosave, validateConnection, gasURL, authErrors, TOOLS_CONNECTION_CACHE as CACHE } from './tools-store.mjs?v=20261218-validation-fixes1';
 import { ConfirmationCloudClient, ConfirmationSync } from './confirmation-cloud.mjs?v=20261215-py21-live1';
 import { py21TrialVersion } from './confirmation-store.mjs?v=20261215-py21-live1';
 import { compareDraftLines } from './draft-line-diff.mjs?v=20261218-conflict-diff1';
@@ -133,6 +133,14 @@ export class ToolsDraftPanel {
       this.host.notice('学校アカウントに接続しました。対応する保存先では、コードと確認記録をクラウドへ自動保存します。正式提出は別の操作です。', 'success');
     } catch (e) { $('tools-connect-status').textContent = e.message; throw e; }
     finally { $('tools-connect-retry').disabled = false; }
+  }
+  retainQuestions(allowed) {
+    this.auto?.retainQuestions(allowed);
+    for (const [key, { q }] of this.conflicts) if (!allowed(q)) this.conflicts.delete(key);
+    if (this.conflict && !allowed(this.conflict.q)) {
+      this.conflict = null;
+      $('cloud-conflict').close();
+    }
   }
   async attach(connection) {
     const generation = ++this.generation;

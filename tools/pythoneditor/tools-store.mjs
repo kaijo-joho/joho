@@ -236,6 +236,10 @@ export class DraftAutosave {
     const current = this.state(q); if (same(entry, remote)) { current.dirty = false; current.status = 'saved'; current.ack = structuredClone(entry); }
     this.changed(); this.schedule();
   }
+  retainQuestions(allowed) {
+    for (const [key, slot] of this.slots) if (!allowed(slot.q)) this.slots.delete(key);
+    this.schedule();
+  }
   reconnect(client) {
     if (client.session.actorKey !== this.client.session.actorKey) throw fail('actor_mismatch', '別の学校アカウントです。前の送信は保持しています。');
     if(client.memory&&this.client.memory){client.memory=new Map([...client.memory,...this.client.memory]);client.clientId=this.client.clientId;client.bases=new Map(this.client.bases);client.trustedBases=new Set(this.client.trustedBases);client.baseEpochs=new Map(this.client.baseEpochs);}

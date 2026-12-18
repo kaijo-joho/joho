@@ -48,6 +48,11 @@ export async function loadCourseLesson(unit) {
   if (!response.ok || !globalThis.DOMPurify) throw new Error('公開教材を読み込めませんでした。');
   const source = document.createElement('template');
   source.innerHTML = await response.text();
+  // py12のprint練習は、直前の見本と同じ変数を各ステップで使う。
+  const printVariables = unit.id === 'py12'
+    ? lessonCode(source.content.querySelector('pre.python[data-title="１行ずつ表示"] > code'))
+      .split(/\n(?=[ \t]*print[ \t]*\()/, 1)[0].trimEnd()
+    : '';
   const setId = 'demo-' + unit.id;
   const questions = [], steps = new Map(), groups = [];
   const usedIds = new Set();
@@ -80,10 +85,13 @@ export async function loadCourseLesson(unit) {
         let id = oldId || 'step-' + signature;
         for (let suffix = 2; usedIds.has(id); suffix++) id = 'step-' + signature + '-' + suffix;
         usedIds.add(id);
+        const usesPrintVariables = sample && (sample.dataset.title === '同じ行に複数の変数を表示' ||
+          heading?.id === 'print_end' || heading?.id === 'print_sep');
         const question = {
           questionId: setId + '-' + id,
           version: setId + '-v1',
-          title, kind: sample ? 'code' : 'explanation', templateCode: '', setupCode: '',
+          title, kind: sample ? 'code' : 'explanation', templateCode: '',
+          setupCode: usesPrintVariables ? printVariables : '',
           prompt: sample ? '見本を入力して実行し、出力を確かめましょう。' : ''
         };
         const url = new URL(sourceURL);

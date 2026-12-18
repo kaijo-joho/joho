@@ -1,8 +1,8 @@
 import { questionKey } from './core.mjs';
 import { CloudError, GoogleBridge, bridgeURL, codeHash, submissionText, confirmationSubmission } from './cloud.mjs?v=20261215-py21-live1';
-import { ToolsDraftPanel } from './tools-store-ui.mjs?v=20261219-course-rollout1';
+import { ToolsDraftPanel } from './tools-store-ui.mjs?v=20261218-validation-fixes1';
 import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession, TRIAL_PROTOCOL, TRIAL_KIND } from './trial.mjs?v=20261219-course-rollout1';
-import { authErrors, retryErrors } from './tools-store.mjs?v=20261215-py21-live1';
+import { authErrors, retryErrors } from './tools-store.mjs?v=20261218-validation-fixes1';
 import { trialConfig } from './trial-config.mjs?v=20261017-school-trial1';
 import { validateAssessmentPolicy, evaluateAssessment } from './local-assessment.mjs?v=20261017-local-assessment1';
 import { py21TrialVersion } from './confirmation-store.mjs?v=20261215-py21-live1';
@@ -190,6 +190,7 @@ export class TrialPanel {
       });
     }
     this.host.addCatalog(session.catalog);
+    if (this.stageUnit) this.drafts.retainQuestions(q => this.canSyncDraft(q));
     const attached = await this.drafts.attach(session.store.connection);
     if (generation !== this.generation || !attached) return false;
     if (!this.drafts.connected) throw this.drafts.lastFailure || new CloudError('disconnected', '保存先との接続を確認できません。');

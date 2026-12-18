@@ -17,7 +17,7 @@ import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261017-confirmation
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { productionTestCatalog, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261219-course-rollout1';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { loadCourseLesson, matchesCourseExample } from './course-lesson.mjs?v=20261219-course-rollout1';
+import { loadCourseLesson, matchesCourseExample } from './course-lesson.mjs?v=20261218-validation-fixes1';
 const $ = id => document.getElementById(id);
 // Only decoration is shared; the existing handlers retain their actions and labels.
 function addOperationIcon(button, id) {
@@ -935,14 +935,21 @@ function run() {
   cloudPanel?.render();
 }
 function addCloudCatalog(incoming) {
-  if (productionTestSchool && !catalog && productionPublicCatalog) catalog = structuredClone(productionPublicCatalog);
   if (py21Mode) incoming = { ...incoming, sets: [py21Course.buildTrialCourse(incoming)] };
-  const existing=catalog?.sets.flatMap(s=>s.questions)||[];
+  const priorCatalog = catalog ?? (productionTestSchool ? productionPublicCatalog : null);
+  const existing = priorCatalog?.sets.flatMap(set => set.questions) ?? [];
   for(const q of incoming.sets.flatMap(s=>s.questions)) {
     const old=existing.find(p=>questionKey(p)===questionKey(q));
     if(old && ['prompt','templateCode','setupCode','kind','useExistingQuestionCode','codeRefs','checkType','checkConfig'].some(k=>JSON.stringify(old[k])!==JSON.stringify(q[k])))throw new Error('同じID・版で問題内容が異なります。編集中の内容は保持しています。新しい版で接続してください。');
   }
   catalogGeneration++;
+  if (productionTestSchool && productionPublicCatalog) {
+    catalog = structuredClone(productionPublicCatalog);
+    catalog.schema = incoming.schema;
+    catalog.sets.push(...incoming.sets);
+    $('question-list').replaceChildren();
+    return; // 保存先との本人照合後に、新しい配付一覧でタブを開く。
+  }
   if(!catalog)catalog={schema:'python-editor-catalog-v1',label:incoming.label,sets:[]};
   if(incoming.schema==='python-editor-catalog-v2')catalog.schema=incoming.schema;
   for(const set of incoming.sets) {
@@ -1174,28 +1181,33 @@ function restoreDialog() {
 function prepareImport(rawEntries, source, confirmationJournal = null, legacySession = null) {
   if (confirmationJournal) confirmationJournal = confirmationStore.scopedJournal(confirmationJournal);
   if (confirmationJournal && !confirmationJournal.trials.length && !Object.keys(confirmationJournal.responses).length) confirmationJournal = null;
+  if (productionTest && confirmationJournal) {
+    // 例文の確認番号も、この単元で表示できる元の例文と一致する場合に取り込む。
+    const known = new Map(catalog.sets.flatMap(set => set.questions.map(q => [questionKey(q), q])));
+    const trials = confirmationJournal.trials.filter(trial => known.has(questionKey(trial.source)));
+    const trialIds = new Set(trials.map(trial => trial.id));
+    const responses = Object.entries(confirmationJournal.responses).flatMap(([key, value]) => {
+      const practice = /^(.*)-practice-([1-9]\d*)$/.exec(key);
+      const example = practice && known.get(practice[1]);
+      const allowedPractice = example && isExampleStep(example) && Number(practice[2]) <= exampleChecks(example).length;
+      const [version, questionId] = key.split('/');
+      const allowedQuiz = version === 'python-test-quiz-v1' && productionTest.quizzes.includes(questionId);
+      if (!(known.has(key) || allowedPractice || allowedQuiz)) return [];
+      if (!value.selections) return [[key, value]];
+      const selections = Object.fromEntries(Object.entries(value.selections).filter(([, id]) => trialIds.has(id)));
+      return [[key, { ...value, selections }]];
+    });
+    confirmationJournal = trials.length || responses.length
+      ? { ...confirmationJournal, trials, responses: Object.fromEntries(responses) }
+      : null;
+  }
   const responses = Object.entries(confirmationJournal?.responses || {});
-  const isLessonRecord = (version, questionId) => {
-    const baseId = questionId.replace(/-practice-\d+$/, '');
-    return !!lessonStep({ version, questionId: baseId });
-  };
-  const lessonRecords = confirmationJournal?.trials.some(({ source }) => isLessonRecord(source.version, source.questionId)) ||
-    responses.some(([key]) => isLessonRecord(...key.split('/')));
-  if (productionTest) {
-    // 保存ファイルに別の単元の記録があっても、この単元のID・版だけを復元する。
-    const knownKeys = new Set(catalog.sets.flatMap(set => set.questions.map(questionKey)));
-    confirmationJournal = confirmationJournal && {
-      ...confirmationJournal,
-      trials: confirmationJournal.trials.filter(trial => knownKeys.has(questionKey(trial.source))),
-      responses: Object.fromEntries(responses.filter(([key]) => {
-        const [version, questionId] = key.split('/');
-        return knownKeys.has(key) || isLessonRecord(version, questionId) ||
-          version === 'python-test-quiz-v1' && productionTest.quizzes.includes(questionId);
-      }))
-    };
-    if (!confirmationJournal?.trials.length && !Object.keys(confirmationJournal?.responses || {}).length)
-      confirmationJournal = null;
-  } else if (lessonRecords && (!demoConfirmationStore ||
+  const lessonRecords = confirmationJournal?.trials.some(({ source }) => lessonStep(source)) ||
+    responses.some(([key]) => {
+      const [version, questionId] = key.split('/');
+      return lessonStep({ version, questionId: questionId.replace(/-practice-\d+$/, '') });
+    });
+  if (!productionTest && lessonRecords && (!demoConfirmationStore ||
       !confirmationJournal.trials.every(({ source }) => isPy21DemoQuestion(source)) ||
       !responses.every(([key, value]) => isPy21ReadRecord(key, value)))) {
     throw new Error('条件分岐のステップの記録は、通常の動作確認サンプルから取り込んでください。');
@@ -1367,7 +1379,7 @@ async function init() {
   let productionOptions;
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
-      import('./production-test-ui.mjs?v=20261219-course-rollout1'),
+      import('./production-test-ui.mjs?v=20261218-validation-fixes1'),
       import('./production-test-connection.mjs?v=20261218-connection-resume1')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
@@ -1427,7 +1439,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261219-course-rollout1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261218-validation-fixes1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     question:()=>productionCourse && !productionCourse.canEdit ? null : question,entry:q=>({...currentEntry(q)}),run:q=>outputs.get(questionKey(q)),running:()=>!!runner.active,
     notice:(message,level,reveal=true)=>showNotice(message,level,reveal),closeMenus:()=>closeMenus(true),addCatalog:addCloudCatalog,importDraft:importCloudDraft,pendingRecords,
