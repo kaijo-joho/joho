@@ -1,7 +1,7 @@
 import { questionKey } from './core.mjs';
 import { toolsStoreConfig } from './tools-store-config.mjs?v=20261017-save-events1';
 import { ToolsBridge, ToolsStoreClient, DraftAutosave, validateConnection, gasURL, authErrors, TOOLS_CONNECTION_CACHE as CACHE } from './tools-store.mjs?v=20261218-validation-fixes1';
-import { ConfirmationCloudClient, ConfirmationSync } from './confirmation-cloud.mjs?v=20261215-py21-live1';
+import { ConfirmationCloudClient, ConfirmationSync } from './confirmation-cloud.mjs?v=20261218-validation-work-status1';
 import { py21TrialVersion } from './confirmation-store.mjs?v=20261215-py21-live1';
 import { compareDraftLines } from './draft-line-diff.mjs?v=20261218-conflict-diff1';
 const $ = id => document.getElementById(id);

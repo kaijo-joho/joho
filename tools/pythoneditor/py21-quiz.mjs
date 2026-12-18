@@ -115,6 +115,7 @@ export class Py21QuizPanel {
     this.sectionJumps = [];
     this.sectionPosition = null;
     if (this.opener) this.opener.hidden = true;
+    if (this.host.renderWork) $('course-quiz-work').hidden = true;
     $('py21-quiz-questions').replaceChildren();
     $('py21-quiz-jumps').replaceChildren();
     $('py21-quiz-jumps').hidden = true;
@@ -266,7 +267,7 @@ export class Py21QuizPanel {
     this.host.changed();
     const draft = this.draft;
     this.persist(draft).then(() => {
-      if (draft === this.draft) this.note('回答をブラウザに保存しました。', 'success');
+      if (draft === this.draft) this.note(this.host.renderWork ? '' : '回答をブラウザに保存しました。', 'success');
     }).catch(error => {
       if (draft === this.draft) this.note(error.message, 'error');
     });
@@ -280,8 +281,9 @@ export class Py21QuizPanel {
       await this.persist(this.draft);
       if (client !== this.client) return;
       const state = await this.host.saveCloud();
-      if (client === this.client) this.note(state.saved ? '途中の回答をクラウドに保存しました。' : 'クラウドへの保存を確認できません。ブラウザに回答を保持しています。',
-        state.saved ? 'success' : 'warning');
+      if (client === this.client) this.note(state.saved
+        ? this.host.renderWork ? '' : '途中の回答をクラウドに保存しました。'
+        : 'クラウドへの保存を確認できません。ブラウザに回答を保持しています。', state.saved ? 'success' : 'warning');
     } catch (error) {
       if (client === this.client) this.note(error.message, 'error');
     } finally {
@@ -423,6 +425,7 @@ export class Py21QuizPanel {
     }
   }
   render() {
+    this.host.renderWork?.();
     const pending = !!this.draft?.pending;
     const taking = !!this.draft && !this.finished && !this.expired && !this.unavailable;
     $('py21-quiz-form').hidden = !taking && !this.finished;

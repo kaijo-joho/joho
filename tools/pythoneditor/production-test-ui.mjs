@@ -1,6 +1,7 @@
 import { authErrors } from './tools-store.mjs?v=20261215-py21-live1';
 import { ErrorHistorySync } from './error-history.mjs?v=20261218-error-history1';
-import { Py21QuizPanel } from './py21-quiz.mjs?v=20261219-course-rollout1';
+import { Py21QuizPanel } from './py21-quiz.mjs?v=20261218-validation-work-status1';
+import { cloudWorkStatus, journalCloudState, renderWorkStatus } from './course-work-status.mjs?v=20261218-validation-work-status1';
 
 const $ = id => document.getElementById(id);
 const quizAction = { py21QuizStatus: 'quizStatus', py21QuizOpen: 'quizOpen', py21QuizSubmit: 'quizSubmit' };
@@ -11,11 +12,21 @@ function quizScore(result) {
     ? { score, maxScore } : null;
 }
 
+function sameQuizAnswers(draft, saved) {
+  if (!draft || !saved) return false;
+  try {
+    const previous = JSON.parse(saved);
+    return draft.attempt.requestId === previous?.attempt?.requestId &&
+      JSON.stringify(draft.answers) === JSON.stringify(previous.answers);
+  } catch { return false; }
+}
+
 export class ProductionTestPanel {
   constructor(host) {
     this.host = host;
     $('production-test-quiz-links').append($('py21-quiz-jumps'));
-    this.quiz = new Py21QuizPanel({ ...host, changed: () => this.updateActiveQuiz() }, { opener: null });
+    this.quiz = new Py21QuizPanel({ ...host, changed: () => this.updateActiveQuiz(),
+      renderWork: () => this.renderQuizWork() }, { opener: null });
     this.available = [];
     this.quizSelection = 0;
     $('production-test-collect').addEventListener('click', () => this.collect());
@@ -106,6 +117,7 @@ export class ProductionTestPanel {
   }
   updateActiveQuiz() {
     if (!this.quizId) return;
+    this.renderQuizWork();
     const progress = this.quiz.progress();
     const answering = this.quiz.draft && !this.quiz.draft.pending && !this.quiz.finished && this.quiz.items.length;
     const status = answering ? '回答済み ' + this.quiz.countAnswers() + ' / ' + this.quiz.items.length + ' 問'
@@ -116,6 +128,23 @@ export class ProductionTestPanel {
     if (previous?.score?.score !== score?.score || previous?.score?.maxScore !== score?.maxScore) {
       this.host.renderTabScores?.();
     }
+  }
+  renderQuizWork() {
+    if (!this.quiz?.active) return;
+    const { draft, draftKey, latest, finished, statusKnown, unavailable, client } = this.quiz;
+    const store = this.host.store();
+    const sync = this.host.cloudJournal();
+    const browser = sameQuizAnswers(draft, store.savedAnswer(draftKey)) ? ['保存済み', 'success']
+      : store.lastError ? ['保存を確認', 'error'] : draft ? ['保存待ち', 'info'] : ['未保存'];
+    const matches = sameQuizAnswers(draft, sync?.acknowledgedJournal?.responses[draftKey]?.answer);
+    const cloud = client ? cloudWorkStatus(journalCloudState(sync, !!draft, matches)) : cloudWorkStatus('auth');
+    let submission;
+    if (finished || latest && (!draft || draft.attempt.requestId === latest.requestId)) submission = ['提出済み', 'success'];
+    else if (draft?.pending) submission = ['受付確認中', 'warning'];
+    else if (!client) submission = ['再接続が必要', 'warning'];
+    else if (statusKnown) submission = [latest ? '未提出・前回提出済み' : '未提出'];
+    else submission = unavailable ? ['受付を確認できません', 'warning'] : ['受付状況を確認中', 'info'];
+    renderWorkStatus($('course-quiz-work'), { browser, cloud, submission });
   }
   quizzesWithProgress() {
     return this.available.map(item => {

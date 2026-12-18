@@ -151,6 +151,69 @@ body[data-production-course] #question-nav #production-test-quiz-links {
 #workspace[data-course-view="quiz"] > :not(#py21-quiz-panel) { display: none; }
 body[data-production-course] :is(#course-notice, #py21-quiz-panel) { margin-block-start: 0; }
 #course-notice .py21-actions:has(> button[hidden]) { display: none; }
+#workspace :is(.course-work-row, .course-work-status):not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem .65rem;
+}
+.course-work-row { justify-content: space-between; margin-block-end: .65rem; }
+.course-work-status { margin: 0; font-size: .85em; }
+#course-quiz-work { margin-block-end: .75rem; }
+.course-work-status > div:not([hidden]) {
+  display: inline-flex;
+  align-items: baseline;
+  gap: .4em;
+  border: 1px solid var(--message-line, var(--line));
+  border-radius: 6px;
+  padding: .2em .55em;
+  background: var(--message-bg, var(--bg));
+}
+.course-work-status dt { font-weight: 650; }
+.course-work-status dd { margin: 0; color: var(--message-text, var(--muted)); }
+#course-code-link:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  font-size: .9em;
+  font-weight: 650;
+  text-underline-offset: .2em;
+}
+body[data-production-course] :is(#code-cell, #lesson-practice) {
+  scroll-margin-block-start: calc(var(--course-header-height, 90px) + 12px);
+}
+body[data-production-course] #code-cell :is(textarea, .CodeMirror, .CodeMirror-scroll) { min-height: 10rem; }
+body[data-production-course] #workspace:has(#course-question-work-row:not([hidden])) :is(#save-status, #cloud-inline-status) { display: none; }
+body[data-production-course] #workspace:has(#course-question-work-row:not([hidden])) .code-tools:not(:has(> :not([hidden], #save-status, #cloud-inline-status))) { display: none; }
+body[data-production-course] .output-gutter { padding-block-start: 0; }
+body[data-production-course] #run {
+  inline-size: 44px;
+  block-size: 44px;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  background: transparent;
+  border-color: transparent;
+  border-radius: 4px;
+}
+body[data-production-course] #run::before {
+  inset: 5px;
+  background: var(--accent);
+  pointer-events: none;
+}
+body[data-production-course] #run:not(:disabled):is(:hover, :focus-visible)::before {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+body[data-production-course] #run svg { position: relative; }
+body[data-production-course] .output-body { padding-block: 0 2px; }
+body[data-production-course] .output-meta { align-items: center; min-block-size: 44px; }
+body[data-production-course] .output-meta :is(#output-heading, .key-hint) {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+}
+body[data-production-course] #output-heading { font-size: .9em; }
 #course-next-activity { margin-block: 16px; }
 .course-progress-list { list-style: none; padding: 0; margin-block: .35rem .8rem; }
 .course-progress-list button {

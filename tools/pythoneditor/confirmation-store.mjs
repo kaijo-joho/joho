@@ -154,6 +154,18 @@ export class ConfirmationStore {
     return clone(this.journal.trials.filter(trial => keys.has(refKey(trial.source))));
   }
   response(questionKey) { return clone(this.journal.responses[key(questionKey)] ?? null); }
+  savedAnswer(questionKey) { return this.baseline.responses[key(questionKey)]?.answer; }
+  recordState(keys, refs, saved = this.baseline) {
+    const sourceKeys = new Set(refs.map(refKey));
+    const trials = this.journal.trials.filter(trial => sourceKeys.has(refKey(trial.source)));
+    const responses = keys.map(key => this.journal.responses[key]);
+    if (!trials.length && !responses.some(Boolean)) return 'new';
+    const previousTrials = new Map(saved.trials.filter(trial => sourceKeys.has(refKey(trial.source))).map(trial => [trial.id, trial]));
+    return trials.length === previousTrials.size &&
+      trials.every(trial => JSON.stringify(trial) === JSON.stringify(previousTrials.get(trial.id))) &&
+      responses.every((response, index) => JSON.stringify(response) === JSON.stringify(saved.responses[keys[index]]))
+      ? 'saved' : 'waiting';
+  }
   legacySnapshot() {
     const raw = this.storage?.getItem(this.legacyKey);
     return raw == null ? null : this.scopedJournal(JSON.parse(raw));

@@ -70,8 +70,25 @@ try {
   assert.equal(await page.locator('#py21-demo-cases').evaluate(list => getComputedStyle(list).listStyleType),
     await page.locator('#py21-practice-instruction ol').evaluate(list => getComputedStyle(list).listStyleType));
   assert.equal(await page.locator('#lesson-practice').isVisible(), true);
+  const workState = id => page.locator('#course-question-work [data-work-state="' + id + '"]');
+  assert.equal(await workState('browser').textContent(), '未保存');
+  assert.equal(await workState('cloud').textContent(), '接続が必要');
+  assert.equal(await workState('submission').isHidden(), true);
+  await page.locator('#course-code-link').press('Enter');
+  assert.equal(await page.locator('.CodeMirror').evaluate(editor => editor.CodeMirror.hasFocus()), true);
+  assert.equal(await page.locator('#output-heading').textContent(), '出力');
+  await page.locator('#run').scrollIntoViewIfNeeded();
+  assert.equal(await page.locator('#run').evaluate(button => {
+    const { left, top, width, height } = button.getBoundingClientRect();
+    const disk = getComputedStyle(button, '::before');
+    return button.closest('.output-gutter') && width >= 44 && height >= 44 &&
+      parseFloat(disk.width) < width && disk.borderRadius === '50%' &&
+      document.elementFromPoint(left + 2, top + 2) === button;
+  }), true);
   const draft = 'age = 14 # 下書き\n';
   await page.evaluate(value => document.querySelector('.CodeMirror').CodeMirror.setValue(value), draft);
+  assert.equal(await workState('browser').textContent(), '保存済み');
+  assert.equal(await workState('cloud').textContent(), '接続が必要');
   await page.locator('#code-cell .cm-comment').waitFor({ state: 'attached' });
   for (const theme of ['light', 'dark']) {
     await page.evaluate(theme => {

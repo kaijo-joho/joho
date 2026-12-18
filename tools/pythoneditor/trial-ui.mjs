@@ -1,6 +1,6 @@
 import { questionKey } from './core.mjs';
 import { CloudError, GoogleBridge, bridgeURL, codeHash, submissionText, confirmationSubmission } from './cloud.mjs?v=20261215-py21-live1';
-import { ToolsDraftPanel, verifyDraftConnection } from './tools-store-ui.mjs?v=20261218-validation-continuation1';
+import { ToolsDraftPanel, verifyDraftConnection } from './tools-store-ui.mjs?v=20261218-validation-work-status1';
 import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession, TRIAL_PROTOCOL, TRIAL_KIND } from './trial.mjs?v=20261219-course-rollout1';
 import { authErrors, retryErrors } from './tools-store.mjs?v=20261218-validation-fixes1';
 import { trialConfig } from './trial-config.mjs?v=20261017-school-trial1';
@@ -237,10 +237,24 @@ export class TrialPanel {
     try { return this.client.pending(q) ? '受付確認中' : ''; }
     catch { return '送信控えを確認'; }
   }
+  courseSubmissionStatus(q) {
+    if (this.connecting) return ['接続を確認中', 'info'];
+    if (!this.connected || !this.drafts?.connected) return ['再接続が必要', 'warning'];
+    if (!this.client.policy(q) || q.kind === 'observation') return ['対象外'];
+    if (this.client.submitting.has(questionKey(q))) return ['送信中', 'info'];
+    const pending = this.pendingReceipt(q);
+    if (pending) return [pending, 'warning'];
+    const state = this.states.get(questionKey(q));
+    if (state?.receipt) {
+      return this.compareCode(q, state.receipt) ? ['提出済み・編集あり', 'warning'] : ['提出済み', 'success'];
+    }
+    return state ? ['未提出'] : ['受付未確認', 'info'];
+  }
   render() {
     const connected = this.connected && (!this.stageUnit || this.drafts?.connected);
     const q = this.host.question(), policy = q && this.client?.policy(q), enabled = connected && !!policy;
     this.drafts?.render();
+    if (this.stageUnit) this.host.renderCourseWork?.();
     const connect = $('cloud-connect');
     connect.disabled = this.working || !this.config.enabled || this.host.canConnect?.() === false;
     if (this.stageUnit) {
@@ -335,7 +349,9 @@ export class TrialPanel {
     const prepared = this.submission; if (!prepared || prepared.client !== this.client) return; $('submit-dialog').close();
     return this.withWork(async () => {
       this.flushDrafts().catch(error => this.host.notice(error.message, true));
-      const result = await prepared.client.submit(prepared.input); if (prepared.client !== this.client) return;
+      const sending = prepared.client.submit(prepared.input);
+      if (this.stageUnit) this.host.renderCourseWork?.();
+      const result = await sending; if (prepared.client !== this.client) return;
       this.acceptState(prepared.q, result); this.host.notice('本人の試用保存先で、提出結果と履歴の保存を確認しました。本番成績へは反映しません。', 'success');
     });
   }

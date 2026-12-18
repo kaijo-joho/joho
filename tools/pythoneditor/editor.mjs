@@ -12,12 +12,13 @@ import { cloudConfig } from './cloud-config.mjs';
 import { questionGroups, questionStructure, setRating, renderRating } from './navigation.mjs?v=20261017-school-trial1';
 import { demoRatings } from './demo-ratings.mjs';
 import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no-expiry1';
-import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=20261215-py21-live1';
+import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=20261218-validation-work-status1';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261017-confirmation-sync1';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { productionTestCatalog, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261219-course-rollout1';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
 import { loadCourseLesson, matchesCourseExample } from './course-lesson.mjs?v=20261218-validation-fixes1';
+import { cloudWorkStatus, journalCloudState, renderWorkStatus } from './course-work-status.mjs?v=20261218-validation-work-status1';
 const $ = id => document.getElementById(id);
 // Only decoration is shared; the existing handlers retain their actions and labels.
 function addOperationIcon(button, id) {
@@ -358,6 +359,45 @@ function renderLessonProgress(set) {
   const exercises = py21Mode ? py21UI.requirements(set.exerciseSets) : [];
   $('progress').textContent = [labels.reading, labels.practice, ...exercises].join('\n');
 }
+function renderCourseQuestionWork() {
+  const q = question;
+  if (!productionTest || !q || !productionCourse?.canEdit) return;
+  const row = $('course-question-work-row');
+  row.hidden = q.kind === 'explanation' || q.kind === 'observation';
+  if (row.hidden) return;
+  const key = questionKey(q), code = q.kind === 'code', example = isExampleStep(q);
+  $('course-code-link').hidden = !code;
+  const drafts = cloudPanel?.drafts;
+  const connected = cloudPanel?.connected && drafts?.connected;
+  let browser = ['未保存'];
+  let cloudState = connected ? 'new' : 'disconnected';
+  if (code) {
+    const entry = currentEntry(q);
+    if (!store || unpersistedDrafts.has(key) || !store.revisions.has(store.key(entry))) browser = ['保存を確認', 'error'];
+    else if (entry.updatedAt || entry.practiced || $('save-status').dataset.tone === 'success') browser = ['保存済み', 'success'];
+    if (connected) cloudState = drafts.status(q)?.status ?? 'loading';
+  }
+  if (q.kind === 'confirmation' || example) {
+    const journal = currentJournalStore(q);
+    const keys = example ? exampleChecks(q).map((_, i) => exampleKey(q, i + 1)) : [key];
+    const refs = example ? [q] : q.codeRefs;
+    const record = journal.recordState(keys, refs);
+    if (record === 'waiting' || journal.lastError) browser = ['確認記録の保存を確認', 'warning'];
+    else if (!code && record === 'saved') browser = ['保存済み', 'success'];
+    if (connected && cloudPanel.canSyncDraft(q) && (record !== 'new' || !code)) {
+      const sync = drafts.confirmation;
+      const matches = sync?.acknowledgedJournal && journal.recordState(keys, refs, sync.acknowledgedJournal) === 'saved';
+      const state = journalCloudState(sync, record !== 'new', matches);
+      if (!code || (cloudState === 'saved' && state !== 'saved')) cloudState = state;
+    }
+  }
+  const cloud = !productionTestSchool ? null
+    : connected && (!cloudPanel.canSyncDraft(q) || q.kind === 'confirmation' && drafts.confirmationUnavailable)
+      ? ['利用できません', 'warning']
+      : !connected && cloudPanel?.activeSession ? cloudWorkStatus('auth') : cloudWorkStatus(cloudState);
+  renderWorkStatus($('course-question-work'), { browser, cloud,
+    submission: cloudPanel?.hasSchoolQuestion(q) ? cloudPanel.courseSubmissionStatus(q) : null });
+}
 function updateProgress() {
   if (!selectedSet || !question) return;
   const lesson = isLessonSet(selectedSet);
@@ -378,6 +418,7 @@ function updateProgress() {
   renderPracticeReminder();
   $('py21-lesson-links').hidden = !lesson || !isLast;
   $('work-status').textContent = stateLabel(question);
+  renderCourseQuestionWork();
   for (const button of $('question-list').querySelectorAll('button')) {
     const q = selectedSet.questions.find(q => questionKey(q) === button.dataset.key);
     const state = button.querySelector('.question-item-state');
@@ -998,6 +1039,7 @@ function saveBrowser() {
     setStatusText($('save-status'), 'ブラウザに明示保存済み', 'success');
   }
   catch (e) { showNotice(e.message, true); }
+  renderCourseQuestionWork();
   closeMenus(true);
 }
 async function pendingRecords() {
@@ -1385,7 +1427,7 @@ async function init() {
   let productionOptions;
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
-      import('./production-test-ui.mjs?v=20261218-validation-continuation1'),
+      import('./production-test-ui.mjs?v=20261218-validation-work-status1'),
       import('./production-test-connection.mjs?v=20261218-connection-resume1')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
@@ -1398,6 +1440,7 @@ async function init() {
       isQuizOpen: () => productionCourse?.view === 'quiz' && !trialSuspended,
       closeQuizList: () => productionCourse?.closeNarrowList(),
       renderTabScores: () => productionCourse?.renderTabScores(),
+      cloudJournal: () => cloudPanel?.connected ? cloudPanel.drafts?.confirmation : null,
       saveCloud: () => cloudPanel.flushDrafts(),
       failed: error => cloudPanel.fail(error)
     });
@@ -1445,8 +1488,9 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261218-validation-continuation1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261218-validation-work-status1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
+    renderCourseWork: () => { renderCourseQuestionWork(); productionPanel?.renderQuizWork(); },
     question:()=>productionCourse && !productionCourse.canEdit ? null : question,entry:q=>({...currentEntry(q)}),run:q=>outputs.get(questionKey(q)),running:()=>!!runner.active,
     notice:(message,level,reveal=true)=>showNotice(message,level,reveal),closeMenus:()=>closeMenus(true),addCatalog:addCloudCatalog,importDraft:importCloudDraft,pendingRecords,
     archive:(e,reason)=>{if(!store)throw new Error('ローカルの控えを保存できません。コードをファイルに保存してください。');store.archive(e,reason);},
@@ -1527,6 +1571,14 @@ async function init() {
     if (!menu.open) for (const other of document.querySelectorAll('.topbar .menu')) if (other !== menu) other.open = false;
   });
   $('save-browser').addEventListener('click', saveBrowser); $('save-file').addEventListener('click', saveFile);
+  if (productionTest) $('course-code-link').addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    const target = $('lesson-practice').hidden ? $('code-cell') : $('lesson-practice');
+    if (cm) cm.focus();
+    else $('code').focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'start' });
+  });
   $('finish-work').addEventListener('click', finishDialog);
   $('finish-save').addEventListener('click', finishWork);
   $('restore-browser').addEventListener('click', restoreDialog);

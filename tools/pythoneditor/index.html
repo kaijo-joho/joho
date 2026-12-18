@@ -8,7 +8,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="editor.css?v=20261218-lesson-flow1">
   <link rel="stylesheet" href="py21.css?v=20261218-set-tabs1">
-  <link rel="stylesheet" href="production-course.css?v=20261219-course-rollout1">
+  <link rel="stylesheet" href="production-course.css?v=20261218-validation-work-status1">
   <link rel="stylesheet" href="advice.css?v=20261217-error-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
   <link rel="stylesheet" href="../shared/help-panel.css">
@@ -23,7 +23,7 @@
   <script defer src="vendor/purify.min.js"></script>
   <script defer src="vendor/katex.min.js"></script>
   <script defer src="vendor/auto-render.min.js"></script>
-  <script type="module" src="editor.mjs?v=20261218-validation-continuation1"></script>
+  <script type="module" src="editor.mjs?v=20261218-validation-work-status1"></script>
 </head>
 <body>
   <div id="editor-header">
@@ -152,6 +152,11 @@
       </section>
       <section id="py21-quiz-panel" class="cell" aria-labelledby="py21-quiz-title" hidden>
         <div class="cell-heading"><h2 id="py21-quiz-title" tabindex="-1">確認テスト</h2><span class="badge">試用</span></div>
+        <dl id="course-quiz-work" class="course-work-status" aria-live="polite" hidden>
+          <div><dt>ブラウザ保存</dt><dd data-work-state="browser"></dd></div>
+          <div><dt>クラウド保存</dt><dd data-work-state="cloud"></dd></div>
+          <div><dt>提出</dt><dd data-work-state="submission"></dd></div>
+        </dl>
         <p id="py21-quiz-status" class="notice" role="status"></p>
         <p id="py21-quiz-intro" hidden>受験の有効時間は開始から2時間です。回答はこのブラウザに自動保存します。</p>
         <details class="py21-quiz-help">
@@ -180,6 +185,14 @@
       </section>
       <section class="cell" id="problem-cell" aria-labelledby="question-title">
         <div class="cell-heading"><h2 id="question-title" tabindex="-1">Pythonエディタ</h2><span class="sr-only" id="question-id"></span><div class="problem-meta"><span id="work-status" class="badge"></span><span id="version" class="muted"></span></div></div>
+        <div id="course-question-work-row" class="course-work-row" hidden>
+          <dl id="course-question-work" class="course-work-status" aria-live="polite" hidden>
+            <div><dt>ブラウザ保存</dt><dd data-work-state="browser"></dd></div>
+            <div><dt>クラウド保存</dt><dd data-work-state="cloud"></dd></div>
+            <div><dt>提出</dt><dd data-work-state="submission"></dd></div>
+          </dl>
+          <a id="course-code-link" href="#code-cell" hidden>コード入力へ ↓</a>
+        </div>
         <div id="py21-lesson-material" class="prompt" hidden></div>
         <div id="py21-lesson-loading" hidden>
           <p id="py21-lesson-status" class="notice" role="status"></p>
@@ -208,7 +221,7 @@
       <section class="cell output-cell" id="output-cell" aria-labelledby="output-heading">
         <div class="output-gutter"><button id="run" class="primary run-icon" type="button" data-state="run" aria-label="コードを実行（⌘Enter）" title="コードを実行（⌘Enter）"><svg class="tool-icon play-icon" data-joho-icon="play" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#play"/></svg><svg class="tool-icon stop-icon" data-joho-icon="stop" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#stop"/></svg></button></div>
         <div class="output-body">
-        <div class="output-meta"><h3 id="output-heading" class="sr-only">出力</h3><span id="run-status" class="sr-only" role="status">未実行</span><p id="output-status" class="sr-only">ここに実行結果が表示されます。</p><span class="key-hint sr-only">⌘Enter</span></div>
+        <div class="output-meta"><h3 id="output-heading" class="sr-only">出力</h3><span id="run-status" class="sr-only" role="status">未実行</span><p id="output-status" class="sr-only">ここに実行結果が表示されます。</p><span class="key-hint sr-only">⌘Enterで実行</span></div>
         <div class="output-transcript"><pre id="output" tabindex="0" aria-label="実行出力"></pre><form id="interactive-input" hidden><label class="sr-only" for="input-line">実行中の入力</label><input id="input-line" autocomplete="off" spellcheck="false" placeholder="値を入力してEnter"><button type="submit" aria-label="入力を送る" title="入力を送る（Enter）">↵</button><button id="input-eof" type="button" aria-label="入力を終了（EOF）" title="入力を終了（EOF）"><span aria-hidden="true">⏏</span></button></form></div>
         <details id="stderr-section" hidden><summary>標準エラー・ライブラリの警告</summary><pre id="stderr" tabindex="0"></pre></details>
         <pre id="error" class="error" tabindex="0" hidden></pre><div id="figures"></div>
@@ -341,6 +354,8 @@
       </ol>
       <p>学校アカウントへ接続してから60分以内は、同じタブで単元を切り替えたり再読み込みしたりしても、接続を自動で確認します。上部に「学校アカウントに接続済み」と表示されたら、クラウド保存や提出を使えます。</p>
       <p>例文のコードと出力例は同じ枠で確認できます。コード欄の上の手順に沿って実行し、出力欄の下に「練習の結果」があるときは手順ごとの☆・★を確かめます。</p>
+      <p>「コード入力へ」で入力欄に移動します。実行は出力欄の左にある▶か⌘Enterです。</p>
+      <p>「ブラウザ保存」はこのブラウザで作業を再開するための控えです。「クラウド保存」まで済むと、同じ学校アカウントで別の端末から再開できます。「提出」では受付状況を確認できます。演習と確認テストには、それぞれ提出ボタンがあります。</p>
       <p>解説の確認と例文練習の★は自分の進捗です。学校アカウントに接続して取り組むと、進捗をクラウドから復元できます。以前の保存ファイルの記録を学校用に取り込むときは、接続してから「ファイルから開く」を選びます。</p>
       <p>「進捗一覧」で、例文の動作確認、演習の提出と★、確認テストの結果を確かめます。</p>
       <p>演習問題タブの★はセット全体の合計です。採点後は確認テストタブで得点を確認できます。</p>

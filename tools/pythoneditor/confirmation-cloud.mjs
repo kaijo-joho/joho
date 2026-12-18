@@ -283,8 +283,11 @@ export class ConfirmationSync {
       if (generation !== this.generation) return;
       await this.client.rememberBase(remote);
       if (requestId) await this.client.releasePending(requestId);
+      const current = await this.local();
+      if (generation !== this.generation) return;
       this.revision = remote.revision; this.conflictState = null; this.lastError = null; this.failures = 0;
-      this.dirty = !sameConfirmationJournal(await this.local(), remote.journal); this.status = this.dirty ? 'waiting' : 'saved'; this.notify(); this.schedule(); return;
+      this.acknowledgedJournal = remote.journal;
+      this.dirty = !sameConfirmationJournal(current, remote.journal); this.status = this.dirty ? 'waiting' : 'saved'; this.notify(); this.schedule(); return;
     }
   }
   handle(error) {
@@ -347,8 +350,12 @@ export class ConfirmationSync {
           if (result.state === 'conflict') await this.adopt(result, generation, { requestId: result.requestId });
           else {
             const saved = this.projectRemote({ journal: result.sent, revision: result.revision });
-            await this.client.rememberBase(saved); this.revision = result.revision;
-            this.dirty = !sameConfirmationJournal(await this.local(), saved.journal);
+            await this.client.rememberBase(saved);
+            const current = await this.local();
+            if (generation !== this.generation) return;
+            this.revision = result.revision;
+            this.acknowledgedJournal = saved.journal;
+            this.dirty = !sameConfirmationJournal(current, saved.journal);
             if (this.dirty && sameConfirmationJournal(sent, saved.journal) && this.firstAfterSend !== undefined) this.firstDirty = this.firstAfterSend;
             this.status = this.dirty ? 'waiting' : 'saved'; this.failures = 0; this.retryAt = 0; this.lastError = null; this.notify();
           }
@@ -374,7 +381,10 @@ export class ConfirmationSync {
       if (generation !== this.generation) return;
       await this.client.rememberBase({ journal: remote.remote, revision: remote.revision });
       if (remote.requestId) await this.client.releasePending(remote.requestId);
-      this.revision = remote.revision; this.conflictState = null; this.dirty = !sameConfirmationJournal(await this.local(), remote.remote); this.lastError = null;
+      const current = await this.local();
+      if (generation !== this.generation) return;
+      this.revision = remote.revision; this.conflictState = null; this.dirty = !sameConfirmationJournal(current, remote.remote); this.lastError = null;
+      this.acknowledgedJournal = remote.remote;
       this.status = this.dirty ? 'waiting' : 'saved'; this.firstDirty = this.lastEdit = this.now(); this.notify(); this.schedule(); return this.state();
     });
   }
@@ -382,8 +392,8 @@ export class ConfirmationSync {
     if (client.session.actorKey !== this.client.session.actorKey || client.session.spreadsheetId !== this.client.session.spreadsheetId)
       throw fail('actor_mismatch', '接続先の学校アカウント・保存先が異なります。以前の送信控えは保持しています。');
     client.memory = new Map([...client.memory, ...this.client.memory]); this.generation++; this.client = client; this.connected = false; this.ready = false; this.status = 'disconnected';
-    this.conflictState = null; this.clearTimer(this.timer); return this.connect();
+    this.conflictState = null; this.acknowledgedJournal = null; this.clearTimer(this.timer); return this.connect();
   }
-  dispose() { this.generation++; this.connected = false; this.ready = false; this.status = 'disconnected'; this.clearTimer(this.timer); this.notify(); }
+  dispose() { this.generation++; this.connected = false; this.ready = false; this.status = 'disconnected'; this.acknowledgedJournal = null; this.clearTimer(this.timer); this.notify(); }
   unsaved() { return this.dirty; }
 }
