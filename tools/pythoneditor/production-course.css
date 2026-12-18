@@ -22,7 +22,7 @@ body[data-production-course] #question-nav :is(#set-label, .set-picker, #rating-
 body[data-production-course] #py21-lesson-links,
 body[data-course-tab]:not([data-course-tab="exercises"]) #formal-submit,
 body[data-course-view]:not([data-course-view="question"]) :is(.question-actions, #formal-submit, #file-menu, #input-settings),
-body[data-course-tab]:not([data-course-tab="quiz"]) #production-test-quiz-links,
+body[data-course-view]:not([data-course-view="quiz"]) #production-test-quiz-links,
 body[data-course-view]:not([data-course-view="question"]) #question-list,
 body[data-production-course][data-trial-locked] #course-navigation { display: none; }
 
@@ -66,6 +66,28 @@ body[data-production-course][data-trial-locked] #course-navigation { display: no
   color: var(--accent);
   font-weight: 700;
 }
+#course-set-navigation { border-block-start: 1px solid var(--line); background: var(--hover); }
+#course-set-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 28rem);
+  gap: .35em;
+  padding-block: .35em;
+}
+#course-set-tabs button {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 .65em;
+  min-block-size: 44px;
+  min-inline-size: 0;
+  padding: .35em .7em;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+#course-set-tabs button[aria-selected="true"] { border-color: var(--accent); background: var(--accent-soft); }
+#course-set-tabs button span { font-weight: 650; }
+#course-set-tabs button small { color: var(--muted); }
 #course-nav-actions { gap: .35rem; }
 #course-nav-actions :is(button, .toolbar-icon) { padding: .3em .6em; min-block-size: 34px; }
 #course-nav-actions .toolbar-group { padding: 0; border: 0; }
@@ -119,11 +141,21 @@ body[data-production-course] #question-list .course-step-group { margin-block-st
 
 #course-list-title { font-size: 1em; margin-block: 0 .35rem; }
 #course-list-note { font-size: .9em; }
-#course-exercise-sets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
-#course-exercise-sets button { padding: .35em .25em; font-size: .9em; }
-#course-exercise-sets button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
-body[data-production-course] #production-test-quiz-links { padding: 0; margin: 0; border: 0; }
-body[data-production-course] #production-test-quiz-summary { padding-inline-start: 0; list-style: none; }
+body[data-production-course] #question-nav #production-test-quiz-links {
+  flex: 0 1 auto;
+  min-block-size: 0;
+  margin-inline: -3px;
+  padding: 3px;
+  overflow: auto;
+}
+#production-test-quiz-start-note { margin-block: .3em; font-size: .9em; }
+#production-test-quiz-links:has(#py21-quiz-jumps:not([hidden])) #production-test-quiz-start-note { display: none; }
+#production-test-quiz-links #py21-quiz-jumps { display: grid; }
+#production-test-quiz-links #py21-quiz-jumps button { justify-content: space-between; }
+#production-test-quiz-links #py21-quiz-jumps [aria-current] {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 var(--accent);
+}
 #workspace[data-course-view="notice"] > :not(#course-notice),
 #workspace[data-course-view="quiz"] > :not(#py21-quiz-panel) { display: none; }
 body[data-production-course] :is(#course-notice, #py21-quiz-panel) { margin-block-start: 0; }
@@ -162,6 +194,7 @@ body[data-production-course] #py21-progress-status:empty { display: none; }
   #course-unit { height: 44px; }
   #course-nav-actions { margin-inline-start: auto; }
   #course-nav-actions :is(button, .toolbar-icon), #course-tabs button { min-height: 44px; }
+  #course-set-tabs button { flex-direction: column; align-items: flex-start; }
 }
 
 @media (pointer: coarse) {

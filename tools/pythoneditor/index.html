@@ -7,8 +7,8 @@
   <title>Pythonエディタ｜海城情報科</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="editor.css?v=20261218-lesson-flow1">
-  <link rel="stylesheet" href="py21.css?v=20261218-quiz-ui1">
-  <link rel="stylesheet" href="production-course.css?v=20261218-connection-resume1">
+  <link rel="stylesheet" href="py21.css?v=20261218-set-tabs1">
+  <link rel="stylesheet" href="production-course.css?v=20261218-set-tabs1">
   <link rel="stylesheet" href="advice.css?v=20261217-error-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
   <link rel="stylesheet" href="../shared/help-panel.css">
@@ -23,7 +23,7 @@
   <script defer src="vendor/purify.min.js"></script>
   <script defer src="vendor/katex.min.js"></script>
   <script defer src="vendor/auto-render.min.js"></script>
-  <script type="module" src="editor.mjs?v=20261218-quiz-ui1"></script>
+  <script type="module" src="editor.mjs?v=20261218-set-tabs1"></script>
 </head>
 <body>
   <div id="editor-header">
@@ -114,12 +114,16 @@
         </div>
         <p id="course-connection-status" class="status-text" role="status" hidden></p>
       </div>
+      <div id="course-set-navigation" hidden>
+        <div class="course-nav-inner">
+          <div id="course-set-tabs" role="tablist" aria-label="セットの切り替え"></div>
+        </div>
+      </div>
     </div>
   </div>
   <div class="layout" id="course-content">
     <nav id="question-nav" aria-label="問題一覧">
       <h2 id="course-list-title" class="set-label" tabindex="-1" hidden></h2>
-      <div id="course-exercise-sets" role="group" aria-label="演習の種類" hidden></div>
       <p id="course-list-note" class="muted" hidden></p>
       <h2 id="py21-course-title" class="set-label" hidden></h2>
       <span id="set-label" class="set-label">問題セット</span>
@@ -141,9 +145,9 @@
       </div>
       <h2 id="py21-step-list-title" hidden>ステップ一覧</h2>
       <ul id="question-list"></ul>
-      <section id="production-test-quiz-links" class="production-test-actions" aria-label="確認テスト" hidden>
-        <ul id="production-test-quiz-summary"></ul>
-      </section>
+      <div id="production-test-quiz-links" hidden>
+        <p class="muted" id="production-test-quiz-start-note">受験を開始すると、大問が表示されます。</p>
+      </div>
       <p id="question-nav-note" class="nav-note">進捗はこのブラウザでの作業状況です。</p>
     </nav>
     <main id="workspace">
@@ -167,7 +171,7 @@
           <section id="py21-quiz-progress" aria-labelledby="py21-quiz-count" hidden>
             <h3 id="py21-quiz-count" tabindex="-1"></h3>
             <progress id="py21-quiz-meter" aria-label="回答の進み具合" value="0" max="1"></progress>
-            <nav id="py21-quiz-jumps" aria-label="大問への移動"></nav>
+            <div id="py21-quiz-jumps" role="group" aria-label="大問への移動" hidden></div>
           </section>
           <div id="py21-quiz-questions"></div>
           <div class="py21-actions py21-quiz-actions">
@@ -340,7 +344,8 @@
       <ol>
         <li>「Python講座」の横で単元を選びます。</li>
         <li>「解説・例文練習」「演習問題」「確認テスト」から取り組む内容を選びます。演習問題と確認テストは学校アカウントに接続して開きます。</li>
-        <li>左の一覧からステップ・小問・テストを選びます。画面が狭いときは「一覧」で開きます。</li>
+        <li>A・Bがあるときは、上部の「A 基本問題」「B 応用問題」で切り替えます。</li>
+        <li>左の一覧からステップや問いを選びます。確認テストでは受験開始後に大問が表示されます。画面が狭いときは「一覧」を押します。</li>
       </ol>
       <p>学校アカウントへ接続してから60分以内は、同じタブで単元を切り替えたり再読み込みしたりしても、接続を自動で確認します。上部に「学校アカウントに接続済み」と表示されたら、クラウド保存や提出を使えます。</p>
       <p>例文のコードと出力例は同じ枠で確認できます。コード欄の上の手順に沿って実行し、出力欄の下に「練習の結果」があるときは手順ごとの☆・★を確かめます。</p>

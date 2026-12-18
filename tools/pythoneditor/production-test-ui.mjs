@@ -1,6 +1,6 @@
 import { authErrors } from './tools-store.mjs?v=20261215-py21-live1';
 import { ErrorHistorySync } from './error-history.mjs?v=20261218-error-history1';
-import { Py21QuizPanel } from './py21-quiz.mjs?v=20261218-quiz-ui1';
+import { Py21QuizPanel } from './py21-quiz.mjs?v=20261218-set-tabs1';
 
 const $ = id => document.getElementById(id);
 const quizAction = { py21QuizStatus: 'quizStatus', py21QuizOpen: 'quizOpen', py21QuizSubmit: 'quizSubmit' };
@@ -8,6 +8,7 @@ const quizAction = { py21QuizStatus: 'quizStatus', py21QuizOpen: 'quizOpen', py2
 export class ProductionTestPanel {
   constructor(host) {
     this.host = host;
+    $('production-test-quiz-links').append($('py21-quiz-jumps'));
     this.quiz = new Py21QuizPanel({ ...host, changed: () => this.updateActiveQuiz() }, { opener: null });
     this.available = [];
     this.quizSelection = 0;
@@ -32,7 +33,6 @@ export class ProductionTestPanel {
     $('production-test-collect-status').textContent = '';
     $('production-test-errors-collect').hidden = true;
     $('production-test-errors-collect-status').textContent = '';
-    $('production-test-quiz-summary').replaceChildren();
   }
   connect(session, client, offline = false, errorWorkspace) {
     this.reset();
@@ -46,21 +46,7 @@ export class ProductionTestPanel {
       this.errorSync.schedule();
     }
     this.available = session.stage.quizzes;
-    $('production-test-quiz-summary').replaceChildren(...this.available.map(item => {
-      const row = document.createElement('li');
-      const button = document.createElement('button');
-      const title = document.createElement('span');
-      const state = document.createElement('small');
-      button.type = 'button';
-      button.dataset.quiz = item.id;
-      button.addEventListener('click', () => this.host.selectQuiz(item.id));
-      title.textContent = item.title;
-      button.append(title, state);
-      row.append(button);
-      return row;
-    }));
     $('production-test-quiz-links').hidden = !this.available.length;
-    this.renderSummaries();
     this.readSummaries();
     if (!offline && session.stage.canCollect) {
       $('production-test-teacher').hidden = false;
@@ -68,11 +54,11 @@ export class ProductionTestPanel {
       $('production-test-errors-collect').hidden = session.stage.errorHistory !== true;
     }
   }
-  async openQuiz(id) {
+  async openQuiz(id, position) {
     const quiz = this.available.find(item => item.id === id);
     if (!quiz) return;
     const selection = ++this.quizSelection;
-    if (this.quizId === id) { this.quiz.show(); return; }
+    if (this.quizId === id) { this.quiz.show({ focusTitle: false }); return; }
     const writes = this.quiz.writes;
     this.quiz.leave();
     await writes.catch(() => {});
@@ -85,9 +71,8 @@ export class ProductionTestPanel {
         throw error;
       }) } : null;
     this.quizId = id;
-    this.renderSummaries();
-    this.quiz.connect(transport, true, { draftKey:'python-test-quiz-v1/' + id, title:quiz.title });
-    this.quiz.show();
+    this.quiz.connect(transport, true, { draftKey:'python-test-quiz-v1/' + id, title:quiz.title, position });
+    this.quiz.show({ focusTitle: false });
   }
   leaveQuiz() {
     this.quizSelection++;
@@ -102,7 +87,7 @@ export class ProductionTestPanel {
       const value = await client.call('quizStatus', { scopeId:client.session.scopeId, quizId:item.id });
       if (this.client !== client || this.quizStates.has(item.id)) return;
       this.quizStates.set(item.id, value.latest ? value.latest.score + ' / ' + value.latest.maxScore + ' 点' : '未提出');
-      this.renderSummaries();
+      this.host.quizProgressChanged();
     }));
   }
   updateActiveQuiz() {
@@ -112,18 +97,10 @@ export class ProductionTestPanel {
     const current = answering ? '回答済み ' + this.quiz.countAnswers() + ' / ' + this.quiz.items.length + ' 問'
       : progress.evaluation === '—' ? progress.submission : progress.evaluation;
     this.quizStates.set(this.quizId, current);
-    this.renderSummaries();
+    this.host.quizProgressChanged();
   }
   quizzesWithProgress() {
     return this.available.map(item => ({ ...item, status: this.quizStates.get(item.id) ?? '確認待ち' }));
-  }
-  renderSummaries() {
-    for (const button of $('production-test-quiz-summary').querySelectorAll('button')) {
-      const id = button.dataset.quiz;
-      if (id === this.quizId) button.setAttribute('aria-current', 'true');
-      else button.removeAttribute('aria-current');
-      button.lastElementChild.textContent = this.quizStates.get(id) ?? '確認待ち';
-    }
   }
   recordsExample(question) {
     return this.errorExamples.some(example => example.setId === question.setId &&

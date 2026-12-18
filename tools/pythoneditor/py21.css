@@ -150,27 +150,3 @@ body:has(#workspace[data-active-quiz]) :is(.question-actions, #formal-submit, #i
 }
 .py21-quiz-actions { justify-content: flex-end; }
 :is(.py21-quiz-actions, .py21-quiz-recovery):not(:has(> button:not([hidden]))) { display: none; }
-
-.production-test-actions {
-  border-block-start: 1px solid var(--line);
-  margin-block-start: 0.8rem;
-  padding-block-start: 0.8rem;
-}
-#production-test-quiz-summary {
-  display: grid;
-  gap: .45em;
-  margin-block: .35em 0;
-  padding: 0;
-  list-style: none;
-}
-#production-test-quiz-summary button {
-  inline-size: 100%;
-  display: grid;
-  gap: .1em;
-  padding: .5em .7em;
-  text-align: start;
-  overflow-wrap: anywhere;
-}
-#production-test-quiz-summary button[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); }
-#production-test-quiz-summary button span { font-weight: 650; word-break: keep-all; }
-#production-test-quiz-summary button small { color: var(--muted); }

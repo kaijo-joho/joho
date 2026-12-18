@@ -59,7 +59,7 @@ export class Py21QuizPanel {
     this.active = false;
     this.reset();
     this.opener?.addEventListener('click', () => this.show());
-    $('py21-quiz-start').addEventListener('click', () => this.load(true));
+    $('py21-quiz-start').addEventListener('click', () => this.load({ start: true }));
     $('py21-quiz-save').addEventListener('click', () => this.saveCloud());
     $('py21-quiz-lookup').addEventListener('click', () => this.load());
     $('py21-quiz-resend').addEventListener('click', () => this.submit());
@@ -103,15 +103,18 @@ export class Py21QuizPanel {
     this.busy = false;
     this.writes = Promise.resolve();
     this.sectionJumps = [];
+    this.sectionPosition = null;
     if (this.opener) this.opener.hidden = true;
     $('py21-quiz-questions').replaceChildren();
     $('py21-quiz-jumps').replaceChildren();
+    $('py21-quiz-jumps').hidden = true;
     $('py21-quiz-status').textContent = '';
     $('py21-quiz-results').replaceChildren();
   }
-  connect(client, available, { draftKey = DRAFT, title = '確認テスト' } = {}) {
+  connect(client, available, { draftKey = DRAFT, title = '確認テスト', position } = {}) {
     this.reset();
     this.draftKey = draftKey;
+    this.sectionPosition = position;
     $('py21-quiz-title').textContent = title;
     this.client = client;
     this.available = available;
@@ -140,22 +143,25 @@ export class Py21QuizPanel {
       evaluation: this.latest ? this.latest.score + ' / ' + this.latest.maxScore + ' 点' : '—'
     };
   }
-  show() {
+  show({ focusTitle = true } = {}) {
     if (!this.available) return;
-    if (this.active) { $('py21-quiz-title').focus(); return; }
+    const title = $('py21-quiz-title');
+    if (this.active) { if (focusTitle) title.focus(); return; }
     this.active = true;
     this.host.open();
     $('workspace').setAttribute('data-active-quiz', '');
     $('py21-quiz-panel').hidden = false;
     this.opener?.setAttribute('aria-current', 'true');
-    $('py21-quiz-title').focus();
-    this.load();
+    if (focusTitle) title.focus();
+    else title.scrollIntoView({ block: 'start' });
+    this.load({ restoreSection: true });
   }
   close() {
     if (!this.active) return;
     this.active = false;
     $('workspace').removeAttribute('data-active-quiz');
     $('py21-quiz-panel').hidden = true;
+    $('py21-quiz-jumps').hidden = true;
     this.opener?.removeAttribute('aria-current');
   }
   leave() {
@@ -166,7 +172,7 @@ export class Py21QuizPanel {
       if (this.client === client) return this.host.saveCloud();
     }).catch(() => {});
   }
-  async load(start = false) {
+  async load({ start = false, restoreSection = false } = {}) {
     if (this.busy) return;
     const client = this.client;
     if (!client) {
@@ -216,7 +222,13 @@ export class Py21QuizPanel {
         this.busy = false;
         this.render();
         this.host.changed();
-        if (start && this.active && !$('py21-quiz-progress').hidden) $('py21-quiz-count').focus();
+        if (this.active && !$('py21-quiz-jumps').hidden) {
+          if (start) $('py21-quiz-count').focus();
+          if (restoreSection) {
+            const current = this.sectionJumps.find(({ jump }) => jump.hasAttribute('aria-current'));
+            current?.heading.scrollIntoView({ block: 'start' });
+          }
+        }
       }
     }
   }
@@ -310,6 +322,8 @@ export class Py21QuizPanel {
     jumps.replaceChildren();
     this.sectionJumps = [];
     if (!this.quiz || !(this.draft || this.result)) return;
+    const attemptId = this.result?.requestId ?? this.draft?.attempt.requestId;
+    const position = this.sectionPosition?.();
     const review = new Map((this.result?.details ?? []).map(item => [item.id, item]));
     const explanations = new Map((this.result?.explanations ?? []).map(item => [item.number, item.text]));
     for (const section of this.quiz.sections) {
@@ -321,12 +335,17 @@ export class Py21QuizPanel {
       jump.type = 'button';
       const status = element('small');
       jump.append(element('span', heading.textContent), status);
+      if (position && position.attemptId === attemptId && position.section === section.number) jump.setAttribute('aria-current', 'location');
       jump.addEventListener('click', () => {
+        this.host.closeQuizList?.();
+        jumps.querySelector('[aria-current]')?.removeAttribute('aria-current');
+        jump.setAttribute('aria-current', 'location');
+        if (attemptId) this.sectionPosition?.({ attemptId, section: section.number });
         heading.focus({ preventScroll: true });
         heading.scrollIntoView({ block: 'start' });
       });
       jumps.append(jump);
-      this.sectionJumps.push({ items: section.items, jump, status });
+      this.sectionJumps.push({ items: section.items, jump, status, heading });
       if (this.result) {
         const marks = section.items.map(item => review.get(item.id));
         if (marks.length && marks.every(Boolean)) {
@@ -409,7 +428,10 @@ export class Py21QuizPanel {
     $('py21-quiz-save').disabled = this.busy;
     $('py21-quiz-submit').hidden = !taking || pending;
     $('py21-quiz-submit').disabled = !this.client || this.busy || !Object.keys(this.draft?.answers ?? {}).length;
-    $('py21-quiz-progress').hidden = (!taking && !this.finished) || !this.sectionJumps.length;
+    const jumps = $('py21-quiz-jumps');
+    const progress = $('py21-quiz-progress');
+    jumps.hidden = !this.active || (!taking && !this.finished) || !this.sectionJumps.length;
+    progress.hidden = jumps.hidden || this.finished && !progress.contains(jumps);
     const meter = $('py21-quiz-meter');
     const items = this.items;
     const answered = this.countAnswers(items);
