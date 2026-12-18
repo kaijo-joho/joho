@@ -31,6 +31,8 @@ export function productionTestUnit(id) {
 export function productionTestPage(unit) {
   return 'production-test-' + unit.id + '.html';
 }
+export const productionTestTabs = Object.freeze(['lesson', 'exercises', 'quiz']);
+
 export function productionTestEditorURL(entryURL) {
   const entry = new URL(entryURL);
   const unit = productionTestUnits.find(item => entry.pathname.endsWith('/' + productionTestPage(item)));
@@ -38,10 +40,12 @@ export function productionTestEditorURL(entryURL) {
   const editor = new URL('index.html', entry);
   editor.searchParams.set('mode', 'production-test');
   editor.searchParams.set('unit', unit.id);
-  for (const name of ['set', 'question', 'version']) {
+  for (const name of ['set', 'question', 'version', 'quiz']) {
     const value = entry.searchParams.get(name);
     if (validId(value)) editor.searchParams.set(name, value);
   }
+  const tab = entry.searchParams.get('tab');
+  if (productionTestTabs.includes(tab)) editor.searchParams.set('tab', tab);
   return editor;
 }
 export function productionTestCatalogPath(unit) {

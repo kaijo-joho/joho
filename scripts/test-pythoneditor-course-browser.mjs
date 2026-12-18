@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { createEditorServer } from './serve-pythoneditor.mjs';
+
+const { chromium, webkit } = createRequire(import.meta.url)('playwright');
+const site = await createEditorServer({ isolate: false });
+const browser = process.env.PYTHONEDITOR_ENGINE === 'webkit' ? await webkit.launch()
+  : await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' });
+const page = await browser.newPage({ viewport: { width: 1320, height: 900 } });
+const errors = [];
+page.on('pageerror', error => errors.push(error.message));
+const tab = id => page.locator('#course-tab-' + id);
+const list = page.locator('#question-nav');
+const current = id => page.waitForFunction(id => document.querySelector('#question-id').textContent === id &&
+  document.body.dataset.courseView === 'question', id);
+const chooseUnit = async id => {
+  await page.locator('#course-unit').selectOption(id);
+  await page.waitForURL(url => url.pathname.endsWith('production-test-' + id + '.html'));
+};
+const code = () => page.evaluate(() => document.querySelector('.CodeMirror').CodeMirror.getValue());
+
+try {
+  await page.goto(site.url + 'production-test-py21.html?set=demo-py21&question=demo-py21-if&version=demo-py21-v1');
+  await current('demo-py21-if');
+  assert.equal(await page.locator('#topbar h1').textContent(), 'Python講座');
+  assert.deepEqual(await page.getByRole('tab').allTextContents(), ['解説・例文練習', '演習問題', '確認テスト']);
+  assert.equal(await page.locator('#course-unit option').count(), 2);
+  assert.equal(await page.locator('.course-step-group').count(), 4);
+  assert.equal(await page.locator('.course-step-group[open]').count(), 1);
+  const draft = 'age = 14\n';
+  await page.evaluate(value => document.querySelector('.CodeMirror').CodeMirror.setValue(value), draft);
+  await tab('lesson').focus();
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await tab('exercises').evaluate(button => button === document.activeElement), true);
+  await page.keyboard.press('Enter');
+  assert.equal(await tab('exercises').getAttribute('aria-selected'), 'true');
+  assert.equal(await page.locator('#problem-cell').isHidden(), true);
+  assert.match(await page.locator('#course-notice-text').textContent(), /学校アカウント/);
+  assert.match(page.url(), /tab=exercises/);
+  await tab('quiz').click();
+  assert.equal(await page.locator('#course-list-title').textContent(), '確認テスト');
+  assert.equal(await page.locator('#py21-quiz-questions').textContent(), '');
+  await page.reload();
+  await page.locator('#course-notice-title').filter({ hasText: '確認テスト' }).waitFor();
+  await tab('lesson').click();
+  await current('demo-py21-if');
+  assert.equal(await code(), draft);
+  console.log('PASS py21 tabs, keyboard selection, login prompt, reload and draft');
+
+  await chooseUnit('py22');
+  await current('demo-py22-loop-counter');
+  await page.locator('#question-list [data-question="demo-py22-loop-condition-2"]').click();
+  await current('demo-py22-loop-condition-2');
+  await chooseUnit('py21');
+  await current('demo-py21-if');
+  assert.equal(await code(), draft);
+  await chooseUnit('py22');
+  await current('demo-py22-loop-condition-2');
+  console.log('PASS independent unit positions through the existing py21 and py22 links');
+
+  const listToggle = page.locator('#course-list-toggle');
+  for (const width of [715, 390]) {
+    await page.setViewportSize({ width, height: 850 });
+    await list.waitFor({ state: 'hidden' });
+    await listToggle.click();
+    assert.equal(await listToggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(await list.isVisible(), true);
+    await page.keyboard.press('Escape');
+    assert.equal(await listToggle.evaluate(button => button === document.activeElement), true);
+    assert.equal(await list.isHidden(), true);
+    await page.evaluate(() => {
+      const input = document.querySelector('#text-size');
+      input.value = 'largest';
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
+  }
+  await page.locator('#course-progress-open').click();
+  assert.match(await page.locator('#py21-progress-title').textContent(), /while文.*進捗/);
+  await page.locator('#py21-progress-rows').getByRole('button', { name: /確認テスト/ }).click();
+  assert.equal(await tab('quiz').getAttribute('aria-selected'), 'true');
+  assert.equal(await page.locator('#course-connect').isVisible(), true);
+  assert.deepEqual(errors, []);
+  console.log('PASS responsive sidebar, overflow, progress list and quiz destination');
+} finally {
+  await browser.close();
+  await new Promise(resolve => site.server.close(resolve));
+}

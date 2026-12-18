@@ -34,7 +34,7 @@ export class Py21QuizPanel {
     this.draftKey = DRAFT;
     this.active = false;
     this.reset();
-    this.opener.addEventListener('click', () => this.show());
+    this.opener?.addEventListener('click', () => this.show());
     $('py21-quiz-start').addEventListener('click', () => this.load(true));
     $('py21-quiz-save').addEventListener('click', () => this.saveCloud());
     $('py21-quiz-lookup').addEventListener('click', () => this.load());
@@ -75,7 +75,7 @@ export class Py21QuizPanel {
     this.unavailable = false;
     this.busy = false;
     this.writes = Promise.resolve();
-    this.opener.hidden = true;
+    if (this.opener) this.opener.hidden = true;
     $('py21-quiz-questions').replaceChildren();
     $('py21-quiz-status').textContent = '';
     $('py21-quiz-results').replaceChildren();
@@ -88,7 +88,7 @@ export class Py21QuizPanel {
     this.available = available;
     if (!available) return;
     this.draft = storedDraft(this.host.store(), this.draftKey);
-    this.opener.hidden = false;
+    if (this.opener) this.opener.hidden = false;
     if (!client) return;
     client.call('py21QuizStatus', { scopeId: client.session.scopeId }).then(value => {
       if (this.client !== client || this.statusKnown) return;
@@ -114,7 +114,7 @@ export class Py21QuizPanel {
     this.host.open();
     $('workspace').setAttribute('data-active-quiz', '');
     $('py21-quiz-panel').hidden = false;
-    this.opener.setAttribute('aria-current', 'true');
+    this.opener?.setAttribute('aria-current', 'true');
     $('py21-quiz-title').focus();
     this.load();
   }
@@ -123,7 +123,7 @@ export class Py21QuizPanel {
     this.active = false;
     $('workspace').removeAttribute('data-active-quiz');
     $('py21-quiz-panel').hidden = true;
-    this.opener.removeAttribute('aria-current');
+    this.opener?.removeAttribute('aria-current');
   }
   leave() {
     const client = this.client;
@@ -197,6 +197,7 @@ export class Py21QuizPanel {
     if (typeof index === 'string' && !index.trim()) delete answers[id];
     this.draft = { ...this.draft, answers };
     this.render();
+    this.host.changed();
     const draft = this.draft;
     this.persist(draft).then(() => {
       if (draft === this.draft) this.note('回答をブラウザに保存しました。');

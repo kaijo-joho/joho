@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { studentCatalog } from './pythoneditor-master.mjs';
 const root = resolve(fileURLToPath(new URL('../',import.meta.url)));
 const types={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.json':'application/json; charset=utf-8','.woff2':'font/woff2','.png':'image/png'};
-const publicLessonFiles = new Set(['/py21.html', '/img/py21_002.png']);
+const publicLessonFiles = new Set(['/py21.html', '/py22.html', '/img/py21_002.png']);
 export async function createEditorServer({master,port=0,isolate=true}={}) {
   const catalog=master ? studentCatalog(JSON.parse(await readFile(master,'utf8'))) : null;
   const server=createServer(async(req,res)=>{

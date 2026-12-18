@@ -82,9 +82,10 @@ export class DraftStore {
     if (!Number.isFinite(date.getTime()) || date.toISOString() !== value) throw new Error('利用記録の日時を読み取れません。');
     return date;
   }
-  last(value) {
-    if (value) this.storage.setItem(this.prefix + 'last', JSON.stringify(value));
-    else return JSON.parse(this.storage.getItem(this.prefix + 'last') || 'null');
+  last(value, slot = '') {
+    const key = this.prefix + 'last' + (slot ? '.' + slot : '');
+    if (value) this.storage.setItem(key, JSON.stringify(value));
+    else return JSON.parse(this.storage.getItem(key) || 'null');
   }
 }
 export function exportDraft(entries) {

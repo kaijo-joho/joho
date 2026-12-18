@@ -1,0 +1,255 @@
+import { productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261218-course1';
+
+const $ = id => document.getElementById(id);
+const labels = { lesson: '解説・例文練習', exercises: '演習問題', quiz: '確認テスト' };
+const listTitles = { lesson: 'ステップ一覧', exercises: '問題一覧', quiz: '確認テスト' };
+const exerciseTitle = id => id.endsWith('a') ? 'A 基本問題' : 'B 応用問題';
+const matchesQuestion = (q, target) => (!target.question || q.questionId === target.question) &&
+  (!target.version || q.version === target.version);
+
+export class ProductionCourse {
+  constructor(unit, host) {
+    this.unit = unit;
+    this.host = host;
+    this.lessonId = 'demo-' + unit.id;
+    this.narrow = matchMedia('(max-width: 830px)');
+    this.tab = 'lesson';
+    this.view = 'notice';
+    this.tabs = [...$('course-tabs').querySelectorAll('button')];
+    document.body.dataset.productionCourse = '';
+    document.querySelector('#topbar h1').textContent = 'Python講座';
+    document.title = unit.title + ' | Python講座（本番前検証）';
+    $('course-content').setAttribute('role', 'tabpanel');
+    $('course-nav-actions').prepend(document.querySelector('.question-actions'));
+
+    const unitSelect = $('course-unit');
+    unitSelect.replaceChildren(...productionTestUnits.map(item => new Option(item.title, item.id)));
+    unitSelect.value = unit.id;
+    unitSelect.title = unit.title;
+    unitSelect.addEventListener('change', () => {
+      const selected = productionTestUnits.find(item => item.id === unitSelect.value);
+      unitSelect.value = unit.id;
+      if (selected && selected !== unit) location.assign(productionTestPage(selected));
+    });
+    $('course-unit-field').hidden = false;
+    $('course-navigation').hidden = false;
+    new ResizeObserver(() => document.body.style.setProperty('--course-header-height',
+      $('editor-header').getBoundingClientRect().height + 'px')).observe($('editor-header'));
+
+    for (const button of this.tabs) button.addEventListener('click', () => {
+      if (this.tab !== button.dataset.tab) this.open(button.dataset.tab);
+    });
+    $('course-tabs').addEventListener('keydown', event => this.moveTabFocus(event));
+    $('course-tabs').addEventListener('focusout', event => {
+      if (!$('course-tabs').contains(event.relatedTarget)) {
+        for (const button of this.tabs) button.tabIndex = button.dataset.tab === this.tab ? 0 : -1;
+      }
+    });
+    $('course-list-toggle').addEventListener('click', () => {
+      this.setListOpen($('question-nav').hidden);
+      if (this.narrow.matches && !$('question-nav').hidden) $('course-list-title').focus();
+    });
+    this.setListOpen(!this.narrow.matches);
+    this.narrow.addEventListener('change', event => this.setListOpen(!event.matches));
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !this.narrow.matches || $('question-nav').hidden || document.querySelector('dialog[open]')) return;
+      this.setListOpen(false);
+      $('course-list-toggle').focus();
+    });
+    document.addEventListener('click', event => {
+      if (this.narrow.matches && !$('question-nav').hidden && !event.target.closest('#question-nav, #course-list-toggle')) this.setListOpen(false);
+    });
+    const connect = $('cloud-connect');
+    const copyConnectStatus = () => {
+      $('course-connect').disabled = connect.disabled;
+      $('course-connect').textContent = $('cloud-connect-label').textContent;
+    };
+    $('course-connect').addEventListener('click', () => connect.click());
+    const connectionObserver = new MutationObserver(copyConnectStatus);
+    connectionObserver.observe(connect, { attributes: true, attributeFilter: ['disabled'] });
+    connectionObserver.observe($('cloud-connect-label'), { childList: true, characterData: true, subtree: true });
+    copyConnectStatus();
+    $('course-progress-open').addEventListener('click', () => this.openProgress());
+  }
+
+  get canEdit() { return this.view === 'question'; }
+  get lesson() { return this.host.sets().find(set => set.setId === this.lessonId); }
+  get exercises() { return this.unit.exercises.map(id => this.host.sets().find(set => set.setId === id)).filter(Boolean); }
+
+  start(request, tab, quiz) {
+    const linked = request.set || request.question || request.version;
+    const linksToExercise = this.unit.exercises.includes(request.set) ||
+      (!request.set && request.question && !this.lesson?.questions.some(q => q.questionId === request.question));
+    const remembered = this.host.position('tab')?.tab;
+    let initial = 'lesson';
+    if (productionTestTabs.includes(tab)) initial = tab;
+    else if (quiz) initial = 'quiz';
+    else if (linksToExercise) initial = 'exercises';
+    else if (!linked && productionTestTabs.includes(remembered)) initial = remembered;
+    this.open(initial, { ...request, quiz });
+  }
+
+  resume() { this.open(this.tab, this.pending); }
+
+  moveTabFocus(event) {
+    const current = this.tabs.indexOf(event.target);
+    if (current < 0) return;
+    const last = this.tabs.length - 1;
+    const index = { ArrowLeft: current === 0 ? last : current - 1, ArrowRight: current === last ? 0 : current + 1, Home: 0, End: last }[event.key];
+    if (!Number.isInteger(index)) return;
+    event.preventDefault();
+    for (const [i, button] of this.tabs.entries()) button.tabIndex = i === index ? 0 : -1;
+    this.tabs[index].focus();
+  }
+
+  setListOpen(open) {
+    $('question-nav').hidden = !open;
+    $('course-content').classList.toggle('nav-hidden', !open);
+    $('course-list-toggle').setAttribute('aria-expanded', String(open));
+  }
+
+  closeNarrowList() { if (this.narrow.matches) this.setListOpen(false); }
+
+  open(tab, target = {}) {
+    this.closeNarrowList();
+    if (tab === 'quiz') {
+      const quizzes = this.host.quizzes();
+      const saved = this.host.position('quiz')?.quiz;
+      const quiz = quizzes.find(item => item.id === (target.quiz || saved)) || quizzes[0];
+      if (quiz) {
+        if (this.canEdit) this.host.leaveQuestion();
+        this.pending = undefined;
+        this.show(tab, 'quiz');
+        this.host.position('quiz', { quiz: quiz.id });
+        this.updateURL({ quiz: quiz.id });
+        this.host.openQuiz(quiz.id);
+        return;
+      }
+    } else {
+      const sets = tab === 'lesson' ? [this.lesson].filter(Boolean) : this.exercises;
+      const remembered = this.host.position(tab) || this.host.position();
+      const wanted = target.set || (!target.question && remembered?.set);
+      const set = sets.find(item => item.setId === wanted) ||
+        (!target.set && sets.find(item => target.question && item.questions.some(q => q.questionId === target.question))) ||
+        (!target.set && sets[0]);
+      if (set) {
+        const position = target.question || target.version ? target :
+          this.host.position(set.setId) || (remembered?.set === set.setId ? remembered : {});
+        const question = set.questions.find(q => matchesQuestion(q, position));
+        if (!question && (target.question || target.version)) this.host.notice('指定した問題・版を確認できません。このセットの先頭を表示します。');
+        this.host.openQuestion(set, question || set.questions[0]);
+        return;
+      }
+    }
+    if (this.canEdit) this.host.leaveQuestion();
+    this.host.leaveQuiz();
+    this.pending = target;
+    this.show(tab, 'notice');
+    const connect = tab !== 'lesson' && this.host.needsConnection();
+    const message = connect ? '学校アカウントに接続すると、配付された' + labels[tab] + 'を開けます。'
+      : tab === 'lesson' ? 'この単元の教材を確認できません。'
+      : 'この単元で利用できる' + labels[tab] + 'を確認できません。';
+    $('course-notice-title').textContent = labels[tab];
+    $('course-notice-text').textContent = message;
+    $('course-list-note').textContent = connect ? '未取得' : '表示できる項目がありません。';
+    $('course-connect').hidden = !connect;
+    this.updateURL(target);
+  }
+
+  questionOpened(set, q, updateURL) {
+    const tab = set.setId === this.lessonId ? 'lesson' : 'exercises';
+    this.pending = undefined;
+    this.show(tab, 'question', set.setId);
+    const target = { set: set.setId, question: q.questionId, version: q.version };
+    this.host.position(tab, target);
+    if (tab === 'exercises') this.host.position(set.setId, target);
+    if (updateURL) this.updateURL(target);
+
+    const last = set.questions.at(-1) === q;
+    const nextSet = this.exercises.find(item => this.unit.exercises.indexOf(item.setId) > this.unit.exercises.indexOf(set.setId));
+    const nextTab = tab === 'lesson' ? 'exercises' : 'quiz';
+    const continueButton = $('course-continue');
+    $('course-next-activity').hidden = !last;
+    continueButton.textContent = tab === 'exercises' && nextSet ? exerciseTitle(nextSet.setId) + 'へ' : labels[nextTab] + 'へ';
+    continueButton.onclick = () => tab === 'exercises' && nextSet ? this.open('exercises', { set: nextSet.setId }) : this.open(nextTab);
+  }
+
+  show(tab, view, setId) {
+    this.tab = tab;
+    this.view = view;
+    this.host.position('tab', { tab });
+    document.body.dataset.courseTab = tab;
+    document.body.dataset.courseView = view;
+    $('workspace').dataset.courseView = view;
+    for (const button of this.tabs) {
+      const selected = button.dataset.tab === tab;
+      button.tabIndex = selected ? 0 : -1;
+      button.setAttribute('aria-selected', String(selected));
+      if (selected) $('course-content').setAttribute('aria-labelledby', button.id);
+    }
+    $('question-nav').setAttribute('aria-label', listTitles[tab]);
+    $('course-list-title').textContent = listTitles[tab];
+    $('course-list-title').hidden = false;
+    $('course-notice').hidden = $('course-list-note').hidden = view !== 'notice';
+    const choices = $('course-exercise-sets');
+    const sets = tab === 'exercises' ? this.exercises : [];
+    // 問題を替えたときもA・Bのボタンとフォーカスを保持する。
+    const existing = [...choices.children].map(button => button.dataset.set);
+    if (existing.join() !== sets.map(set => set.setId).join()) {
+      choices.replaceChildren(...sets.map(set => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.set = set.setId;
+        button.textContent = exerciseTitle(set.setId);
+        button.addEventListener('click', () => this.open('exercises', { set: set.setId }));
+        return button;
+      }));
+    }
+    choices.hidden = sets.length === 0 || sets.length === 1 && view !== 'notice';
+    for (const button of choices.children) button.setAttribute('aria-pressed', String(button.dataset.set === setId));
+  }
+
+  updateURL(target) {
+    const url = new URL(productionTestPage(this.unit), location.href);
+    if (this.tab !== 'lesson') url.searchParams.set('tab', this.tab);
+    for (const name of ['set', 'question', 'version', 'quiz']) if (target[name]) url.searchParams.set(name, target[name]);
+    history.replaceState(history.state, '', url);
+  }
+
+  openProgress() {
+    const root = $('py21-progress-rows');
+    $('py21-progress-title').textContent = this.unit.title + 'の進捗';
+    root.replaceChildren();
+    const dialog = $('py21-progress-dialog');
+    const section = (title, rows) => {
+      const heading = document.createElement('h3');
+      heading.textContent = title;
+      const list = document.createElement('ul');
+      list.className = 'course-progress-list';
+      for (const [label, status, open] of rows) {
+        const item = document.createElement('li');
+        const button = document.createElement('button');
+        const detail = document.createElement('span');
+        button.type = 'button';
+        detail.className = 'muted';
+        detail.textContent = status;
+        button.append(label, detail);
+        button.addEventListener('click', () => { dialog.close(); open(); });
+        item.append(button);
+        list.append(item);
+      }
+      root.append(heading, list);
+    };
+    const items = (set, tab) => set.questions.map(q => [q.title, this.host.questionProgress(q, tab),
+      () => this.open(tab, { set: set.setId, question: q.questionId, version: q.version })]);
+    if (this.lesson) section(labels.lesson, items(this.lesson, 'lesson'));
+    const unavailable = tab => [[labels[tab], this.host.needsConnection() ? '要接続' : '利用できる項目を確認中', () => this.open(tab)]];
+    if (this.exercises.length) {
+      for (const set of this.exercises) section(labels.exercises + ' ' + exerciseTitle(set.setId), items(set, 'exercises'));
+    } else section(labels.exercises, unavailable('exercises'));
+    const quizzes = this.host.quizzes();
+    section(labels.quiz, quizzes.length ? quizzes.map(item => [item.title, item.status, () => this.open('quiz', { quiz: item.id })])
+      : unavailable('quiz'));
+    this.host.openDialog(dialog);
+  }
+}

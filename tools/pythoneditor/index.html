@@ -8,6 +8,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="editor.css?v=20261217-quote-input1">
   <link rel="stylesheet" href="py21.css?v=20261217-school-validation1">
+  <link rel="stylesheet" href="production-course.css?v=20261218-course1">
   <link rel="stylesheet" href="advice.css?v=20261217-error-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
   <link rel="stylesheet" href="../shared/help-panel.css">
@@ -22,12 +23,14 @@
   <script defer src="vendor/purify.min.js"></script>
   <script defer src="vendor/katex.min.js"></script>
   <script defer src="vendor/auto-render.min.js"></script>
-  <script type="module" src="editor.mjs?v=20261218-practice-flow1"></script>
+  <script type="module" src="editor.mjs?v=20261218-course1"></script>
 </head>
 <body>
+  <div id="editor-header">
   <header class="topbar" id="topbar">
     <a class="brand-icon" href="../index.html" aria-label="ウェブアプリ一覧"><img src="icon.svg" alt="" width="28" height="28"></a>
     <h1>Pythonエディタ</h1><span class="beta">0.1.2 BETA</span>
+    <label id="course-unit-field" hidden><span class="sr-only">単元を選ぶ</span><select id="course-unit"></select></label>
     <details id="file-menu" class="menu"><summary aria-label="ファイル・保存と読み込み" title="ファイル・保存と読み込み"><svg class="tool-icon" data-joho-icon="file" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#file"/></svg><span class="wide"> ファイル ▾</span></summary>
       <div class="menu-body">
         <button class="with-icon" id="save-file" type="button" title="ファイルに保存…"><svg class="tool-icon" data-joho-icon="save" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#save"/></svg>ファイルに保存…</button>
@@ -80,6 +83,14 @@
         <p id="formal-score"></p><p id="formal-best"></p><p id="formal-time"></p><p id="formal-edited"></p><ul id="formal-checks"></ul><p id="formal-diagnostics"></p>
         <details id="formal-history-details" hidden><summary>再提出の履歴（最近20件）</summary><ol id="formal-history"></ol></details>
       </section>
+      <section id="production-test-teacher" class="production-test-actions" aria-labelledby="production-test-teacher-title" hidden>
+        <h3 id="production-test-teacher-title">教員の集計</h3>
+        <button id="production-test-collect" type="button">確定済みの提出を集計</button>
+        <p><a id="production-test-report" target="_blank" rel="noopener noreferrer">集計GSSを開く</a></p>
+        <p id="production-test-collect-status" role="status"></p>
+        <button id="production-test-errors-collect" type="button" hidden>エラー記録を集計</button>
+        <p id="production-test-errors-collect-status" role="status"></p>
+      </section>
     </div></details>
     <details id="settings-menu" class="menu"><summary aria-label="表示設定と使い方" title="表示設定と使い方"><svg class="tool-icon" data-joho-icon="settings" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#settings"/></svg></summary><div class="menu-body">
       <label><span class="setting-label"><svg class="tool-icon" data-joho-icon="theme-auto" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" id="theme-icon"><use href="../shared/ui-icons.svg?v=20261113#theme-auto"/></svg>テーマ</span><select id="theme"><option value="auto">自動</option><option value="light">ライト</option><option value="dark">ダーク</option></select></label>
@@ -90,8 +101,25 @@
       <hr><button class="with-icon" id="help-button" type="button" aria-label="使い方" title="使い方"><svg class="tool-icon" data-joho-icon="help" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#help"/></svg>使い方</button>
     </div></details>
   </header>
-  <div class="layout">
+    <div id="course-navigation" hidden>
+      <div class="course-nav-inner">
+        <div id="course-tabs" role="tablist" aria-label="学習内容">
+          <button id="course-tab-lesson" data-tab="lesson" type="button" role="tab" aria-controls="course-content" aria-selected="true">解説・例文練習</button>
+          <button id="course-tab-exercises" data-tab="exercises" type="button" role="tab" aria-controls="course-content" aria-selected="false" tabindex="-1">演習問題</button>
+          <button id="course-tab-quiz" data-tab="quiz" type="button" role="tab" aria-controls="course-content" aria-selected="false" tabindex="-1">確認テスト</button>
+        </div>
+        <div id="course-nav-actions">
+          <button id="course-list-toggle" type="button" aria-controls="question-nav" aria-expanded="true">一覧</button>
+          <button id="course-progress-open" type="button" aria-haspopup="dialog">進捗一覧</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="layout" id="course-content">
     <nav id="question-nav" aria-label="問題一覧">
+      <h2 id="course-list-title" class="set-label" tabindex="-1" hidden></h2>
+      <div id="course-exercise-sets" role="group" aria-label="演習の種類" hidden></div>
+      <p id="course-list-note" class="muted" hidden></p>
       <h2 id="py21-course-title" class="set-label" hidden></h2>
       <span id="set-label" class="set-label">問題セット</span>
       <div class="set-picker"><button id="set-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="set-menu" aria-describedby="set-current-rating" aria-label="問題セットを選択"><span class="set-current"><span id="set-current-title">問題セットを選択</span><span id="set-current-rating" class="set-rating">★—/—</span></span><span class="set-chevron" aria-hidden="true">⌄</span></button><div id="set-menu" role="listbox" aria-labelledby="set-label" hidden></div></div>
@@ -113,23 +141,19 @@
       <h2 id="py21-step-list-title" hidden>ステップ一覧</h2>
       <ul id="question-list"></ul>
       <section id="production-test-quiz-links" class="production-test-actions" aria-label="確認テスト" hidden>
-        <label id="production-test-quiz-select-label">確認テスト<select id="production-test-quiz-select"></select></label>
-        <button id="production-test-quiz-open" type="button" hidden>確認テストを開く</button>
+        <label id="production-test-quiz-select-label"><span class="sr-only">確認テストを選ぶ</span><select id="production-test-quiz-select"></select></label>
         <ul id="production-test-quiz-summary" class="muted"></ul>
-      </section>
-      <section id="production-test-teacher" class="production-test-actions" aria-label="教員の集計" hidden>
-        <button id="production-test-collect" type="button">確定済みの提出を集計</button>
-        <p><a id="production-test-report" target="_blank" rel="noopener noreferrer">集計GSSを開く</a></p>
-        <p id="production-test-collect-status" role="status"></p>
-        <button id="production-test-errors-collect" type="button" hidden>エラー記録を集計</button>
-        <p id="production-test-errors-collect-status" role="status"></p>
       </section>
       <p id="question-nav-note" class="nav-note">進捗はこのブラウザでの作業状況です。</p>
     </nav>
     <main id="workspace">
+      <section id="course-notice" class="cell" aria-labelledby="course-notice-title" hidden>
+        <div class="cell-heading"><h2 id="course-notice-title"></h2></div>
+        <p id="course-notice-text"></p>
+        <div class="py21-actions"><button id="course-connect" class="primary" type="button" hidden>学校アカウントに接続</button></div>
+      </section>
       <section id="py21-quiz-panel" class="cell" aria-labelledby="py21-quiz-title" hidden>
         <div class="cell-heading"><h2 id="py21-quiz-title" tabindex="-1">確認テスト</h2><span class="badge">試用</span></div>
-        <button id="production-test-quiz-back" type="button" hidden>エディタへ戻る</button>
         <details class="py21-quiz-help">
           <summary>受験と再開のしかた</summary>
           <p>回答はブラウザに自動保存します。別の端末で続けるときは「途中の回答をクラウドに保存」を押し、同じ学校アカウントで確認テストを開きます。受験の有効時間は開始から2時間です。</p>
@@ -207,6 +231,7 @@
           <li><a href="../../py22.html" target="_blank" rel="noopener noreferrer">2-2. 繰り返し処理（while文）①</a></li>
         </ul>
       </nav>
+      <div id="course-next-activity" hidden><button id="course-continue" type="button"></button></div>
     </main>
   </div>
   <input id="file-input" type="file" accept=".json,.py,text/plain,application/json" hidden>
@@ -277,6 +302,15 @@
   </dialog>
   <dialog id="finish-dialog" aria-labelledby="finish-title"><h2 id="finish-title">保存して終了</h2><p>作業の区切りと終了前に、再編集できる保存ファイルをこのMacへ残してください。クラウド接続中は、変更したコードと確認記録も保存します。</p><p id="finish-status" role="status"></p><button id="finish-save" type="button" class="primary with-icon" title="ファイルに保存して終了"><svg class="tool-icon" data-joho-icon="save" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#save"/></svg>ファイルに保存して終了</button><button class="with-icon" type="button" data-close title="作業へ戻る"><svg class="tool-icon" data-joho-icon="close" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#close"/></svg>作業へ戻る</button></dialog>
   <aside id="operation-help" hidden>
+    <section id="course-help-topic" data-help-topic="course" data-help-title="単元と学習内容を選ぶ">
+      <h3>単元と学習内容を選ぶ</h3>
+      <ol>
+        <li>「Python講座」の横で単元を選びます。</li>
+        <li>「解説・例文練習」「演習問題」「確認テスト」から取り組む内容を選びます。演習問題と確認テストは学校アカウントに接続して開きます。</li>
+        <li>左の一覧からステップ・小問・テストを選びます。画面が狭いときは「一覧」で開きます。</li>
+      </ol>
+      <p>「進捗一覧」で、例文の動作確認、演習の提出と★、確認テストの結果を確かめます。</p>
+    </section>
     <section data-help-topic="run" data-help-title="実行する"><h3>実行する</h3><ol><li>問題を選び、コードを入力します。</li><li>出力セル左の▶または⌘Enterで実行します。</li><li>input()で止まったら出力欄へ入力し、Enterで続けます。</li></ol><details><summary>停止と再実行</summary><p>実行中は同じ位置の■で計算を終了します。コードは残ります。再実行は共通の準備コードと現在の問題を新しい変数で実行します。</p></details><details><summary>入力を待っているとき</summary><p>Google Chromeでは、出力欄から1回ずつ入力を続けられます。⏏は入力終了（EOF）を渡します。逐次入力が使えない環境や、同じ値で繰り返し確認する場合は、設定の「確認用の入力値」を使用できます。</p></details></section>
     <section data-help-topic="save" data-help-title="保存と復元"><h3>保存と復元</h3>
       <p><strong>作業の区切りと終了前に「ファイル → ファイルに保存」（⌘S）で、このMacへ保存してください。</strong>再編集できるJSONファイルを作ります。ダウンロード先を確認し、続きは「ファイルから開く」で取り込みます。</p>

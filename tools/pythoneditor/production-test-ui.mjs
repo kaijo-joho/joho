@@ -1,6 +1,6 @@
 import { authErrors } from './tools-store.mjs?v=20261215-py21-live1';
 import { ErrorHistorySync } from './error-history.mjs?v=20261218-error-history1';
-import { Py21QuizPanel } from './py21-quiz.mjs?v=20261217-school-validation1';
+import { Py21QuizPanel } from './py21-quiz.mjs?v=20261218-course1';
 
 const $ = id => document.getElementById(id);
 const quizAction = { py21QuizStatus: 'quizStatus', py21QuizOpen: 'quizOpen', py21QuizSubmit: 'quizSubmit' };
@@ -8,14 +8,10 @@ const quizAction = { py21QuizStatus: 'quizStatus', py21QuizOpen: 'quizOpen', py2
 export class ProductionTestPanel {
   constructor(host) {
     this.host = host;
-    this.quiz = new Py21QuizPanel({ ...host, changed: () => this.updateActiveQuiz() },
-      { opener: $('production-test-quiz-open') });
-    $('production-test-quiz-back').hidden = false;
-    $('production-test-quiz-back').addEventListener('click', () => {
-      this.leaveQuiz();
-      $('production-test-quiz-open').focus();
-    });
-    $('production-test-quiz-select').addEventListener('change', () => this.selectQuiz());
+    this.quiz = new Py21QuizPanel({ ...host, changed: () => this.updateActiveQuiz() }, { opener: null });
+    this.available = [];
+    this.quizSelection = 0;
+    $('production-test-quiz-select').addEventListener('change', event => this.host.selectQuiz(event.target.value));
     $('production-test-collect').addEventListener('click', () => this.collect());
     $('production-test-errors-collect').addEventListener('click', () => this.collectErrors());
     addEventListener('online', () => { void this.flushErrors(); });
@@ -25,9 +21,13 @@ export class ProductionTestPanel {
     this.errorSync = null;
     this.client = null;
     this.errorExamples = [];
+    this.quizSelection++;
+    this.quizId = null;
     this.quiz.reset();
     this.available = [];
     this.quizStates = new Map();
+    $('production-test-quiz-select').replaceChildren();
+    $('py21-quiz-title').textContent = '確認テスト';
     $('production-test-quiz-links').hidden = true;
     $('production-test-teacher').hidden = true;
     $('production-test-report').removeAttribute('href');
@@ -48,17 +48,11 @@ export class ProductionTestPanel {
       this.errorSync.schedule();
     }
     const select = $('production-test-quiz-select');
-    const previous = select.value;
     this.available = session.stage.quizzes;
-    select.replaceChildren(...this.available.map(item => {
-      const option = document.createElement('option');
-      option.value = item.id; option.textContent = item.title;
-      return option;
-    }));
-    if (this.available.some(item => item.id === previous)) select.value = previous;
+    select.replaceChildren(...this.available.map(item => new Option(item.title, item.id)));
     $('production-test-quiz-select-label').hidden = this.available.length < 2;
     $('production-test-quiz-links').hidden = !this.available.length;
-    this.selectQuiz();
+    this.renderSummaries();
     this.readSummaries();
     if (!offline && session.stage.canCollect) {
       $('production-test-teacher').hidden = false;
@@ -66,10 +60,16 @@ export class ProductionTestPanel {
       $('production-test-errors-collect').hidden = session.stage.errorHistory !== true;
     }
   }
-  selectQuiz() {
-    if (this.quiz.active) this.leaveQuiz();
-    const quiz = this.available.find(item => item.id === $('production-test-quiz-select').value);
+  async openQuiz(id) {
+    const quiz = this.available.find(item => item.id === id);
     if (!quiz) return;
+    $('production-test-quiz-select').value = id;
+    const selection = ++this.quizSelection;
+    if (this.quizId === id) { this.quiz.show(); return; }
+    const writes = this.quiz.writes;
+    this.quiz.leave();
+    await writes.catch(() => {});
+    if (selection !== this.quizSelection || !this.host.isQuizOpen()) return;
     const client = this.client;
     // 各テストに固有のオブジェクトを渡し、前のテストの遅い応答を画面へ反映させない。
     const transport = client ? { session:client.session,
@@ -77,12 +77,15 @@ export class ProductionTestPanel {
         if (this.client === client && authErrors.has(error.code)) this.host.failed?.(error);
         throw error;
       }) } : null;
-    this.quiz.connect(transport, true, { draftKey:'python-test-quiz-v1/' + quiz.id, title:quiz.title });
+    this.quizId = id;
+    this.quiz.connect(transport, true, { draftKey:'python-test-quiz-v1/' + id, title:quiz.title });
+    this.quiz.show();
   }
   leaveQuiz() {
-    const { id } = this.available.find(item => item.id === $('production-test-quiz-select').value) || {};
+    this.quizSelection++;
+    const active = this.quiz.active;
     this.quiz.leave();
-    if (id) this.host.leave?.();
+    if (active) this.host.leave?.();
   }
   async readSummaries() {
     const client = this.client;
@@ -95,15 +98,21 @@ export class ProductionTestPanel {
     }));
   }
   updateActiveQuiz() {
-    const id = $('production-test-quiz-select').value;
+    if (!this.quizId) return;
     const progress = this.quiz.progress();
-    this.quizStates.set(id, progress.evaluation === '—' ? progress.submission : progress.evaluation);
+    const answering = this.quiz.draft && !this.quiz.draft.pending && !this.quiz.finished && this.quiz.items.length;
+    const current = answering ? '回答済み ' + Object.keys(this.quiz.draft.answers).length + ' / ' + this.quiz.items.length + ' 問'
+      : progress.evaluation === '—' ? progress.submission : progress.evaluation;
+    this.quizStates.set(this.quizId, current);
     this.renderSummaries();
   }
+  quizzesWithProgress() {
+    return this.available.map(item => ({ ...item, status: this.quizStates.get(item.id) ?? '確認待ち' }));
+  }
   renderSummaries() {
-    $('production-test-quiz-summary').replaceChildren(...this.available.map(item => {
+    $('production-test-quiz-summary').replaceChildren(...this.quizzesWithProgress().map(item => {
       const row = document.createElement('li');
-      row.textContent = item.title + '　' + (this.quizStates.get(item.id) ?? '確認待ち');
+      row.textContent = item.title + '　' + item.status;
       return row;
     }));
   }
