@@ -1,3 +1,6 @@
+import { joinExampleOutput } from './prompt.mjs?v=20261218-lesson-flow1';
+import { highlightPythonExample } from './python-syntax.mjs?v=20261218-lesson-code1';
+
 const DRAFT = 'py21-pilot-v1/quiz-draft';
 const $ = id => document.getElementById(id);
 const requestId = value => typeof value === 'string' && /^[a-f0-9]{32}$/.test(value);
@@ -18,6 +21,27 @@ function markdown(text) {
       ALLOWED_TAGS: ['p', 'br', 'strong', 'em', 'code', 'pre', 'ul', 'ol', 'li', 'blockquote'] }));
   } else node.textContent = text;
   return node;
+}
+function appendSample(parent, source, output) {
+  if (!source && !output) return;
+  const sample = element('div', undefined, 'prompt');
+  let program;
+  if (source) {
+    program = element('pre');
+    program.tabIndex = 0;
+    program.setAttribute('aria-label', 'コード');
+    const code = element('code', source);
+    highlightPythonExample(code);
+    program.append(code);
+    sample.append(program);
+  }
+  if (output) {
+    const result = element('pre');
+    result.append(element('code', output));
+    sample.append(result);
+    joinExampleOutput(program, result);
+  }
+  parent.append(sample);
 }
 function storedDraft(store, key) {
   try {
@@ -42,10 +66,13 @@ export class Py21QuizPanel {
     $('py21-quiz-form').addEventListener('submit', event => {
       event.preventDefault();
       if (!this.draft || this.draft.pending || this.busy || this.finished) return;
-      const count = this.items.length - Object.keys(this.draft.answers).length;
-      $('py21-quiz-submit-note').textContent = count
+      const count = this.items.length - this.countAnswers();
+      const note = $('py21-quiz-submit-note');
+      note.dataset.tone = count ? 'warning' : 'info';
+      note.textContent = count
         ? '未回答が' + count + '問あります。この回答で試用提出しますか？'
         : 'この回答を試用提出し、採点しますか？';
+      $('py21-quiz-submit').focus({ preventScroll: true });
       this.host.openDialog($('py21-quiz-submit-dialog'));
     });
     $('py21-quiz-submit-confirm').addEventListener('click', () => {
@@ -75,8 +102,10 @@ export class Py21QuizPanel {
     this.unavailable = false;
     this.busy = false;
     this.writes = Promise.resolve();
+    this.sectionJumps = [];
     if (this.opener) this.opener.hidden = true;
     $('py21-quiz-questions').replaceChildren();
+    $('py21-quiz-jumps').replaceChildren();
     $('py21-quiz-status').textContent = '';
     $('py21-quiz-results').replaceChildren();
   }
@@ -98,6 +127,10 @@ export class Py21QuizPanel {
     }).catch(() => {});
   }
   get items() { return this.quiz?.sections.flatMap(section => section.items) ?? []; }
+  countAnswers(items = this.items) {
+    const answers = this.draft?.answers ?? {};
+    return items.filter(item => Object.hasOwn(answers, item.id)).length;
+  }
   progress() {
     const current = this.draft?.attempt.requestId === this.latest?.requestId;
     const pending = !!this.draft?.pending && !current;
@@ -179,7 +212,12 @@ export class Py21QuizPanel {
       this.unavailable = true;
       this.note(error.message || '問題の取得を確認できません。', this.expired ? 'warning' : 'error');
     } finally {
-      if (client === this.client) { this.busy = false; this.render(); this.host.changed(); }
+      if (client === this.client) {
+        this.busy = false;
+        this.render();
+        this.host.changed();
+        if (start && this.active && !$('py21-quiz-progress').hidden) $('py21-quiz-count').focus();
+      }
     }
   }
   note(message, tone = 'info') {
@@ -249,6 +287,8 @@ export class Py21QuizPanel {
       this.draft = { ...frozen, pending: false };
       this.note('試用提出を受け付け、採点結果を保存しました。', 'success');
       this.renderFields();
+      this.render();
+      if (this.active) $('py21-quiz-results').focus();
       this.host.changed();
       await this.persist(this.draft);
       if (this.client === client) await this.host.saveCloud().catch(() => {});
@@ -264,39 +304,55 @@ export class Py21QuizPanel {
   renderFields() {
     const root = $('py21-quiz-questions');
     const results = $('py21-quiz-results');
+    const jumps = $('py21-quiz-jumps');
     root.replaceChildren();
     results.replaceChildren();
+    jumps.replaceChildren();
+    this.sectionJumps = [];
     if (!this.quiz || !(this.draft || this.result)) return;
     const review = new Map((this.result?.details ?? []).map(item => [item.id, item]));
     const explanations = new Map((this.result?.explanations ?? []).map(item => [item.number, item.text]));
-    function sample(parent, code, output) {
-      for (const [value, label] of [[code, 'コード'], [output, '出力例']]) {
-        if (!value) continue;
-        const pre = element('pre');
-        pre.setAttribute('aria-label', label);
-        pre.append(element('code', value));
-        parent.append(pre);
-      }
-    }
     for (const section of this.quiz.sections) {
       const block = element('section', undefined, 'py21-quiz-section');
-      block.append(element('h3', '問' + section.number));
+      const heading = element('h3', '問' + section.number);
+      heading.tabIndex = -1;
+      block.append(heading);
+      const jump = element('button');
+      jump.type = 'button';
+      const status = element('small');
+      jump.append(element('span', heading.textContent), status);
+      jump.addEventListener('click', () => {
+        heading.focus({ preventScroll: true });
+        heading.scrollIntoView({ block: 'start' });
+      });
+      jumps.append(jump);
+      this.sectionJumps.push({ items: section.items, jump, status });
+      if (this.result) {
+        const marks = section.items.map(item => review.get(item.id));
+        if (marks.length && marks.every(Boolean)) {
+          const earned = marks.reduce((sum, mark) => sum + mark.earned, 0);
+          const possible = section.items.reduce((sum, item) => sum + item.points, 0);
+          status.textContent = earned + ' / ' + possible + ' 点';
+          jump.dataset.state = earned === possible ? 'complete' : 'review';
+        }
+      }
       if (section.prompt) block.append(markdown(section.prompt));
-      sample(block, section.code, section.output);
+      appendSample(block, section.code, section.output);
       for (const item of section.items) {
         const field = element('fieldset', undefined, 'py21-quiz-item');
         field.append(element('legend', '(' + item.number + ') ' + item.prompt));
         const list = element('div', undefined, 'py21-quiz-choices');
         const mark = review.get(item.id);
-        sample(field, item.code, item.output);
+        appendSample(field, item.code, item.output);
         if (item.type === 'NUMBER') {
-          const label = element('label', '数値の回答 ');
+          const label = element('label', undefined, 'py21-quiz-number');
           const input = element('input');
           input.type = 'text'; input.inputMode = 'decimal'; input.maxLength = 80; input.autocomplete = 'off';
           input.value = mark?.selected ?? this.draft?.answers[item.id] ?? '';
           input.addEventListener('input', () => this.change(item.id, input.value));
-          label.append(input); list.append(label);
-          if (mark) list.append(element('p', '正解 ' + mark.correct.join(' / ')));
+          label.append(element('span', '数値の回答'), input);
+          list.append(label);
+          if (mark) list.append(element('p', '正解 ' + mark.correct.join(' / '), 'py21-quiz-correct'));
         }
         for (const [index, choice] of item.choices.entries()) {
           const label = element('label', undefined, 'py21-quiz-option');
@@ -307,13 +363,19 @@ export class Py21QuizPanel {
           radio.checked = mark ? mark.selected === index : this.draft?.answers[item.id] === index;
           radio.addEventListener('change', () => this.change(item.id, index));
           label.append(radio, element('code', choice));
-          if (mark?.correct.includes(index)) label.append(element('span', '正解', 'py21-quiz-correct'));
+          if (mark?.correct.includes(index)) {
+            label.dataset.correct = 'true';
+            label.append(element('span', '正解', 'py21-quiz-correct'));
+          }
           list.append(label);
         }
         field.append(list);
         if (mark) {
-          field.append(element('p', (mark.selected === null ? '未回答' : mark.earned ? '正解' : '不正解')
-            + '　' + mark.earned + ' / ' + item.points + ' 点'));
+          const summary = element('p', undefined, 'py21-quiz-mark');
+          const label = mark.selected === null ? '未回答' : mark.earned ? '正解' : '不正解';
+          summary.dataset.tone = mark.selected === null ? 'warning' : mark.earned ? 'success' : 'error';
+          summary.append(element('strong', label), element('span', mark.earned + ' / ' + item.points + ' 点'));
+          field.append(summary);
           if (mark.explanation) field.append(markdown(mark.explanation));
         }
         block.append(field);
@@ -323,7 +385,11 @@ export class Py21QuizPanel {
       }
       root.append(block);
     }
-    if (this.result) results.append(element('strong', '試用結果　' + this.result.score + ' / ' + this.result.maxScore + ' 点'));
+    if (this.result) {
+      const score = element('p', undefined, 'py21-quiz-score');
+      score.append(element('strong', String(this.result.score)), element('span', ' / ' + this.result.maxScore + ' 点'));
+      results.append(element('h3', '採点結果'), score);
+    }
   }
   render() {
     const pending = !!this.draft?.pending;
@@ -333,6 +399,7 @@ export class Py21QuizPanel {
     const begin = $('py21-quiz-start');
     begin.hidden = !this.client || this.busy || taking || this.unavailable && !this.expired;
     begin.textContent = this.draft || this.finished || this.latest ? '新しく受験する' : '受験を開始する';
+    $('py21-quiz-intro').hidden = begin.hidden || this.finished;
     const lookup = $('py21-quiz-lookup');
     lookup.hidden = !this.client || this.busy || !(this.unavailable || pending && !this.finished);
     lookup.textContent = pending ? '結果を照会' : '読み込み直す';
@@ -342,6 +409,20 @@ export class Py21QuizPanel {
     $('py21-quiz-save').disabled = this.busy;
     $('py21-quiz-submit').hidden = !taking || pending;
     $('py21-quiz-submit').disabled = !this.client || this.busy || !Object.keys(this.draft?.answers ?? {}).length;
-    $('py21-quiz-count').textContent = taking ? Object.keys(this.draft.answers).length + ' / ' + this.items.length + ' 問回答' : '';
+    $('py21-quiz-progress').hidden = (!taking && !this.finished) || !this.sectionJumps.length;
+    const meter = $('py21-quiz-meter');
+    const items = this.items;
+    const answered = this.countAnswers(items);
+    meter.hidden = !taking || !items.length;
+    $('py21-quiz-count').textContent = taking ? '回答済み ' + answered + ' / ' + items.length + ' 問' : '各問の採点結果';
+    if (taking) {
+      meter.max = items.length || 1;
+      meter.value = answered;
+      for (const { items, jump, status } of this.sectionJumps) {
+        const count = this.countAnswers(items);
+        status.textContent = count === items.length ? '回答済み' : count ? count + ' / ' + items.length + ' 問' : '未回答';
+        jump.dataset.state = count === items.length ? 'complete' : '';
+      }
+    }
   }
 }

@@ -1305,7 +1305,7 @@ async function init() {
   let productionOptions;
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
-      import('./production-test-ui.mjs?v=20261218-lesson-flow1'),
+      import('./production-test-ui.mjs?v=20261218-quiz-ui1'),
       import('./production-test-connection.mjs?v=20261218-connection-resume1')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
@@ -1330,7 +1330,7 @@ async function init() {
     ]);
     py21 = rules;
     py21Course = course;
-    const { Py21QuizPanel } = await import('./py21-quiz.mjs?v=20261218-lesson-flow1');
+    const { Py21QuizPanel } = await import('./py21-quiz.mjs?v=20261218-quiz-ui1');
     py21Quiz = new Py21QuizPanel({
       store: () => confirmationStore, openDialog,
       open: () => {

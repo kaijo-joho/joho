@@ -7,7 +7,7 @@
   <title>Pythonエディタ｜海城情報科</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="editor.css?v=20261218-lesson-flow1">
-  <link rel="stylesheet" href="py21.css?v=20261218-lesson-flow1">
+  <link rel="stylesheet" href="py21.css?v=20261218-quiz-ui1">
   <link rel="stylesheet" href="production-course.css?v=20261218-connection-resume1">
   <link rel="stylesheet" href="advice.css?v=20261217-error-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
@@ -23,7 +23,7 @@
   <script defer src="vendor/purify.min.js"></script>
   <script defer src="vendor/katex.min.js"></script>
   <script defer src="vendor/auto-render.min.js"></script>
-  <script type="module" src="editor.mjs?v=20261218-connection-resume1"></script>
+  <script type="module" src="editor.mjs?v=20261218-quiz-ui1"></script>
 </head>
 <body>
   <div id="editor-header">
@@ -142,8 +142,7 @@
       <h2 id="py21-step-list-title" hidden>ステップ一覧</h2>
       <ul id="question-list"></ul>
       <section id="production-test-quiz-links" class="production-test-actions" aria-label="確認テスト" hidden>
-        <label id="production-test-quiz-select-label"><span class="sr-only">確認テストを選ぶ</span><select id="production-test-quiz-select"></select></label>
-        <ul id="production-test-quiz-summary" class="muted"></ul>
+        <ul id="production-test-quiz-summary"></ul>
       </section>
       <p id="question-nav-note" class="nav-note">進捗はこのブラウザでの作業状況です。</p>
     </nav>
@@ -156,22 +155,27 @@
       </section>
       <section id="py21-quiz-panel" class="cell" aria-labelledby="py21-quiz-title" hidden>
         <div class="cell-heading"><h2 id="py21-quiz-title" tabindex="-1">確認テスト</h2><span class="badge">試用</span></div>
+        <p id="py21-quiz-status" class="notice" role="status"></p>
+        <p id="py21-quiz-intro" hidden>受験の有効時間は開始から2時間です。回答はこのブラウザに自動保存します。</p>
         <details class="py21-quiz-help">
           <summary>受験と再開のしかた</summary>
-          <p>回答はブラウザに自動保存します。別の端末で続けるときは「途中の回答をクラウドに保存」を押し、同じ学校アカウントで確認テストを開きます。受験の有効時間は開始から2時間です。</p>
+          <p>別の端末で続けるときは「途中の回答をクラウドに保存」を押し、同じ学校アカウントで確認テストを開きます。受験の有効時間は開始から2時間です。</p>
           <p>「試用提出・採点」で回答を送信します。提出結果を確認できないときは「結果を照会」を使います。保存された得点は「進捗一覧」に表示されます。</p>
         </details>
-        <p id="py21-quiz-status" class="notice" role="status"></p>
-        <div id="py21-quiz-results" role="status"></div>
+        <div id="py21-quiz-results" role="status" tabindex="-1"></div>
         <form id="py21-quiz-form" hidden>
+          <section id="py21-quiz-progress" aria-labelledby="py21-quiz-count" hidden>
+            <h3 id="py21-quiz-count" tabindex="-1"></h3>
+            <progress id="py21-quiz-meter" aria-label="回答の進み具合" value="0" max="1"></progress>
+            <nav id="py21-quiz-jumps" aria-label="大問への移動"></nav>
+          </section>
           <div id="py21-quiz-questions"></div>
-          <div class="py21-actions">
-            <span id="py21-quiz-count"></span>
+          <div class="py21-actions py21-quiz-actions">
             <button id="py21-quiz-save" type="button">途中の回答をクラウドに保存</button>
             <button id="py21-quiz-submit" type="submit" class="primary">試用提出・採点</button>
           </div>
         </form>
-        <div class="py21-actions">
+        <div class="py21-actions py21-quiz-recovery">
           <button id="py21-quiz-start" type="button" class="primary" hidden>受験を開始する</button>
           <button id="py21-quiz-lookup" type="button" hidden>結果を照会</button>
           <button id="py21-quiz-resend" type="button" hidden>同じ回答を再送</button>
@@ -311,7 +315,7 @@
   <dialog id="submit-dialog"><h2 id="submit-title">正式提出の確認</h2><p id="submit-description"></p><p id="submit-run-note" class="advice"></p><pre id="submit-preview"></pre><button id="submit-confirm" type="button" class="primary">この全文を正式提出</button><button class="with-icon" type="button" data-close title="キャンセル"><svg class="tool-icon" data-joho-icon="close" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#close"/></svg>キャンセル</button></dialog>
   <dialog id="py21-quiz-submit-dialog" aria-labelledby="py21-quiz-submit-title">
     <h2 id="py21-quiz-submit-title">確認テストの提出</h2>
-    <p id="py21-quiz-submit-note"></p>
+    <p id="py21-quiz-submit-note" class="notice"></p>
     <button type="button" data-close autofocus>回答に戻る</button>
     <button type="button" id="py21-quiz-submit-confirm" class="primary">提出する</button>
   </dialog>
