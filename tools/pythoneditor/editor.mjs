@@ -1306,7 +1306,7 @@ async function init() {
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
       import('./production-test-ui.mjs?v=20261218-lesson-flow1'),
-      import('./production-test-connection.mjs?v=20261217-school-validation1')
+      import('./production-test-connection.mjs?v=20261218-connection-resume1')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
     productionOptions = { stageUnit:productionTest, bridge, config:productionTestConfig,
@@ -1364,10 +1364,10 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261218-lesson-flow1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261218-connection-resume1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     question:()=>productionCourse && !productionCourse.canEdit ? null : question,entry:q=>({...currentEntry(q)}),run:q=>outputs.get(questionKey(q)),running:()=>!!runner.active,
-    notice:(message,danger)=>showNotice(message,danger,true),closeMenus:()=>closeMenus(true),addCatalog:addCloudCatalog,importDraft:importCloudDraft,pendingRecords,
+    notice:(message,level,reveal=true)=>showNotice(message,level,reveal),closeMenus:()=>closeMenus(true),addCatalog:addCloudCatalog,importDraft:importCloudDraft,pendingRecords,
     archive:(e,reason)=>{if(!store)throw new Error('ローカルの控えを保存できません。コードをファイルに保存してください。');store.archive(e,reason);},
     archiveEntries:reason=>{if(!store)throw new Error('切り替え前の控えを保存できません。ファイルに保存してください。');for(const e of entries.values())store.archive(e,reason);},
     findQuestion:e=>catalog?.sets.flatMap(s=>s.questions).find(q=>questionKey(q)===questionKey(e)),
@@ -1549,6 +1549,7 @@ async function init() {
       cloudPanel.render();
       showNotice(productionTestSchool ? '学校アカウントに接続すると、検証用の演習と確認テストを開けます。' :
         '単元別の本番前検証です。検証用のブラウザへ作業を保存します。');
+      if (productionTestSchool) await cloudPanel.resume();
       return;
     } else {
       const response = await fetch('/__pythoneditor/catalog', {cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(60000)});

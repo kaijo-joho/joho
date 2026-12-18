@@ -69,6 +69,16 @@ body[data-production-course][data-trial-locked] #course-navigation { display: no
 #course-nav-actions { gap: .35rem; }
 #course-nav-actions :is(button, .toolbar-icon) { padding: .3em .6em; min-block-size: 34px; }
 #course-nav-actions .toolbar-group { padding: 0; border: 0; }
+#course-connection-status { display: none; }
+@media (max-width: 1200px) {
+  #course-connection-status {
+    display: block;
+    flex: 1 0 100%;
+    padding-block: 0 .3rem;
+    font-size: .85em;
+    text-align: end;
+  }
+}
 
 body[data-production-course] .layout {
   grid-template-columns: min(272px, 32vw) minmax(0, 1fr);

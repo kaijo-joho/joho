@@ -8,7 +8,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="editor.css?v=20261218-lesson-flow1">
   <link rel="stylesheet" href="py21.css?v=20261218-lesson-flow1">
-  <link rel="stylesheet" href="production-course.css?v=20261218-lesson-code1">
+  <link rel="stylesheet" href="production-course.css?v=20261218-connection-resume1">
   <link rel="stylesheet" href="advice.css?v=20261217-error-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
   <link rel="stylesheet" href="../shared/help-panel.css">
@@ -23,7 +23,7 @@
   <script defer src="vendor/purify.min.js"></script>
   <script defer src="vendor/katex.min.js"></script>
   <script defer src="vendor/auto-render.min.js"></script>
-  <script type="module" src="editor.mjs?v=20261218-lesson-flow1"></script>
+  <script type="module" src="editor.mjs?v=20261218-connection-resume1"></script>
 </head>
 <body>
   <div id="editor-header">
@@ -48,7 +48,7 @@
       <button id="next" class="toolbar-icon" type="button" disabled aria-label="次の問題" title="次の問題"><span aria-hidden="true">→</span></button>
     </div>
     <div class="toolbar-group school-actions" aria-label="学校アカウントと提出">
-      <button id="cloud-connect" class="toolbar-action" type="button" disabled aria-label="学校アカウントに接続" title="学校アカウントに接続"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3"/></svg><span id="cloud-connect-label" class="wide">学校アカウントに接続</span></button>
+      <button id="cloud-connect" class="toolbar-action status-text" type="button" disabled aria-label="学校アカウントに接続" title="学校アカウントに接続"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3"/></svg><span id="cloud-connect-label" class="wide">学校アカウントに接続</span></button>
       <button id="formal-submit" class="primary toolbar-action" type="button" disabled aria-label="提出（自動採点）" title="提出（自動採点）"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 3 18 9-18 9 3-9-3-9Zm3 9h15"/></svg><span id="formal-submit-label" class="wide">提出（自動採点）</span></button>
     </div>
     <span class="toolbar-spacer"></span>
@@ -112,6 +112,7 @@
           <button id="course-list-toggle" type="button" aria-controls="question-nav" aria-expanded="true">一覧</button>
           <button id="course-progress-open" type="button" aria-haspopup="dialog">進捗一覧</button>
         </div>
+        <p id="course-connection-status" class="status-text" role="status" hidden></p>
       </div>
     </div>
   </div>
@@ -337,6 +338,7 @@
         <li>「解説・例文練習」「演習問題」「確認テスト」から取り組む内容を選びます。演習問題と確認テストは学校アカウントに接続して開きます。</li>
         <li>左の一覧からステップ・小問・テストを選びます。画面が狭いときは「一覧」で開きます。</li>
       </ol>
+      <p>学校アカウントへ接続してから60分以内は、同じタブで単元を切り替えたり再読み込みしたりしても、接続を自動で確認します。上部に「学校アカウントに接続済み」と表示されたら、クラウド保存や提出を使えます。</p>
       <p>例文のコードと出力例は同じ枠で確認できます。コード欄の上の手順に沿って実行し、出力欄の下に「練習の結果」があるときは手順ごとの☆・★を確かめます。</p>
       <p>「進捗一覧」で、例文の動作確認、演習の提出と★、確認テストの結果を確かめます。</p>
     </section>

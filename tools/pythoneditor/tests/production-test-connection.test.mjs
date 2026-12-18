@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { ProductionTestBridge } from '../production-test-connection.mjs';
+
+const hour = 60 * 60 * 1000;
+const config = {
+  enabled: true,
+  bridgeURL: 'https://script.google.com/macros/s/SYNTHETIC_DIST/exec',
+  storeURL: 'https://script.google.com/macros/s/SYNTHETIC_STORE/exec'
+};
+const actorA = 'a'.repeat(64);
+const scope = 'f'.repeat(32);
+
+function clockAndStorage(t) {
+  let now = 1_800_000_000_000;
+  t.mock.method(Date, 'now', () => now);
+  const data = new Map();
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'sessionStorage', previous);
+    else delete globalThis.sessionStorage;
+  });
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable:true, value:{
+    getItem: key => data.get(key) ?? null,
+    setItem: (key, value) => data.set(key, value),
+    removeItem: key => data.delete(key)
+  } });
+  return { data, setTime: value => { now = value; } };
+}
+
+function network(id, actorKey = actorA, scopeId = scope) {
+  const calls = [];
+  const connection = {
+    account: 'user@example.test', actorKey, spreadsheetId: 'synthetic_personal_book',
+    storeURL: config.storeURL, binding: 'synthetic_signature', schemaVersion: 1
+  };
+  const makeBridge = (_options, { kind }) => ({
+    async connect(input) {
+      calls.push({ kind, input });
+      if (kind === 'python-test-dist') return { subject: input.subject, scopeId, grade:4, connection };
+      return { scopeId, actorKey, stage:{ subject:id }, store:{ connection } };
+    },
+    async call(action) { calls.push({ kind, action }); return action; },
+    dispose() {}
+  });
+  return { calls, bridge: new ProductionTestBridge(config, { id }, makeBridge) };
+}
+
+test('a new unit rechecks authorization and keeps the original one-hour expiry', async t => {
+  const { data, setTime } = clockAndStorage(t);
+  const startedAt = Date.now();
+  const initial = network('py21');
+  initial.bridge.remember(await initial.bridge.connect());
+  assert.deepEqual(JSON.parse([...data.values()][0]), { actorKey:actorA, scopeId:scope, expiresAt:startedAt + hour });
+
+  setTime(startedAt + 45 * 60 * 1000);
+  const destination = network('py22');
+  const resume = destination.bridge.readResume();
+  destination.bridge.remember(await destination.bridge.connect({ resume }));
+  assert.equal(destination.calls[0].input.subject, 'py22');
+  assert.equal(destination.calls[1].input.authorization.subject, 'py22');
+  assert.equal(destination.bridge.readResume().expiresAt, startedAt + hour);
+
+  setTime(startedAt + hour - 1);
+  assert.equal(await destination.bridge.call('getStatus', {}, actorA), 'getStatus');
+  setTime(startedAt + hour);
+  await assert.rejects(destination.bridge.call('getStatus', {}, actorA), { code:'binding_expired' });
+  assert.equal(destination.bridge.readResume(), null);
+  assert.equal(data.size, 0);
+});
+
+test('an automatic connection rejects a different account or scope before requesting the saved work', async t => {
+  clockAndStorage(t);
+  const initial = network('py21');
+  initial.bridge.remember(await initial.bridge.connect());
+  for (const other of [network('py22', 'b'.repeat(64)), network('py22', actorA, 'e'.repeat(32))]) {
+    await assert.rejects(other.bridge.connect({ resume:other.bridge.readResume() }), { code:'account_mismatch' });
+    assert.deepEqual(other.calls.map(call => call.kind), ['python-test-dist']);
+    await assert.rejects(other.bridge.call('getStatus', {}, actorA), { code:'disconnected' });
+  }
+});
+
+test('expired or malformed tab data does not enable automatic connection', async t => {
+  const { data, setTime } = clockAndStorage(t);
+  const initial = network('py21');
+  initial.bridge.remember(await initial.bridge.connect());
+  const key = [...data.keys()][0], resume = initial.bridge.readResume();
+  for (const value of ['{', JSON.stringify({ ...resume, expiresAt:Date.now() + hour + 1 })]) {
+    data.set(key, value);
+    assert.equal(initial.bridge.readResume(), null);
+    assert.equal(data.size, 0);
+  }
+  setTime(resume.expiresAt);
+  data.set(key, JSON.stringify(resume));
+  assert.equal(initial.bridge.readResume(), null);
+});

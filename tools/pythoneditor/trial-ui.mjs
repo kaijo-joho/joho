@@ -23,7 +23,7 @@ export class TrialPanel {
   constructor(host, { config = trialConfig, validatePolicy = validateAssessmentPolicy, evaluate = evaluateAssessment, stageUnit, bridge, loginLinks } = {}) {
     Object.assign(this, { host, config, validatePolicy, evaluateAssessment: evaluate, stageUnit });
     this.bridge = bridge ?? new GoogleBridge(config, { protocol: TRIAL_PROTOCOL, kind: TRIAL_KIND, title: 'Pythonエディタの限定試用' });
-    this.connected = false; this.working = false; this.generation = 0; this.keys = new Set(); this.states = new Map(); this.ratings = new Map(); this.readEpochs = new Map(); this.comparisons = new Map();
+    this.connected = false; this.working = false; this.connecting = false; this.generation = 0; this.keys = new Set(); this.states = new Map(); this.ratings = new Map(); this.readEpochs = new Map(); this.comparisons = new Map();
     $('cloud-connect').addEventListener('click', () => { host.closeMenus(); this.connect(); });
     $('save-cloud').addEventListener('click', () => {
       host.closeMenus();
@@ -51,16 +51,30 @@ export class TrialPanel {
     $('formal-submit').setAttribute('aria-label', '試用提出（取組評価）'); $('formal-submit').title = '試用提出（取組評価）'; $('formal-submit-label').textContent = '試用提出';
     if (stageUnit) $('trial-mode-note').textContent = '本番前検証の提出は検証用のGSSへ記録します。';
     this.render();
-    addEventListener('pagehide', () => { this.generation++; this.bridge.dispose(); });
+    addEventListener('pagehide', event => {
+      this.generation++;
+      clearTimeout(this.connectionTimer);
+      this.bridge.dispose();
+      if (this.stageUnit && event.persisted && this.client) {
+        this.pauseCloud();
+        this.host.suspendTrialWorkspace();
+        this.render();
+      }
+    });
+    if (stageUnit) addEventListener('pageshow', event => { if (event.persisted) this.resume(); });
   }
-  async withWork(fn) {
+  async withWork(fn, { connecting = false } = {}) {
     if (this.working) return;
-    this.working = true; this.render();
-    try { return await fn(); } catch (error) { this.fail(error); } finally { this.working = false; this.render(); }
+    this.working = true; this.connecting = connecting; this.render();
+    try { return await fn(); } catch (error) { this.fail(error); } finally { this.working = false; this.connecting = false; this.render(); }
   }
   fail(error) {
     this.drafts?.fail(error);
     if (authErrors.has(error.code)) {
+      if (this.stageUnit) {
+        clearTimeout(this.connectionTimer);
+        this.bridge.forgetResume();
+      }
       this.activeSession = null;
       this.pauseCloud();
       if (this.client) this.host.suspendTrialWorkspace();
@@ -74,19 +88,21 @@ export class TrialPanel {
     if (this.drafts.auto) this.drafts.auto.connected = false;
     this.drafts.confirmation?.dispose();
   }
-  async connect() {
+  async connect(resume) {
     if (!this.config.enabled || this.host.canConnect?.() === false) return;
     return this.withWork(async () => {
       const generation = ++this.generation;
       const previous = this.activeSession;
       const unreadableLegacy = !this.client && ['storage', 'storage_invalid'].includes(this.host.confirmationStore?.lastError?.code);
+      clearTimeout(this.connectionTimer);
       this.pauseCloud();
       if (this.client) this.host.suspendTrialWorkspace();
       this.render();
       const pilot = this.host.pilot === 'py21';
       let session;
       try {
-        session = await validateTrialSession(await this.bridge.connect(pilot ? { pilot: 'py21' } : {}), { validatePolicy: this.validatePolicy, stageUnit: this.stageUnit });
+        const options = this.stageUnit ? { resume } : pilot ? { pilot: 'py21' } : {};
+        session = await validateTrialSession(await this.bridge.connect(options), { validatePolicy: this.validatePolicy, stageUnit: this.stageUnit });
         if (pilot !== (session.pilot === 'py21')) throw new Error('接続先で同じ試用モードを確認できません。');
         if (generation !== this.generation) return;
         if (previous) {
@@ -94,6 +110,7 @@ export class TrialPanel {
           else this.activeSession = null;
         }
         if (!await this.attachSession(session, generation)) return;
+        if (this.stageUnit) this.bridge.checkExpiry();
       } catch (error) {
         if (generation !== this.generation) return;
         if (previous && this.activeSession === previous && this.allowOfflineResume && retryErrors.has(error.code)) {
@@ -109,13 +126,22 @@ export class TrialPanel {
       this.activeSession = session;
       this.allowOfflineResume = true;
       this.connected = true;
+      this.connecting = false;
+      if (this.stageUnit) {
+        this.bridge.remember(session);
+        this.connectionTimer = setTimeout(() => {
+          this.bridge.forgetResume();
+          this.pauseCloud();
+          this.drafts.fail(new CloudError('binding_expired', '接続から60分が経過しました。学校アカウントへ再接続してください。'));
+        }, this.bridge.expiresAt - Date.now());
+      }
       this.host.onTrialReady(session);
       this.render();
       this.host.notice(this.stageUnit ? '学校アカウントに接続しました。演習、確認テスト、クラウドの保存と復元を確認できます。' : unreadableLegacy
         ? '限定試用に接続しました。以前のブラウザの確認記録は読み取れないため、このブラウザに元の記録を残しています。'
-        : '限定試用に接続しました。保存・復元・試用提出を確認できます。試用評価は本番成績へ反映しません。', unreadableLegacy ? 'warning' : 'success');
+        : '限定試用に接続しました。保存・復元・試用提出を確認できます。試用評価は本番成績へ反映しません。', unreadableLegacy ? 'warning' : 'success', !resume);
       await this.refreshCurrent();
-    });
+    }, { connecting:true });
   }
   async attachSession(session, generation) {
     const pilot = session.pilot === 'py21';
@@ -198,24 +224,37 @@ export class TrialPanel {
     catch { return '送信控えを確認'; }
   }
   render() {
-    const q = this.host.question(), policy = q && this.client?.policy(q), enabled = this.connected && !!policy;
+    const connected = this.connected && (!this.stageUnit || this.drafts?.connected);
+    const q = this.host.question(), policy = q && this.client?.policy(q), enabled = connected && !!policy;
     this.drafts?.render();
-    $('cloud-connect').disabled = this.working || !this.config.enabled || this.host.canConnect?.() === false;
-    $('cloud-connect-label').textContent = this.working ? '試用アカウントを確認中…' : this.connected || this.activeSession ? '試用アカウントに再接続' : '試用アカウントに接続';
-    $('cloud-connect').title = this.stageUnit ? '学校アカウントで本番前検証に接続' :
-      this.config.enabled ? '対象者限定の保存・提出試用' : '試用の接続先は設定待ちです';
-    $('cloud-account').textContent = this.connected ? `${this.client.session.account}（${this.client.session.viewerRole === 'teacherTrial' ? '教員試用' : '生徒権限試用'}）` : this.activeSession ? '限定試用・オフライン' : '限定試用・未接続';
+    const connect = $('cloud-connect');
+    connect.disabled = this.working || !this.config.enabled || this.host.canConnect?.() === false;
     if (this.stageUnit) {
-      $('cloud-connect-label').textContent = this.working ? '学校アカウントを確認中…' : this.activeSession ? '学校アカウントで再接続' : '学校アカウントに接続';
-      $('cloud-account').textContent = this.connected ? this.client.session.account : this.activeSession ? '本番前検証・オフライン' : '本番前検証・未接続';
+      const label = this.connecting ? '学校アカウントを確認中…' : connected ? '学校アカウントに接続済み'
+        : this.activeSession ? '学校アカウントで再接続' : '学校アカウントに接続';
+      const tone = this.connecting ? 'info' : connected ? 'success' : this.activeSession ? 'warning' : 'info';
+      const labelNode = $('cloud-connect-label');
+      if (labelNode.textContent !== label) labelNode.textContent = label;
+      connect.setAttribute('aria-label', label);
+      connect.title = connected ? '学校アカウントに接続済み。押すと接続を更新します。' : label;
+      connect.dataset.tone = tone;
+      const status = $('course-connection-status');
+      status.hidden = !(this.connecting || connected || this.activeSession);
+      if (status.textContent !== label) status.textContent = label;
+      status.dataset.tone = tone;
+      $('cloud-account').textContent = connected ? this.client.session.account : this.activeSession ? '本番前検証・オフライン' : '本番前検証・未接続';
+    } else {
+      $('cloud-connect-label').textContent = this.working ? '試用アカウントを確認中…' : this.connected || this.activeSession ? '試用アカウントに再接続' : '試用アカウントに接続';
+      connect.title = this.config.enabled ? '対象者限定の保存・提出試用' : '試用の接続先は設定待ちです';
+      $('cloud-account').textContent = this.connected ? `${this.client.session.account}（${this.client.session.viewerRole === 'teacherTrial' ? '教員試用' : '生徒権限試用'}）` : this.activeSession ? '限定試用・オフライン' : '限定試用・未接続';
     }
     $('save-cloud').disabled = this.working || !this.connected || !this.drafts?.connected || !!this.stageUnit && !(q && this.hasSchoolQuestion(q));
     $('open-cloud').disabled = this.working || !this.connected || !this.drafts?.connected || !!this.stageUnit && !(q && this.hasSchoolQuestion(q));
     $('formal-submit').disabled = this.working || !enabled || q?.kind === 'observation' || this.host.running();
     $('formal-query').disabled = this.working || !enabled; $('formal-resume').disabled = this.working || !enabled;
-    const state = this.connected && q ? this.states.get(questionKey(q)) : null, receipt = state?.receipt; let pending;
+    const state = connected && q ? this.states.get(questionKey(q)) : null, receipt = state?.receipt; let pending;
     try { pending = enabled && this.client.pending(q); } catch (error) { $('formal-status').textContent = error.message; return; }
-    $('formal-status').textContent = pending ? '試用提出の完了未確認' : receipt ? '試用提出済み' : enabled ? '試用・未提出' : this.connected ? '試用・取組評価は未設定' : '試用・接続前';
+    $('formal-status').textContent = pending ? '試用提出の完了未確認' : receipt ? '試用提出済み' : enabled ? '試用・未提出' : connected ? '試用・取組評価は未設定' : '試用・接続前';
     $('formal-note').textContent = `${this.connected && q?.kind === 'confirmation' && !policy ? 'この確認問題は配点が未設定です。試行・回答のクラウド保存と復元は確認できます。' : ''}公開された取組条件を端末で判定し、受付結果を試用保存します。正答の証明や本番成績には使いません。`;
     $('formal-score').textContent = receipt ? `最新の試用評価 ${score(receipt.score)}` : '';
     $('formal-best').textContent = state ? `試用の最高点 ${score(state.bestScore)}` : '';
@@ -296,7 +335,11 @@ export class TrialPanel {
   edited(entry) { if (this.host.findQuestion(entry)?.kind !== 'confirmation') this.drafts?.edited(entry); }
   confirmationsEdited() { this.drafts?.confirmationsEdited(); }
   draftBadge(q) { return this.drafts?.badge(q); }
-  async resume() {}
+  async resume() {
+    if (!this.stageUnit || !this.config.enabled) return;
+    const resume = this.bridge.readResume();
+    if (resume) await this.connect(resume);
+  }
   unsaved() { return this.drafts?.unsaved() || false; }
   async flushDrafts(q, entry) {
     const saveCode = !this.stageUnit || q && this.hasSchoolQuestion(q);
