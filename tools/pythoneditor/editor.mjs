@@ -292,6 +292,35 @@ function renderExampleChecks(next, isLast) {
   }));
   $('py21-demo-next').hidden = isLast;
   $('py21-demo-next').disabled = !next;
+  if (productionCourse) {
+    const instructions = $('py21-practice-instruction');
+    const list = [...instructions.querySelectorAll('ol > li')];
+    const lines = list.length ? list : [...instructions.querySelectorAll(':scope > p')];
+    if (lines.length === cases.length) for (const [index, line] of lines.entries()) {
+      const passed = cases[index].passed;
+      let state = line.querySelector('.course-practice-state');
+      if (state?.dataset.complete === String(passed)) continue;
+      if (!state) {
+        state = document.createElement('span');
+        state.className = 'course-practice-state';
+        (line.querySelector(':scope > p:last-child') ?? line).append(state);
+      }
+      state.dataset.complete = String(passed);
+      const text = document.createElement('span');
+      text.textContent = passed ? '確認済み' : '未確認';
+      text.classList.toggle('sr-only', !passed);
+      state.replaceChildren(checkStar(passed), text);
+    }
+    const remaining = cases.length - passed;
+    const note = $('course-practice-remaining');
+    note.hidden = !remaining;
+    note.textContent = remaining ? `あと${remaining}つ確認できます。` : '';
+    const button = $('py21-demo-next');
+    button.classList.toggle('primary', !remaining);
+    if (remaining) button.setAttribute('aria-describedby', note.id);
+    else button.removeAttribute('aria-describedby');
+    $('course-continue').classList.toggle('primary', isLast && !remaining);
+  }
 }
 function renderExplanationAction(next) {
   const explanation = question?.kind === 'explanation' && !!lessonStep(question);
@@ -462,7 +491,7 @@ function selectQuestion(q, updateURL = true) {
   const practice = isExampleStep(q);
   const view = questionStructure(q, { groupTitle: questionGroupTitles.get(questionKey(q)) });
   $('question-id').textContent = q.questionId; $('question-title').textContent = view.title;
-  $('version').textContent = q.version; $('version').hidden = lesson || py21Mode;
+  $('version').textContent = q.version; $('version').hidden = lesson || py21Mode || !!productionCourse;
   $('work-status').hidden = py21Mode && !lesson;
   const prompt = $('prompt'), instruction = $('py21-practice-instruction');
   prompt.hidden = explanation || practice;
@@ -534,7 +563,12 @@ function updateNavigationRatings() {
     const lesson = !!lessonStep(q);
     const rating=ratingFor(q);
     const ratingNode = button.querySelector('.question-item-rating');
-    renderRating(ratingNode,rating); ratingNode.hidden = lesson || q.kind === 'confirmation' && !rating?.total;
+    if (productionCourse && !lesson && !(rating?.total > 0 && rating.earned != null)) {
+      ratingNode.textContent = courseExerciseEvaluation(q, rating);
+      ratingNode.classList.remove('rating-example');
+      ratingNode.removeAttribute('aria-label');
+    } else renderRating(ratingNode, rating);
+    ratingNode.hidden = lesson || !productionCourse && q.kind === 'confirmation' && !rating?.total;
     button.querySelector('.question-item-state').hidden=!lesson&&q.kind!=='observation'&&rating?.earned!=null&&rating.total>0;
     const hint=button.querySelector('.question-item-formal');
     hint.textContent=cloudPanel?.navigationStatus(q)||'';hint.hidden=!hint.textContent;
@@ -1266,13 +1300,24 @@ function prepareImport(rawEntries, source, confirmationJournal = null, legacySes
   const recordNote = lessonRecords ? '解説の進捗と練習の試行記録も取り込みます。'
     : confirmationJournal ? '試行履歴も既存の記録を保護して取り込みます。' : '';
   const unmatched = rawEntries.length - matching.length;
-  const importNote = matching.length ? `${source}から${matching.length}件のコードを取り込みます。` : `${source}の記録を取り込みます。`;
-  $('import-description').textContent = importNote + (unmatched ? `問題や版を確認できないコードが${unmatched}件あります。` : '') + recordNote;
+  const importedItems = [matching.length ? `コード${matching.length}件` : '',
+    lessonRecords ? '解説の進捗と練習の記録' : confirmationJournal ? '確認問題の記録' : ''].filter(Boolean).join('と');
+  const importNote = schoolImportTip
+    ? `公開練習を選ぶと、${importedItems}をこのブラウザに保存します。元のファイルはそのまま残ります。`
+    : matching.length ? `${source}から${matching.length}件のコードを取り込みます。` : `${source}の記録を取り込みます。`;
+  $('import-description').textContent = importNote + (unmatched ? `問題や版を確認できないコードが${unmatched}件あります。` : '') + (schoolImportTip ? '' : recordNote);
   $('import-scope').hidden = !schoolImportTip;
-  $('import-scope').textContent = schoolImportTip
-    ? '続けると、公開練習の記録としてこのブラウザに保存されます。' + schoolImportTip : '';
+  $('import-scope').textContent = schoolImportTip;
   $('import-preview').textContent = matching[0]?.code || `試行${confirmationJournal?.trials.length || 0}回・${lessonRecords ? '解説と例文練習の記録' : '確認問題の回答'}${responses.length}件`;
-  openDialog($('import-dialog'));
+  const dialog = $('import-dialog');
+  const choosing = !!schoolImportTip;
+  dialog.toggleAttribute('data-school-choice', choosing);
+  dialog.returnValue = '';
+  $('confirm-import').classList.toggle('primary', !choosing);
+  $('confirm-import-label').textContent = choosing ? '公開練習として取り込む' : '控えを残して取り込む';
+  $('import-connect').hidden = !choosing;
+  $('import-cancel').autofocus = choosing;
+  openDialog(dialog, () => dialog.returnValue === 'school-connect');
 }
 async function applyImport() {
   pendingRequested=false;
@@ -1299,9 +1344,15 @@ async function applyImport() {
     showNotice(failed ? '取り込んだ作業のブラウザ保存を確認できません。ファイルに保存してください。' : '控えを残して取り込みました。', failed ? 'warning' : 'success');
   } catch (e) { showNotice(e.message, true); }
 }
-function openDialog(dialog) {
+function openDialog(dialog, redirectsFocus = () => false) {
   const opener = document.activeElement;
-  dialog.addEventListener('close', () => {if(opener?.isConnected && opener.getClientRects().length) opener.focus();else if(cm) cm.focus();else $('code').focus();}, {once:true}); dialog.showModal();
+  dialog.addEventListener('close', () => {
+    if (redirectsFocus()) return;
+    if(opener?.isConnected && opener.getClientRects().length) opener.focus();
+    else if(cm) cm.focus();
+    else $('code').focus();
+  }, {once:true});
+  dialog.showModal();
 }
 function bindJournal() {
   removeJournalListener?.();
@@ -1384,15 +1435,18 @@ function courseQuestionProgress(q, tab) {
   if (tab === 'lesson') {
     if (!isExampleStep(q)) return stateLabel(q);
     const checks = exampleChecks(q);
-    return '動作確認 ' + checks.filter(check => check.passed).length + ' / ' + checks.length;
+    return '動作確認 ★' + checks.filter(check => check.passed).length + '/' + checks.length;
   }
   const rating = ratingFor(q);
   const pending = cloudPanel?.pendingReceipt?.(q);
-  const submitted = rating?.total > 0 && rating.earned != null;
-  const needsSubmission = rating?.total > 0 || cloudPanel?.client?.policy?.(q)?.checks?.some(check => check.points > 0);
-  const evaluation = submitted ? '提出済み・★' + rating.earned + ' / ' + rating.total
-    : needsSubmission ? '未提出' : '';
-  return ['取得済み', pending || evaluation].filter(Boolean).join('　');
+  return [pending, courseExerciseEvaluation(q, rating)].filter(Boolean).join('　');
+}
+function courseExerciseEvaluation(q, rating) {
+  if (q.kind === 'observation') return '評価対象外';
+  if (rating?.total > 0 && rating.earned != null) return '試用評価 ★' + rating.earned + '/' + rating.total;
+  if (!cloudPanel?.connected && !rating?.total) return '評価未確認';
+  const graded = rating?.total > 0 || cloudPanel?.client?.policy?.(q)?.checks.some(check => check.points > 0);
+  return graded ? '未採点' : '評価対象外';
 }
 function leaveCourseQuestion() {
   if (runner.active) runner.stop('学習内容を切り替えたため停止しました。');
@@ -1427,7 +1481,7 @@ async function init() {
   let productionOptions;
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
-      import('./production-test-ui.mjs?v=20261218-validation-work-status1'),
+      import('./production-test-ui.mjs?v=20261219-validation-ui-review1'),
       import('./production-test-connection.mjs?v=20261218-connection-resume1')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
@@ -1454,7 +1508,7 @@ async function init() {
     ]);
     py21 = rules;
     py21Course = course;
-    const { Py21QuizPanel } = await import('./py21-quiz.mjs?v=20261218-set-tabs1');
+    const { Py21QuizPanel } = await import('./py21-quiz.mjs?v=20261219-validation-ui-review1');
     py21Quiz = new Py21QuizPanel({
       store: () => confirmationStore, openDialog,
       open: () => {
@@ -1488,7 +1542,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261218-validation-work-status1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261219-validation-ui-review1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     renderCourseWork: () => { renderCourseQuestionWork(); productionPanel?.renderQuizWork(); },
     question:()=>productionCourse && !productionCourse.canEdit ? null : question,entry:q=>({...currentEntry(q)}),run:q=>outputs.get(questionKey(q)),running:()=>!!runner.active,
@@ -1600,6 +1654,17 @@ async function init() {
   });
   for (const button of document.querySelectorAll('[data-close]')) button.addEventListener('click', () => button.closest('dialog').close());
   $('confirm-import').addEventListener('click', applyImport);
+  $('import-connect').addEventListener('click', async () => {
+    if ($('import-connect').hidden || $('cloud-connect').disabled) return;
+    $('import-dialog').close('school-connect');
+    pendingImport = null; pendingConfirmationJournal = null; pendingJournalStore = null; pendingLegacySession = null;
+    $('import-preview').textContent = '';
+    closeMenus(true);
+    $('cloud-connect').focus();
+    await cloudPanel.connect();
+    if (cloudPanel.connected && trialStoragePrefix && !trialSuspended)
+      showNotice('学校アカウントに接続しました。「ファイルから開く…」で同じファイルを選んでください。', 'success', true);
+  });
   $('interactive-input').addEventListener('submit', e => { e.preventDefault(); try { if (runner.input($('input-line').value)) $('interactive-input').hidden = true; } catch (error) { showNotice(error.message, true); } });
   $('input-eof').addEventListener('click', () => { runner.input('',true); $('interactive-input').hidden = true; });
   $('set-trigger').addEventListener('click',()=>{if($('set-menu').hidden)openSetPicker();else closeSetPicker();});
@@ -1652,7 +1717,7 @@ async function init() {
   const initialGeneration=catalogGeneration;
   try {
     if (productionTestMode) {
-      const { ProductionCourse } = await import('./production-course.mjs?v=20261219-course-rollout1');
+      const { ProductionCourse } = await import('./production-course.mjs?v=20261219-validation-ui-review1');
       const { py21LessonSet } = productionTest.id === 'py21'
         ? await import('./py21-lesson.mjs?v=20261219-course-rollout1') : {};
       if (!py21LessonSet) sourceLesson = await loadCourseLesson(productionTest);

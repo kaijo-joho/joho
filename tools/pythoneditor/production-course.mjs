@@ -1,9 +1,11 @@
 import { productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261219-course-rollout1';
+import { questionKey } from './core.mjs';
 
 const $ = id => document.getElementById(id);
 const labels = { lesson: '解説・例文練習', exercises: '演習問題', quiz: '確認テスト' };
 const listTitles = { lesson: 'ステップ一覧', exercises: '問題一覧', quiz: '確認テスト' };
 const exerciseTitle = id => id.endsWith('a') ? 'A 基本問題' : 'B 応用問題';
+const quizPoints = score => score.score + '/' + score.maxScore + '点';
 const matchesQuestion = (q, target) => (!target.question || q.questionId === target.question) &&
   (!target.version || q.version === target.version);
 
@@ -34,12 +36,34 @@ export class ProductionCourse {
     $('course-unit-field').hidden = false;
     $('course-navigation').hidden = false;
     const header = $('editor-header');
-    new ResizeObserver(() => {
+    const headerSize = new ResizeObserver(() => {
       document.body.style.setProperty('--course-header-height', header.getBoundingClientRect().height + 'px');
+      this.renderTabOverflow();
       this.revealCurrentTab();
-    }).observe(header);
+    });
+    headerSize.observe(header);
+    headerSize.observe($('course-tab-strip'));
 
     const tablist = $('course-tabs');
+    const scrollTabs = $('course-scroll-tabs');
+    const compact = matchMedia('(max-width: 480px)');
+    const labelTabs = () => {
+      for (const button of this.tabs) {
+        if (button.dataset.tab !== 'quiz') continue;
+        const title = button.getAttribute('aria-label');
+        $(button.id + '-label').textContent = compact.matches ? title.replace(/^確認/, '') : title;
+      }
+      this.renderTabOverflow();
+      this.revealCurrentTab();
+    };
+    compact.addEventListener('change', labelTabs);
+    labelTabs();
+    tablist.addEventListener('scroll', () => this.renderTabOverflow(), { passive: true });
+    scrollTabs.addEventListener('click', () => {
+      if (scrollTabs.dataset.direction === 'right') tablist.scrollLeft += tablist.clientWidth * .8;
+      else tablist.scrollLeft = 0;
+      this.renderTabOverflow();
+    });
     tablist.addEventListener('keydown', event => this.moveTabFocus(event));
     tablist.addEventListener('focusout', event => {
       if (tablist.contains(event.relatedTarget)) return;
@@ -63,6 +87,7 @@ export class ProductionCourse {
     const copyConnectStatus = () => {
       $('course-connect').disabled = connect.disabled;
       $('course-connect').textContent = $('cloud-connect-label').textContent;
+      $('import-connect').disabled = connect.disabled;
     };
     $('course-connect').addEventListener('click', () => connect.click());
     const connectionObserver = new MutationObserver(copyConnectStatus);
@@ -96,7 +121,8 @@ export class ProductionCourse {
         score.id = button.id + '-score';
         score.className = 'course-tab-score';
         score.hidden = true;
-        button.setAttribute('aria-labelledby', label.id);
+        if (tab === 'quiz') button.setAttribute('aria-label', label.textContent);
+        else button.setAttribute('aria-labelledby', label.id);
         button.setAttribute('aria-describedby', score.id);
         button.replaceChildren(label, score);
       }
@@ -116,7 +142,7 @@ export class ProductionCourse {
       return [set.setId, rating?.total > 0 && !rating.example ? '★' + rating.earned + '/' + rating.total : ''];
     }));
     const quizScores = new Map(this.host.quizzes().map(({ id, score }) =>
-      [id, score ? score.score + '/' + score.maxScore + '点' : '']));
+      [id, score ? quizPoints(score) : '']));
     let updated = false;
     for (const button of this.tabs) {
       const badge = button.querySelector('.course-tab-score');
@@ -128,7 +154,10 @@ export class ProductionCourse {
       badge.hidden = !text;
       updated = true;
     }
-    if (updated) this.revealCurrentTab();
+    if (updated) {
+      this.renderTabOverflow();
+      this.revealCurrentTab();
+    }
   }
 
   start(request, tab, quiz) {
@@ -165,6 +194,22 @@ export class ProductionCourse {
     const bounds = button.getBoundingClientRect();
     if (bounds.left < visible.left) tablist.scrollLeft += Math.floor(bounds.left - visible.left);
     else if (bounds.right > visible.right) tablist.scrollLeft += Math.ceil(bounds.right - visible.right);
+  }
+
+  renderTabOverflow() {
+    const tablist = $('course-tabs');
+    const control = $('course-scroll-tabs');
+    const first = this.tabs[0].getBoundingClientRect();
+    const last = this.tabs.at(-1).getBoundingClientRect();
+    control.hidden = last.right - first.left <= $('course-tab-strip').clientWidth + 1;
+    if (control.hidden) return;
+    const right = tablist.scrollLeft + tablist.clientWidth < tablist.scrollWidth - 1;
+    if (control.dataset.direction === (right ? 'right' : 'left')) return;
+    const label = right ? '右側のタブを表示' : '左端のタブを表示';
+    control.dataset.direction = right ? 'right' : 'left';
+    control.querySelector('span').textContent = right ? '›' : '‹';
+    control.setAttribute('aria-label', label);
+    control.title = label;
   }
 
   revealCurrentTab() {
@@ -234,6 +279,21 @@ export class ProductionCourse {
     const tab = set.setId === this.lessonId ? 'lesson' : 'exercises';
     this.pending = undefined;
     this.show(tab, 'question', set.setId);
+    const key = questionKey(q);
+    const current = [...$('question-list').querySelectorAll('button[data-key]')].find(button => button.dataset.key === key);
+    const context = $('course-list-context');
+    context.hidden = false;
+    context.title = q.title;
+    const position = $('course-step-position');
+    position.hidden = tab !== 'lesson';
+    if (tab === 'lesson') {
+      const group = current?.closest('.course-step-group');
+      const keys = group ? [...group.querySelectorAll('button[data-key]')].map(button => button.dataset.key) : set.questions.map(questionKey);
+      const step = (keys.indexOf(key) + 1) + '/' + keys.length;
+      const groupTitle = group?.querySelector('.course-step-group-title')?.textContent;
+      position.textContent = 'ステップ ' + step + (groupTitle ? '　' + groupTitle : '');
+      context.textContent = step + '　' + q.title;
+    } else context.textContent = q.title;
     const target = { set: set.setId, question: q.questionId, version: q.version };
     this.host.position(tab, target);
     if (tab === 'exercises') this.host.position(set.setId, target);
@@ -244,6 +304,7 @@ export class ProductionCourse {
     const nextTab = tab === 'lesson' && this.unit.exercises.length ? 'exercises' : this.unit.quizzes.length ? 'quiz' : null;
     const nextExercise = tab === 'exercises' && nextSet;
     const continueButton = $('course-continue');
+    continueButton.classList.remove('primary');
     $('course-next-activity').hidden = !last || !(nextExercise || nextTab);
     if (nextExercise || nextTab) {
       continueButton.textContent = (nextExercise ? exerciseTitle(nextSet.setId) : labels[nextTab]) + 'へ';
@@ -265,10 +326,13 @@ export class ProductionCourse {
       button.setAttribute('aria-selected', String(button === selected));
     }
     $('course-content').setAttribute('aria-labelledby', selected.id);
+    this.renderTabOverflow();
     this.revealTab(selected);
     const listTitle = view === 'quiz' ? '大問一覧' : listTitles[tab];
     $('question-nav').setAttribute('aria-label', listTitle);
     $('course-list-title').textContent = listTitle;
+    $('course-list-label').textContent = tab === 'quiz' ? '大問一覧' : listTitle;
+    $('course-list-context').hidden = true;
     $('course-list-title').hidden = false;
     $('course-notice').hidden = $('course-list-note').hidden = view !== 'notice';
   }
@@ -285,9 +349,24 @@ export class ProductionCourse {
     $('py21-progress-title').textContent = this.unit.title + 'の進捗';
     root.replaceChildren();
     const dialog = $('py21-progress-dialog');
-    const section = (title, rows) => {
+    const menu = document.createElement('nav');
+    menu.className = 'course-progress-jumps';
+    menu.setAttribute('aria-label', '進捗一覧の表示位置');
+    root.append(menu);
+    const section = (title, rows, jump = '') => {
       const heading = document.createElement('h3');
       heading.textContent = title;
+      if (jump) {
+        heading.tabIndex = -1;
+        const action = document.createElement('button');
+        action.type = 'button';
+        action.textContent = jump;
+        action.addEventListener('click', () => {
+          heading.focus({ preventScroll: true });
+          root.scrollTop += heading.getBoundingClientRect().top - root.getBoundingClientRect().top - menu.offsetHeight;
+        });
+        menu.append(action);
+      }
       const list = document.createElement('ul');
       list.className = 'course-progress-list';
       for (const [label, status, open] of rows) {
@@ -306,14 +385,23 @@ export class ProductionCourse {
     };
     const items = (set, tab) => set.questions.map(q => [q.title, this.host.questionProgress(q, tab),
       () => this.open(tab, { set: set.setId, question: q.questionId, version: q.version })]);
-    if (this.lesson) section(labels.lesson, items(this.lesson, 'lesson'));
-    const unavailable = tab => [[labels[tab], this.host.needsConnection() ? '要接続' : this.host.schoolPending() ? '配付準備中' : '配付なし', () => this.open(tab)]];
+    if (this.lesson) section(labels.lesson, items(this.lesson, 'lesson'), '例文練習');
+    const unavailable = this.host.needsConnection() ? '要接続' : this.host.schoolPending() ? '配付準備中' : '配付なし';
     if (this.exercises.length) {
-      for (const set of this.exercises) section(labels.exercises + ' ' + exerciseTitle(set.setId), items(set, 'exercises'));
-    } else if (this.unit.exercises.length) section(labels.exercises, unavailable('exercises'));
-    const quizzes = this.host.quizzes();
-    if (this.unit.quizzes.length) section(labels.quiz, quizzes.length ? quizzes.map(item => [item.title, item.status, () => this.open('quiz', { quiz: item.id })])
-      : unavailable('quiz'));
+      for (const [index, set] of this.exercises.entries()) section(labels.exercises + ' ' + exerciseTitle(set.setId), items(set, 'exercises'), index === 0 ? labels.exercises : '');
+    } else if (this.unit.exercises.length) section(labels.exercises, [[labels.exercises, unavailable, () => this.open('exercises')]], labels.exercises);
+    if (this.unit.quizzes.length) {
+      const quizzes = this.host.quizzes();
+      const rows = this.tabs.filter(tab => tab.dataset.tab === 'quiz').map(tab => {
+        const quiz = quizzes.find(item => item.id === tab.dataset.set);
+        const label = tab.getAttribute('aria-label');
+        const status = quiz?.score ? quiz.status === '採点済み' ? quizPoints(quiz.score) : quiz.status + '・前回 ' + quizPoints(quiz.score)
+          : quiz?.status ?? unavailable;
+        return [label, status, () => this.open('quiz', { quiz: tab.dataset.set })];
+      });
+      section(labels.quiz, rows, labels.quiz);
+    }
+    menu.hidden = menu.children.length < 2;
     this.host.openDialog(dialog);
   }
 }

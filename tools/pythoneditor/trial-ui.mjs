@@ -264,8 +264,12 @@ export class TrialPanel {
       const labelNode = $('cloud-connect-label');
       if (labelNode.textContent !== label) labelNode.textContent = label;
       connect.setAttribute('aria-label', label);
-      connect.title = connected ? '学校アカウントに接続済み。押すと接続を更新します。' : label;
+      connect.title = connected ? '学校アカウントに接続済み。押すと接続を更新します。'
+        : this.activeSession || this.connecting ? label : '学校アカウントは未接続です。押すと接続します。';
       connect.dataset.tone = tone;
+      const mark = $('course-account-mark');
+      mark.hidden = false;
+      mark.textContent = this.connecting ? '…' : connected ? '✓' : this.activeSession ? '!' : '○';
       const status = $('course-connection-status');
       status.hidden = !(this.connecting || connected || this.activeSession);
       if (status.textContent !== label) status.textContent = label;

@@ -1,10 +1,11 @@
 import { authErrors } from './tools-store.mjs?v=20261215-py21-live1';
 import { ErrorHistorySync } from './error-history.mjs?v=20261218-error-history1';
-import { Py21QuizPanel } from './py21-quiz.mjs?v=20261218-validation-work-status1';
+import { Py21QuizPanel, storedQuizDraft } from './py21-quiz.mjs?v=20261219-validation-ui-review1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus } from './course-work-status.mjs?v=20261218-validation-work-status1';
 
 const $ = id => document.getElementById(id);
 const quizAction = { py21QuizStatus: 'quizStatus', py21QuizOpen: 'quizOpen', py21QuizSubmit: 'quizSubmit' };
+const quizDraftKey = id => 'python-test-quiz-v1/' + id;
 
 function quizScore(result) {
   const { score, maxScore } = result ?? {};
@@ -93,7 +94,7 @@ export class ProductionTestPanel {
         throw error;
       }) } : null;
     this.quizId = id;
-    this.quiz.connect(transport, true, { draftKey:'python-test-quiz-v1/' + id, title:quiz.title, position });
+    this.quiz.connect(transport, true, { draftKey:quizDraftKey(id), title:quiz.title, position });
     this.quiz.show({ focusTitle: false });
   }
   leaveQuiz() {
@@ -110,21 +111,18 @@ export class ProductionTestPanel {
       const current = this.quizStates.get(item.id);
       if (this.client !== client || current?.score !== undefined) return;
       const score = quizScore(value.latest);
-      const evaluation = score ? score.score + ' / ' + score.maxScore + ' 点' : '未提出';
-      this.quizStates.set(item.id, { status: current?.status ?? evaluation, score });
+      this.quizStates.set(item.id, { score, requestId: value.latest?.requestId });
       this.host.renderTabScores?.();
     }));
   }
   updateActiveQuiz() {
     if (!this.quizId) return;
     this.renderQuizWork();
-    const progress = this.quiz.progress();
-    const answering = this.quiz.draft && !this.quiz.draft.pending && !this.quiz.finished && this.quiz.items.length;
-    const status = answering ? '回答済み ' + this.quiz.countAnswers() + ' / ' + this.quiz.items.length + ' 問'
-      : progress.evaluation === '—' ? progress.submission : progress.evaluation;
+    if (!this.quiz.statusKnown) return;
+    const latest = this.quiz.latest;
     const previous = this.quizStates.get(this.quizId);
-    const score = this.quiz.statusKnown ? quizScore(this.quiz.latest) : previous?.score;
-    this.quizStates.set(this.quizId, { status, score });
+    const score = quizScore(latest);
+    this.quizStates.set(this.quizId, { score, requestId: latest?.requestId });
     if (previous?.score?.score !== score?.score || previous?.score?.maxScore !== score?.maxScore) {
       this.host.renderTabScores?.();
     }
@@ -149,7 +147,16 @@ export class ProductionTestPanel {
   quizzesWithProgress() {
     return this.available.map(item => {
       const state = this.quizStates.get(item.id);
-      return { ...item, status: state?.status ?? '確認待ち', score: state?.score ?? null };
+      const panel = this.quizId === item.id ? this.quiz : null;
+      const draft = panel ? panel.draft : storedQuizDraft(this.host.store(), quizDraftKey(item.id));
+      let status;
+      if (panel?.finished || state?.score && (!draft || draft.attempt.requestId === state.requestId)) status = '採点済み';
+      else if (panel?.expired) status = '受験期限切れ';
+      else if (draft?.pending) status = '受付確認中';
+      else if (draft) status = panel?.items.length ? '回答済み ' + panel.countAnswers() + '/' + panel.items.length + '問' : '回答途中';
+      else if (state) status = '未受験';
+      else status = this.client ? '結果未確認' : '要接続';
+      return { ...item, status, score: state?.score ?? null };
     });
   }
   recordsExample(question) {

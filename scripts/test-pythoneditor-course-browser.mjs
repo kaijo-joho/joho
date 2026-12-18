@@ -65,6 +65,10 @@ try {
   assert.equal(await page.locator('#workspace > #py21-practice-warning').isHidden(), true);
   assert.equal(await page.locator('#execution > #output-cell + #py21-demo-check').isVisible(), true);
   assert.equal(await page.locator('#py21-demo-check-count').textContent(), '0 / 3 確認済み');
+  assert.match(await page.locator('#course-step-position').textContent(), /ステップ 3\/4.*if文の基本/);
+  assert.equal(await page.locator('#py21-practice-instruction .course-practice-state[data-complete="false"]').count(), 3);
+  assert.equal(await page.locator('#course-practice-remaining').textContent(), 'あと3つ確認できます。');
+  assert.equal(await page.locator('#py21-demo-next.primary').count(), 0);
   assert.equal(await page.locator('#lesson-check-guide').isVisible(), true);
   assert.equal(await page.locator('#py21-demo-cases li').count(), 3);
   assert.equal(await page.locator('#py21-demo-cases').evaluate(list => getComputedStyle(list).listStyleType),
@@ -161,6 +165,8 @@ try {
   for (const width of [715, 390]) {
     await page.setViewportSize({ width, height: 850 });
     await list.waitFor({ state: 'hidden' });
+    assert.equal(await listToggle.locator('#course-list-label').textContent(), 'ステップ一覧');
+    assert.match(await listToggle.locator('#course-list-context').textContent(), /^\d+\/5　/);
     await listToggle.click();
     assert.equal(await listToggle.getAttribute('aria-expanded'), 'true');
     assert.equal(await list.isVisible(), true);
@@ -178,6 +184,10 @@ try {
       return tabs.every(button => button.getBoundingClientRect().top === top);
     }), true);
   }
+  const scrollTabs = page.locator('#course-scroll-tabs');
+  assert.equal(await scrollTabs.isVisible(), true);
+  await scrollTabs.getByText('›').click();
+  assert.ok(await page.locator('#course-tabs').evaluate(node => node.scrollLeft) > 0);
   await tab('lesson').focus();
   await page.keyboard.press('End');
   assert.equal(await tab('quiz-py22b').evaluate(button => {
@@ -190,7 +200,11 @@ try {
   assert.equal(await tab('quiz-py22b').getAttribute('aria-selected'), 'true');
   await page.locator('#course-progress-open').click();
   assert.match(await page.locator('#py21-progress-title').textContent(), /while文.*進捗/);
-  await page.locator('#py21-progress-rows').getByRole('button', { name: /確認テスト/ }).click();
+  await page.locator('.course-progress-jumps').getByRole('button', { name:'確認テスト' }).click();
+  assert.equal(await page.locator('#py21-progress-rows h3').last().evaluate(node => node === document.activeElement), true);
+  const quizResults = page.locator('#py21-progress-rows .course-progress-list').last();
+  assert.equal(await quizResults.getByRole('button').count(), 2);
+  await quizResults.getByRole('button', { name: /確認テストA.*要接続/ }).click();
   assert.equal(await tab('quiz-py22a').getAttribute('aria-selected'), 'true');
   assert.equal(await page.locator('#course-connect').isVisible(), true);
   assert.deepEqual(errors, []);

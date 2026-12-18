@@ -53,9 +53,9 @@ function appendQuizImage(parent, asset) {
   img.decoding = 'async';
   parent.append(img);
 }
-function storedDraft(store, key) {
+export function storedQuizDraft(store, key) {
   try {
-    const value = JSON.parse(store.snapshot().responses[key]?.answer ?? 'null');
+    const value = JSON.parse(store.response(key)?.answer ?? 'null');
     return requestId(value?.attempt?.requestId) && value.answers && !Array.isArray(value.answers) &&
       typeof value.answers === 'object' && typeof value.pending === 'boolean' ? value : null;
   } catch { return null; }
@@ -130,7 +130,7 @@ export class Py21QuizPanel {
     this.client = client;
     this.available = available;
     if (!available) return;
-    this.draft = storedDraft(this.host.store(), this.draftKey);
+    this.draft = storedQuizDraft(this.host.store(), this.draftKey);
     if (this.opener) this.opener.hidden = false;
     if (!client) return;
     client.call('py21QuizStatus', { scopeId: client.session.scopeId }).then(value => {
@@ -192,7 +192,7 @@ export class Py21QuizPanel {
       return;
     }
     const store = this.host.store();
-    const draft = this.draft ?? storedDraft(store, this.draftKey);
+    const draft = this.draft ?? storedQuizDraft(store, this.draftKey);
     this.busy = true;
     this.render();
     this.note('確認テストを読み込んでいます…');
