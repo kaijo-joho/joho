@@ -173,10 +173,7 @@ function saveAuto(e) {
 }
 function stateLabel(q) {
   if (q.kind === 'explanation') return explanationRead(q) ? '確認済み' : '未確認';
-  if (isExampleStep(q)) {
-    if (exampleCleared(q)) return 'クリア';
-    if (!canOpenQuestion(q)) return '開始待ち';
-  }
+  if (isExampleStep(q) && exampleCleared(q)) return 'クリア';
   const e = currentEntry(q);
   if (q.kind === 'observation') return '確認問題';
   if (q.kind === 'confirmation') return confirmationPanel?.label(q) || '確認問題';
@@ -198,16 +195,6 @@ function isLessonSet(set) {
 function explanationRead(q) {
   return demoRead[questionKey(q)]?.answer === 'read';
 }
-function firstUnclearedExample(set) {
-  return set.questions.find(q => isExampleStep(q) && !exampleCleared(q));
-}
-function canOpenQuestion(q) {
-  if (!q) return false;
-  if (!isExampleStep(q)) return true;
-  const index = selectedSet.questions.indexOf(q);
-  const uncleared = firstUnclearedExample(selectedSet);
-  return index >= 0 && (!uncleared || index <= selectedSet.questions.indexOf(uncleared));
-}
 function demoProgressLabels(set) {
   const practice = set.questions.filter(isExampleStep);
   const explanations = set.questions.filter(q => q.kind === 'explanation');
@@ -216,13 +203,21 @@ function demoProgressLabels(set) {
     reading: `解説 ${explanations.filter(explanationRead).length} / ${explanations.length} 確認済み`
   };
 }
-function previousQuestion() {
-  return selectedSet?.questions.slice(0, selectedSet.questions.indexOf(question)).findLast(canOpenQuestion);
+function adjacentQuestion(offset) {
+  const questions = selectedSet?.questions;
+  const index = questions?.indexOf(question) ?? -1;
+  return index >= 0 ? questions[index + offset] : undefined;
 }
-function nextQuestion() {
-  if (isExampleStep(question) && !exampleCleared(question)) return;
-  const next = selectedSet?.questions[selectedSet.questions.indexOf(question) + 1];
-  if (canOpenQuestion(next)) return next;
+function renderPracticeReminder() {
+  const questions = selectedSet.questions;
+  const index = questions.indexOf(question);
+  const earlierPractice = index > 0 && py21LessonStep(lessonReference(question))
+    ? questions.slice(0, index).find(q => isExampleStep(q) && !exampleCleared(q))
+    : undefined;
+  const reminder = $('py21-practice-warning');
+  const message = earlierPractice ? `先に例文練習「${earlierPractice.title}」をクリアしてから進みましょう。` : '';
+  reminder.hidden = !earlierPractice;
+  if (reminder.textContent !== message) reminder.textContent = message;
 }
 function checkStar(passed) {
   const star = document.createElement('span');
@@ -232,7 +227,7 @@ function checkStar(passed) {
   star.setAttribute('aria-hidden', 'true');
   return star;
 }
-function renderStepStatus(element, q, available) {
+function renderStepStatus(element, q) {
   const explanation = q.kind === 'explanation';
   const checks = explanation ? [explanationRead(q)] : py21DemoChecks(lessonReference(q), demoProgress).map(test => test.passed);
   const count = checks.filter(Boolean).length;
@@ -242,7 +237,6 @@ function renderStepStatus(element, q, available) {
   stars.setAttribute('aria-label', explanation ? (count ? '確認済み' : '未確認') : `${checks.length}件中${count}件を確認済み`);
   stars.append(...checks.map(checkStar));
   element.replaceChildren(explanation ? '解説' : '例文練習', stars);
-  if (!available) element.append('・開始待ち');
 }
 function renderExampleChecks(next, isLast) {
   const panel = $('py21-demo-check');
@@ -271,9 +265,10 @@ function renderExplanationAction(next) {
   if (!explanation) return;
   const button = $('py21-mark-read');
   const read = explanationRead(question);
-  button.disabled = !demoMaterial || markingRead;
-  button.textContent = read ? (next ? '次のステップへ' : '練習の続きへ')
-    : (next ? '確認して次へ' : '確認して練習の続きへ');
+  button.disabled = !demoMaterial || markingRead || (read && !next);
+  if (!next) button.textContent = read ? '確認済み' : '確認する';
+  else if (isExampleStep(next)) button.textContent = read ? '練習の続きへ' : '確認して練習の続きへ';
+  else button.textContent = read ? '次のステップへ' : '確認して次へ';
 }
 function renderLessonMaterial() {
   const reference = lessonReference(question), step = py21LessonStep(reference);
@@ -295,11 +290,11 @@ function requestLessonMaterial() {
     .finally(() => {
       demoMaterialPending = null;
       renderLessonMaterial();
-      renderExplanationAction(nextQuestion());
+      renderExplanationAction(adjacentQuestion(1));
     });
 }
 function moveToStep(target) {
-  if (!canOpenQuestion(target)) return;
+  if (!target) return;
   selectQuestion(target);
   if (isLessonSet(selectedSet)) $('question-title').focus();
 }
@@ -308,15 +303,15 @@ async function markExplanationRead() {
   if (trialSuspended || markingRead || !demoMaterial || step?.kind !== 'explanation' || !py21LessonStep(lessonReference(step))) return;
   const journal = currentJournalStore();
   markingRead = true;
-  renderExplanationAction(nextQuestion());
+  renderExplanationAction(adjacentQuestion(1));
   try {
     if (!explanationRead(step)) await journal.setResponse(questionKey(step), { answer: 'read' });
     if (journal.lastError) showNotice(journal.lastError.message, true);
-    if (question === step) moveToStep(nextQuestion() || firstUnclearedExample(selectedSet));
+    if (question === step) moveToStep(adjacentQuestion(1));
   } catch (error) { showNotice(error.message, true); }
   finally {
     markingRead = false;
-    renderExplanationAction(nextQuestion());
+    renderExplanationAction(adjacentQuestion(1));
   }
 }
 function renderLessonProgress(set) {
@@ -335,21 +330,20 @@ function updateProgress() {
     const editable = selectedSet.questions.filter(q => q.kind === 'code');
     $('progress').textContent = `実行済み ${editable.filter(q => currentEntry(q).practiced).length} / ${editable.length} 問`;
   }
-  const next = nextQuestion();
+  const next = adjacentQuestion(1);
   const isLast = selectedSet.questions.at(-1) === question;
-  $('previous').disabled = !previousQuestion();
+  $('previous').disabled = !adjacentQuestion(-1);
   $('next').disabled = !next;
   renderExampleChecks(next, isLast);
   renderExplanationAction(next);
+  renderPracticeReminder();
   $('py21-lesson-links').hidden = !lesson || !isLast;
   $('work-status').textContent = stateLabel(question);
   for (const button of $('question-list').querySelectorAll('button')) {
     const q = selectedSet.questions.find(q => questionKey(q) === button.dataset.key);
     const state = button.querySelector('.question-item-state');
-    const available = canOpenQuestion(q);
-    if (q.kind === 'explanation' || isExampleStep(q)) renderStepStatus(state, q, available);
+    if (q.kind === 'explanation' || isExampleStep(q)) renderStepStatus(state, q);
     else state.textContent = stateLabel(q);
-    button.disabled = !available;
     button.setAttribute('aria-current', String(q === question));
   }
   if (py21Mode) for (const button of $('py21-course-nav').querySelectorAll('[data-py21-section]')) {
@@ -366,7 +360,7 @@ function revealLessonStep() {
   else if (row.bottom > visible.bottom) list.scrollTop += row.bottom - visible.bottom;
 }
 function selectQuestion(q, updateURL = true) {
-  if (!canOpenQuestion(q)) return;
+  if (!q) return;
   if (py21Quiz?.active) { reopenQuiz = false; py21Quiz.leave(); }
   if (productionPanel?.quiz.active) productionPanel.leaveQuiz();
   const previous = question;
@@ -536,7 +530,7 @@ function selectSet(set, selected, preserveCurrent=false) {
   if (preserveCurrent) { updateProgress(); cloudPanel?.render(); }
   else {
     const first = lesson ? set.questions.find(q => q.kind === 'explanation' ? !explanationRead(q) : isExampleStep(q) && !exampleCleared(q)) || set.questions[0] : set.questions[0];
-    selectQuestion(canOpenQuestion(selected) ? selected : first);
+    selectQuestion(selected ?? first);
   }
   updateNavigationRatings();
 }
@@ -1256,7 +1250,7 @@ async function init() {
     const [rules, course, { Py21UI }] = await Promise.all([
       import('./py21-assessment.mjs?v=20261215-py21-live1'),
       import('./py21-course.mjs?v=20261215-py21-live1'),
-      import('./py21-ui.mjs?v=20261216-py21-quiz1')
+      import('./py21-ui.mjs?v=20261218-practice-flow1')
     ]);
     py21 = rules;
     py21Course = course;
@@ -1283,7 +1277,7 @@ async function init() {
       journal: () => confirmationStore.snapshot(), rating: q => cloudPanel?.rating(q),
       rule: q => q && cloudPanel?.client?.policy(q)?.rule,
       pendingReceipt: q => cloudPanel?.pendingReceipt(q), openDialog, openQuestion: moveToStep,
-      checkStar, canOpen: canOpenQuestion, explanationRead, isExampleStep,
+      checkStar, explanationRead, isExampleStep,
       exampleChecks: q => py21DemoChecks(lessonReference(q), demoProgress),
       teacherSummary: () => cloudPanel.pilotSummary(), quiz: py21Quiz
     });
@@ -1392,9 +1386,9 @@ async function init() {
     }else if(e.key==='Escape'){e.preventDefault();closeSetPicker(true);}else if(e.key==='Tab')closeSetPicker(true);
   });
   addEventListener('resize',placeSetPicker);addEventListener('scroll',placeSetPicker,true);
-  $('previous').addEventListener('click', () => moveToStep(previousQuestion()));
-  $('next').addEventListener('click', () => moveToStep(nextQuestion()));
-  $('py21-demo-next').addEventListener('click', () => moveToStep(nextQuestion()));
+  $('previous').addEventListener('click', () => moveToStep(adjacentQuestion(-1)));
+  $('next').addEventListener('click', () => moveToStep(adjacentQuestion(1)));
+  $('py21-demo-next').addEventListener('click', () => moveToStep(adjacentQuestion(1)));
   $('py21-mark-read').addEventListener('click', markExplanationRead);
   $('py21-lesson-retry').addEventListener('click', requestLessonMaterial);
   $('list-toggle').addEventListener('click', () => { closeSetPicker();const hidden = !$('question-nav').hidden; $('question-nav').hidden = hidden; document.querySelector('.layout').classList.toggle('nav-hidden',hidden); $('list-toggle').setAttribute('aria-expanded',String(!hidden)); closeMenus(); });

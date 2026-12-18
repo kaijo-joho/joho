@@ -56,7 +56,39 @@ try{
   await page.locator('#set-trigger').click();await page.screenshot({path:evidence+'/set-picker.png',fullPage:true});
   await page.locator('#question-title').click();assert.equal(await page.locator('#set-menu').isVisible(),false);
   check('outside click closes the set picker');
-  assert.equal(await page.locator('#cloud-connect').isDisabled(),true);assert.equal(await page.locator('#formal-submit').isDisabled(),true);assert.deepEqual(report.errors,[]);
+  assert.equal(await page.locator('#cloud-connect').isDisabled(),true);assert.equal(await page.locator('#formal-submit').isDisabled(),true);
   check('fixed demo examples never enable official submission or create school results');
+
+  const lessonURL = new URL('?set=demo-py21&question=demo-py21-operators&version=demo-py21-v1', site.url);
+  const expectStep = async id => {
+    await page.waitForURL(url => url.searchParams.get('question') === 'demo-py21-' + id, { timeout: 5000 });
+    assert.equal(await page.locator('#question-id').textContent(), 'demo-py21-' + id);
+  };
+  await page.goto(lessonURL.href);
+  await page.locator('#py21-mark-read').click();
+  await expectStep('less');
+  const reminder = page.locator('#py21-practice-warning');
+  assert.equal(await reminder.isVisible(), true);
+  assert.match(await reminder.textContent(), /年齢で処理を分ける.*クリア/);
+  assert.equal(await page.locator('#py21-demo-cases li[data-complete=true]').count(), 0);
+  await page.locator('#previous').click();
+  await expectStep('operators');
+  assert.equal(await page.locator('#py21-mark-read').textContent(), '練習の続きへ');
+  await page.locator('#py21-mark-read').click();
+  await expectStep('less');
+  await page.locator('#py21-demo-next').click();
+  await expectStep('greater');
+  await page.locator('#next').click();
+  await expectStep('lottery');
+  await page.locator('#question-list [data-question="demo-py21-nested"]').click();
+  await expectStep('nested');
+  await page.reload();
+  await page.locator('#question-list [data-question="demo-py21-nested"][aria-current=true]').waitFor();
+  assert.equal(await reminder.isVisible(), true);
+  await page.locator('#question-list [data-question="demo-py21-if"]').click();
+  await expectStep('if');
+  assert.equal(await reminder.isVisible(), false);
+  assert.deepEqual(report.errors, []);
+  check('py21 lessons open in order or directly, with a reminder for skipped practice');
 }catch(error){report.failure=error.stack;await page.screenshot({path:evidence+'/failure.png',fullPage:true}).catch(()=>{});throw error;}
 finally{await writeFile(evidence+'/report.json',JSON.stringify(report,null,2));await browser.close();await new Promise(r=>site.server.close(r));}

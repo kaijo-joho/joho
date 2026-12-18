@@ -103,14 +103,14 @@ export class Py21UI {
     const journal = this.host.journal();
     const rows = set.questions.map(q => {
       const button = document.createElement('button');
-      button.type = 'button'; button.textContent = q.title; button.disabled = !this.host.canOpen(q);
+      button.type = 'button'; button.textContent = q.title;
       if (q === this.host.question() && !this.host.quiz?.active) button.setAttribute('aria-current', 'true');
       button.addEventListener('click', () => { $('py21-progress-dialog').close(); this.host.openQuestion(q); });
       if (q.kind === 'explanation') return ['解説', button, '—', this.host.explanationRead(q) ? '確認済み' : '未確認', '—', '—'];
       const acquired = journal.responses[py21AcquisitionKey(q.setId)]?.answer === 'opened' ? '取得済み' : '未取得';
       if (this.host.isExampleStep(q)) {
         const checks = this.host.exampleChecks(q);
-        return ['例文練習', button, acquired, button.disabled ? '開始待ち' : `${checks.filter(test => test.passed).length} / ${checks.length}`, '—', '—'];
+        return ['例文練習', button, acquired, `${checks.filter(test => test.passed).length} / ${checks.length}`, '—', '—'];
       }
       const check = progressForPy21(q, journal, this.host.entry(q).code, this.host.rule(q)), rating = this.host.rating(q);
       const submitted = rating?.earned != null && rating.total > 0;
