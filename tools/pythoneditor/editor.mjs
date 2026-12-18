@@ -7,7 +7,7 @@ import { PythonRunner } from './runner.mjs?v=20261217-quote-input1';
 import { classifyPythonError, errorHints } from './diagnostics.mjs?v=20261218-error-history1';
 import { ErrorHistoryStore } from './error-history.mjs?v=20261218-error-history1';
 import { renderPrompt } from './prompt.mjs?v=20261218-lesson-code1';
-import { CloudPanel } from './cloud-ui.mjs?v=20261216-production-test1';
+import { CloudPanel } from './cloud-ui.mjs?v=20261218-conflict-time1';
 import { cloudConfig } from './cloud-config.mjs';
 import { questionGroups, questionStructure, setRating, renderRating } from './navigation.mjs?v=20261017-school-trial1';
 import { demoRatings } from './demo-ratings.mjs';
@@ -906,9 +906,9 @@ function importCloudDraft(incoming) {
   pendingRequested=false;
   if(!store)throw new Error('取り込み前の控えを保存できません。コードをファイルに保存してください。');
   const set=catalog.sets.find(s=>s.questions.some(q=>questionKey(q)===questionKey(incoming))),q=set?.questions.find(q=>questionKey(q)===questionKey(incoming));
-  if(!q)throw new Error('この問題・版を読み込めません。GSSの下書きは保持しています。');
+  if(!q)throw new Error('この問題・版を読み込めません。クラウドの下書きは保持しています。');
   const validated=validateDraft({app:APP,version:FORMAT,entries:[incoming]}).entries[0],before={...currentEntry(q)};
-  store.prepareImport(before,'GSSの続きの取り込み前');
+  store.prepareImport(before,'クラウドの続きの取り込み前');
   const entry={...validated,updatedAt:new Date().toISOString(),practiced:false};
   store.write(entry,'auto');entries.set(questionKey(q),entry);docs.delete(questionKey(q));outputs.delete(questionKey(q));
   unpersistedDrafts.delete(questionKey(q));
@@ -1208,7 +1208,7 @@ function useTrialStorage(scoped) {
   pendingImport = null; pendingConfirmationJournal = null; pendingJournalStore = null; pendingLegacySession = null;
   unpersistedDrafts.clear();
   for (const id of ['import-preview', 'restore-options', 'legacy-restore-options', 'legacy-restore-status', 'cloud-preview', 'cloud-options', 'conflict-preview',
-    'confirmation-cloud-local-preview', 'confirmation-cloud-remote-preview', 'submit-preview',
+    'conflict-cloud-time', 'conflict-local-time', 'confirmation-cloud-local-preview', 'confirmation-cloud-remote-preview', 'submit-preview',
     'py21-progress-rows', 'py21-teacher-rows', 'py21-teacher-detail-rows', 'py21-teacher-detail-title', 'py21-checks', 'py21-receipt',
     'question-list', 'prompt', 'py21-practice-instruction', 'setup-code', 'output', 'error', 'stderr', 'figures']) $(id).replaceChildren();
   confirmationPanel.store = confirmationStore;
@@ -1344,7 +1344,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261218-error-history1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261218-conflict-time1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     question:()=>productionCourse && !productionCourse.canEdit ? null : question,entry:q=>({...currentEntry(q)}),run:q=>outputs.get(questionKey(q)),running:()=>!!runner.active,
     notice:(message,danger)=>showNotice(message,danger,true),closeMenus:()=>closeMenus(true),addCatalog:addCloudCatalog,importDraft:importCloudDraft,pendingRecords,

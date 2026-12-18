@@ -63,9 +63,28 @@ try{
   assert.notEqual(remote().code,'offline continuation');offline=false;await saved(page);assert.equal(remote().code,'offline continuation');
   check('offline editing stays local and resumes automatic saving after connection recovery');
   loan=await context();const lp=await loan.newPage();await lp.goto(server.url);await lp.waitForSelector('#question-list button');await connect(lp);await lp.waitForSelector('#cloud-conflict[open]');
+  assert.equal(await lp.locator('#conflict-local-time').textContent(), '記録なし');
+  assert.equal(await lp.locator('#conflict-cloud-time time').getAttribute('datetime'), remote().updatedAt);
   await lp.locator('#conflict-cloud').click();assert.equal(await code(lp),'offline continuation');assert.ok(await lp.evaluate(()=>Object.keys(localStorage).some(key=>key.includes('archive.'))));
   await edit(lp,'loan continuation');await saved(lp);check('a loan device restores the matching problem/version and preserves its prior local code');
   await edit(page,'home continued');await page.waitForSelector('#cloud-conflict[open]');assert.equal(await page.locator('#conflict-preview').textContent(),'loan continuation');
+  const conflict = page.locator('#cloud-conflict');
+  assert.doesNotMatch(await conflict.textContent(), /GSS/);
+  assert.equal(await conflict.getByRole('button', { name: 'クラウドの続きを取り込む' }).count(), 1);
+  assert.equal(await conflict.getByRole('button', { name: 'このブラウザの続きをクラウドに保存' }).count(), 1);
+  const localTime = await page.evaluate(({ qid,version }) =>
+    JSON.parse(localStorage.getItem('joho.pythoneditor.v1.auto.' + version + '/' + qid)).entry.updatedAt, { qid,version });
+  assert.equal(await conflict.locator('#conflict-local-time time').getAttribute('datetime'), localTime);
+  assert.equal(await conflict.locator('#conflict-cloud-time time').getAttribute('datetime'), remote().updatedAt);
+  assert.match(await conflict.locator('#conflict-cloud-time').textContent(), /日本時間/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await conflict.evaluate(dialog => {
+    const { left,right } = dialog.getBoundingClientRect();
+    return left >= 0 && right <= innerWidth && dialog.scrollWidth <= dialog.clientWidth + 1;
+  }), true);
+  await page.screenshot({path: evidence + '/' + engine + '-conflict-mobile.png'});
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  check('conflict compares the matching cloud save time and browser update time at desktop and mobile widths');
   await page.locator('#conflict-cloud').click();assert.equal(await code(page),'loan continuation');
   assert.ok(await page.evaluate(()=>Object.entries(localStorage).some(([key,value])=>key.includes('archive.')&&value.includes('home continued'))));
   check('returning home detects the loan revision and preserves both continuations before import');

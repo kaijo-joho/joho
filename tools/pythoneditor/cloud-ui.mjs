@@ -3,7 +3,7 @@ import { cloudConfig } from './cloud-config.mjs';
 import { validateRating, ratingKey } from './navigation.mjs?v=20261017-confirmation-sync1';
 import { GoogleBridge, CloudWorkspace, submissionText, confirmationSubmission, confirmationEvidenceHash, canonicalEvidence, codeHash, bridgeURL } from './cloud.mjs?v=20261215-py21-live1';
 import { toolsStoreConfig } from './tools-store-config.mjs?v=20261017-save-events1';
-import { ToolsDraftPanel } from './tools-store-ui.mjs?v=20261215-py21-live1';
+import { ToolsDraftPanel, renderDraftConflict } from './tools-store-ui.mjs?v=20261218-conflict-time1';
 const $ = id => document.getElementById(id);
 const score = n => n === null || n === undefined ? 'なし' : `${Math.round(n*1000)/10} 点`;
 const date = value => new Date(value).toLocaleString('ja-JP');
@@ -171,6 +171,12 @@ export class CloudPanel {
     if(cloud!==this.cloud||revision!==this.readRevisions.get(q.questionId))return;
     this.acceptState(q,result);this.render();
   }
+  showDraftConflict(q, draft) {
+    if (!draft) throw new Error('クラウドの下書き履歴を確認できません。このブラウザの内容は保持しています。');
+    this.conflict = { q, draft };
+    renderDraftConflict(q, draft, this.host.entry(q));
+    this.open($('cloud-conflict'));
+  }
   async save() {
     if(this.drafts)return this.withWork(()=>this.drafts.save());
     const q=this.host.question();if(!q||!this.connected)return;
@@ -178,8 +184,7 @@ export class CloudPanel {
     const entry={...this.host.entry(q)};
     await this.withWork(async()=>{
       const result=await this.cloud.save(entry);
-      if(result.state==='conflict'){if(!result.draft)throw new Error('GSSの下書き履歴を確認できません。ローカル内容は保持しています。教員へ連絡してください。');this.conflict={q,draft:result.draft};$('conflict-title').textContent=`${q.title}（${q.version}）の保存内容を選ぶ`;
-        $('conflict-preview').textContent=result.draft.code;this.open($('cloud-conflict'));return;}
+      if(result.state==='conflict'){this.showDraftConflict(q,result.draft);return;}
       const changed=this.host.entry(q).code!==result.sent?.code||this.host.entry(q).stdin!==result.sent?.stdin;
       this.host.notice(`${q.title}をGSSに保存しました。${changed?'保存したのは送信開始時の内容です。現在の編集内容はブラウザに保持しています。':''}`);
     });
@@ -191,19 +196,19 @@ export class CloudPanel {
       const {q,draft}=conflict;
       if(choice==='cloud') {
         this.host.importDraft(draft);this.cloud.adoptRevision(q,draft.revision);$('cloud-conflict').close();
-        this.host.notice('取り込み前のローカル内容を控えに残し、GSSの下書きを取り込みました。');
+        this.host.notice('このブラウザの内容を控えに残し、クラウドの下書きを取り込みました。');
       } else {
         // 最新版を消す前に履歴へ退避する処理はサーバーCASの一部。ローカルにも選択内容の控えを残す。
-        this.host.archive({...draft,updatedAt:draft.updatedAt,practiced:false},'GSS競合時の相手の下書き');
-        this.host.archive({...this.host.entry(q)},'GSS競合時のローカル下書き');
+        this.host.archive({...draft,updatedAt:draft.updatedAt,practiced:false},'競合時のクラウドの下書き');
+        this.host.archive({...this.host.entry(q)},'競合時のこのブラウザの下書き');
         this.cloud.adoptRevision(q,draft.revision);$('cloud-conflict').close();await this.saveAfterConflict(q);
       }
     });
   }
   async saveAfterConflict(q) {
     const result=await this.cloud.save({...this.host.entry(q)});
-    if(result.state==='conflict'){this.conflict={q,draft:result.draft};$('conflict-preview').textContent=result.draft.code;this.open($('cloud-conflict'));}
-    else this.host.notice('両方の内容を保護し、ローカルの続きをGSSに保存しました。');
+    if(result.state==='conflict')this.showDraftConflict(q,result.draft);
+    else this.host.notice('両方の内容を保護し、このブラウザの続きをクラウドに保存しました。');
   }
   async restore() {
     if(this.drafts)return this.withWork(()=>this.drafts.restore());

@@ -5,6 +5,28 @@ import { ConfirmationCloudClient, ConfirmationSync } from './confirmation-cloud.
 import { py21TrialVersion } from './confirmation-store.mjs?v=20261215-py21-live1';
 const $ = id => document.getElementById(id);
 const date = value => new Date(value).toLocaleString('ja-JP');
+const conflictDate = new Intl.DateTimeFormat('ja-JP', {
+  dateStyle: 'short', timeStyle: 'medium', timeZone: 'Asia/Tokyo'
+});
+
+function renderConflictTime(element, value) {
+  const instant = typeof value === 'string' && value ? new Date(value) : null;
+  if (!instant || !Number.isFinite(instant.getTime())) {
+    element.textContent = value ? '日時を確認できません' : '記録なし';
+    return;
+  }
+  const time = document.createElement('time');
+  time.dateTime = instant.toISOString();
+  time.textContent = conflictDate.format(instant) + '（日本時間）';
+  element.replaceChildren(time);
+}
+
+export function renderDraftConflict(question, cloudDraft, localEntry) {
+  $('conflict-title').textContent = `${question.title}（${question.version}）の続きを選ぶ`;
+  renderConflictTime($('conflict-cloud-time'), cloudDraft.updatedAt);
+  renderConflictTime($('conflict-local-time'), localEntry.updatedAt);
+  $('conflict-preview').textContent = cloudDraft.code;
+}
 
 export class ToolsDraftPanel {
   constructor(host, render, options = {}) {
@@ -174,8 +196,7 @@ export class ToolsDraftPanel {
     const conflict = this.conflicts.values().next().value; if (!conflict) return;
     if ($('tools-connect-dialog').open) return;
     this.conflict = conflict;
-    $('conflict-title').textContent = `${conflict.q.title}（${conflict.q.version}）の続きを選ぶ`;
-    $('conflict-preview').textContent = conflict.draft.code;
+    renderDraftConflict(conflict.q, conflict.draft, this.host.entry(conflict.q));
     this.opener=document.activeElement;$('cloud-conflict').showModal();
   }
   showConfirmationConflict() {
