@@ -1,4 +1,4 @@
-import { productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261218-lesson-code1';
+import { productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261218-lesson-flow1';
 
 const $ = id => document.getElementById(id);
 const labels = { lesson: '解説・例文練習', exercises: '演習問題', quiz: '確認テスト' };
@@ -136,7 +136,7 @@ export class ProductionCourse {
         const position = target.question || target.version ? target :
           this.host.position(set.setId) || (remembered?.set === set.setId ? remembered : {});
         const question = set.questions.find(q => matchesQuestion(q, position));
-        if (!question && (target.question || target.version)) this.host.notice('指定した問題・版を確認できません。このセットの先頭を表示します。');
+        if (!question && (target.question || target.version)) this.host.notice('指定した問題・版を確認できません。このセットの先頭を表示します。', 'warning');
         this.host.openQuestion(set, question || set.questions[0]);
         return;
       }
@@ -151,6 +151,7 @@ export class ProductionCourse {
       : 'この単元で利用できる' + labels[tab] + 'を確認できません。';
     $('course-notice-title').textContent = labels[tab];
     $('course-notice-text').textContent = message;
+    $('course-notice-text').dataset.tone = connect ? 'info' : tab === 'lesson' ? 'error' : 'warning';
     $('course-list-note').textContent = connect ? '未取得' : '表示できる項目がありません。';
     $('course-connect').hidden = !connect;
     this.updateURL(target);

@@ -1,13 +1,13 @@
 import { LIMITS, APP, FORMAT, questionKey, validId, validateCatalog, validateDraft, stdinLines } from './core.mjs?v=20261214-py21-lesson1';
 import { demoCatalog } from './demo.mjs?v=20261218-lesson-code1';
 import { PY21_DEMO_SET, PY21_DEMO_VERSION, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks } from './demo-py21.mjs?v=20261214-py21-substeps1';
-import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261218-lesson-code1';
+import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261218-lesson-flow1';
 import { DraftStore, exportDraft } from './storage.mjs?v=20261218-course1';
 import { PythonRunner } from './runner.mjs?v=20261217-quote-input1';
 import { classifyPythonError, errorHints } from './diagnostics.mjs?v=20261218-error-history1';
 import { ErrorHistoryStore } from './error-history.mjs?v=20261218-error-history1';
-import { renderPrompt } from './prompt.mjs?v=20261218-lesson-code1';
-import { CloudPanel } from './cloud-ui.mjs?v=20261218-conflict-diff1';
+import { renderPrompt } from './prompt.mjs?v=20261218-lesson-flow1';
+import { CloudPanel } from './cloud-ui.mjs?v=20261218-lesson-flow1';
 import { cloudConfig } from './cloud-config.mjs';
 import { questionGroups, questionStructure, setRating, renderRating } from './navigation.mjs?v=20261017-school-trial1';
 import { demoRatings } from './demo-ratings.mjs';
@@ -15,7 +15,7 @@ import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no
 import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=20261215-py21-live1';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261017-confirmation-sync1';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
-import { loadProductionTest, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261218-lesson-code1';
+import { loadProductionTest, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261218-lesson-flow1';
 import { productionTestConfig } from './production-test-config.mjs?v=20261217-school-validation1';
 const $ = id => document.getElementById(id);
 // Only decoration is shared; the existing handlers retain their actions and labels.
@@ -57,12 +57,19 @@ let productionPanel, productionPublicCatalog, productionCourse;
 let py21UI, py21Quiz, py21, py21Course, trialStoragePrefix = '', trialSuspended = false, removeJournalListener;
 const includesVersion = version => py21Mode === py21TrialVersion(version);
 const requested = { set: params.get('set'), question: params.get('question') || params.get('practice'), version: params.get('version') };
-for (const value of Object.values(requested)) if (value && !validId(value)) showNotice('URLのIDが不正です。問題一覧から選んでください。', true);
+for (const value of Object.values(requested)) if (value && !validId(value)) showNotice('URLのIDが不正です。問題一覧から選んでください。', 'warning');
 pendingRequested=(teacherPreviewMode||schoolTrialMode||productionTestSchool||cloudConfig.enabled)&&!!(requested.set||requested.question);
-function showNotice(message, danger = false, reveal = false) {
-  $('notice').textContent = message; $('notice').classList.toggle('danger', danger);
-  $('status-menu').classList.toggle('has-alert', danger);
-  if (danger || reveal) { closeMenus(); $('status-menu').open = true; }
+function setStatusText(element, message, tone) {
+  element.dataset.tone = tone;
+  if (element.textContent !== message) element.textContent = message;
+}
+function showNotice(message, level = 'info', reveal = false) {
+  const tone = level === true ? 'error' : level || 'info';
+  const needsAttention = tone === 'error' || tone === 'warning';
+  setStatusText($('notice'), message, tone);
+  $('status-menu').dataset.tone = tone;
+  $('status-menu').classList.toggle('has-alert', needsAttention);
+  if (needsAttention || reveal) { closeMenus(); $('status-menu').open = true; }
 }
 function closeMenus(restoreFocus=false) {
   const focused=document.activeElement?.closest('.menu');
@@ -167,8 +174,8 @@ function saveAuto(e) {
   try {
     if (!store) throw new Error('ブラウザ保存が利用できません。ファイルに保存してください。');
     store.write(e, 'auto'); unpersistedDrafts.delete(key);
-    $('save-status').textContent = 'ブラウザに自動保存済み';
-  } catch (error) { unpersistedDrafts.add(key); $('save-status').textContent = '自動保存に失敗（コードは保持）'; showNotice(error.message, true); }
+    setStatusText($('save-status'), 'ブラウザに自動保存済み', 'success');
+  } catch (error) { unpersistedDrafts.add(key); setStatusText($('save-status'), '自動保存に失敗（コードは保持）', 'error'); showNotice(error.message, true); }
   cloudPanel?.edited(e);
 }
 function stateLabel(q) {
@@ -215,7 +222,7 @@ function renderPracticeReminder() {
     ? questions.slice(0, index).find(q => isExampleStep(q) && !exampleCleared(q))
     : undefined;
   const reminder = $('py21-practice-warning');
-  const message = earlierPractice ? `先に例文練習「${earlierPractice.title}」をクリアしてから進みましょう。` : '';
+  const message = earlierPractice ? `注意　先に例文練習「${earlierPractice.title}」をクリアしてから進みましょう。` : '';
   reminder.hidden = !earlierPractice;
   if (reminder.textContent !== message) reminder.textContent = message;
 }
@@ -254,14 +261,14 @@ function renderExampleChecks(next, isLast) {
   if (panel.hidden) return;
   const cases = py21DemoChecks(lessonReference(question), demoProgress, currentEntry().code);
   const passed = cases.filter(test => test.passed).length;
-  const progress = $('py21-demo-check-count');
-  const label = `${cases.length}件中${passed}件を確認済み`;
-  if (progress.textContent !== label) progress.textContent = label;
+  setStatusText($('py21-demo-check-count'), `${passed} / ${cases.length} 確認済み`, passed === cases.length ? 'success' : 'info');
+  $('lesson-check-guide').hidden = cases.some(test => test.attempted || test.passed);
   $('py21-demo-cases').replaceChildren(...cases.map(test => {
     const line = document.createElement('li');
     line.dataset.complete = String(test.passed);
     const status = document.createElement('span');
-    status.className = !test.passed && test.attempted ? 'py21-check-feedback' : 'sr-only';
+    status.className = !test.passed && test.attempted ? 'py21-check-feedback status-text' : 'sr-only';
+    if (!test.passed && test.attempted) status.dataset.tone = 'warning';
     status.textContent = test.passed ? '確認済み' : test.attempted ? 'コード・出力を見直す' : '未確認';
     line.append(test.label, checkStar(test.passed), status);
     return line;
@@ -288,7 +295,8 @@ function renderLessonMaterial() {
   $('py21-lesson-loading').hidden = !step || !!content;
   if (!step || content) return;
   $('py21-lesson-recovery').hidden = !demoMaterialFailed;
-  $('py21-lesson-status').textContent = demoMaterialFailed ? '教材を読み込めませんでした。' : '教材を読み込んでいます…';
+  setStatusText($('py21-lesson-status'), demoMaterialFailed ? '教材を読み込めませんでした。' : '教材を読み込んでいます…',
+    demoMaterialFailed ? 'error' : 'info');
   $('py21-lesson-source').href = py21SourceLink(reference);
 }
 function requestLessonMaterial() {
@@ -307,7 +315,11 @@ function moveToStep(target) {
   if (!target) return;
   selectQuestion(target);
   productionCourse?.closeNarrowList();
-  if (productionCourse || isLessonSet(selectedSet)) $('question-title').focus();
+  if (productionCourse || isLessonSet(selectedSet)) {
+    const title = $('question-title'), warning = $('py21-practice-warning');
+    title.focus({ preventScroll: !warning.hidden });
+    if (!warning.hidden) warning.scrollIntoView({ block: 'nearest' });
+  }
 }
 async function markExplanationRead() {
   const step = question;
@@ -391,15 +403,21 @@ function selectQuestion(q, updateURL = true) {
   const lesson = !!py21LessonStep(lessonReference(q));
   const explanation = q.kind === 'explanation';
   const practice = isExampleStep(q);
+  const sourceExample = !!productionTest?.examples && q.setId === productionCourse?.lessonId;
   const view = questionStructure(q, { groupTitle: questionGroupTitles.get(questionKey(q)) });
   $('question-id').textContent = q.questionId; $('question-title').textContent = view.title;
   $('version').textContent = q.version; $('version').hidden = lesson || py21Mode;
   $('work-status').hidden = py21Mode && !lesson;
   const prompt = $('prompt'), instruction = $('py21-practice-instruction');
   prompt.hidden = explanation || practice;
-  instruction.hidden = !practice;
-  (practice ? prompt : instruction).replaceChildren();
-  renderPrompt(practice ? instruction : prompt, view.prompt);
+  $('lesson-practice').hidden = !(practice || sourceExample);
+  if (practice) {
+    prompt.replaceChildren();
+    renderPrompt(instruction, view.prompt);
+  } else {
+    renderPrompt(prompt, view.prompt, { showExampleOutput: sourceExample });
+    instruction.textContent = sourceExample ? '見本を入力して実行し、出力例と見比べましょう。' : '';
+  }
   $('execution').hidden = explanation;
   $('save-browser').disabled = explanation;
   $('input-settings').disabled = explanation;
@@ -412,8 +430,8 @@ function selectQuestion(q, updateURL = true) {
     if (q.kind === 'observation') $('observation-note').textContent = 'この問題は確認用です。前の問題のコードを実行します。';
     setCode(currentEntry(source).code, q);
     $('stdin').value = e.stdin;
-    $('save-status').textContent = e.updatedAt ? 'ブラウザの下書きから再開' : '雛形を表示中';
-    if (unpersistedDrafts.has(questionKey(q))) $('save-status').textContent = 'ブラウザ保存を確認してください';
+    if (unpersistedDrafts.has(questionKey(q))) setStatusText($('save-status'), 'ブラウザ保存を確認してください', 'warning');
+    else setStatusText($('save-status'), e.updatedAt ? 'ブラウザの下書きから再開' : '雛形を表示中', 'info');
   }
   confirmationPanel?.render(q);
   renderLessonMaterial();
@@ -926,7 +944,7 @@ function saveBrowser() {
     if (!store) throw new Error('ブラウザ保存が利用できません。');
     store.write({ ...currentEntry(), updatedAt: new Date().toISOString() }, 'manual');
     unpersistedDrafts.delete(questionKey(question));
-    $('save-status').textContent = 'ブラウザに明示保存済み';
+    setStatusText($('save-status'), 'ブラウザに明示保存済み', 'success');
   }
   catch (e) { showNotice(e.message, true); }
   closeMenus(true);
@@ -965,12 +983,12 @@ async function saveFile() {
   try {
     const saved = await exportLocalFile();
     showNotice('保存ファイルのダウンロードを開始しました。このMacの保存先を確認してください。続きは「ファイルから開く」で取り込めます。' +
-      (saved.incompleteTrials ? '一部の試行記録は追加できていません。ファイルには現在のコードと記録済みの試行だけが含まれます。画面を閉じず、教員へ相談してください。' : ''), !!saved.incompleteTrials);
+      (saved.incompleteTrials ? '一部の試行記録は追加できていません。ファイルには現在のコードと記録済みの試行だけが含まれます。画面を閉じず、教員へ相談してください。' : ''), saved.incompleteTrials ? 'warning' : 'info');
   } catch (error) { showNotice(error.message, true); }
 }
 function finishDialog() {
   closeMenus(true);
-  $('finish-status').textContent = 'このMacにファイルを保存し、保存先を確認してからタブを閉じてください。';
+  setStatusText($('finish-status'), 'このMacにファイルを保存し、保存先を確認してからタブを閉じてください。', 'info');
   $('finish-status').classList.remove('danger');
   openDialog($('finish-dialog'));
 }
@@ -981,7 +999,7 @@ async function finishWork() {
   try {
     if (runner.active) runner.stop('作業を終了するため停止しました。');
     const saved = await exportLocalFile(); fileStarted = true;
-    $('finish-status').textContent = 'ファイルのダウンロードを開始しました。クラウドの保存状態を確認しています…';
+    setStatusText($('finish-status'), 'ファイルのダウンロードを開始しました。クラウドの保存状態を確認しています…', 'info');
     const result = await cloudPanel?.flushDrafts?.();
     if (saved.edit !== editGeneration || saved.run !== runGeneration || runner.active || trialWrites.size || currentJournalStore().pending.size || confirmationPanel.unrecorded())
       throw new Error('保存ファイル作成後に作業が再開されました。未記録の回答があれば記録し、もう一度ファイルに保存して最新の内容を残してください。');
@@ -989,11 +1007,13 @@ async function finishWork() {
       throw new Error('一部の試行記録を追加できていません。ファイルには現在のコードと記録済みの試行だけが含まれます。画面を閉じず、教員へ相談してください。');
     if (result && !result.saved && (result.connected || cloudPanel?.unsaved()))
       throw new Error('クラウドには未保存・未確認の内容があります。保存先を確認し、必要なら再接続または競合を解決してください。');
-    $('finish-status').textContent = result?.connected
+    const savedToCloud = !!result?.connected;
+    setStatusText($('finish-status'), savedToCloud
       ? 'クラウドに保存済みです。ダウンロードしたファイルの保存先を確認してから、このタブを閉じてください。'
-      : 'ファイルのダウンロードを開始しました。保存先を確認してから、このタブを閉じてください。クラウドは未接続です。';
+      : 'ファイルのダウンロードを開始しました。保存先を確認してから、このタブを閉じてください。クラウドは未接続です。',
+    savedToCloud ? 'success' : 'info');
   } catch (error) {
-    $('finish-status').textContent = (fileStarted ? 'ファイルのダウンロードは開始済みです。' : '') + error.message;
+    setStatusText($('finish-status'), (fileStarted ? 'ファイルのダウンロードは開始済みです。' : '') + error.message, 'error');
     $('finish-status').classList.add('danger');
   } finally { button.disabled = false; }
 }
@@ -1151,7 +1171,7 @@ async function applyImport() {
     }
     const failed = importing.some(entry => unpersistedDrafts.has(questionKey(entry))) || !!journal?.hasUnpersistedChanges();
     $('import-dialog').close(); selectQuestion(question);
-    showNotice(failed ? '取り込んだ作業のブラウザ保存を確認できません。ファイルに保存してください。' : '控えを残して取り込みました。', failed);
+    showNotice(failed ? '取り込んだ作業のブラウザ保存を確認できません。ファイルに保存してください。' : '控えを残して取り込みました。', failed ? 'warning' : 'success');
   } catch (e) { showNotice(e.message, true); }
 }
 function openDialog(dialog) {
@@ -1285,7 +1305,7 @@ async function init() {
   let productionOptions;
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
-      import('./production-test-ui.mjs?v=20261218-course1'),
+      import('./production-test-ui.mjs?v=20261218-lesson-flow1'),
       import('./production-test-connection.mjs?v=20261217-school-validation1')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
@@ -1310,7 +1330,7 @@ async function init() {
     ]);
     py21 = rules;
     py21Course = course;
-    const { Py21QuizPanel } = await import('./py21-quiz.mjs?v=20261218-course1');
+    const { Py21QuizPanel } = await import('./py21-quiz.mjs?v=20261218-lesson-flow1');
     py21Quiz = new Py21QuizPanel({
       store: () => confirmationStore, openDialog,
       open: () => {
@@ -1344,7 +1364,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261218-conflict-diff1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261218-lesson-flow1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     question:()=>productionCourse && !productionCourse.canEdit ? null : question,entry:q=>({...currentEntry(q)}),run:q=>outputs.get(questionKey(q)),running:()=>!!runner.active,
     notice:(message,danger)=>showNotice(message,danger,true),closeMenus:()=>closeMenus(true),addCatalog:addCloudCatalog,importDraft:importCloudDraft,pendingRecords,
@@ -1499,7 +1519,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, publicCatalog] = await Promise.all([
-        import('./production-course.mjs?v=20261218-lesson-code1'),
+        import('./production-course.mjs?v=20261218-lesson-flow1'),
         loadProductionTest(productionTest, { publicOnly:productionTestSchool })
       ]);
       if (initialGeneration !== catalogGeneration) return;

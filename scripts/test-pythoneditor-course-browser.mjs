@@ -53,6 +53,22 @@ try {
   await example.waitFor();
   assert.match(await example.textContent(), /^    print\("15歳未満です"\)$/m);
   assert.equal(await page.locator('#py21-lesson-material pre.result .cm-comment').count(), 0);
+  const pair = page.locator('#py21-lesson-material .lesson-example');
+  assert.equal(await pair.locator('pre.python + .lesson-example-output pre.result').count(), 1);
+  assert.equal(await pair.locator('.lesson-output-label').textContent(), '出力例');
+  assert.equal(await pair.evaluate(element => {
+    const code = element.querySelector('pre.python').getBoundingClientRect();
+    const output = element.querySelector('.lesson-example-output').getBoundingClientRect();
+    return code.left === output.left && code.width === output.width && code.bottom === output.top;
+  }), true);
+  assert.equal(await page.locator('#workspace > #py21-practice-warning').isHidden(), true);
+  assert.equal(await page.locator('#execution > #output-cell + #py21-demo-check').isVisible(), true);
+  assert.equal(await page.locator('#py21-demo-check-count').textContent(), '0 / 3 確認済み');
+  assert.equal(await page.locator('#lesson-check-guide').isVisible(), true);
+  assert.equal(await page.locator('#py21-demo-cases li').count(), 3);
+  assert.equal(await page.locator('#py21-demo-cases').evaluate(list => getComputedStyle(list).listStyleType),
+    await page.locator('#py21-practice-instruction ol').evaluate(list => getComputedStyle(list).listStyleType));
+  assert.equal(await page.locator('#lesson-practice').isVisible(), true);
   const draft = 'age = 14 # 下書き\n';
   await page.evaluate(value => document.querySelector('.CodeMirror').CodeMirror.setValue(value), draft);
   await page.locator('#code-cell .cm-comment').waitFor({ state: 'attached' });
@@ -68,7 +84,22 @@ try {
     assert.equal(exampleColor, editorColor);
     assert.notEqual(exampleColor, textColor);
   }
-  console.log('PASS collapsed group scores, single-line titles and matching example/editor comment colors');
+  await page.locator('#py21-demo-next').click();
+  await current('demo-py21-errors');
+  const warning = page.locator('#workspace > #py21-practice-warning');
+  assert.equal(await warning.isVisible(), true);
+  assert.equal(await warning.getAttribute('data-tone'), 'warning');
+  assert.match(await warning.textContent(), /注意.*クリア/);
+  assert.equal(await warning.evaluate(node => {
+    const bounds = node.getBoundingClientRect();
+    return bounds.bottom < document.querySelector('#problem-cell').getBoundingClientRect().top &&
+      bounds.top >= document.querySelector('#editor-header').getBoundingClientRect().bottom;
+  }), true);
+  assert.equal(await page.locator('#py21-lesson-material .lesson-example[data-tone="error"]').count(), 2);
+  await page.locator('#previous').click();
+  await current('demo-py21-if');
+  assert.equal(await warning.isHidden(), true);
+  console.log('PASS connected examples, practice results below output, and warning above the next step');
   await tab('lesson').focus();
   await page.keyboard.press('ArrowRight');
   assert.equal(await tab('exercises').evaluate(button => button === document.activeElement), true);
@@ -76,6 +107,7 @@ try {
   assert.equal(await tab('exercises').getAttribute('aria-selected'), 'true');
   assert.equal(await page.locator('#problem-cell').isHidden(), true);
   assert.match(await page.locator('#course-notice-text').textContent(), /学校アカウント/);
+  assert.equal(await page.locator('#course-notice-text').getAttribute('data-tone'), 'info');
   assert.match(page.url(), /tab=exercises/);
   await tab('quiz').click();
   assert.equal(await page.locator('#course-list-title').textContent(), '確認テスト');
@@ -93,6 +125,8 @@ try {
   assert.match(await loopExample.textContent(), /^    print\(i, end=" "\)  # ※1$/m);
   assert.equal(await loopExample.locator('.cm-comment').textContent(), '# ※1');
   assert.equal(await page.locator('#prompt pre code').last().locator('.cm-comment').count(), 0);
+  assert.equal((await page.locator('#prompt .lesson-example > pre + .lesson-example-output pre').textContent()).trim(), '1 2 3 4 5');
+  assert.match(await page.locator('#lesson-practice').textContent(), /見本を入力して実行/);
   await page.locator('#question-list [data-question="demo-py22-loop-condition-2"]').click();
   await current('demo-py22-loop-condition-2');
   await chooseUnit('py21');

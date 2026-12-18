@@ -1,6 +1,6 @@
 import { authErrors } from './tools-store.mjs?v=20261215-py21-live1';
 import { ErrorHistorySync } from './error-history.mjs?v=20261218-error-history1';
-import { Py21QuizPanel } from './py21-quiz.mjs?v=20261218-course1';
+import { Py21QuizPanel } from './py21-quiz.mjs?v=20261218-lesson-flow1';
 
 const $ = id => document.getElementById(id);
 const quizAction = { py21QuizStatus: 'quizStatus', py21QuizOpen: 'quizOpen', py21QuizSubmit: 'quizSubmit' };

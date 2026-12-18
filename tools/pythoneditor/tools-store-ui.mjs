@@ -130,7 +130,7 @@ export class ToolsDraftPanel {
         this.host.confirmationStore.backup('学校アカウント切り替え前');
       }
       if (!await this.attach(connection)) return; dialog.close();
-      this.host.notice('学校アカウントに接続しました。対応する保存先では、コードと確認記録をクラウドへ自動保存します。正式提出は別の操作です。');
+      this.host.notice('学校アカウントに接続しました。対応する保存先では、コードと確認記録をクラウドへ自動保存します。正式提出は別の操作です。', 'success');
     } catch (e) { $('tools-connect-status').textContent = e.message; throw e; }
     finally { $('tools-connect-retry').disabled = false; }
   }
@@ -235,13 +235,21 @@ export class ToolsDraftPanel {
     const messages = { waiting: 'クラウド保存待ち', saving: 'クラウドに保存中…', saved: 'クラウドに保存済み', conflict: '⚠ 続きを選んでください', retry: '⚠ 通信を確認して自動再試行', auth: '⚠ 学校アカウントへ再接続', error: '⚠ クラウド保存を確認してください', new: 'クラウドに未保存' };
     messages.loading='確認記録をクラウドと照合中…';
     $('cloud-save-status').textContent = this.connected ? messages[state?.status] || 'クラウドへ自動保存します' : this.client ? (this.lastError||'接続を確認できません。')+' 学校アカウントへ再接続してください。' : this.lastError || '学校アカウントに接続するとクラウドへ自動保存します';
-    if (q?.kind === 'confirmation' && (!this.confirmation || this.confirmationUnavailable)) $('cloud-save-status').textContent = this.connected ? 'この保存先は確認記録の保存準備待ちです。試行・回答はブラウザと保存ファイルに保持します。' : '試行・回答はブラウザと保存ファイルに保持します。';
+    const awaitingConfirmation = q?.kind === 'confirmation' && (!this.confirmation || this.confirmationUnavailable);
+    if (awaitingConfirmation) $('cloud-save-status').textContent = this.connected ? 'この保存先は確認記録の保存準備待ちです。試行・回答はブラウザと保存ファイルに保持します。' : '試行・回答はブラウザと保存ファイルに保持します。';
     const confirmation = this.confirmation?.state();
     if (q?.kind !== 'confirmation' && confirmation?.dirty) $('cloud-save-status').textContent += ` ／ 確認記録：${messages[confirmation.status] || '保存を確認してください'}`;
-    const danger = !!state?.paused || ['retry','error','auth','conflict'].includes(state?.status) || !!confirmation?.dirty && ['retry','error','auth','conflict'].includes(confirmation.status);
-    $('cloud-save-status').classList.toggle('danger', danger);
-    $('cloud-inline-status').hidden=false;$('cloud-inline-status').textContent=$('cloud-save-status').textContent;
-    $('cloud-inline-status').classList.toggle('danger', danger);
+    const statuses = [state?.status, confirmation?.dirty ? confirmation.status : undefined];
+    let tone = 'info';
+    if (statuses.includes('error') || !this.connected && !this.client && this.lastError) tone = 'error';
+    else if (statuses.some(status => ['retry', 'auth', 'conflict'].includes(status)) || state?.paused ||
+      this.connected && awaitingConfirmation || !this.connected && this.client) tone = 'warning';
+    else if (this.connected && state?.status === 'saved' && !confirmation?.dirty) tone = 'success';
+    $('cloud-save-status').dataset.tone = tone;
+    const inline = $('cloud-inline-status');
+    inline.hidden = false;
+    inline.textContent = $('cloud-save-status').textContent;
+    inline.dataset.tone = tone;
     $('cloud-storage-warning').hidden = !this.localWarning;
     $('cloud-pending').textContent = this.unsaved() ? '送信待ちのコードまたは確認記録があります。作業終了時は「クラウドに保存済み」を確認してください。' : '';
   }
@@ -320,7 +328,7 @@ export class ToolsDraftPanel {
       try {
         this.importing = true; try { this.host.importDraft(draft); } finally { this.importing = false; }
         const q = this.host.findQuestion(draft); this.auto.resolve(q, latest.draft, this.host.entry(q));
-        $('cloud-dialog').close(); this.host.notice('取り込み前のコードを控えに残し、クラウドの続きを取り込みました。'); this.update();
+        $('cloud-dialog').close(); this.host.notice('取り込み前のコードを控えに残し、クラウドの続きを取り込みました。', 'success'); this.update();
       } catch (e) { this.host.notice(e.message, true); }
     };
   }

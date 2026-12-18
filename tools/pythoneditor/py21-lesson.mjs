@@ -1,5 +1,6 @@
 import { PY21_DEMO_SET, PY21_DEMO_VERSION, py21ExampleQuestions } from './demo-py21.mjs?v=20261214-py21-substeps1';
 import { highlightPythonExample } from './python-syntax.mjs?v=20261218-lesson-code1';
+import { joinExampleOutput } from './prompt.mjs?v=20261218-lesson-flow1';
 
 const sourceURL = new URL('../../py21.html', import.meta.url);
 const range = (start, end) => Array.from({ length: end - start }, (_, index) => start + index);
@@ -125,13 +126,6 @@ function normalizeCode(pre) {
   }
   pre.tabIndex = 0;
   if (pre.classList.contains('python')) highlightPythonExample(code);
-  if (pre.classList.contains('result')) {
-    const caption = document.createElement('p');
-    caption.className = 'py21-output-label';
-    caption.textContent = '出力例';
-    pre.before(caption);
-    pre.setAttribute('aria-label', caption.textContent);
-  }
 }
 
 function materialForStep(blocks, step, heading) {
@@ -140,6 +134,10 @@ function materialForStep(blocks, step, heading) {
   const fragment = DOMPurify.sanitize(template.innerHTML, markup);
   adjustLinks(fragment);
   for (const pre of fragment.querySelectorAll('pre')) normalizeCode(pre);
+  for (const result of fragment.querySelectorAll('pre.result')) {
+    const code = result.previousElementSibling;
+    joinExampleOutput(code?.matches('pre.python') ? code : null, result);
+  }
   if (fragment.firstElementChild?.tagName === 'H3' && fragment.firstElementChild.textContent.trim() === heading)
     fragment.firstElementChild.remove();
   if (step.id === 'syntax') {

@@ -71,7 +71,7 @@ function sourceText(node) {
 }
 async function lessonExamples(unit) {
   if (unit.id === 'py21') {
-    const { py21LessonSet } = await import('./py21-lesson.mjs?v=20261218-lesson-code1');
+    const { py21LessonSet } = await import('./py21-lesson.mjs?v=20261218-lesson-flow1');
     return py21LessonSet;
   }
   if (!unit.examples?.length) throw new Error('この単元の公開例文は準備中です。');
@@ -95,8 +95,7 @@ async function lessonExamples(unit) {
       return {
         questionId: setId + '-' + example.id, version: setId + '-v1', kind: 'code',
         title: example.heading, templateCode: '', setupCode: '',
-        prompt: '見本を入力して実行し、出力例と見比べましょう。\n\n' +
-          fence + 'python\n' + sourceText(code) + '\n' + fence +
+        prompt: fence + 'python\n' + sourceText(code) + '\n' + fence +
           '\n\n#### 出力例\n\n' + fence + 'text\n' + sourceText(output) + '\n' + fence
       };
     })

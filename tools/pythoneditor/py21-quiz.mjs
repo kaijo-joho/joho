@@ -137,7 +137,7 @@ export class Py21QuizPanel {
     if (this.busy) return;
     const client = this.client;
     if (!client) {
-      this.note('学校アカウントへ再接続して確認テストを開いてください。');
+      this.note('学校アカウントへ再接続して確認テストを開いてください。', 'warning');
       this.render();
       return;
     }
@@ -167,20 +167,26 @@ export class Py21QuizPanel {
         if (this.result && client === this.client) await this.host.saveCloud().catch(() => {});
       }
       if (client !== this.client) return;
+      const pending = !this.finished && this.draft?.pending;
+      const tone = value.expired || pending ? 'warning' : this.finished ? 'success' : 'info';
       this.note(value.expired ? '受験の有効期限が切れました。新しく受験できます。'
         : this.finished ? '採点結果を保存しました。'
-          : this.draft?.pending ? '提出結果を照会できます。同じ回答での再送もできます。'
-            : value.attempt && !start ? '保存していた回答から再開しました。' : '');
+          : pending ? '提出結果を照会できます。同じ回答での再送もできます。'
+            : value.attempt && !start ? '保存していた回答から再開しました。' : '', tone);
     } catch (error) {
       if (client !== this.client) return;
       if (error.code === 'quiz_attempt_invalid') this.expired = true;
       this.unavailable = true;
-      this.note(error.message || '問題の取得を確認できません。');
+      this.note(error.message || '問題の取得を確認できません。', this.expired ? 'warning' : 'error');
     } finally {
       if (client === this.client) { this.busy = false; this.render(); this.host.changed(); }
     }
   }
-  note(message) { $('py21-quiz-status').textContent = message; }
+  note(message, tone = 'info') {
+    const status = $('py21-quiz-status');
+    status.dataset.tone = tone;
+    status.textContent = message;
+  }
   persist(draft, store = this.host.store()) {
     const record = { answer: JSON.stringify(draft) };
     const key = this.draftKey;
@@ -200,9 +206,9 @@ export class Py21QuizPanel {
     this.host.changed();
     const draft = this.draft;
     this.persist(draft).then(() => {
-      if (draft === this.draft) this.note('回答をブラウザに保存しました。');
+      if (draft === this.draft) this.note('回答をブラウザに保存しました。', 'success');
     }).catch(error => {
-      if (draft === this.draft) this.note(error.message);
+      if (draft === this.draft) this.note(error.message, 'error');
     });
   }
   async saveCloud() {
@@ -214,9 +220,10 @@ export class Py21QuizPanel {
       await this.persist(this.draft);
       if (client !== this.client) return;
       const state = await this.host.saveCloud();
-      if (client === this.client) this.note(state.saved ? '途中の回答をクラウドに保存しました。' : 'クラウドへの保存を確認できません。ブラウザに回答を保持しています。');
+      if (client === this.client) this.note(state.saved ? '途中の回答をクラウドに保存しました。' : 'クラウドへの保存を確認できません。ブラウザに回答を保持しています。',
+        state.saved ? 'success' : 'warning');
     } catch (error) {
-      if (client === this.client) this.note(error.message);
+      if (client === this.client) this.note(error.message, 'error');
     } finally {
       if (client === this.client) { this.busy = false; this.render(); }
     }
@@ -240,7 +247,7 @@ export class Py21QuizPanel {
       this.statusKnown = true;
       this.finished = true;
       this.draft = { ...frozen, pending: false };
-      this.note('試用提出を受け付け、採点結果を保存しました。');
+      this.note('試用提出を受け付け、採点結果を保存しました。', 'success');
       this.renderFields();
       this.host.changed();
       await this.persist(this.draft);
@@ -248,7 +255,7 @@ export class Py21QuizPanel {
     } catch (error) {
       if (this.client === client) {
         if (error.code === 'quiz_attempt_expired') this.expired = true;
-        this.note(error.message || '採点結果を確認できません。');
+        this.note(error.message || '採点結果を確認できません。', this.expired ? 'warning' : 'error');
       }
     } finally {
       if (this.client === client) { this.busy = false; this.render(); this.host.changed(); }

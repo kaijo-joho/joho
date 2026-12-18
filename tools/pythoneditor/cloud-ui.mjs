@@ -3,7 +3,7 @@ import { cloudConfig } from './cloud-config.mjs';
 import { validateRating, ratingKey } from './navigation.mjs?v=20261017-confirmation-sync1';
 import { GoogleBridge, CloudWorkspace, submissionText, confirmationSubmission, confirmationEvidenceHash, canonicalEvidence, codeHash, bridgeURL } from './cloud.mjs?v=20261215-py21-live1';
 import { toolsStoreConfig } from './tools-store-config.mjs?v=20261017-save-events1';
-import { ToolsDraftPanel, renderDraftConflict } from './tools-store-ui.mjs?v=20261218-conflict-diff1';
+import { ToolsDraftPanel, renderDraftConflict } from './tools-store-ui.mjs?v=20261218-lesson-flow1';
 const $ = id => document.getElementById(id);
 const score = n => n === null || n === undefined ? 'なし' : `${Math.round(n*1000)/10} 点`;
 const date = value => new Date(value).toLocaleString('ja-JP');
@@ -63,7 +63,7 @@ export class CloudPanel {
       this.host.addCatalog(catalog);
       this.connected=true;
       $('cloud-account').textContent=`${session.account}${session.teacher?'（教員閲覧）':''}`;
-      this.host.notice(catalog.sets.length ? '学校の採用版を問題一覧へ追加しました。GSS保存と正式提出はそれぞれの操作で行います。' : '学校アカウントに接続しました。現在、採用・受付設定された問題はありません。');
+      this.host.notice(catalog.sets.length ? '学校の採用版を問題一覧へ追加しました。GSS保存と正式提出はそれぞれの操作で行います。' : '学校アカウントに接続しました。現在、採用・受付設定された問題はありません。', 'success');
       await this.refreshCurrent();
     });
   }
@@ -186,7 +186,7 @@ export class CloudPanel {
       const result=await this.cloud.save(entry);
       if(result.state==='conflict'){this.showDraftConflict(q,result.draft);return;}
       const changed=this.host.entry(q).code!==result.sent?.code||this.host.entry(q).stdin!==result.sent?.stdin;
-      this.host.notice(`${q.title}をGSSに保存しました。${changed?'保存したのは送信開始時の内容です。現在の編集内容はブラウザに保持しています。':''}`);
+      this.host.notice(`${q.title}をGSSに保存しました。${changed?'保存したのは送信開始時の内容です。現在の編集内容はブラウザに保持しています。':''}`, changed ? 'warning' : 'success');
     });
   }
   async resolveConflict(choice) {
@@ -196,7 +196,7 @@ export class CloudPanel {
       const {q,draft}=conflict;
       if(choice==='cloud') {
         this.host.importDraft(draft);this.cloud.adoptRevision(q,draft.revision);$('cloud-conflict').close();
-        this.host.notice('このブラウザの内容を控えに残し、クラウドの下書きを取り込みました。');
+        this.host.notice('このブラウザの内容を控えに残し、クラウドの下書きを取り込みました。', 'success');
       } else {
         // 最新版を消す前に履歴へ退避する処理はサーバーCASの一部。ローカルにも選択内容の控えを残す。
         this.host.archive({...draft,updatedAt:draft.updatedAt,practiced:false},'競合時のクラウドの下書き');
@@ -208,7 +208,7 @@ export class CloudPanel {
   async saveAfterConflict(q) {
     const result=await this.cloud.save({...this.host.entry(q)});
     if(result.state==='conflict')this.showDraftConflict(q,result.draft);
-    else this.host.notice('両方の内容を保護し、このブラウザの続きをクラウドに保存しました。');
+    else this.host.notice('両方の内容を保護し、このブラウザの続きをクラウドに保存しました。', 'success');
   }
   async restore() {
     if(this.drafts)return this.withWork(()=>this.drafts.restore());
@@ -261,7 +261,9 @@ export class CloudPanel {
       // 提出要求の本文・受付時刻とは独立した下書き保存。提出を待たせない。
       this.flushDrafts().catch(error=>this.host.notice(error.message,true));
       const result=await this.cloud.submit(input);this.revision(q);this.acceptState(q,result);
-      this.host.notice(result.receipt?.state==='submitted'?`${q.title}の採点と結果・履歴の保存が完了しました。`:'受付記録を保持しています。結果保存を確認してください。');
+      const completed = result.receipt?.state === 'submitted';
+      this.host.notice(completed ? `${q.title}の採点と結果・履歴の保存が完了しました。` : '受付記録を保持しています。結果保存を確認してください。',
+        completed ? 'success' : 'warning');
     });
   }
   async query(resume) {

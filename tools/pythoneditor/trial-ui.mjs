@@ -1,6 +1,6 @@
 import { questionKey } from './core.mjs';
 import { CloudError, GoogleBridge, bridgeURL, codeHash, submissionText, confirmationSubmission } from './cloud.mjs?v=20261215-py21-live1';
-import { ToolsDraftPanel } from './tools-store-ui.mjs?v=20261218-conflict-diff1';
+import { ToolsDraftPanel } from './tools-store-ui.mjs?v=20261218-lesson-flow1';
 import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession, TRIAL_PROTOCOL, TRIAL_KIND } from './trial.mjs?v=20261218-error-history1';
 import { authErrors, retryErrors } from './tools-store.mjs?v=20261215-py21-live1';
 import { trialConfig } from './trial-config.mjs?v=20261017-school-trial1';
@@ -113,7 +113,7 @@ export class TrialPanel {
       this.render();
       this.host.notice(this.stageUnit ? '学校アカウントに接続しました。演習、確認テスト、クラウドの保存と復元を確認できます。' : unreadableLegacy
         ? '限定試用に接続しました。以前のブラウザの確認記録は読み取れないため、このブラウザに元の記録を残しています。'
-        : '限定試用に接続しました。保存・復元・試用提出を確認できます。試用評価は本番成績へ反映しません。', !!unreadableLegacy);
+        : '限定試用に接続しました。保存・復元・試用提出を確認できます。試用評価は本番成績へ反映しません。', unreadableLegacy ? 'warning' : 'success');
       await this.refreshCurrent();
     });
   }
@@ -282,14 +282,15 @@ export class TrialPanel {
     return this.withWork(async () => {
       this.flushDrafts().catch(error => this.host.notice(error.message, true));
       const result = await prepared.client.submit(prepared.input); if (prepared.client !== this.client) return;
-      this.acceptState(prepared.q, result); this.host.notice('本人の試用保存先で、提出結果と履歴の保存を確認しました。本番成績へは反映しません。');
+      this.acceptState(prepared.q, result); this.host.notice('本人の試用保存先で、提出結果と履歴の保存を確認しました。本番成績へは反映しません。', 'success');
     });
   }
   async query(resend) {
     const q = this.host.question(), client = this.client; if (!this.connected || !client?.policy(q)) return;
     return this.withWork(async () => {
       const result = await client.recover(q, { resend }); if (client !== this.client) return;
-      this.acceptState(q, result); this.host.notice(result.unreceived ? 'この番号の受付は見つかりません。控えを保持しています。「同じ試用提出を再送」で再試行できます。' : result.receipt ? '試用提出の結果を確認しました。' : 'この問題の試用提出はありません。');
+      this.acceptState(q, result); this.host.notice(result.unreceived ? 'この番号の受付は見つかりません。控えを保持しています。「同じ試用提出を再送」で再試行できます。' : result.receipt ? '試用提出の結果を確認しました。' : 'この問題の試用提出はありません。',
+        result.unreceived ? 'warning' : result.receipt?.state === 'submitted' ? 'success' : 'info');
     });
   }
   edited(entry) { if (this.host.findQuestion(entry)?.kind !== 'confirmation') this.drafts?.edited(entry); }

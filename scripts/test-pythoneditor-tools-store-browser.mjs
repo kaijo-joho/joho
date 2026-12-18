@@ -53,6 +53,7 @@ try{
   const qid=await page.locator('#question-id').textContent(),version=await page.locator('#version').textContent();
   const remote=()=>f.call('getDraft',{tool:'python',questionId:qid,version},f.issue()).draft;
   assert.equal(remote().code,'print("home")');
+  assert.equal(await page.locator('#cloud-inline-status').getAttribute('data-tone'), 'success');
   const arrival=new Promise(r=>arrived=r);hold=true;await edit(page,'first snapshot');await arrival;await edit(page,'edited while sending');
   assert.notEqual(await page.locator('#cloud-inline-status').textContent(),'クラウドに保存済み');release();await saved(page);assert.equal(remote().code,'edited while sending');
   check('delayed acknowledgment confirms its snapshot only; edits during the request are saved next');
@@ -60,6 +61,7 @@ try{
   const duplicate=calls.filter(c=>c.action==='saveDraft'&&c.input.code==='lost response');assert.equal(duplicate.length,1);assert.ok(calls.some(c=>c.action==='lookupSave'&&c.input.requestId===duplicate[0].input.requestId));
   check('lost acknowledgment is recovered by request-ID lookup without duplicate revisions');
   offline=true;await edit(page,'offline continuation');await page.waitForFunction(()=>document.querySelector('#cloud-inline-status').textContent.includes('自動再試行'));
+  assert.equal(await page.locator('#cloud-inline-status').getAttribute('data-tone'), 'warning');
   assert.notEqual(remote().code,'offline continuation');offline=false;await saved(page);assert.equal(remote().code,'offline continuation');
   check('offline editing stays local and resumes automatic saving after connection recovery');
   loan=await context();const lp=await loan.newPage();await lp.goto(server.url);await lp.waitForSelector('#question-list button');await connect(lp);await lp.waitForSelector('#cloud-conflict[open]');
