@@ -486,7 +486,10 @@ function updateNavigationRatings() {
     const badge=journal?.lastError && (lesson||py21Mode||q.kind==='confirmation'||referencedByConfirmation(q)) ? {text:'⚠',label:'確認記録のブラウザ保存を確認してください'} : cloudPanel?.draftBadge(q),marker=button.querySelector('.question-item-cloud');
     if(marker){marker.textContent=badge?.text||'';marker.hidden=!badge;marker.setAttribute('aria-label',badge?.label||'');marker.title=badge?.label||'';}
   }
-  if (productionCourse) return;
+  if (productionCourse) {
+    productionCourse.renderTabScores();
+    return;
+  }
   for (const button of $('set-menu').querySelectorAll('button[data-set]')) {
     const set=catalog.sets.find(set=>set.setId===button.dataset.set);
     button.setAttribute('aria-selected',String(set===selectedSet));
@@ -1305,7 +1308,7 @@ async function init() {
   let productionOptions;
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
-      import('./production-test-ui.mjs?v=20261218-single-tabs1'),
+      import('./production-test-ui.mjs?v=20261218-tab-scores1'),
       import('./production-test-connection.mjs?v=20261218-connection-resume1')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
@@ -1317,6 +1320,7 @@ async function init() {
       leave: () => cm?.refresh(),
       isQuizOpen: () => productionCourse?.view === 'quiz' && !trialSuspended,
       closeQuizList: () => productionCourse?.closeNarrowList(),
+      renderTabScores: () => productionCourse?.renderTabScores(),
       saveCloud: () => cloudPanel.flushDrafts(),
       failed: error => cloudPanel.fail(error)
     });
@@ -1519,7 +1523,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, publicCatalog] = await Promise.all([
-        import('./production-course.mjs?v=20261218-single-tabs1'),
+        import('./production-course.mjs?v=20261218-tab-scores1'),
         loadProductionTest(productionTest, { publicOnly:productionTestSchool })
       ]);
       if (initialGeneration !== catalogGeneration) return;
@@ -1536,6 +1540,7 @@ async function init() {
         leaveQuiz: () => productionPanel?.leaveQuiz(),
         leaveQuestion: leaveCourseQuestion,
         questionProgress: courseQuestionProgress,
+        exerciseRating: set => cloudPanel.connected && !trialSuspended ? setRating(set, ratingFor) : null,
         position: (slot, value) => {
           const target = slot === 'tab' || slot === 'lesson' ? publicStore : store;
           try { return target?.last(value, slot ? 'course.' + productionTest.id + '.' + slot : ''); } catch { return undefined; }

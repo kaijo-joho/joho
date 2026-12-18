@@ -33,8 +33,11 @@ export class ProductionCourse {
     });
     $('course-unit-field').hidden = false;
     $('course-navigation').hidden = false;
-    new ResizeObserver(() => document.body.style.setProperty('--course-header-height',
-      $('editor-header').getBoundingClientRect().height + 'px')).observe($('editor-header'));
+    const header = $('editor-header');
+    new ResizeObserver(() => {
+      document.body.style.setProperty('--course-header-height', header.getBoundingClientRect().height + 'px');
+      this.revealCurrentTab();
+    }).observe(header);
 
     const tablist = $('course-tabs');
     tablist.addEventListener('keydown', event => this.moveTabFocus(event));
@@ -85,6 +88,18 @@ export class ProductionCourse {
       button.textContent = labels[tab] + (sets.length > 1 ? variant : '');
       button.setAttribute('role', 'tab');
       button.setAttribute('aria-controls', 'course-content');
+      if (setId) {
+        const label = document.createElement('span');
+        label.id = button.id + '-label';
+        label.textContent = button.textContent;
+        const score = document.createElement('small');
+        score.id = button.id + '-score';
+        score.className = 'course-tab-score';
+        score.hidden = true;
+        button.setAttribute('aria-labelledby', label.id);
+        button.setAttribute('aria-describedby', score.id);
+        button.replaceChildren(label, score);
+      }
       button.addEventListener('click', () => {
         if (button.getAttribute('aria-selected') === 'true') return;
         this.open(tab, tab === 'quiz' ? { quiz: setId } : { set: setId });
@@ -93,6 +108,27 @@ export class ProductionCourse {
     }));
     $('course-tabs').replaceChildren(...tabs);
     return tabs;
+  }
+
+  renderTabScores() {
+    const exerciseScores = new Map(this.exercises.map(set => {
+      const rating = this.host.exerciseRating(set);
+      return [set.setId, rating?.total > 0 && !rating.example ? '★' + rating.earned + '/' + rating.total : ''];
+    }));
+    const quizScores = new Map(this.host.quizzes().map(({ id, score }) =>
+      [id, score ? score.score + '/' + score.maxScore + '点' : '']));
+    let updated = false;
+    for (const button of this.tabs) {
+      const badge = button.querySelector('.course-tab-score');
+      if (!badge) continue;
+      const scores = button.dataset.tab === 'exercises' ? exerciseScores : quizScores;
+      const text = scores.get(button.dataset.set) ?? '';
+      if (badge.textContent === text) continue;
+      badge.textContent = text;
+      badge.hidden = !text;
+      updated = true;
+    }
+    if (updated) this.revealCurrentTab();
   }
 
   start(request, tab, quiz) {
@@ -129,6 +165,12 @@ export class ProductionCourse {
     const bounds = button.getBoundingClientRect();
     if (bounds.left < visible.left) tablist.scrollLeft += Math.floor(bounds.left - visible.left);
     else if (bounds.right > visible.right) tablist.scrollLeft += Math.ceil(bounds.right - visible.right);
+  }
+
+  revealCurrentTab() {
+    const active = this.tabs.includes(document.activeElement)
+      ? document.activeElement : this.tabs.find(button => button.getAttribute('aria-selected') === 'true');
+    if (active) this.revealTab(active);
   }
 
   setListOpen(open) {

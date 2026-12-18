@@ -5,6 +5,12 @@ import { Py21QuizPanel } from './py21-quiz.mjs?v=20261218-set-tabs1';
 const $ = id => document.getElementById(id);
 const quizAction = { py21QuizStatus: 'quizStatus', py21QuizOpen: 'quizOpen', py21QuizSubmit: 'quizSubmit' };
 
+function quizScore(result) {
+  const { score, maxScore } = result ?? {};
+  return Number.isInteger(score) && Number.isInteger(maxScore) && maxScore > 0 && score >= 0 && score <= maxScore
+    ? { score, maxScore } : null;
+}
+
 export class ProductionTestPanel {
   constructor(host) {
     this.host = host;
@@ -33,6 +39,7 @@ export class ProductionTestPanel {
     $('production-test-collect-status').textContent = '';
     $('production-test-errors-collect').hidden = true;
     $('production-test-errors-collect-status').textContent = '';
+    this.host.renderTabScores?.();
   }
   connect(session, client, offline = false, errorWorkspace) {
     this.reset();
@@ -85,20 +92,32 @@ export class ProductionTestPanel {
     if (!client) return;
     await Promise.allSettled(this.available.map(async item => {
       const value = await client.call('quizStatus', { scopeId:client.session.scopeId, quizId:item.id });
-      if (this.client !== client || this.quizStates.has(item.id)) return;
-      this.quizStates.set(item.id, value.latest ? value.latest.score + ' / ' + value.latest.maxScore + ' 点' : '未提出');
+      const current = this.quizStates.get(item.id);
+      if (this.client !== client || current?.score !== undefined) return;
+      const score = quizScore(value.latest);
+      const evaluation = score ? score.score + ' / ' + score.maxScore + ' 点' : '未提出';
+      this.quizStates.set(item.id, { status: current?.status ?? evaluation, score });
+      this.host.renderTabScores?.();
     }));
   }
   updateActiveQuiz() {
     if (!this.quizId) return;
     const progress = this.quiz.progress();
     const answering = this.quiz.draft && !this.quiz.draft.pending && !this.quiz.finished && this.quiz.items.length;
-    const current = answering ? '回答済み ' + this.quiz.countAnswers() + ' / ' + this.quiz.items.length + ' 問'
+    const status = answering ? '回答済み ' + this.quiz.countAnswers() + ' / ' + this.quiz.items.length + ' 問'
       : progress.evaluation === '—' ? progress.submission : progress.evaluation;
-    this.quizStates.set(this.quizId, current);
+    const previous = this.quizStates.get(this.quizId);
+    const score = this.quiz.statusKnown ? quizScore(this.quiz.latest) : previous?.score;
+    this.quizStates.set(this.quizId, { status, score });
+    if (previous?.score?.score !== score?.score || previous?.score?.maxScore !== score?.maxScore) {
+      this.host.renderTabScores?.();
+    }
   }
   quizzesWithProgress() {
-    return this.available.map(item => ({ ...item, status: this.quizStates.get(item.id) ?? '確認待ち' }));
+    return this.available.map(item => {
+      const state = this.quizStates.get(item.id);
+      return { ...item, status: state?.status ?? '確認待ち', score: state?.score ?? null };
+    });
   }
   recordsExample(question) {
     return this.errorExamples.some(example => example.setId === question.setId &&

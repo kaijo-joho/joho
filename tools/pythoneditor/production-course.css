@@ -73,6 +73,12 @@ body[data-production-course][data-trial-locked] #course-navigation { display: no
   font-weight: 700;
 }
 #course-tabs button:focus-visible { outline-offset: -3px; }
+.course-tab-score {
+  margin-inline-start: .5em;
+  color: var(--muted);
+  font-size: .8em;
+  font-variant-numeric: tabular-nums;
+}
 #course-nav-actions { gap: .35rem; }
 #course-nav-actions :is(button, .toolbar-icon) { padding: .3em .6em; min-block-size: 34px; }
 #course-nav-actions .toolbar-group { padding: 0; border: 0; }

@@ -8,7 +8,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="editor.css?v=20261218-lesson-flow1">
   <link rel="stylesheet" href="py21.css?v=20261218-set-tabs1">
-  <link rel="stylesheet" href="production-course.css?v=20261218-single-tabs1">
+  <link rel="stylesheet" href="production-course.css?v=20261218-tab-scores1">
   <link rel="stylesheet" href="advice.css?v=20261217-error-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
   <link rel="stylesheet" href="../shared/help-panel.css">
@@ -23,7 +23,7 @@
   <script defer src="vendor/purify.min.js"></script>
   <script defer src="vendor/katex.min.js"></script>
   <script defer src="vendor/auto-render.min.js"></script>
-  <script type="module" src="editor.mjs?v=20261218-single-tabs1"></script>
+  <script type="module" src="editor.mjs?v=20261218-tab-scores1"></script>
 </head>
 <body>
   <div id="editor-header">
@@ -340,6 +340,7 @@
       <p>学校アカウントへ接続してから60分以内は、同じタブで単元を切り替えたり再読み込みしたりしても、接続を自動で確認します。上部に「学校アカウントに接続済み」と表示されたら、クラウド保存や提出を使えます。</p>
       <p>例文のコードと出力例は同じ枠で確認できます。コード欄の上の手順に沿って実行し、出力欄の下に「練習の結果」があるときは手順ごとの☆・★を確かめます。</p>
       <p>「進捗一覧」で、例文の動作確認、演習の提出と★、確認テストの結果を確かめます。</p>
+      <p>演習問題タブの★はセット全体の合計です。採点後は確認テストタブで得点を確認できます。</p>
     </section>
     <section data-help-topic="run" data-help-title="実行する"><h3>実行する</h3><ol><li>問題を選び、コードを入力します。</li><li>出力セル左の▶または⌘Enterで実行します。</li><li>input()で止まったら出力欄へ入力し、Enterで続けます。</li></ol><details><summary>停止と再実行</summary><p>実行中は同じ位置の■で計算を終了します。コードは残ります。再実行は共通の準備コードと現在の問題を新しい変数で実行します。</p></details><details><summary>入力を待っているとき</summary><p>Google Chromeでは、出力欄から1回ずつ入力を続けられます。⏏は入力終了（EOF）を渡します。逐次入力が使えない環境や、同じ値で繰り返し確認する場合は、設定の「確認用の入力値」を使用できます。</p></details></section>
     <section data-help-topic="save" data-help-title="保存と復元"><h3>保存と復元</h3>
