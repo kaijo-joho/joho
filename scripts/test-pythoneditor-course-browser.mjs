@@ -27,8 +27,48 @@ try {
   assert.equal(await page.locator('#course-unit option').count(), 2);
   assert.equal(await page.locator('.course-step-group').count(), 4);
   assert.equal(await page.locator('.course-step-group[open]').count(), 1);
-  const draft = 'age = 14\n';
+  const firstGroup = page.locator('.course-step-group').first();
+  const groupHeading = firstGroup.locator('summary');
+  const groupScore = firstGroup.locator('.course-step-score');
+  assert.equal(await groupScore.isHidden(), true);
+  await groupHeading.click();
+  assert.equal(await groupScore.isVisible(), true);
+  assert.equal(await groupScore.textContent(), '★0/6');
+  await groupHeading.click();
+  const card = firstGroup.locator('[data-question="demo-py21-errors"]');
+  assert.equal(await card.getAttribute('title'), 'コロンやインデントのエラー');
+  assert.equal(await card.locator('.question-item-title').evaluate(title => {
+    const style = getComputedStyle(title);
+    return style.whiteSpace === 'nowrap' && title.getBoundingClientRect().height <= parseFloat(style.lineHeight) + 1;
+  }), true);
+  await firstGroup.locator('[data-question="demo-py21-flow"]').click();
+  await page.locator('#py21-mark-read').click();
+  await current('demo-py21-syntax');
+  await groupHeading.click();
+  assert.equal(await groupScore.textContent(), '★1/6');
+  await groupHeading.click();
+  await firstGroup.locator('[data-question="demo-py21-if"]').click();
+  await current('demo-py21-if');
+  const example = page.locator('#py21-lesson-material pre.python code');
+  await example.waitFor();
+  assert.match(await example.textContent(), /^    print\("15歳未満です"\)$/m);
+  assert.equal(await page.locator('#py21-lesson-material pre.result .cm-comment').count(), 0);
+  const draft = 'age = 14 # 下書き\n';
   await page.evaluate(value => document.querySelector('.CodeMirror').CodeMirror.setValue(value), draft);
+  await page.locator('#code-cell .cm-comment').waitFor({ state: 'attached' });
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate(theme => {
+      const input = document.querySelector('#theme');
+      input.value = theme;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }, theme);
+    const [exampleColor, editorColor, textColor] = await page.evaluate(() =>
+      ['#py21-lesson-material .cm-comment', '#code-cell .cm-comment', '#py21-lesson-material pre.python code']
+        .map(selector => getComputedStyle(document.querySelector(selector)).color));
+    assert.equal(exampleColor, editorColor);
+    assert.notEqual(exampleColor, textColor);
+  }
+  console.log('PASS collapsed group scores, single-line titles and matching example/editor comment colors');
   await tab('lesson').focus();
   await page.keyboard.press('ArrowRight');
   assert.equal(await tab('exercises').evaluate(button => button === document.activeElement), true);
@@ -49,6 +89,10 @@ try {
 
   await chooseUnit('py22');
   await current('demo-py22-loop-counter');
+  const loopExample = page.locator('#prompt pre code').first();
+  assert.match(await loopExample.textContent(), /^    print\(i, end=" "\)  # ※1$/m);
+  assert.equal(await loopExample.locator('.cm-comment').textContent(), '# ※1');
+  assert.equal(await page.locator('#prompt pre code').last().locator('.cm-comment').count(), 0);
   await page.locator('#question-list [data-question="demo-py22-loop-condition-2"]').click();
   await current('demo-py22-loop-condition-2');
   await chooseUnit('py21');

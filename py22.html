@@ -15,7 +15,7 @@
 	</style>
   <title>海城中学高等学校 情報科</title>
   <link rel="stylesheet" href="./css/css.css">
-  <script defer src="./js/main.js"></script>
+  <script defer src="./js/main.js?v=20261218-lesson-code1"></script>
 </head>
 <body>
   
@@ -78,9 +78,9 @@
       <p class="small-text center" style="font-size: 0.8em">※左右のフローチャートは同じ内容を異なる方法で書いています。</p>
       
       <p><b>while文</b>は次のように書きます。if文と同様に、whileの文末にはコロン<tt>:</tt>をつけ、繰り返し処理は次の行からインデントを１つ分下げて書きます。</p>
-      <pre class="python example"><code>
-        while 条件式:
-          # 繰り返しの処理
+      <pre class="python example" data-preserve-indent><code>
+while 条件式:
+    # 繰り返しの処理
       </code></pre>
 
       
@@ -88,20 +88,20 @@
       <h3>while文の例（ループ変数）</h3>
       
       <p>while文で指定回数繰り返す場合には、次のように繰り返し回数を数える変数（<strong>ループ変数</strong>）を用いて書きます。ループ変数は、while文の前に初期値を指定しておきます。</p>
-      <pre class="python example"><code>
-        i = 1
-        while i <= 指定回数:
-          # 繰り返しの処理
-          i = i + 1
+      <pre class="python example" data-preserve-indent><code>
+i = 1
+while i <= 指定回数:
+    # 繰り返しの処理
+    i = i + 1
       </code></pre>
       
       <p>次のコードは、変数<tt>i</tt>が1から5までのあいだ、繰り返し処理の回数を表示する例です。<br>
       <tt>i &lt;= 5</tt>のあいだwhile文の中を繰り返します。while文の最後には<tt>i = i + 1</tt>で<tt>i</tt>の値を１つ大きくします。</p>
-      <pre class="python"><code>
-        i = 1
-        while i <= 5:
-          print(i, end=" ")  # ※1
-          i = i + 1
+      <pre class="python" data-preserve-indent><code>
+i = 1
+while i <= 5:
+    print(i, end=" ")  # ※1
+    i = i + 1
       </code></pre>
       <pre class="result"><code>1 2 3 4 5</code></pre>
       
@@ -130,23 +130,23 @@ print(sum)<br></code></pre>
       
       <p>次のコードは、100以上の整数のうち19で割り切れる最小の整数を求めるプログラムです。</p>
       <p><tt>n</tt>を100からはじめ、1つずつ大きくしていき、19で割り切れるときにループを終了します（19で割り切れないあいだ繰り返します）。</p>
-      <pre class="python"><code>
-        n = 100
-        while n % 19 != 0:   # 19で割って余りが0ではないあいだ繰り返す
-          n = n + 1        # nに1つ大きくする
-        print(n)             # インデントレベルが戻っているので、while文が終了している
+      <pre class="python" data-preserve-indent><code>
+n = 100
+while n % 19 != 0:   # 19で割って余りが0ではないあいだ繰り返す
+    n = n + 1        # nに1つ大きくする
+print(n)             # インデントレベルが戻っているので、while文が終了している
       </code></pre>
       <pre class="result"><code>114</code></pre>
       
       
       <h3>while文の例（繰り返し条件②）</h3>
       <p>次のコードは、<tt>n</tt>が0になるまで（<tt>n</tt>が0より大きいあいだ）、<tt>n</tt>を2で割った余りを出力し、<tt>n</tt>に<tt>n</tt>を2で整数除算した値を代入します。整数除算とは、整数の範囲で割り算をして、商の部分を求めます。例えば、<tt>15 // 2 = 7</tt>となります。</p>
-      <pre class="python"><code>
-        n = 25
+      <pre class="python" data-preserve-indent><code>
+n = 25
 
-        while n > 0:
-          print(n % 2)
-          n = n // 2
+while n > 0:
+    print(n % 2)
+    n = n // 2
       </code></pre>
       <pre class="result"><code>
         1

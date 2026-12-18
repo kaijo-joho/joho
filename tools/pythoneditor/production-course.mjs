@@ -1,4 +1,4 @@
-import { productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261218-course1';
+import { productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261218-lesson-code1';
 
 const $ = id => document.getElementById(id);
 const labels = { lesson: '解説・例文練習', exercises: '演習問題', quiz: '確認テスト' };

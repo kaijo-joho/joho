@@ -1,5 +1,5 @@
 import { PY21_DEMO_SET, summarizePy21Demo } from './demo-py21.mjs?v=20261214-py21-substeps1';
-import { py21LessonGroups, py21LessonSet } from './py21-lesson.mjs?v=20261215-py21-live1';
+import { py21LessonGroups, py21LessonSet } from './py21-lesson.mjs?v=20261218-lesson-code1';
 import { PY21_VERSION } from './py21-assessment.mjs?v=20261215-py21-live1';
 import { questionGroups } from './navigation.mjs?v=20261017-school-trial1';
 

@@ -127,12 +127,13 @@
 .confirmation-history pre{background:var(--bg);padding:8px;max-height:200px;overflow:auto}.confirmation-history details>details{margin:8px 0}
 
 /* 入力欄と見本コードでPythonの配色を共用する。 */
-:is(#code-cell .CodeMirror, #py21-lesson-material .cm-s-default) .cm-comment { color: var(--muted); }
-:is(#code-cell .CodeMirror, #py21-lesson-material .cm-s-default) :is(.cm-keyword, .cm-builtin) { color: var(--accent); }
-:is(#code-cell .CodeMirror, #py21-lesson-material .cm-s-default) .cm-string { color: #167040; }
-:is(#code-cell .CodeMirror, #py21-lesson-material .cm-s-default) .cm-number { color: #985100; }
-:root[data-resolved-theme="dark"] :is(#code-cell .CodeMirror, #py21-lesson-material .cm-s-default) .cm-string { color: #9cdbaf; }
-:root[data-resolved-theme="dark"] :is(#code-cell .CodeMirror, #py21-lesson-material .cm-s-default) .cm-number { color: #e9be8f; }
+:is(#code-cell .CodeMirror, .prompt .cm-s-default) .cm-comment { color: #694a83; }
+:is(#code-cell .CodeMirror, .prompt .cm-s-default) :is(.cm-keyword, .cm-builtin) { color: var(--accent); }
+:is(#code-cell .CodeMirror, .prompt .cm-s-default) .cm-string { color: #167040; }
+:is(#code-cell .CodeMirror, .prompt .cm-s-default) .cm-number { color: #985100; }
+:root[data-resolved-theme="dark"] :is(#code-cell .CodeMirror, .prompt .cm-s-default) .cm-comment { color: #c7a5e1; }
+:root[data-resolved-theme="dark"] :is(#code-cell .CodeMirror, .prompt .cm-s-default) .cm-string { color: #9cdbaf; }
+:root[data-resolved-theme="dark"] :is(#code-cell .CodeMirror, .prompt .cm-s-default) .cm-number { color: #e9be8f; }
 
 /* 条件分岐の教材内にある表と図だけを整える。 */
 #py21-step-list-title { font-size: 1em; margin: 14px 0 6px; }

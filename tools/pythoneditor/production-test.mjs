@@ -71,12 +71,12 @@ function sourceText(node) {
 }
 async function lessonExamples(unit) {
   if (unit.id === 'py21') {
-    const { py21LessonSet } = await import('./py21-lesson.mjs?v=20261215-py21-live1');
+    const { py21LessonSet } = await import('./py21-lesson.mjs?v=20261218-lesson-code1');
     return py21LessonSet;
   }
   if (!unit.examples?.length) throw new Error('この単元の公開例文は準備中です。');
   const sourceURL = new URL('../../' + unit.lesson, import.meta.url);
-  const response = await fetch(sourceURL, { credentials: 'same-origin' });
+  const response = await fetch(sourceURL, { cache: 'no-cache', credentials: 'same-origin' });
   if (!response.ok) throw new Error('公開教材の例文を取得できませんでした。');
   const lesson = new DOMParser().parseFromString(await response.text(), 'text/html');
   const headings = [...lesson.querySelectorAll('h3')];

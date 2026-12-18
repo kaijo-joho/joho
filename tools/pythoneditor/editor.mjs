@@ -1,12 +1,12 @@
 import { LIMITS, APP, FORMAT, questionKey, validId, validateCatalog, validateDraft, stdinLines } from './core.mjs?v=20261214-py21-lesson1';
-import { demoCatalog } from './demo.mjs?v=20261215-py21-live1';
+import { demoCatalog } from './demo.mjs?v=20261218-lesson-code1';
 import { PY21_DEMO_SET, PY21_DEMO_VERSION, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks } from './demo-py21.mjs?v=20261214-py21-substeps1';
-import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261215-py21-live1';
+import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261218-lesson-code1';
 import { DraftStore, exportDraft } from './storage.mjs?v=20261218-course1';
 import { PythonRunner } from './runner.mjs?v=20261217-quote-input1';
 import { classifyPythonError, errorHints } from './diagnostics.mjs?v=20261218-error-history1';
 import { ErrorHistoryStore } from './error-history.mjs?v=20261218-error-history1';
-import { renderPrompt } from './prompt.mjs?v=20261016-prompt-structure1';
+import { renderPrompt } from './prompt.mjs?v=20261218-lesson-code1';
 import { CloudPanel } from './cloud-ui.mjs?v=20261216-production-test1';
 import { cloudConfig } from './cloud-config.mjs';
 import { questionGroups, questionStructure, setRating, renderRating } from './navigation.mjs?v=20261017-school-trial1';
@@ -15,7 +15,7 @@ import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no
 import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=20261215-py21-live1';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261017-confirmation-sync1';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
-import { loadProductionTest, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261218-course1';
+import { loadProductionTest, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261218-lesson-code1';
 import { productionTestConfig } from './production-test-config.mjs?v=20261217-school-validation1';
 const $ = id => document.getElementById(id);
 // Only decoration is shared; the existing handlers retain their actions and labels.
@@ -238,6 +238,16 @@ function renderStepStatus(element, q) {
   stars.append(...checks.map(checkStar));
   element.replaceChildren(explanation ? '解説' : '例文練習', stars);
 }
+function renderCourseSectionStars() {
+  for (const group of $('question-list').querySelectorAll('.course-step-group')) {
+    const stars = [...group.querySelectorAll('.py21-step-stars .py21-check-star')];
+    const earned = stars.filter(star => star.dataset.complete === 'true').length;
+    const score = group.querySelector('.course-step-score');
+    score.textContent = `★${earned}/${stars.length}`;
+    score.dataset.complete = String(earned > 0);
+    score.setAttribute('aria-label', `獲得した星は${stars.length}個中${earned}個`);
+  }
+}
 function renderExampleChecks(next, isLast) {
   const panel = $('py21-demo-check');
   panel.hidden = !isExampleStep(question);
@@ -347,6 +357,7 @@ function updateProgress() {
     else state.textContent = stateLabel(q);
     button.setAttribute('aria-current', String(q === question));
   }
+  if (productionCourse && lesson) renderCourseSectionStars();
   if (py21Mode) for (const button of $('py21-course-nav').querySelectorAll('[data-py21-section]')) {
     button.setAttribute('aria-current', String(button.dataset.py21Section === question.setId));
   }
@@ -540,7 +551,17 @@ function buildQuestionGroup(group, level = 3, collapsible = false) {
     container = document.createElement('details');
     container.className = 'course-step-group';
     const summary = document.createElement('summary');
-    summary.textContent = group.title;
+    const caption = document.createElement('span');
+    const title = document.createElement('span');
+    const score = document.createElement('span');
+    caption.className = 'course-step-caption';
+    title.className = 'course-step-group-title';
+    title.textContent = group.title;
+    score.className = 'course-step-score py21-check-star';
+    score.setAttribute('role', 'img');
+    caption.append(title, score);
+    summary.title = group.title;
+    summary.append(caption);
     container.append(summary);
     li.append(container);
   } else if (group.title) {
@@ -555,6 +576,7 @@ function buildQuestionGroup(group, level = 3, collapsible = false) {
     button.type='button';button.className='question-button';button.dataset.question=q.questionId;button.dataset.key=questionKey(q);
     const labels=document.createElement('span'),title=document.createElement('span'),state=document.createElement('span'),rating=document.createElement('span'),hint=document.createElement('span');
     labels.className='question-labels';title.className='question-item-title';title.textContent=item.title;
+    if (productionCourse?.lessonId === selectedSet.setId) button.title = item.title;
     state.className='question-item-state';state.textContent=stateLabel(q);rating.className='question-item-rating';
     hint.className='question-item-state question-item-formal';hint.hidden=true;
     const marker=document.createElement('span');marker.className='question-item-cloud';marker.hidden=true;
@@ -1283,7 +1305,7 @@ async function init() {
     document.body.dataset.py21 = '';
     const [rules, course, { Py21UI }] = await Promise.all([
       import('./py21-assessment.mjs?v=20261215-py21-live1'),
-      import('./py21-course.mjs?v=20261215-py21-live1'),
+      import('./py21-course.mjs?v=20261218-lesson-code1'),
       import('./py21-ui.mjs?v=20261218-practice-flow1')
     ]);
     py21 = rules;
@@ -1477,7 +1499,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, publicCatalog] = await Promise.all([
-        import('./production-course.mjs?v=20261218-course1'),
+        import('./production-course.mjs?v=20261218-lesson-code1'),
         loadProductionTest(productionTest, { publicOnly:productionTestSchool })
       ]);
       if (initialGeneration !== catalogGeneration) return;

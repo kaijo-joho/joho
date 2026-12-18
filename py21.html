@@ -15,7 +15,7 @@
 	</style>
   <title>海城中学高等学校 情報科</title>
   <link rel="stylesheet" href="./css/css.css">
-  <script defer src="./js/main.js"></script>
+  <script defer src="./js/main.js?v=20261218-lesson-code1"></script>
 </head>
 
 <body>
@@ -71,11 +71,11 @@
       <p>条件に応じて処理を分けるときには、次の<strong>if文</strong>を使います。</p>
 
 
-      <pre class="python example"><code>
-        if 条件式:
-          # 条件が真のときの処理（インデントを下げる）
-        else:
-          # 条件が偽のときの処理（インデントを下げる）
+      <pre class="python example" data-preserve-indent><code>
+if 条件式:
+    # 条件が真のときの処理（インデントを下げる）
+else:
+    # 条件が偽のときの処理（インデントを下げる）
       </code></pre>
 
       <p><tt>if 条件式:</tt>の末尾にはコロン<tt>:</tt>をつけます。</p>
@@ -83,16 +83,16 @@
       <p>その次の行は<tt>else:</tt>と書き、さらにその次の行にはインデントを下げて、条件が偽のときの処理を書きます。インデントが下がっているあいだは、条件が偽のときの処理ということです。</p>
       <p>Pythonでは、<strong>インデントレベル</strong>（深さ）の違いによって異なるグループとして扱われますので、プログラムを書くときや読むときにはインデントには十分に注意しましょう。</p>
 
-      <pre class="python example"><code>
-        x = 3 # xに3を代入
-        if x > 0:        # xが0より大きいとき
-          t = x**2 + 2      # xの2乗に2を加えてtに代入（条件が真のときの処理はインデントを下げる）
-          y = t / 2         # tを2で割ってyに代入（インデントが下がっているここまでが条件が真のときの処理）
-        else:               # x>0ではないとき（xが0以下のとき）
-          t = 2 * x + 1     # xを2倍して1を加えてtに代入（条件が偽のときの処理はインデントを下げる）
-          y = t ** 2        # tを2乗してyに代入（インデントが下がっているここまでが条件が偽のときの処理）
-                            # if文が一通り終わったら、１行あけると見やすくなる（あけなくても実行自体に影響はない）
-        print(y)            # インデントが戻っているので、if文の条件分岐が終了している。
+      <pre class="python example" data-preserve-indent><code>
+x = 3 # xに3を代入
+if x > 0:        # xが0より大きいとき
+    t = x**2 + 2      # xの2乗に2を加えてtに代入（条件が真のときの処理はインデントを下げる）
+    y = t / 2         # tを2で割ってyに代入（インデントが下がっているここまでが条件が真のときの処理）
+else:               # x>0ではないとき（xが0以下のとき）
+    t = 2 * x + 1     # xを2倍して1を加えてtに代入（条件が偽のときの処理はインデントを下げる）
+    y = t ** 2        # tを2乗してyに代入（インデントが下がっているここまでが条件が偽のときの処理）
+# if文が一通り終わったら、１行あけると見やすくなる（あけなくても実行自体に影響はない）
+print(y)            # インデントが戻っているので、if文の条件分岐が終了している。
       </code></pre>
 
 
@@ -108,13 +108,13 @@
 
       <h3>年齢によって処理を分ける</h3>
       <p>次の例は、年齢を代入したint型変数<tt>age</tt>を用意し、15歳未満なら「15歳未満です」と出力し、それ以外なら「15歳以上です」と出力するプログラムです。</p>
-      <pre class="python" data-title="if文の基本"><code>
-        age = 16 # ageに16を代入
+      <pre class="python" data-title="if文の基本" data-preserve-indent><code>
+age = 16 # ageに16を代入
 
-        if age &lt; 15:
-          print("15歳未満です")
-        else:
-          print("15歳以上です") #（＝15歳未満ではありません）
+if age &lt; 15:
+    print("15歳未満です")
+else:
+    print("15歳以上です") #（＝15歳未満ではありません）
       </code></pre>
       <pre class="result"><code>
         15歳以上です
@@ -123,13 +123,13 @@
       <h3>if文でよくあるエラー</h3>
       <h4>SyntaxError</h4>
       <p>次のように、<tt>if</tt>や<tt>else</tt>の行末に「<tt>:</tt>(コロン)」がない場合は、<a href="./py91.html#headline_SyntaxError" target="_blank" rel="noopener"><strong>SyntaxError</strong></a>となります。</p>
-      <pre class="python example error" data-title="if文の基本"><code>
-        age = 16
+      <pre class="python example error" data-title="if文の基本" data-preserve-indent><code>
+age = 16
 
-        if age < 15
-            print("15歳未満です")
-        else:
-            print("15歳以上です")
+if age < 15
+    print("15歳未満です")
+else:
+    print("15歳以上です")
       </code></pre>
       <pre class="result"><code>
         File "&lt;ipython-input-11-aca5fc6abe68&gt;", line 3
@@ -140,13 +140,13 @@
 
       <h4>IndentationError</h4>
       <p>次のように、インデントが正しくない場合は、<a href="./py91.html#headline_IndentationError" target="_blank" rel="noopener"><strong>IndentationError</strong></a>となります。</p>
-      <pre class="python example error" data-title="if文の基本"><code>
-        age = 16
+      <pre class="python example error" data-title="if文の基本" data-preserve-indent><code>
+age = 16
 
-        if age < 15:
-            print("15歳未満です")
-        else:
-        print("15歳以上です")
+if age < 15:
+    print("15歳未満です")
+else:
+print("15歳以上です")
       </code></pre>
       <pre class="result"><code>
         File "&lt;ipython-input-10-34768b06629c&gt;", line 6
@@ -206,11 +206,11 @@
       <p>比較式をprint関数で出力してみると、次のようになります。</p>
 
 
-      <pre class="python" data-title="比較演算子1"><code>print(1 &lt; 2) # 1は2より小さいか</code></pre>
+      <pre class="python" data-title="比較演算子1" data-preserve-indent><code>print(1 &lt; 2) # 1は2より小さいか</code></pre>
       <pre class="result"><code>True</code></pre>
 
 
-      <pre class="python" data-title="比較演算子2"><code>print(1 &gt; 2) # 1は2より大きいか</code></pre>
+      <pre class="python" data-title="比較演算子2" data-preserve-indent><code>print(1 &gt; 2) # 1は2より大きいか</code></pre>
       <pre class="result"><code>False</code></pre>
 
 
@@ -227,14 +227,14 @@
       <p>次の例では、0〜9の整数の乱数を発生させて、5より大きければ「あたり」、そうでなければ「はずれ」と表示するプログラムです。</p>
       <p>1行目<tt>import random</tt>では乱数を発生させるためのモジュールを読み込み、2行目<tt>random.randint(0, 9)</tt>で0以上9以下の整数の乱数を発生させています。</p>
       <p class="small-text"><a href="./py13.html#random-module" target="_blank" class="no-bold" rel="noopener">ランダム・モジュールについてはコチラを参照してください</a></p>
-      <pre class="python"><code>
-        import random # 乱数を発生させるためのモジュールを読み込む
-        n = random.randint(0, 9) # 0以上9以下の整数の乱数を発生させて、nに代入する
+      <pre class="python" data-preserve-indent><code>
+import random # 乱数を発生させるためのモジュールを読み込む
+n = random.randint(0, 9) # 0以上9以下の整数の乱数を発生させて、nに代入する
 
-        if n > 5:
-          print("あたり")
-        else:
-          print("はずれ")
+if n > 5:
+    print("あたり")
+else:
+    print("はずれ")
       </code></pre>
       <pre class="result"><code>あたり</code></pre>
 
@@ -247,12 +247,12 @@
       <p>比較式の左辺に計算式を入れることもできます。</p>
 
 
-      <pre class="python"><code>
-        num = 9 # 代入するときは「=」
-        if num % 3 == 0:  # 比較するときは「==」
-          print("３の倍数です。")
-        else:
-          print("３の倍数ではありません。")
+      <pre class="python" data-preserve-indent><code>
+num = 9 # 代入するときは「=」
+if num % 3 == 0:  # 比較するときは「==」
+    print("３の倍数です。")
+else:
+    print("３の倍数ではありません。")
       </code></pre>
       <pre class="result"><code>３の倍数です。</code></pre>
     </article>
@@ -329,25 +329,25 @@
 
       <h3>論理式の値</h3>
       <p>論理式をprint関数で出力すると、次のように<b>bool型</b>（<tt>True</tt>または<tt>False</tt>の2種類の値）となることがわかります。</p>
-      <pre class="python"><code>
-        age = 15
-        print(age &lt;= 18 or age &gt;= 65) # ageが18以下 または 65以上
+      <pre class="python" data-preserve-indent><code>
+age = 15
+print(age &lt;= 18 or age &gt;= 65) # ageが18以下 または 65以上
       </code></pre>
       <pre class="result"><code>True</code></pre>
 
-      <pre class="python"><code>
-        age = 15
-        print(not(age &lt;= 65)) # ageが65以下ではない
+      <pre class="python" data-preserve-indent><code>
+age = 15
+print(not(age &lt;= 65)) # ageが65以下ではない
       </code></pre>
       <pre class="result"><code>False</code></pre>
 
       <p>つまり、条件式に論理式を指定することで、複雑な条件を指定することができます。</p>
-      <pre class="python"><code>
-        age = 15
-        if age >= 13 and age &lt; 20: # ageが13以上かつ20未満なら
-          print("Teenagerです。")
-        else:
-          print("Teenagerではありません。")
+      <pre class="python" data-preserve-indent><code>
+age = 15
+if age >= 13 and age &lt; 20: # ageが13以上かつ20未満なら
+    print("Teenagerです。")
+else:
+    print("Teenagerではありません。")
       </code></pre>
       <pre class="result"><code>Teenagerです。</code></pre>
 
@@ -361,46 +361,46 @@
 
       <h3><tt>if ... else ...</tt> </h3>
       <p>条件が真のときの処理と偽のときの処理を書く場合は、<tt>if ... else ...</tt> を使います。</p>
-      <pre class="python example"><code>
-        if 条件式:
-          # 条件が真のときの処理
-        else:
-          # 条件が偽のときの処理
+      <pre class="python example" data-preserve-indent><code>
+if 条件式:
+    # 条件が真のときの処理
+else:
+    # 条件が偽のときの処理
       </code></pre>
 
       <h3><tt>if ... </tt>のみ</h3>
       <p><tt>else</tt>は省略することもできます。次の場合には、条件が真のときの処理のみが実行されます。</p>
-      <pre class="python example"><code>
-        if 条件式:
-          # 条件が真のときの処理
+      <pre class="python example" data-preserve-indent><code>
+if 条件式:
+    # 条件が真のときの処理
       </code></pre>
 
       <h3><tt>if ... elif ... else</tt></h3>
       <p>複数の条件分岐がある場合には、次のように<tt>if ... elif ... else ...</tt>を使います。</p>
-      <pre class="python example"><code>
-        if 条件式１:
-          # 条件式１が真のときの処理
-        elif 条件式２:
-          # 条件式１が偽かつ条件式２が真のときの処理
-        else:
-          # 条件式１と条件式２ともに偽のときの処理
+      <pre class="python example" data-preserve-indent><code>
+if 条件式１:
+    # 条件式１が真のときの処理
+elif 条件式２:
+    # 条件式１が偽かつ条件式２が真のときの処理
+else:
+    # 条件式１と条件式２ともに偽のときの処理
       </code></pre>
       <p>ユーザーに整数値(x)の入力を求めて、xが0(ゼロ)か正の数か負の数かを判定するプログラムの例。</p>
 
 
 
-      <pre class="python"><code>
-        x = int(input("整数を入力してください： "))
+      <pre class="python" data-preserve-indent><code>
+x = int(input("整数を入力してください： "))
 
-        if x == 0: # 等しいときの比較演算子は「==」
-          # 0(ゼロ)のとき
-          print("入力された値は、0(ゼロ)です。")
-        elif x > 0:
-          # 0より大きいとき
-          print("入力された値は、正の数です。")
-        else:
-          # 0より小さいとき
-          print("入力された値は、負の数です。")
+if x == 0: # 等しいときの比較演算子は「==」
+    # 0(ゼロ)のとき
+    print("入力された値は、0(ゼロ)です。")
+elif x > 0:
+    # 0より大きいとき
+    print("入力された値は、正の数です。")
+else:
+    # 0より小さいとき
+    print("入力された値は、負の数です。")
       </code></pre>
       <pre class="result"><code>
         整数を入力してください： -3 # -3と入力
@@ -412,19 +412,19 @@
       <h3>if文のネスト</h3>
       <p>複数の条件分岐がある場合、次のようにif文の中にさらにif文を書きます。このように、処理の中にさらに制御文を含めることを<strong>ネスト</strong>や<strong>入れ子</strong>といいます。</p>
 
-      <pre class="python example"><code>
-        if 条件式１:
-          # 条件式１が真のときの処理
-          if 条件式２:
-            # 条件式１が真かつ条件式２が真のときの処理
-          else:
-            # 条件式１が真かつ条件式２が偽のときの処理
-        else:
-          # 条件式１が偽のときの処理
-          if 条件式３:
-            # 条件式１が偽かつ条件式３が真のときの処理
-          else:
-            # 条件式１が偽かつ条件式３が偽のときの処理
+      <pre class="python example" data-preserve-indent><code>
+if 条件式１:
+    # 条件式１が真のときの処理
+    if 条件式２:
+        # 条件式１が真かつ条件式２が真のときの処理
+    else:
+        # 条件式１が真かつ条件式２が偽のときの処理
+else:
+    # 条件式１が偽のときの処理
+    if 条件式３:
+        # 条件式１が偽かつ条件式３が真のときの処理
+    else:
+        # 条件式１が偽かつ条件式３が偽のときの処理
       </code></pre>
 
 
@@ -433,24 +433,24 @@
         ある航空会社の子どもの運賃は、3歳以上12歳未満なら小児料金が適用され、0〜2歳は同伴の大人の膝の上に座る場合には無料、座席を確保する場合は小児料金が適用されます。次の例では、子ども年齢と膝の上に座るかどうか代入すると、子どもの運賃がどのような区分になるかを表示します。
       </p>
 
-      <pre class="python"><code>
-        age = 1 # ageに年齢を入力（ここでは1歳を代入）
-        is_on_lap = True # 膝の上に座るかどうか（ここではTrueを代入）
-        
-        if age >= 12:
-          # 12歳以上
-          print("通常運賃")
-        elif age >= 3:
-          # 3歳以上12歳未満
-          print("子どもは小児運賃")
-        else:
-          # 3歳未満
-          if is_on_lap == True:
-            # 膝の上に座る場合
-            print("子どもは無料")
-          else:
-            # 膝の上に座らずに座席を確保する場合
-            print("子どもは小児運賃")
+      <pre class="python" data-preserve-indent><code>
+age = 1 # ageに年齢を入力（ここでは1歳を代入）
+is_on_lap = True # 膝の上に座るかどうか（ここではTrueを代入）
+
+if age >= 12:
+    # 12歳以上
+    print("通常運賃")
+elif age >= 3:
+    # 3歳以上12歳未満
+    print("子どもは小児運賃")
+else:
+    # 3歳未満
+    if is_on_lap == True:
+        # 膝の上に座る場合
+        print("子どもは無料")
+    else:
+        # 膝の上に座らずに座席を確保する場合
+        print("子どもは小児運賃")
       </code></pre>
       <pre class="result"><code>子どもは無料</code></pre>
 

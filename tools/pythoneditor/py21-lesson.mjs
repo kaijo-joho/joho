@@ -1,4 +1,5 @@
 import { PY21_DEMO_SET, PY21_DEMO_VERSION, py21ExampleQuestions } from './demo-py21.mjs?v=20261214-py21-substeps1';
+import { highlightPythonExample } from './python-syntax.mjs?v=20261218-lesson-code1';
 
 const sourceURL = new URL('../../py21.html', import.meta.url);
 const range = (start, end) => Array.from({ length: end - start }, (_, index) => start + index);
@@ -112,33 +113,6 @@ function adjustLinks(fragment) {
   }
 }
 
-function highlightPythonExample(code) {
-  const mirror = globalThis.CodeMirror;
-  if (!mirror?.modes?.python) return;
-  const mode = mirror.getMode({ tabSize: 4, indentUnit: 4 }, 'python');
-  const state = mirror.startState(mode);
-  const highlighted = document.createDocumentFragment();
-  for (const [index, line] of code.textContent.split('\n').entries()) {
-    if (index) highlighted.append('\n');
-    if (!line) mode.blankLine?.(state);
-    const stream = new mirror.StringStream(line, 4);
-    while (!stream.eol()) {
-      const style = mode.token(stream, state);
-      if (stream.pos <= stream.start) return;
-      const text = stream.current();
-      if (style) {
-        const token = document.createElement('span');
-        token.classList.add(...style.split(/\s+/).map(name => `cm-${name}`));
-        token.textContent = text;
-        highlighted.append(token);
-      } else highlighted.append(text);
-      stream.start = stream.pos;
-    }
-  }
-  code.replaceChildren(highlighted);
-  code.classList.add('cm-s-default');
-}
-
 function normalizeCode(pre) {
   const code = pre.querySelector('code');
   if (!code) return;
@@ -190,7 +164,7 @@ function materialForStep(blocks, step, heading) {
 }
 
 export async function loadPy21Material() {
-  const response = await fetch(sourceURL, { credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(10000) });
+  const response = await fetch(sourceURL, { cache: 'no-cache', credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(10000) });
   if (!response.ok || !globalThis.DOMPurify) throw new Error('条件分岐の教材を読み込めませんでした。');
   const source = document.createElement('template');
   source.innerHTML = await response.text();

@@ -495,15 +495,13 @@ function getCodeLanguage(pre, code = pre.querySelector('code') || pre) {
   return code.textContent.trimStart().startsWith('=') ? 'sheets' : '';
 }
 
-function prepareCodeLines(source, lang) {
+function prepareCodeLines(source, lang, preserveIndent = false) {
   let lines = String(source).replace(/\r\n?/g, '\n').split('\n');
 
-  if (lang === 'python') {
-    lines = normalizeIndentation(lines, 4);
-  } else if (lang === 'result') {
+  if (lang === 'result') {
     lines = stripCommonIndent(lines);
-  } else {
-    lines = normalizeIndentation(lines, 2);
+  } else if (lang !== 'python' || !preserveIndent) {
+    lines = normalizeIndentation(lines, lang === 'python' ? 4 : 2);
   }
 
   while (lines.length > 0 && lines[0].trim() === '') lines.shift();
@@ -541,7 +539,7 @@ function highlightEmbeddedCodeBlocks(root = document) {
     const lang = getCodeLanguage(pre, code);
     if (!lang) return;
 
-    const lines = prepareCodeLines(code.textContent, lang);
+    const lines = prepareCodeLines(code.textContent, lang, pre.hasAttribute('data-preserve-indent'));
     code.innerHTML = highlightLinesForLanguage(lines, lang).join('\n');
     pre.dataset.syntaxHighlighted = 'true';
   });
@@ -600,7 +598,7 @@ function highlightCodeBlocksWithIds() {
           continue;
         }
 
-        let lines = prepareCodeLines(code.textContent, lang);
+        const lines = prepareCodeLines(code.textContent, lang, el.hasAttribute('data-preserve-indent'));
 
         const titleText = el.getAttribute('data-title') || '';
         let commentLabel = '';

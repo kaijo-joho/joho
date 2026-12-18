@@ -71,7 +71,7 @@ body[data-production-course][data-trial-locked] #course-navigation { display: no
 #course-nav-actions .toolbar-group { padding: 0; border: 0; }
 
 body[data-production-course] .layout {
-  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-columns: min(272px, 32vw) minmax(0, 1fr);
   gap: 20px;
   padding-block-start: 16px;
 }
@@ -90,8 +90,21 @@ body[data-production-course] #question-list {
   overflow: auto;
 }
 body[data-production-course] #question-list .question-button { padding: .35em .55em; }
+body[data-course-tab="lesson"] #question-list .question-item-title,
+.course-step-group-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 body[data-production-course] #question-list .course-step-group { margin-block-start: 8px; }
 .course-step-group summary { padding: .35em .2em; font-weight: 650; overflow-wrap: anywhere; }
+.course-step-caption {
+  display: inline-flex;
+  inline-size: calc(100% - 1.2em);
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .4em;
+  vertical-align: top;
+}
+.course-step-group-title { min-inline-size: 0; }
+.course-step-score { flex: none; font-size: .85em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.course-step-group[open] > summary .course-step-score { display: none; }
 .course-step-group > ul { list-style: none; margin: 0; padding-inline-start: 8px; }
 
 #course-list-title { font-size: 1em; margin-block: 0 .35rem; }
