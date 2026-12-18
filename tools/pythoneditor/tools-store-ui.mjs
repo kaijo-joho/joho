@@ -3,11 +3,13 @@ import { toolsStoreConfig } from './tools-store-config.mjs?v=20261017-save-event
 import { ToolsBridge, ToolsStoreClient, DraftAutosave, validateConnection, gasURL, authErrors, TOOLS_CONNECTION_CACHE as CACHE } from './tools-store.mjs?v=20261215-py21-live1';
 import { ConfirmationCloudClient, ConfirmationSync } from './confirmation-cloud.mjs?v=20261215-py21-live1';
 import { py21TrialVersion } from './confirmation-store.mjs?v=20261215-py21-live1';
+import { compareDraftLines } from './draft-line-diff.mjs?v=20261218-conflict-diff1';
 const $ = id => document.getElementById(id);
 const date = value => new Date(value).toLocaleString('ja-JP');
 const conflictDate = new Intl.DateTimeFormat('ja-JP', {
   dateStyle: 'short', timeStyle: 'medium', timeZone: 'Asia/Tokyo'
 });
+const MAX_CONFLICT_ROWS = 1600;
 
 function renderConflictTime(element, value) {
   const instant = typeof value === 'string' && value ? new Date(value) : null;
@@ -21,11 +23,64 @@ function renderConflictTime(element, value) {
   element.replaceChildren(time);
 }
 
+function conflictCodeCell(lines, start, end, side, changed) {
+  const cell = document.createElement('td');
+  if (start >= end) return cell;
+  if (changed) cell.dataset.change = side;
+
+  const line = document.createElement('div');
+  line.className = 'conflict-code-line';
+  const gutter = document.createElement('span');
+  gutter.className = 'conflict-code-gutter';
+  const marker = changed ? side === 'cloud' ? '− ' : '+ ' : '';
+  const number = start + 1 === end ? String(end) : `${start + 1}–${end}`;
+  gutter.textContent = marker + number;
+  const code = document.createElement('code');
+  code.textContent = lines.slice(start, end).join('\n');
+  line.append(gutter, code);
+  cell.append(line);
+  return cell;
+}
+
+function renderConflictComparison(cloudDraft, localEntry) {
+  const { cloud, browser, regions, exact } = compareDraftLines(cloudDraft.code, localEntry.code);
+  const totalRows = regions.reduce((total, region) => total + Math.max(
+    region.cloudEnd - region.cloudStart, region.browserEnd - region.browserStart), 0);
+  const grouped = !exact || totalRows > MAX_CONFLICT_ROWS;
+  const rows = document.createDocumentFragment();
+  const changed = regions.some(region => region.changed);
+  for (const region of regions) {
+    const rowCount = Math.max(region.cloudEnd - region.cloudStart, region.browserEnd - region.browserStart);
+    const step = grouped ? rowCount : 1;
+    for (let index = 0; index < rowCount; index += step) {
+      const row = document.createElement('tr');
+      const cloudStart = region.cloudStart + index;
+      const browserStart = region.browserStart + index;
+      row.append(
+        conflictCodeCell(cloud, cloudStart, Math.min(cloudStart + step, region.cloudEnd), 'cloud', region.changed),
+        conflictCodeCell(browser, browserStart, Math.min(browserStart + step, region.browserEnd), 'browser', region.changed)
+      );
+      rows.append(row);
+    }
+  }
+  $('conflict-code-rows').replaceChildren(rows);
+  const comparison = $('conflict-code-comparison');
+  comparison.style.setProperty('--conflict-gutter-width', (String(Math.max(cloud.length, browser.length)).length + 2) + 'ch');
+  comparison.scrollTop = 0;
+  $('conflict-diff-legend').hidden = !changed;
+  const status = [];
+  if (!changed) status.push(cloudDraft.code === localEntry.code ? 'コードは一致しています。' : 'コードは改行形式だけが異なります。');
+  if (!exact) status.push('差分が多い区間をまとめて表示しています。色のついた区間に共通の行が含まれることがあります。');
+  else if (grouped && changed) status.push('差分の区間をまとめて表示しています。');
+  if ((cloudDraft.stdin ?? '') !== (localEntry.stdin ?? '')) status.push('確認用の入力値に違いがあります。');
+  $('conflict-diff-status').textContent = status.join('');
+}
+
 export function renderDraftConflict(question, cloudDraft, localEntry) {
   $('conflict-title').textContent = `${question.title}（${question.version}）の続きを選ぶ`;
   renderConflictTime($('conflict-cloud-time'), cloudDraft.updatedAt);
   renderConflictTime($('conflict-local-time'), localEntry.updatedAt);
-  $('conflict-preview').textContent = cloudDraft.code;
+  renderConflictComparison(cloudDraft, localEntry);
 }
 
 export class ToolsDraftPanel {

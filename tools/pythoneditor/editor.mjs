@@ -7,7 +7,7 @@ import { PythonRunner } from './runner.mjs?v=20261217-quote-input1';
 import { classifyPythonError, errorHints } from './diagnostics.mjs?v=20261218-error-history1';
 import { ErrorHistoryStore } from './error-history.mjs?v=20261218-error-history1';
 import { renderPrompt } from './prompt.mjs?v=20261218-lesson-code1';
-import { CloudPanel } from './cloud-ui.mjs?v=20261218-conflict-time1';
+import { CloudPanel } from './cloud-ui.mjs?v=20261218-conflict-diff1';
 import { cloudConfig } from './cloud-config.mjs';
 import { questionGroups, questionStructure, setRating, renderRating } from './navigation.mjs?v=20261017-school-trial1';
 import { demoRatings } from './demo-ratings.mjs';
@@ -1207,8 +1207,8 @@ function useTrialStorage(scoped) {
   $('input-line').value = '';
   pendingImport = null; pendingConfirmationJournal = null; pendingJournalStore = null; pendingLegacySession = null;
   unpersistedDrafts.clear();
-  for (const id of ['import-preview', 'restore-options', 'legacy-restore-options', 'legacy-restore-status', 'cloud-preview', 'cloud-options', 'conflict-preview',
-    'conflict-cloud-time', 'conflict-local-time', 'confirmation-cloud-local-preview', 'confirmation-cloud-remote-preview', 'submit-preview',
+  for (const id of ['import-preview', 'restore-options', 'legacy-restore-options', 'legacy-restore-status', 'cloud-preview', 'cloud-options',
+    'conflict-code-rows', 'conflict-diff-status', 'conflict-cloud-time', 'conflict-local-time', 'confirmation-cloud-local-preview', 'confirmation-cloud-remote-preview', 'submit-preview',
     'py21-progress-rows', 'py21-teacher-rows', 'py21-teacher-detail-rows', 'py21-teacher-detail-title', 'py21-checks', 'py21-receipt',
     'question-list', 'prompt', 'py21-practice-instruction', 'setup-code', 'output', 'error', 'stderr', 'figures']) $(id).replaceChildren();
   confirmationPanel.store = confirmationStore;
@@ -1344,7 +1344,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261218-conflict-time1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261218-conflict-diff1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     question:()=>productionCourse && !productionCourse.canEdit ? null : question,entry:q=>({...currentEntry(q)}),run:q=>outputs.get(questionKey(q)),running:()=>!!runner.active,
     notice:(message,danger)=>showNotice(message,danger,true),closeMenus:()=>closeMenus(true),addCatalog:addCloudCatalog,importDraft:importCloudDraft,pendingRecords,

@@ -32,8 +32,8 @@ async function context() {
   });
   await context.route('**/cloud-config.mjs',route=>route.fulfill({contentType:'text/javascript',body:"export const cloudConfig={enabled:true,bridgeURL:'https://script.google.com/macros/s/PYTHON_EDITOR_TEST_ONLY/exec'};"}));
   // 本番60秒の同じタイムアウト分岐を1.5秒で検査する。
-  assert.ok(ui.includes('new GoogleBridge(cloudConfig)'));
-  await context.route(/\/cloud-ui\.mjs(?:\?.*)?$/,route=>route.fulfill({contentType:'text/javascript',body:ui.replace('new GoogleBridge(cloudConfig)','new GoogleBridge(cloudConfig,{timeout:1500})')}));
+  assert.ok(ui.includes('new GoogleBridge(this.config)'));
+  await context.route(/\/cloud-ui\.mjs(?:\?.*)?$/,route=>route.fulfill({contentType:'text/javascript',body:ui.replace('new GoogleBridge(this.config)','new GoogleBridge(this.config,{timeout:1500})')}));
   await context.route('https://script.google.com/**',route=>{
     const url=new URL(route.request().url());
     return route.fulfill({contentType:'text/html',body:`<!doctype html><iframe src="https://n-pythoneditor-fixture-0lu-script.googleusercontent.com/python-editor-fixture?${url.searchParams}"></iframe>`});
@@ -90,7 +90,9 @@ try {
   check('rated buttons omit redundant states; changed code survives switching and stale hashes cannot label reverted code');
   let latest=f.dispatch('getDraft',{questionId:'q1',version:'v1'}).draft;
   f.dispatch('saveDraft',f.draft('loan continuation',latest.revision));
-  await save(page);await page.waitForSelector('#cloud-conflict[open]');assert.equal(await page.locator('#conflict-preview').textContent(),'loan continuation');
+  await save(page);await page.waitForSelector('#cloud-conflict[open]');
+  assert.equal(await page.locator('#conflict-code-rows td[data-change="cloud"] code').textContent(),'loan continuation');
+  assert.ok((await page.locator('#conflict-code-rows td[data-change="browser"] code').allTextContents()).includes('x = 3'));
   await page.locator('#conflict-cloud').click();assert.equal(await code(page),'loan continuation');
   const archived=await page.evaluate(()=>Object.entries(localStorage).filter(([k,v])=>k.includes('archive.')&&v.includes('x = 3')).length);assert.ok(archived>0);check('loan-device restore conflicts preserve local pre-import code');
   latest=f.dispatch('getDraft',{questionId:'q1',version:'v1'}).draft;f.dispatch('saveDraft',f.draft('another loan edit',latest.revision));

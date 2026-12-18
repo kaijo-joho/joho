@@ -66,9 +66,23 @@ try{
   assert.equal(await lp.locator('#conflict-local-time').textContent(), '記録なし');
   assert.equal(await lp.locator('#conflict-cloud-time time').getAttribute('datetime'), remote().updatedAt);
   await lp.locator('#conflict-cloud').click();assert.equal(await code(lp),'offline continuation');assert.ok(await lp.evaluate(()=>Object.keys(localStorage).some(key=>key.includes('archive.'))));
-  await edit(lp,'loan continuation');await saved(lp);check('a loan device restores the matching problem/version and preserves its prior local code');
-  await edit(page,'home continued');await page.waitForSelector('#cloud-conflict[open]');assert.equal(await page.locator('#conflict-preview').textContent(),'loan continuation');
+  const loanCode = '# loan continuation\nprint("common")\nprint("end")';
+  const browserCode = '# home continued\nprint("common")\nprint("<example>" + "long_code_line_which_can_wrap_in_a_narrow_window")\nprint("end")';
+  await edit(lp,loanCode);await saved(lp);check('a loan device restores the matching problem/version and preserves its prior local code');
+  await edit(page,browserCode);await page.waitForSelector('#cloud-conflict[open]');
   const conflict = page.locator('#cloud-conflict');
+  const rows = conflict.locator('#conflict-code-rows tr');
+  assert.deepEqual(await rows.evaluateAll(lines => lines.map(row => Array.from(row.cells, cell => [
+    cell.dataset.change ?? null, cell.querySelector('.conflict-code-gutter')?.textContent ?? null,
+    cell.querySelector('code')?.textContent ?? null
+  ]))), [
+    [['cloud', '− 1', '# loan continuation'], ['browser', '+ 1', '# home continued']],
+    [[null, '2', 'print("common")'], [null, '2', 'print("common")']],
+    [[null, null, null], ['browser', '+ 3', browserCode.split('\n')[2]]],
+    [[null, '3', 'print("end")'], [null, '4', 'print("end")']]
+  ]);
+  assert.equal(await rows.locator('code example').count(), 0);
+  assert.equal(await conflict.locator('th').count(), 2);
   assert.doesNotMatch(await conflict.textContent(), /GSS/);
   assert.equal(await conflict.getByRole('button', { name: 'クラウドの続きを取り込む' }).count(), 1);
   assert.equal(await conflict.getByRole('button', { name: 'このブラウザの続きをクラウドに保存' }).count(), 1);
@@ -77,19 +91,36 @@ try{
   assert.equal(await conflict.locator('#conflict-local-time time').getAttribute('datetime'), localTime);
   assert.equal(await conflict.locator('#conflict-cloud-time time').getAttribute('datetime'), remote().updatedAt);
   assert.match(await conflict.locator('#conflict-cloud-time').textContent(), /日本時間/);
+  const colors = () => rows.locator('td').evaluateAll(cells =>
+    [cells[0], cells[1], cells[2]].map(cell => getComputedStyle(cell).backgroundColor)
+  );
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForFunction(() => document.documentElement.dataset.resolvedTheme === 'light');
+  const light = await colors();
+  assert.equal(new Set(light).size, 3);
+  await page.screenshot({path: evidence + '/' + engine + '-conflict-desktop.png'});
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForFunction(() => document.documentElement.dataset.resolvedTheme === 'dark');
+  const dark = await colors();
+  assert.equal(new Set(dark).size, 3);
+  assert.notDeepEqual(light, dark);
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await conflict.evaluate(dialog => {
     const { left,right } = dialog.getBoundingClientRect();
-    return left >= 0 && right <= innerWidth && dialog.scrollWidth <= dialog.clientWidth + 1;
+    const comparison = dialog.querySelector('#conflict-code-comparison');
+    const [cloud, browser] = comparison.querySelectorAll('th');
+    const a = cloud.getBoundingClientRect(), b = browser.getBoundingClientRect();
+    return left >= 0 && right <= innerWidth && dialog.scrollWidth <= dialog.clientWidth + 1 &&
+      a.top === b.top && a.right === b.left && comparison.scrollWidth <= comparison.clientWidth + 1;
   }), true);
   await page.screenshot({path: evidence + '/' + engine + '-conflict-mobile.png'});
   await page.setViewportSize({ width: 1440, height: 1000 });
-  check('conflict compares the matching cloud save time and browser update time at desktop and mobile widths');
-  await page.locator('#conflict-cloud').click();assert.equal(await code(page),'loan continuation');
+  check('conflict aligns and highlights changed code with timestamps in light and dark themes at desktop and mobile widths');
+  await page.locator('#conflict-cloud').click();assert.equal(await code(page),loanCode);
   assert.ok(await page.evaluate(()=>Object.entries(localStorage).some(([key,value])=>key.includes('archive.')&&value.includes('home continued'))));
   check('returning home detects the loan revision and preserves both continuations before import');
   f.identity.active=f.identity.effective='other@example.test';await edit(page,'same owner after login expiry');await page.waitForFunction(()=>document.querySelector('#cloud-inline-status').textContent.includes('再接続'));
-  f.identity.active=f.identity.effective=account;assert.equal(remote().code,'loan continuation');await connect(page);await saved(page);assert.equal(remote().code,'same owner after login expiry');
+  f.identity.active=f.identity.effective=account;assert.equal(remote().code,loanCode);await connect(page);await saved(page);assert.equal(remote().code,'same owner after login expiry');
   check('identity mismatch pauses saving and reconnecting the same school user resumes the preserved request');
   await page.reload();await page.waitForSelector('#question-list button');await page.waitForFunction(()=>document.querySelector('#cloud-account').textContent.includes('@example.test'));await saved(page);
   check('reload uses cached connection only after the save GAS verifies identity and restores saved state');
