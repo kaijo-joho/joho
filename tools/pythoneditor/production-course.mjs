@@ -15,7 +15,7 @@ export class ProductionCourse {
     this.narrow = matchMedia('(max-width: 830px)');
     this.tab = 'lesson';
     this.view = 'notice';
-    this.tabs = [...$('course-tabs').querySelectorAll('button')];
+    this.tabs = this.makeTabs();
     document.body.dataset.productionCourse = '';
     document.querySelector('#topbar h1').textContent = 'Python講座';
     document.title = unit.title + ' | Python講座（本番前検証）';
@@ -36,18 +36,12 @@ export class ProductionCourse {
     new ResizeObserver(() => document.body.style.setProperty('--course-header-height',
       $('editor-header').getBoundingClientRect().height + 'px')).observe($('editor-header'));
 
-    for (const button of this.tabs) button.addEventListener('click', () => {
-      if (this.tab !== button.dataset.tab) this.open(button.dataset.tab);
+    const tablist = $('course-tabs');
+    tablist.addEventListener('keydown', event => this.moveTabFocus(event));
+    tablist.addEventListener('focusout', event => {
+      if (tablist.contains(event.relatedTarget)) return;
+      for (const button of this.tabs) button.tabIndex = button.getAttribute('aria-selected') === 'true' ? 0 : -1;
     });
-    for (const tablist of [$('course-tabs'), $('course-set-tabs')]) {
-      tablist.addEventListener('keydown', event => this.moveTabFocus(event));
-      tablist.addEventListener('focusout', event => {
-        if (!tablist.contains(event.relatedTarget)) {
-          const selected = tablist.querySelector('[aria-selected="true"]') ?? tablist.firstElementChild;
-          for (const button of tablist.children) button.tabIndex = button === selected ? 0 : -1;
-        }
-      });
-    }
     $('course-list-toggle').addEventListener('click', () => {
       this.setListOpen($('question-nav').hidden);
       if (this.narrow.matches && !$('question-nav').hidden) $('course-list-title').focus();
@@ -79,6 +73,28 @@ export class ProductionCourse {
   get lesson() { return this.host.sets().find(set => set.setId === this.lessonId); }
   get exercises() { return this.unit.exercises.map(id => this.host.sets().find(set => set.setId === id)).filter(Boolean); }
 
+  makeTabs() {
+    const groups = { lesson: [], exercises: this.unit.exercises, quiz: this.unit.quizzes };
+    const tabs = Object.entries(groups).flatMap(([tab, sets]) => (sets.length ? sets : ['']).map((setId, index) => {
+      const button = document.createElement('button');
+      const variant = setId.match(/[ab]$/)?.[0].toUpperCase() ?? String(index + 1);
+      button.type = 'button';
+      button.id = 'course-tab-' + tab + (sets.length > 1 ? '-' + setId : '');
+      button.dataset.tab = tab;
+      button.dataset.set = setId;
+      button.textContent = labels[tab] + (sets.length > 1 ? variant : '');
+      button.setAttribute('role', 'tab');
+      button.setAttribute('aria-controls', 'course-content');
+      button.addEventListener('click', () => {
+        if (button.getAttribute('aria-selected') === 'true') return;
+        this.open(tab, tab === 'quiz' ? { quiz: setId } : { set: setId });
+      });
+      return button;
+    }));
+    $('course-tabs').replaceChildren(...tabs);
+    return tabs;
+  }
+
   start(request, tab, quiz) {
     const linked = request.set || request.question || request.version;
     const linksToExercise = this.unit.exercises.includes(request.set) ||
@@ -95,7 +111,7 @@ export class ProductionCourse {
   resume() { this.open(this.tab, this.pending); }
 
   moveTabFocus(event) {
-    const tabs = [...event.currentTarget.children];
+    const tabs = this.tabs;
     const current = tabs.indexOf(event.target);
     if (current < 0) return;
     const last = tabs.length - 1;
@@ -103,7 +119,16 @@ export class ProductionCourse {
     if (!Number.isInteger(index)) return;
     event.preventDefault();
     for (const [i, button] of tabs.entries()) button.tabIndex = i === index ? 0 : -1;
-    tabs[index].focus();
+    tabs[index].focus({ preventScroll: true });
+    this.revealTab(tabs[index]);
+  }
+
+  revealTab(button) {
+    const tablist = $('course-tabs');
+    const visible = tablist.getBoundingClientRect();
+    const bounds = button.getBoundingClientRect();
+    if (bounds.left < visible.left) tablist.scrollLeft += Math.floor(bounds.left - visible.left);
+    else if (bounds.right > visible.right) tablist.scrollLeft += Math.ceil(bounds.right - visible.right);
   }
 
   setListOpen(open) {
@@ -119,7 +144,7 @@ export class ProductionCourse {
     if (tab === 'quiz') {
       const quizzes = this.host.quizzes();
       const saved = this.host.position('quiz')?.quiz;
-      const quiz = quizzes.find(item => item.id === (target.quiz || saved)) || quizzes[0];
+      const quiz = quizzes.find(item => item.id === (target.quiz || saved)) || (!target.quiz && quizzes[0]);
       if (quiz) {
         if (this.canEdit) this.host.leaveQuestion();
         this.pending = undefined;
@@ -148,7 +173,7 @@ export class ProductionCourse {
     if (this.canEdit) this.host.leaveQuestion();
     this.host.leaveQuiz();
     this.pending = target;
-    this.show(tab, 'notice');
+    this.show(tab, 'notice', tab === 'quiz' ? target.quiz : target.set);
     const connect = tab !== 'lesson' && this.host.needsConnection();
     const message = connect ? '学校アカウントに接続すると、配付された' + labels[tab] + 'を開けます。'
       : tab === 'lesson' ? 'この単元の教材を確認できません。'
@@ -186,72 +211,19 @@ export class ProductionCourse {
     document.body.dataset.courseTab = tab;
     document.body.dataset.courseView = view;
     $('workspace').dataset.courseView = view;
+    const group = this.tabs.filter(button => button.dataset.tab === tab);
+    const selected = group.find(button => button.dataset.set === setId) ?? group[0];
     for (const button of this.tabs) {
-      const selected = button.dataset.tab === tab;
-      button.tabIndex = selected ? 0 : -1;
-      button.setAttribute('aria-selected', String(selected));
+      button.tabIndex = button === selected ? 0 : -1;
+      button.setAttribute('aria-selected', String(button === selected));
     }
+    $('course-content').setAttribute('aria-labelledby', selected.id);
+    this.revealTab(selected);
     const listTitle = view === 'quiz' ? '大問一覧' : listTitles[tab];
     $('question-nav').setAttribute('aria-label', listTitle);
     $('course-list-title').textContent = listTitle;
     $('course-list-title').hidden = false;
     $('course-notice').hidden = $('course-list-note').hidden = view !== 'notice';
-    const setTab = this.renderSetTabs(setId);
-    $('course-content').setAttribute('aria-labelledby', ['course-tab-' + tab, setTab?.id].filter(Boolean).join(' '));
-  }
-
-  renderSetTabs(selectedId) {
-    const tab = this.tab;
-    const choices = $('course-set-tabs');
-    const available = tab === 'quiz' ? this.host.quizzes() : tab === 'exercises'
-      ? this.exercises.map(set => ({ id: set.setId, title: set.title })) : [];
-    const sets = available.length > 1 || tab === 'exercises' && this.view === 'notice' ? available : [];
-    $('course-set-navigation').hidden = sets.length === 0;
-    choices.setAttribute('aria-label', labels[tab] + 'のセット');
-    const existing = [...choices.children].map(button => button.dataset.set);
-    if (choices.dataset.activity !== tab || existing.join() !== sets.map(set => set.id).join()) {
-      choices.dataset.activity = tab;
-      choices.replaceChildren(...sets.map(set => {
-        const button = document.createElement('button');
-        const label = document.createElement('span');
-        button.type = 'button';
-        button.id = 'course-set-tab-' + set.id;
-        button.dataset.set = set.id;
-        button.setAttribute('role', 'tab');
-        button.setAttribute('aria-controls', 'course-content');
-        label.textContent = /[ab]$/.test(set.id) ? exerciseTitle(set.id) : set.title;
-        button.append(label);
-        if (tab === 'quiz') {
-          const status = document.createElement('small');
-          status.id = button.id + '-status';
-          label.id = button.id + '-label';
-          button.setAttribute('aria-labelledby', label.id);
-          button.setAttribute('aria-describedby', status.id);
-          button.append(status);
-        }
-        button.addEventListener('click', () => {
-          if (button.getAttribute('aria-selected') !== 'true') this.open(tab,
-            tab === 'quiz' ? { quiz: set.id } : { set: set.id });
-        });
-        return button;
-      }));
-    }
-    const selected = [...choices.children].find(button => button.dataset.set === selectedId);
-    for (const button of choices.children) {
-      button.setAttribute('aria-selected', String(button === selected));
-      button.tabIndex = button === (selected ?? choices.firstElementChild) ? 0 : -1;
-    }
-    this.updateQuizSetStatus();
-    return selected;
-  }
-
-  updateQuizSetStatus() {
-    if (this.tab !== 'quiz') return;
-    const statuses = new Map(this.host.quizzes().map(quiz => [quiz.id, quiz.status]));
-    for (const button of $('course-set-tabs').children) {
-      const status = statuses.get(button.dataset.set) ?? '';
-      if (button.lastElementChild.textContent !== status) button.lastElementChild.textContent = status;
-    }
   }
 
   updateURL(target) {

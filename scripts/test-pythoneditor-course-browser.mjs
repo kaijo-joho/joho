@@ -23,7 +23,7 @@ try {
   await page.goto(site.url + 'production-test-py21.html?set=demo-py21&question=demo-py21-if&version=demo-py21-v1');
   await current('demo-py21-if');
   assert.equal(await page.locator('#topbar h1').textContent(), 'Python講座');
-  assert.deepEqual(await page.getByRole('tab').allTextContents(), ['解説・例文練習', '演習問題', '確認テスト']);
+  assert.deepEqual(await page.getByRole('tab').allTextContents(), ['解説・例文練習', '演習問題A', '演習問題B', '確認テスト']);
   assert.equal(await page.locator('#course-unit option').count(), 2);
   assert.equal(await page.locator('.course-step-group').count(), 4);
   assert.equal(await page.locator('.course-step-group[open]').count(), 1);
@@ -102,13 +102,13 @@ try {
   console.log('PASS connected examples, practice results below output, and warning above the next step');
   await tab('lesson').focus();
   await page.keyboard.press('ArrowRight');
-  assert.equal(await tab('exercises').evaluate(button => button === document.activeElement), true);
+  assert.equal(await tab('exercises-py21a').evaluate(button => button === document.activeElement), true);
   await page.keyboard.press('Enter');
-  assert.equal(await tab('exercises').getAttribute('aria-selected'), 'true');
+  assert.equal(await tab('exercises-py21a').getAttribute('aria-selected'), 'true');
   assert.equal(await page.locator('#problem-cell').isHidden(), true);
   assert.match(await page.locator('#course-notice-text').textContent(), /学校アカウント/);
   assert.equal(await page.locator('#course-notice-text').getAttribute('data-tone'), 'info');
-  assert.match(page.url(), /tab=exercises/);
+  assert.equal(new URL(page.url()).searchParams.get('set'), 'py21a');
   await tab('quiz').click();
   assert.equal(await page.locator('#course-list-title').textContent(), '確認テスト');
   assert.equal(await page.locator('#py21-quiz-questions').textContent(), '');
@@ -121,6 +121,8 @@ try {
 
   await chooseUnit('py22');
   await current('demo-py22-loop-counter');
+  assert.deepEqual(await page.getByRole('tab').allTextContents(),
+    ['解説・例文練習', '演習問題A', '演習問題B', '確認テストA', '確認テストB']);
   const loopExample = page.locator('#prompt pre code').first();
   assert.match(await loopExample.textContent(), /^    print\(i, end=" "\)  # ※1$/m);
   assert.equal(await loopExample.locator('.cm-comment').textContent(), '# ※1');
@@ -152,11 +154,25 @@ try {
       input.dispatchEvent(new Event('change', { bubbles: true }));
     });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
+    assert.equal(await page.getByRole('tab').evaluateAll(tabs => {
+      const top = tabs[0].getBoundingClientRect().top;
+      return tabs.every(button => button.getBoundingClientRect().top === top);
+    }), true);
   }
+  await tab('lesson').focus();
+  await page.keyboard.press('End');
+  assert.equal(await tab('quiz-py22b').evaluate(button => {
+    const row = button.parentElement.getBoundingClientRect();
+    const tab = button.getBoundingClientRect();
+    return button === document.activeElement && tab.left >= row.left - 1 && tab.right <= row.right + 1;
+  }), true);
+  await page.keyboard.press('Enter');
+  assert.equal(new URL(page.url()).searchParams.get('quiz'), 'py22b');
+  assert.equal(await tab('quiz-py22b').getAttribute('aria-selected'), 'true');
   await page.locator('#course-progress-open').click();
   assert.match(await page.locator('#py21-progress-title').textContent(), /while文.*進捗/);
   await page.locator('#py21-progress-rows').getByRole('button', { name: /確認テスト/ }).click();
-  assert.equal(await tab('quiz').getAttribute('aria-selected'), 'true');
+  assert.equal(await tab('quiz-py22a').getAttribute('aria-selected'), 'true');
   assert.equal(await page.locator('#course-connect').isVisible(), true);
   assert.deepEqual(errors, []);
   console.log('PASS responsive sidebar, overflow, progress list and quiz destination');

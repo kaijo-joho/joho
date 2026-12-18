@@ -8,7 +8,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="editor.css?v=20261218-lesson-flow1">
   <link rel="stylesheet" href="py21.css?v=20261218-set-tabs1">
-  <link rel="stylesheet" href="production-course.css?v=20261218-set-tabs1">
+  <link rel="stylesheet" href="production-course.css?v=20261218-single-tabs1">
   <link rel="stylesheet" href="advice.css?v=20261217-error-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
   <link rel="stylesheet" href="../shared/help-panel.css">
@@ -23,7 +23,7 @@
   <script defer src="vendor/purify.min.js"></script>
   <script defer src="vendor/katex.min.js"></script>
   <script defer src="vendor/auto-render.min.js"></script>
-  <script type="module" src="editor.mjs?v=20261218-set-tabs1"></script>
+  <script type="module" src="editor.mjs?v=20261218-single-tabs1"></script>
 </head>
 <body>
   <div id="editor-header">
@@ -103,21 +103,12 @@
   </header>
     <div id="course-navigation" hidden>
       <div class="course-nav-inner">
-        <div id="course-tabs" role="tablist" aria-label="学習内容">
-          <button id="course-tab-lesson" data-tab="lesson" type="button" role="tab" aria-controls="course-content" aria-selected="true">解説・例文練習</button>
-          <button id="course-tab-exercises" data-tab="exercises" type="button" role="tab" aria-controls="course-content" aria-selected="false" tabindex="-1">演習問題</button>
-          <button id="course-tab-quiz" data-tab="quiz" type="button" role="tab" aria-controls="course-content" aria-selected="false" tabindex="-1">確認テスト</button>
-        </div>
+        <div id="course-tabs" role="tablist" aria-label="学習内容"></div>
         <div id="course-nav-actions">
           <button id="course-list-toggle" type="button" aria-controls="question-nav" aria-expanded="true">一覧</button>
           <button id="course-progress-open" type="button" aria-haspopup="dialog">進捗一覧</button>
         </div>
         <p id="course-connection-status" class="status-text" role="status" hidden></p>
-      </div>
-      <div id="course-set-navigation" hidden>
-        <div class="course-nav-inner">
-          <div id="course-set-tabs" role="tablist" aria-label="セットの切り替え"></div>
-        </div>
       </div>
     </div>
   </div>
@@ -343,8 +334,7 @@
       <h3>単元と学習内容を選ぶ</h3>
       <ol>
         <li>「Python講座」の横で単元を選びます。</li>
-        <li>「解説・例文練習」「演習問題」「確認テスト」から取り組む内容を選びます。演習問題と確認テストは学校アカウントに接続して開きます。</li>
-        <li>A・Bがあるときは、上部の「A 基本問題」「B 応用問題」で切り替えます。</li>
+        <li>上部の「演習問題A」「確認テストB」などのタブで、取り組むセットを選びます。画面が狭いときはタブを横にスクロールできます。演習問題と確認テストには学校アカウントで接続します。</li>
         <li>左の一覧からステップや問いを選びます。確認テストでは受験開始後に大問が表示されます。画面が狭いときは「一覧」を押します。</li>
       </ol>
       <p>学校アカウントへ接続してから60分以内は、同じタブで単元を切り替えたり再読み込みしたりしても、接続を自動で確認します。上部に「学校アカウントに接続済み」と表示されたら、クラウド保存や提出を使えます。</p>

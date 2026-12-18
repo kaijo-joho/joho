@@ -87,7 +87,6 @@ export class ProductionTestPanel {
       const value = await client.call('quizStatus', { scopeId:client.session.scopeId, quizId:item.id });
       if (this.client !== client || this.quizStates.has(item.id)) return;
       this.quizStates.set(item.id, value.latest ? value.latest.score + ' / ' + value.latest.maxScore + ' 点' : '未提出');
-      this.host.quizProgressChanged();
     }));
   }
   updateActiveQuiz() {
@@ -97,7 +96,6 @@ export class ProductionTestPanel {
     const current = answering ? '回答済み ' + this.quiz.countAnswers() + ' / ' + this.quiz.items.length + ' 問'
       : progress.evaluation === '—' ? progress.submission : progress.evaluation;
     this.quizStates.set(this.quizId, current);
-    this.host.quizProgressChanged();
   }
   quizzesWithProgress() {
     return this.available.map(item => ({ ...item, status: this.quizStates.get(item.id) ?? '確認待ち' }));

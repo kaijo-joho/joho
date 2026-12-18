@@ -1305,7 +1305,7 @@ async function init() {
   let productionOptions;
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
-      import('./production-test-ui.mjs?v=20261218-set-tabs1'),
+      import('./production-test-ui.mjs?v=20261218-single-tabs1'),
       import('./production-test-connection.mjs?v=20261218-connection-resume1')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
@@ -1317,7 +1317,6 @@ async function init() {
       leave: () => cm?.refresh(),
       isQuizOpen: () => productionCourse?.view === 'quiz' && !trialSuspended,
       closeQuizList: () => productionCourse?.closeNarrowList(),
-      quizProgressChanged: () => productionCourse?.updateQuizSetStatus(),
       saveCloud: () => cloudPanel.flushDrafts(),
       failed: error => cloudPanel.fail(error)
     });
@@ -1520,7 +1519,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, publicCatalog] = await Promise.all([
-        import('./production-course.mjs?v=20261218-set-tabs1'),
+        import('./production-course.mjs?v=20261218-single-tabs1'),
         loadProductionTest(productionTest, { publicOnly:productionTestSchool })
       ]);
       if (initialGeneration !== catalogGeneration) return;
