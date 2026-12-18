@@ -16,7 +16,7 @@ import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAG
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261017-confirmation-sync1';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { productionTestCatalog, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261219-course-rollout1';
-import { productionTestConfig } from './production-test-config.mjs?v=20261219-course-rollout1';
+import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
 import { loadCourseLesson, matchesCourseExample } from './course-lesson.mjs?v=20261219-course-rollout1';
 const $ = id => document.getElementById(id);
 // Only decoration is shared; the existing handlers retain their actions and labels.
