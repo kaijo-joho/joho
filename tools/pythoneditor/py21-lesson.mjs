@@ -134,7 +134,7 @@ export function renderLessonBlocks(blocks, pageURL) {
   for (const pre of fragment.querySelectorAll('pre')) {
     const code = pre.querySelector('code');
     if (code) {
-      code.textContent = lessonCode(code);
+      if (!pre.matches('.result.course-verbatim-output')) code.textContent = lessonCode(code);
       if (pre.classList.contains('python')) highlightPythonExample(code);
     }
     pre.tabIndex = 0;
@@ -155,7 +155,7 @@ export function renderLessonBlocks(blocks, pageURL) {
   return fragment;
 }
 
-function materialForStep(blocks, step, heading) {
+function materialForStep(blocks, step, heading, validation) {
   const fragment = renderLessonBlocks(step.blocks.map(index => blocks[index]), sourceURL);
   if (fragment.firstElementChild?.tagName === 'H3' && fragment.firstElementChild.textContent.trim() === heading)
     fragment.firstElementChild.remove();
@@ -169,10 +169,15 @@ function materialForStep(blocks, step, heading) {
     guide.textContent = 'Pythonエディタでは、Tabで半角スペース4個分のインデントを入力できます。';
     fragment.append(guide, colab);
   }
+  if (validation && step.id === 'lottery') {
+    const note = document.createElement('p');
+    note.textContent = '出力例は実行結果の一例です。乱数によって「あたり」または「はずれ」が表示されます。';
+    fragment.append(note);
+  }
   return fragment;
 }
 
-export async function loadPy21Material() {
+export async function loadPy21Material({ validation = false } = {}) {
   const response = await fetch(sourceURL, { cache: 'no-cache', credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(10000) });
   if (!response.ok || !globalThis.DOMPurify) throw new Error('条件分岐の教材を読み込めませんでした。');
   const source = document.createElement('template');
@@ -186,7 +191,7 @@ export async function loadPy21Material() {
       throw new Error('教材ページの構成を確認できませんでした。');
     for (const step of section.steps) {
       const id = stepId(step.id);
-      material.set(id, materialForStep(blocks, step, step.title || examples.get(id).title));
+      material.set(id, materialForStep(blocks, step, step.title || examples.get(id).title, validation));
     }
   }
   return material;

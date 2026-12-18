@@ -10,6 +10,15 @@ const site = await createEditorServer({ isolate: false });
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 const errors = [];
 page.on('pageerror', error => errors.push(error.message));
+const codeEditor = page.locator('.CodeMirror');
+const material = page.locator('#py21-lesson-material');
+const starCount = page.locator('#py21-demo-check-count');
+async function openPractice(unit, id) {
+  await page.goto(site.url + 'production-test-' + unit + '.html?question=' + id);
+  await page.locator('#py21-demo-check').waitFor();
+  assert.equal(await page.locator('#question-id').textContent(), id);
+  return material.locator('.lesson-example pre.python > code').first().textContent();
+}
 try {
   for (const unit of productionTestUnits) {
     await page.goto(site.url + 'production-test-' + unit.id + '.html');
@@ -65,6 +74,38 @@ try {
     assert.equal(await page.locator('#error').isHidden(), true, id);
   }
   console.log('PASS py12 Chrome/Pyodide output and star for 10 dependent print examples');
+
+  const selectionSort = await openPractice('py44', 'demo-py44-step-cf89bd88');
+  const sortLines = selectionSort.split('\n');
+  const indented = sortLines.findIndex(line => line.startsWith('    min_index = i'));
+  assert.ok(indented >= 0);
+  await codeEditor.evaluate((node, { lines, indented }) => {
+    const cm = node.CodeMirror;
+    lines[indented] = lines[indented].slice(4);
+    cm.setValue(lines.join('\n'));
+    cm.setCursor(indented, 0);
+    cm.focus();
+  }, { lines: sortLines, indented });
+  await page.keyboard.press('Tab');
+  assert.equal(await codeEditor.evaluate(node => node.CodeMirror.getValue()), selectionSort);
+  await page.locator('#run').click();
+  await starCount.getByText('1 / 1 確認済み').waitFor({ timeout:60000 });
+  assert.equal((await page.locator('#output').textContent()).trimEnd(),
+    (await material.locator('pre.result code').textContent()).trimEnd());
+
+  const quadratic = await openPractice('py32', 'demo-py32-step-39e2bbfa');
+  await codeEditor.evaluate((node, code) => node.CodeMirror.setValue(code), quadratic);
+  await page.locator('#stdin').evaluate(input => {
+    input.value = '0.1\n0.6\n0.9';
+    input.dispatchEvent(new Event('input', { bubbles:true }));
+  });
+  await page.locator('#run').click();
+  await starCount.getByText('1 / 1 確認済み').waitFor({ timeout:60000 });
+  const output = await page.locator('#output').textContent();
+  const root = /x = ([^ \n]+) （重解）/.exec(output);
+  assert.ok(root, output);
+  assert.ok(Math.abs(Number(root[1]) + 3) < 1e-12, output);
+  console.log('PASS selection sort earns a star with Tab indentation, decimal repeated root earns a star');
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

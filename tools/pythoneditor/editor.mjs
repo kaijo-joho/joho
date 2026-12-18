@@ -1,7 +1,7 @@
 import { LIMITS, APP, FORMAT, questionKey, validId, validateCatalog, validateDraft, stdinLines } from './core.mjs?v=20261214-py21-lesson1';
 import { demoCatalog } from './demo.mjs?v=20261218-lesson-code1';
 import { PY21_DEMO_SET, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks } from './demo-py21.mjs?v=20261214-py21-substeps1';
-import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261219-course-rollout1';
+import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261219-content-review1';
 import { DraftStore, exportDraft } from './storage.mjs?v=20261218-course1';
 import { PythonRunner } from './runner.mjs?v=20261217-quote-input1';
 import { classifyPythonError, errorHints } from './diagnostics.mjs?v=20261218-error-history1';
@@ -17,7 +17,7 @@ import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261017-confirmation
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { productionTestCatalog, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261219-course-rollout1';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { loadCourseLesson, matchesCourseExample } from './course-lesson.mjs?v=20261218-validation-fixes1';
+import { loadCourseLesson, matchesCourseExample } from './course-lesson.mjs?v=20261219-content-review1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus } from './course-work-status.mjs?v=20261218-validation-work-status1';
 const $ = id => document.getElementById(id);
 // Only decoration is shared; the existing handlers retain their actions and labels.
@@ -349,7 +349,7 @@ function requestLessonMaterial() {
   if (demoMaterialPending || demoMaterial) return;
   demoMaterialFailed = false;
   renderLessonMaterial();
-  demoMaterialPending = loadPy21Material()
+  demoMaterialPending = loadPy21Material({ validation: !!productionTest })
     .then(material => { demoMaterial = material; }, () => { demoMaterialFailed = true; })
     .finally(() => {
       demoMaterialPending = null;
@@ -1719,7 +1719,7 @@ async function init() {
     if (productionTestMode) {
       const { ProductionCourse } = await import('./production-course.mjs?v=20261219-validation-ui-review1');
       const { py21LessonSet } = productionTest.id === 'py21'
-        ? await import('./py21-lesson.mjs?v=20261219-course-rollout1') : {};
+        ? await import('./py21-lesson.mjs?v=20261219-content-review1') : {};
       if (!py21LessonSet) sourceLesson = await loadCourseLesson(productionTest);
       const publicCatalog = productionTestCatalog(productionTest, py21LessonSet ?? sourceLesson.set);
       if (initialGeneration !== catalogGeneration) return;

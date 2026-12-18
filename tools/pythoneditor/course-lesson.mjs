@@ -1,5 +1,6 @@
 import { questionKey } from './core.mjs';
-import { lessonCode, renderLessonBlocks } from './py21-lesson.mjs?v=20261219-course-rollout1';
+import { lessonCode, renderLessonBlocks } from './py21-lesson.mjs?v=20261219-content-review1';
+import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=20261219-content-review1';
 
 const py22Examples = new Map([
   ['while文の例（ループ変数）', 'loop-counter'],
@@ -37,7 +38,10 @@ function normalizeExample(code) {
 }
 
 export function matchesCourseExample(step, code) {
-  return !!step?.modelCode && normalizeExample(step.modelCode) === normalizeExample(code);
+  if (!step?.modelCode) return false;
+  const normalized = normalizeExample(code);
+  return normalized === normalizeExample(step.modelCode) ||
+    !!step.legacyModelCode && normalized === normalizeExample(step.legacyModelCode);
 }
 
 export async function loadCourseLesson(unit) {
@@ -96,7 +100,7 @@ export async function loadCourseLesson(unit) {
         };
         const url = new URL(sourceURL);
         url.hash = interactive?.id || groupHeading?.id || groupHeading?.querySelector('[id]')?.id || '';
-        steps.set(questionKey(question), { question, modelCode, url, interactive, blocks: part.blocks });
+        steps.set(questionKey(question), { question, modelCode, url, sample, interactive, blocks: part.blocks });
         group.ids.push(question.questionId);
         questions.push(question);
       }
@@ -104,6 +108,7 @@ export async function loadCourseLesson(unit) {
     if (group.ids.length) groups.push(group);
   }
   if (!questions.length) throw new Error('公開教材の構成を確認できませんでした。');
+  reviseCourseLesson(unit.id, steps);
   return {
     set: { setId, title: unit.title, questions },
     step: q => q ? steps.get(questionKey(q)) : undefined,
