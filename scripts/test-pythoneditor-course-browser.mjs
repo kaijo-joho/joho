@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { createEditorServer } from './serve-pythoneditor.mjs';
+import { productionTestUnits } from '../tools/pythoneditor/course-units.mjs';
 
 const { chromium, webkit } = createRequire(import.meta.url)('playwright');
 const site = await createEditorServer({ isolate: false });
@@ -24,7 +25,7 @@ try {
   await current('demo-py21-if');
   assert.equal(await page.locator('#topbar h1').textContent(), 'Python講座');
   assert.deepEqual(await page.getByRole('tab').allTextContents(), ['解説・例文練習', '演習問題A', '演習問題B', '確認テスト']);
-  assert.equal(await page.locator('#course-unit option').count(), 2);
+  assert.equal(await page.locator('#course-unit option').count(), productionTestUnits.length);
   assert.equal(await page.locator('.course-step-group').count(), 4);
   assert.equal(await page.locator('.course-step-group[open]').count(), 1);
   const firstGroup = page.locator('.course-step-group').first();
@@ -120,14 +121,15 @@ try {
   console.log('PASS py21 tabs, keyboard selection, login prompt, reload and draft');
 
   await chooseUnit('py22');
+  await page.locator('.course-step-group[open] [data-question="demo-py22-loop-counter"]').click();
   await current('demo-py22-loop-counter');
   assert.deepEqual(await page.getByRole('tab').allTextContents(),
     ['解説・例文練習', '演習問題A', '演習問題B', '確認テストA', '確認テストB']);
-  const loopExample = page.locator('#prompt pre code').first();
+  const loopExample = page.locator('#py21-lesson-material .lesson-example > pre.python code').first();
   assert.match(await loopExample.textContent(), /^    print\(i, end=" "\)  # ※1$/m);
   assert.equal(await loopExample.locator('.cm-comment').textContent(), '# ※1');
-  assert.equal(await page.locator('#prompt pre code').last().locator('.cm-comment').count(), 0);
-  assert.equal((await page.locator('#prompt .lesson-example > pre + .lesson-example-output pre').textContent()).trim(), '1 2 3 4 5');
+  assert.equal(await page.locator('#py21-lesson-material pre.result code').first().locator('.cm-comment').count(), 0);
+  assert.equal((await page.locator('#py21-lesson-material .lesson-example > pre + .lesson-example-output pre').first().textContent()).trim(), '1 2 3 4 5');
   assert.match(await page.locator('#lesson-practice').textContent(), /見本を入力して実行/);
   await page.locator('#question-list [data-question="demo-py22-loop-condition-2"]').click();
   await current('demo-py22-loop-condition-2');

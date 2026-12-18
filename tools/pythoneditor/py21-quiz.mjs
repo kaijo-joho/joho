@@ -43,6 +43,16 @@ function appendSample(parent, source, output) {
   }
   parent.append(sample);
 }
+function appendQuizImage(parent, asset) {
+  if (!asset || typeof asset.data !== 'string' || asset.data.length > 300000 ||
+      !/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(asset.data)) return;
+  const img = element('img', undefined, 'py21-quiz-image');
+  img.src = asset.data;
+  img.alt = typeof asset.alt === 'string' ? asset.alt : '問題の図';
+  if (Number.isInteger(asset.width) && asset.width > 0 && asset.width <= 2000) img.width = asset.width;
+  img.decoding = 'async';
+  parent.append(img);
+}
 function storedDraft(store, key) {
   try {
     const value = JSON.parse(store.snapshot().responses[key]?.answer ?? 'null');
@@ -357,19 +367,21 @@ export class Py21QuizPanel {
       }
       if (section.prompt) block.append(markdown(section.prompt));
       appendSample(block, section.code, section.output);
+      appendQuizImage(block, section.image);
       for (const item of section.items) {
         const field = element('fieldset', undefined, 'py21-quiz-item');
         field.append(element('legend', '(' + item.number + ') ' + item.prompt));
         const list = element('div', undefined, 'py21-quiz-choices');
         const mark = review.get(item.id);
         appendSample(field, item.code, item.output);
-        if (item.type === 'NUMBER') {
+        appendQuizImage(field, item.image);
+        if (['NUMBER', 'FLOAT', 'TEXT'].includes(item.type)) {
           const label = element('label', undefined, 'py21-quiz-number');
           const input = element('input');
-          input.type = 'text'; input.inputMode = 'decimal'; input.maxLength = 80; input.autocomplete = 'off';
+          input.type = 'text'; input.inputMode = item.type === 'TEXT' ? 'text' : 'decimal'; input.maxLength = item.type === 'TEXT' ? 250 : 80; input.autocomplete = 'off';
           input.value = mark?.selected ?? this.draft?.answers[item.id] ?? '';
           input.addEventListener('input', () => this.change(item.id, input.value));
-          label.append(element('span', '数値の回答'), input);
+          label.append(element('span', item.type === 'TEXT' ? '記述の回答' : '数値の回答'), input);
           list.append(label);
           if (mark) list.append(element('p', '正解 ' + mark.correct.join(' / '), 'py21-quiz-correct'));
         }
@@ -381,7 +393,7 @@ export class Py21QuizPanel {
           radio.value = String(index);
           radio.checked = mark ? mark.selected === index : this.draft?.answers[item.id] === index;
           radio.addEventListener('change', () => this.change(item.id, index));
-          label.append(radio, element('code', choice));
+          label.append(radio, element(item.type === 'SELECT_STR' ? 'span' : 'code', choice));
           if (mark?.correct.includes(index)) {
             label.dataset.correct = 'true';
             label.append(element('span', '正解', 'py21-quiz-correct'));

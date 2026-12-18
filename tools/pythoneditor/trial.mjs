@@ -84,7 +84,10 @@ export async function validateTrialSession(raw, { validatePolicy = validateAsses
     if (!Array.isArray(errorExamples) || errorExamples.length > 30 ||
         errorExamples.some(q => q?.setId !== 'demo-' + stageUnit.id ||
           !validId(q.questionId) || !q.questionId.startsWith(q.setId + '-') || q.version !== q.setId + '-v1') ||
-        stage?.errorHistory !== undefined && typeof stage.errorHistory !== 'boolean') throw invalid();
+        stage?.errorHistory !== undefined && typeof stage.errorHistory !== 'boolean' ||
+        stage?.lessonDrafts !== undefined && typeof stage.lessonDrafts !== 'boolean' ||
+        stage?.lessonProgress !== undefined && typeof stage.lessonProgress !== 'boolean' ||
+        stage?.lessonProgress && (!stage.canCollect || stage.lessonDrafts !== true)) throw invalid();
     if (raw.pilot !== undefined || stage?.subject !== stageUnit.id || typeof stage.canCollect !== 'boolean' ||
         stage.canCollect && raw.viewerRole !== 'teacherTrial' || !Array.isArray(quizIds) || new Set(quizIds).size !== quizIds.length ||
         stage.quizzes.some(quiz => !stageUnit.quizzes.includes(quiz.id) || typeof quiz.title !== 'string' || !quiz.title || quiz.title.length > 300) ||
@@ -92,7 +95,7 @@ export async function validateTrialSession(raw, { validatePolicy = validateAsses
         (stage.canCollect ? !/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[A-Za-z0-9_-]+\/edit$/.test(stage.reportURL) : stage.reportURL !== null))
       throw invalid();
   }
-  if ((!questions.size && !stage?.quizzes.length) || raw.assessments.length > questions.size || raw.ratings.length > questions.size) throw invalid();
+  if ((!questions.size && !stage?.quizzes.length && stage?.lessonDrafts !== true) || raw.assessments.length > questions.size || raw.ratings.length > questions.size) throw invalid();
   const assessments = [], policies = new Map();
   for (const item of raw.assessments) {
     const value = item.engineVersion === PY21_ENGINE && raw.pilot === 'py21' ? validatePy21Policy(item) : await validatePolicy(item), key = questionKey(value);

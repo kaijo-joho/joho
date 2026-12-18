@@ -1,7 +1,7 @@
 import { questionKey } from './core.mjs';
 import { CloudError, GoogleBridge, bridgeURL, codeHash, submissionText, confirmationSubmission } from './cloud.mjs?v=20261215-py21-live1';
-import { ToolsDraftPanel } from './tools-store-ui.mjs?v=20261218-lesson-flow1';
-import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession, TRIAL_PROTOCOL, TRIAL_KIND } from './trial.mjs?v=20261218-error-history1';
+import { ToolsDraftPanel } from './tools-store-ui.mjs?v=20261219-course-rollout1';
+import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession, TRIAL_PROTOCOL, TRIAL_KIND } from './trial.mjs?v=20261219-course-rollout1';
 import { authErrors, retryErrors } from './tools-store.mjs?v=20261215-py21-live1';
 import { trialConfig } from './trial-config.mjs?v=20261017-school-trial1';
 import { validateAssessmentPolicy, evaluateAssessment } from './local-assessment.mjs?v=20261017-local-assessment1';
@@ -27,9 +27,13 @@ export class TrialPanel {
     $('cloud-connect').addEventListener('click', () => { host.closeMenus(); this.connect(); });
     $('save-cloud').addEventListener('click', () => {
       host.closeMenus();
-      this.withWork(() => Promise.all([this.drafts?.save(), host.flushErrorHistory?.()]));
+      this.withWork(() => this.flushDrafts(host.question(), host.question() ? host.entry(host.question()) : undefined));
     });
-    $('open-cloud').addEventListener('click', () => { host.closeMenus(); this.withWork(() => this.drafts?.restore()); });
+    $('open-cloud').addEventListener('click', () => {
+      host.closeMenus();
+      this.withWork(() => this.stageUnit && host.courseLesson?.(host.question()) && !this.canSyncDraft(host.question())
+        ? this.drafts?.restoreConfirmation() : this.drafts?.restore());
+    });
     $('formal-submit').addEventListener('click', () => { host.closeMenus(); this.prepareSubmit(); });
     $('submit-confirm').addEventListener('click', () => this.submit());
     $('formal-query').addEventListener('click', () => this.query(false));
@@ -172,12 +176,13 @@ export class TrialPanel {
     const client = new TrialClient((...args) => this.bridge.call(...args), session, receiptStorage);
     this.client = client; this.states.clear(); this.ratings.clear(); this.readEpochs.clear(); this.comparisons.clear();
     this.keys = new Set(session.catalog.sets.flatMap(set => set.questions.map(questionKey)));
+    this.lessonDrafts = session.stage?.lessonDrafts === true;
     for (const item of session.ratings) this.ratings.set(questionKey(item), item.rating);
     if (!this.drafts) {
       const draftHost = this.stageUnit ? { ...this.host,
-        question: () => { const q = this.host.question(); return q && this.hasSchoolQuestion(q) ? q : null; },
-        findQuestion: entry => this.hasSchoolQuestion(entry) ? this.host.findQuestion(entry) : null,
-        draftEntries: () => this.host.draftEntries().filter(({ q }) => this.hasSchoolQuestion(q))
+        question: () => { const q = this.host.question(); return q && this.canSyncDraft(q) ? q : null; },
+        findQuestion: entry => this.canSyncDraft(this.host.findQuestion(entry)) ? this.host.findQuestion(entry) : null,
+        draftEntries: () => this.host.draftEntries().filter(({ q }) => this.canSyncDraft(q))
       } : this.host;
       this.drafts = new ToolsDraftPanel(draftHost, () => this.render(), {
         storage: receiptStorage, cacheStorage: workspace, bridgeFactory: connection => this.client.storeBridge(connection),
@@ -195,7 +200,8 @@ export class TrialPanel {
     const { session, storage } = this.client;
     return { session, storage: storage.storage, available: canRecoverLegacyTrial(storage, session.store.connection) };
   }
-  hasSchoolQuestion(q) { return this.keys.has(questionKey(q)); }
+  hasSchoolQuestion(q) { return !!q && this.keys.has(questionKey(q)); }
+  canSyncDraft(q) { return this.hasSchoolQuestion(q) || this.lessonDrafts && this.host.courseLesson?.(q); }
   rating(q) {
     if (!this.connected) return null;
     const known = this.ratings.get(questionKey(q)); if (known) return known;
@@ -248,8 +254,9 @@ export class TrialPanel {
       connect.title = this.config.enabled ? '対象者限定の保存・提出試用' : '試用の接続先は設定待ちです';
       $('cloud-account').textContent = this.connected ? `${this.client.session.account}（${this.client.session.viewerRole === 'teacherTrial' ? '教員試用' : '生徒権限試用'}）` : this.activeSession ? '限定試用・オフライン' : '限定試用・未接続';
     }
-    $('save-cloud').disabled = this.working || !this.connected || !this.drafts?.connected || !!this.stageUnit && !(q && this.hasSchoolQuestion(q));
-    $('open-cloud').disabled = this.working || !this.connected || !this.drafts?.connected || !!this.stageUnit && !(q && this.hasSchoolQuestion(q));
+    const canSync = !this.stageUnit || this.canSyncDraft(q) || this.host.courseLesson?.(q);
+    $('save-cloud').disabled = this.working || !this.connected || !this.drafts?.connected || !canSync;
+    $('open-cloud').disabled = $('save-cloud').disabled;
     $('formal-submit').disabled = this.working || !enabled || q?.kind === 'observation' || this.host.running();
     $('formal-query').disabled = this.working || !enabled; $('formal-resume').disabled = this.working || !enabled;
     const state = connected && q ? this.states.get(questionKey(q)) : null, receipt = state?.receipt; let pending;
@@ -269,7 +276,7 @@ export class TrialPanel {
   }
   async refreshCurrent() {
     const q = this.host.question(), client = this.client, generation = this.generation;
-    if (q && (!this.stageUnit || this.hasSchoolQuestion(q))) await this.drafts?.selected(q);
+    if (q && (!this.stageUnit || this.canSyncDraft(q))) await this.drafts?.selected(q);
     if (client !== this.client || generation !== this.generation || !this.connected || !client?.policy(q)) return;
     const key = questionKey(q), epoch = (this.readEpochs.get(key) || 0) + 1; this.readEpochs.set(key, epoch);
     let result;
@@ -342,7 +349,7 @@ export class TrialPanel {
   }
   unsaved() { return this.drafts?.unsaved() || false; }
   async flushDrafts(q, entry) {
-    const saveCode = !this.stageUnit || q && this.hasSchoolQuestion(q);
+    const saveCode = !this.stageUnit || this.canSyncDraft(q);
     const [draft, errors] = await Promise.all([
       this.drafts?.saveAll(saveCode ? q : undefined, saveCode ? entry : undefined) ?? { connected: false, saved: false },
       this.host.flushErrorHistory?.()

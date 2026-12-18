@@ -190,3 +190,14 @@ body[data-production-course] #py21-progress-status:empty { display: none; }
 @media (pointer: coarse) {
   #course-unit, #course-nav-actions button { min-height: 44px; }
 }
+
+/* 元教材の本文で使われるキーボードや操作アイコンは行内に配置する。 */
+#py21-lesson-material img[data-no-wrap] {
+  display: inline-block;
+  width: auto;
+  max-width: 100%;
+  max-height: 1.6em;
+  vertical-align: middle;
+}
+
+.py21-quiz-image { display: block; max-width: 100%; height: auto; }

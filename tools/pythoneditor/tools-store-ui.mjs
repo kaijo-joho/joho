@@ -296,13 +296,20 @@ export class ToolsDraftPanel {
     this.conflicts.delete(questionKey(q)); this.conflict = null; $('cloud-conflict').close();
     this.host.notice('両方の内容を保護して続きを選びました。クラウドへの保存状態は下部で確認できます。'); this.update(); this.showConflict();
   }
+  async restoreConfirmation() {
+    if (!this.connected) return;
+    if (!this.confirmation || this.confirmationUnavailable)
+      throw new Error('この保存先は確認記録の保存準備待ちです。ブラウザまたは保存ファイルの記録を使用してください。');
+    await this.confirmation.connect();
+    this.update();
+    this.showConfirmationConflict();
+    this.host.notice(this.confirmation.state().status === 'conflict'
+      ? '確認記録の回答が競合しています。両方を保護して続きを選んでください。'
+      : 'クラウドから確認記録を取り込みました。');
+  }
   async restore() {
     if (!this.connected) return;
-    if (['confirmation', 'explanation'].includes(this.host.question()?.kind)) {
-      if (!this.confirmation || this.confirmationUnavailable) throw new Error('この保存先は確認記録の保存準備待ちです。ブラウザまたは保存ファイルの記録を使用してください。');
-      await this.confirmation.connect(); this.update(); this.showConfirmationConflict();
-      this.host.notice(this.confirmation.state().status === 'conflict' ? '確認記録の回答が競合しています。両方を保護して続きを選んでください。' : 'クラウドと確認記録を照合しました。試行と回答は現在の内容を保護して取り込みます。'); return;
-    }
+    if (['confirmation', 'explanation'].includes(this.host.question()?.kind)) return this.restoreConfirmation();
     const { drafts } = await this.client.call('listDrafts', {}); $('cloud-options').replaceChildren();
     if (!drafts.length) { const p = document.createElement('p'); p.textContent = 'クラウドに下書きがありません。'; $('cloud-options').append(p); }
     for (const draft of drafts) {

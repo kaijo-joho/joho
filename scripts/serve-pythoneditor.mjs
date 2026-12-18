@@ -3,9 +3,11 @@ import { readFile, realpath } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { studentCatalog } from './pythoneditor-master.mjs';
+import { productionTestUnits } from '../tools/pythoneditor/course-units.mjs';
 const root = resolve(fileURLToPath(new URL('../',import.meta.url)));
-const types={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.json':'application/json; charset=utf-8','.woff2':'font/woff2','.png':'image/png'};
-const publicLessonFiles = new Set(['/py21.html', '/py22.html', '/img/py21_002.png']);
+const types={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.json':'application/json; charset=utf-8','.woff2':'font/woff2','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif','.webp':'image/webp'};
+const publicLessonFiles = new Set(productionTestUnits.map(unit => '/' + unit.lesson));
+const lessonImage = /^\/img\/(?:[\p{L}\p{N}_-]+\/)*[\p{L}\p{N}_.-]+\.(?:png|svg|jpe?g|gif|webp)$/iu;
 export async function createEditorServer({master,port=0,isolate=true}={}) {
   const catalog=master ? studentCatalog(JSON.parse(await readFile(master,'utf8'))) : null;
   const server=createServer(async(req,res)=>{
@@ -24,7 +26,7 @@ export async function createEditorServer({master,port=0,isolate=true}={}) {
       let path=decodeURIComponent(url.pathname);
       if(path==='/') {res.writeHead(302,{Location:'/tools/pythoneditor/'});res.end();return;}
       if(path.endsWith('/'))path+='index.html';
-      if(!publicLessonFiles.has(path) && !['/tools/pythoneditor/','/tools/shared/','/tools/htmleditor/vendor/'].some(p=>path.startsWith(p))){res.writeHead(404);res.end('Not Found');return;}
+      if(!publicLessonFiles.has(path) && !lessonImage.test(path) && !['/tools/pythoneditor/','/tools/shared/','/tools/htmleditor/vendor/'].some(p=>path.startsWith(p))){res.writeHead(404);res.end('Not Found');return;}
       const absolute=await realpath(resolve(root,'.'+path));
       if(!absolute.startsWith(root+sep)) {res.writeHead(403);res.end('Forbidden');return;}
       const data=await readFile(absolute);

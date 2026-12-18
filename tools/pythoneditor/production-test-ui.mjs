@@ -1,6 +1,6 @@
 import { authErrors } from './tools-store.mjs?v=20261215-py21-live1';
 import { ErrorHistorySync } from './error-history.mjs?v=20261218-error-history1';
-import { Py21QuizPanel } from './py21-quiz.mjs?v=20261218-set-tabs1';
+import { Py21QuizPanel } from './py21-quiz.mjs?v=20261219-course-rollout1';
 
 const $ = id => document.getElementById(id);
 const quizAction = { py21QuizStatus: 'quizStatus', py21QuizOpen: 'quizOpen', py21QuizSubmit: 'quizSubmit' };
@@ -19,6 +19,7 @@ export class ProductionTestPanel {
     this.available = [];
     this.quizSelection = 0;
     $('production-test-collect').addEventListener('click', () => this.collect());
+    $('production-test-lessons-collect').addEventListener('click', () => this.collectLessonProgress());
     $('production-test-errors-collect').addEventListener('click', () => this.collectErrors());
     addEventListener('online', () => { void this.flushErrors(); });
   }
@@ -37,6 +38,8 @@ export class ProductionTestPanel {
     $('production-test-teacher').hidden = true;
     $('production-test-report').removeAttribute('href');
     $('production-test-collect-status').textContent = '';
+    $('production-test-lessons-collect').hidden = true;
+    $('production-test-lessons-status').textContent = '';
     $('production-test-errors-collect').hidden = true;
     $('production-test-errors-collect-status').textContent = '';
     this.host.renderTabScores?.();
@@ -57,6 +60,7 @@ export class ProductionTestPanel {
     this.readSummaries();
     if (!offline && session.stage.canCollect) {
       $('production-test-teacher').hidden = false;
+      $('production-test-lessons-collect').hidden = session.stage.lessonProgress !== true;
       $('production-test-report').href = session.stage.reportURL;
       $('production-test-errors-collect').hidden = session.stage.errorHistory !== true;
     }
@@ -125,6 +129,23 @@ export class ProductionTestPanel {
   }
   errorsChanged() { this.errorSync?.schedule(); }
   flushErrors() { return this.errorSync?.flush(); }
+  async collectLessonProgress() {
+    const client = this.client, button = $('production-test-lessons-collect'), status = $('production-test-lessons-status');
+    if (!client?.session.stage.canCollect || client.session.stage.lessonProgress !== true || button.disabled) return;
+    button.disabled = true;
+    status.textContent = '保存済みの学習記録を集計しています…';
+    try {
+      const result = await client.call('teacherCollectLessons', {});
+      if (this.client !== client) return;
+      status.textContent = result.collected ? result.collected + '人分を集計しました。' : '新しい学習記録はありません。';
+      if (result.remaining) status.textContent += ' 残り' + result.remaining + '人分はもう一度集計してください。';
+      if (result.unavailable) status.textContent += ' 読み取りを確認できなかった保存先が' + result.unavailable + '人分あります。';
+    } catch (error) {
+      if (this.client === client) status.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  }
   async collectErrors() {
     const client = this.client, button = $('production-test-errors-collect'), status = $('production-test-errors-collect-status');
     if (!client?.session.stage.canCollect || client.session.stage.errorHistory !== true || button.disabled) return;

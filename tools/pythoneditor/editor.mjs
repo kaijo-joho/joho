@@ -1,7 +1,7 @@
 import { LIMITS, APP, FORMAT, questionKey, validId, validateCatalog, validateDraft, stdinLines } from './core.mjs?v=20261214-py21-lesson1';
 import { demoCatalog } from './demo.mjs?v=20261218-lesson-code1';
-import { PY21_DEMO_SET, PY21_DEMO_VERSION, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks } from './demo-py21.mjs?v=20261214-py21-substeps1';
-import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261218-lesson-flow1';
+import { PY21_DEMO_SET, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks } from './demo-py21.mjs?v=20261214-py21-substeps1';
+import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261219-course-rollout1';
 import { DraftStore, exportDraft } from './storage.mjs?v=20261218-course1';
 import { PythonRunner } from './runner.mjs?v=20261217-quote-input1';
 import { classifyPythonError, errorHints } from './diagnostics.mjs?v=20261218-error-history1';
@@ -15,8 +15,9 @@ import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no
 import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=20261215-py21-live1';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261017-confirmation-sync1';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
-import { loadProductionTest, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261218-lesson-flow1';
-import { productionTestConfig } from './production-test-config.mjs?v=20261217-school-validation1';
+import { productionTestCatalog, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261219-course-rollout1';
+import { productionTestConfig } from './production-test-config.mjs?v=20261219-course-rollout1';
+import { loadCourseLesson, matchesCourseExample } from './course-lesson.mjs?v=20261219-course-rollout1';
 const $ = id => document.getElementById(id);
 // Only decoration is shared; the existing handlers retain their actions and labels.
 function addOperationIcon(button, id) {
@@ -34,7 +35,7 @@ const entries = new Map(), outputs = new Map(), docs = new Map(), questionGroupT
 let catalog, selectedSet, question, cm, store, runSnapshot, busy = false, pendingImport, pendingLegacySession;
 const unpersistedDrafts = new Set();
 let cloudPanel, confirmationStore, confirmationPanel, pendingConfirmationJournal, pendingJournalStore, advicePanel;
-let demoConfirmationStore, demoProgress = new Map();
+let demoConfirmationStore, demoProgress = new Map(), sourceLesson;
 let demoRead = {}, demoMaterial, demoMaterialPending, demoMaterialFailed = false, markingRead = false;
 let markedErrors = false, diagnosticHint;
 const quoteMarks = [];
@@ -47,7 +48,7 @@ let showDemoRatings=false;
 const params = new URLSearchParams(location.search);
 const productionTestMode = params.get('mode') === 'production-test';
 const productionTest = productionTestMode ? productionTestUnit(params.get('unit')) : undefined;
-const productionTestSchool = !!productionTest && productionTestConfig.enabled;
+const productionTestSchool = !!productionTest && productionTestConfig.enabled && (productionTestConfig.units?.includes(productionTest.id) ?? true);
 const productionTestPrefix = productionTest ? productionTestStoragePrefix(productionTest) : '';
 const teacherPreviewMode = params.get('mode') === 'teacher-preview';
 const schoolTrialMode = params.get('mode') === 'school-trial';
@@ -190,14 +191,29 @@ function stateLabel(q) {
 function lessonReference(q) {
   return py21Mode ? py21Course.trialLessonReference(q) : q;
 }
+function lessonStep(q) {
+  return py21LessonStep(lessonReference(q)) || sourceLesson?.step(q);
+}
 function isExampleStep(q) {
-  return isPy21DemoQuestion(lessonReference(q));
+  return isPy21DemoQuestion(lessonReference(q)) || sourceLesson?.step(q)?.question.kind === 'code';
+}
+function exampleKey(q, index = 1) {
+  return questionKey(q) + '-practice-' + index;
+}
+function exampleChecks(q, code) {
+  if (!sourceLesson?.step(q)) return py21DemoChecks(lessonReference(q), demoProgress, code);
+  return [{
+    label: '見本を入力して実行',
+    passed: demoRead[exampleKey(q)]?.answer === 'passed',
+    attempted: outputs.get(questionKey(q))?.outcome === 'success'
+  }];
 }
 function exampleCleared(q) {
-  return demoProgress.get(lessonReference(q)?.questionId)?.cleared;
+  const checks = exampleChecks(q);
+  return checks.length > 0 && checks.every(check => check.passed);
 }
 function isLessonSet(set) {
-  return py21Mode || set?.setId === PY21_DEMO_SET;
+  return py21Mode || set?.setId === PY21_DEMO_SET || !!sourceLesson && set?.setId === sourceLesson.set.setId;
 }
 function explanationRead(q) {
   return demoRead[questionKey(q)]?.answer === 'read';
@@ -218,7 +234,7 @@ function adjacentQuestion(offset) {
 function renderPracticeReminder() {
   const questions = selectedSet.questions;
   const index = questions.indexOf(question);
-  const earlierPractice = index > 0 && py21LessonStep(lessonReference(question))
+  const earlierPractice = index > 0 && lessonStep(question)
     ? questions.slice(0, index).find(q => isExampleStep(q) && !exampleCleared(q))
     : undefined;
   const reminder = $('py21-practice-warning');
@@ -236,7 +252,7 @@ function checkStar(passed) {
 }
 function renderStepStatus(element, q) {
   const explanation = q.kind === 'explanation';
-  const checks = explanation ? [explanationRead(q)] : py21DemoChecks(lessonReference(q), demoProgress).map(test => test.passed);
+  const checks = explanation ? [explanationRead(q)] : exampleChecks(q).map(test => test.passed);
   const count = checks.filter(Boolean).length;
   const stars = document.createElement('span');
   stars.className = 'py21-step-stars';
@@ -259,7 +275,7 @@ function renderExampleChecks(next, isLast) {
   const panel = $('py21-demo-check');
   panel.hidden = !isExampleStep(question);
   if (panel.hidden) return;
-  const cases = py21DemoChecks(lessonReference(question), demoProgress, currentEntry().code);
+  const cases = exampleChecks(question, sourceLesson ? undefined : currentEntry().code);
   const passed = cases.filter(test => test.passed).length;
   setStatusText($('py21-demo-check-count'), `${passed} / ${cases.length} 確認済み`, passed === cases.length ? 'success' : 'info');
   $('lesson-check-guide').hidden = cases.some(test => test.attempted || test.passed);
@@ -277,21 +293,21 @@ function renderExampleChecks(next, isLast) {
   $('py21-demo-next').disabled = !next;
 }
 function renderExplanationAction(next) {
-  const explanation = question?.kind === 'explanation' && !!py21LessonStep(lessonReference(question));
+  const explanation = question?.kind === 'explanation' && !!lessonStep(question);
   $('py21-explanation-actions').hidden = !explanation;
   if (!explanation) return;
   const button = $('py21-mark-read');
   const read = explanationRead(question);
-  button.disabled = !demoMaterial || markingRead || (read && !next);
+  button.disabled = !(sourceLesson || demoMaterial) || markingRead || (read && !next);
   if (!next) button.textContent = read ? '確認済み' : '確認する';
   else if (isExampleStep(next)) button.textContent = read ? '練習の続きへ' : '確認して練習の続きへ';
   else button.textContent = read ? '次のステップへ' : '確認して次へ';
 }
 function renderLessonMaterial() {
-  const reference = lessonReference(question), step = py21LessonStep(reference);
-  const content = demoMaterial?.get(reference?.questionId);
+  const reference = lessonReference(question), step = lessonStep(question);
+  const content = sourceLesson?.step(question) ? sourceLesson.material(question) : demoMaterial?.get(reference?.questionId)?.cloneNode(true);
   $('py21-lesson-material').hidden = !step || !content;
-  $('py21-lesson-material').replaceChildren(...(step && content ? [content.cloneNode(true)] : []));
+  $('py21-lesson-material').replaceChildren(...(step && content ? [content] : []));
   $('py21-lesson-loading').hidden = !step || !!content;
   if (!step || content) return;
   $('py21-lesson-recovery').hidden = !demoMaterialFailed;
@@ -323,7 +339,7 @@ function moveToStep(target) {
 }
 async function markExplanationRead() {
   const step = question;
-  if (trialSuspended || markingRead || !demoMaterial || step?.kind !== 'explanation' || !py21LessonStep(lessonReference(step))) return;
+  if (trialSuspended || markingRead || !(sourceLesson || demoMaterial) || step?.kind !== 'explanation' || !lessonStep(step)) return;
   const journal = currentJournalStore();
   markingRead = true;
   renderExplanationAction(adjacentQuestion(1));
@@ -392,7 +408,7 @@ function selectQuestion(q, updateURL = true) {
   if (productionPanel?.quiz.active) productionPanel.leaveQuiz();
   const previous = question;
   if (runner.active) runner.stop('問題を切り替えたため停止しました。');
-  if (previous && previous.kind !== 'explanation' && questionKey(previous) !== questionKey(q)) {
+  if (previous && questionKey(previous) !== questionKey(q) && (previous.kind !== 'explanation' || productionTestSchool)) {
     // snapshotを待機前に渡す。問題切替は通信の完了を待たない。
     cloudPanel?.flushDrafts?.(previous, { ...currentEntry(previous) }).catch(error => showNotice(error.message, true));
   }
@@ -400,23 +416,22 @@ function selectQuestion(q, updateURL = true) {
   busy = true; question = q;
   productionCourse?.questionOpened(selectedSet, q, updateURL);
   renderErrorSearchRecord();
-  const lesson = !!py21LessonStep(lessonReference(q));
+  const lesson = !!lessonStep(q);
   const explanation = q.kind === 'explanation';
   const practice = isExampleStep(q);
-  const sourceExample = !!productionTest?.examples && q.setId === productionCourse?.lessonId;
   const view = questionStructure(q, { groupTitle: questionGroupTitles.get(questionKey(q)) });
   $('question-id').textContent = q.questionId; $('question-title').textContent = view.title;
   $('version').textContent = q.version; $('version').hidden = lesson || py21Mode;
   $('work-status').hidden = py21Mode && !lesson;
   const prompt = $('prompt'), instruction = $('py21-practice-instruction');
   prompt.hidden = explanation || practice;
-  $('lesson-practice').hidden = !(practice || sourceExample);
+  $('lesson-practice').hidden = !practice;
   if (practice) {
     prompt.replaceChildren();
     renderPrompt(instruction, view.prompt);
   } else {
-    renderPrompt(prompt, view.prompt, { showExampleOutput: sourceExample });
-    instruction.textContent = sourceExample ? '見本を入力して実行し、出力例と見比べましょう。' : '';
+    renderPrompt(prompt, view.prompt);
+    instruction.textContent = '';
   }
   $('execution').hidden = explanation;
   $('save-browser').disabled = explanation;
@@ -435,7 +450,7 @@ function selectQuestion(q, updateURL = true) {
   }
   confirmationPanel?.render(q);
   renderLessonMaterial();
-  if (lesson && !demoMaterialFailed) requestLessonMaterial();
+  if (lesson && !sourceLesson && !demoMaterialFailed) requestLessonMaterial();
   $('interactive-input').hidden = true;
   updateProgress(); renderOutput();
   if (isLessonSet(selectedSet)) revealLessonStep();
@@ -475,14 +490,14 @@ function updateNavigationRatings() {
   for (const button of $('question-list').querySelectorAll('button[data-key]')) {
     const q=selectedSet?.questions.find(q=>questionKey(q)===button.dataset.key);
     if (!q) continue;
-    const lesson = !!py21LessonStep(lessonReference(q));
+    const lesson = !!lessonStep(q);
     const rating=ratingFor(q);
     const ratingNode = button.querySelector('.question-item-rating');
     renderRating(ratingNode,rating); ratingNode.hidden = lesson || q.kind === 'confirmation' && !rating?.total;
     button.querySelector('.question-item-state').hidden=!lesson&&q.kind!=='observation'&&rating?.earned!=null&&rating.total>0;
     const hint=button.querySelector('.question-item-formal');
     hint.textContent=cloudPanel?.navigationStatus(q)||'';hint.hidden=!hint.textContent;
-    const journal = lesson && !py21Mode ? demoConfirmationStore : confirmationStore;
+    const journal = currentJournalStore(q);
     const badge=journal?.lastError && (lesson||py21Mode||q.kind==='confirmation'||referencedByConfirmation(q)) ? {text:'⚠',label:'確認記録のブラウザ保存を確認してください'} : cloudPanel?.draftBadge(q),marker=button.querySelector('.question-item-cloud');
     if(marker){marker.textContent=badge?.text||'';marker.hidden=!badge;marker.setAttribute('aria-label',badge?.label||'');marker.title=badge?.label||'';}
   }
@@ -555,7 +570,14 @@ function selectSet(set, selected, preserveCurrent=false) {
     button.title = label;
     button.setAttribute('aria-label', label);
   }
-  const groups = py21Mode ? py21Course.py21CourseGroups(set) : lesson ? py21LessonGroups(set.questions) : questionGroups(set.questions);
+  const groups = py21Mode ? py21Course.py21CourseGroups(set) :
+    sourceLesson && lesson ? sourceLesson.groups.map(group => ({
+      title: group.title, items: group.ids.map(id => {
+        const question = set.questions.find(q => q.questionId === id);
+        return { question, title: question.title };
+      })
+    })) :
+      lesson ? py21LessonGroups(set.questions) : questionGroups(set.questions);
   for (const group of groups) $('question-list').append(buildQuestionGroup(group, 3, !!productionCourse && lesson));
   if (preserveCurrent) { updateProgress(); cloudPanel?.render(); }
   else {
@@ -831,11 +853,26 @@ function rememberErrorReview(result) {
 async function recordTrial(snapshot, result) {
   if (!snapshot.recordTrial || result.trialRecorded) return;
   result.trialRecorded = true;
-  const journal = isPy21DemoQuestion(snapshot.source) ? demoConfirmationStore : confirmationStore;
+  const { journal, lessonQuestion, lessonExample } = snapshot;
   try {
-    await journal.record({ source: snapshot.source, code: snapshot.code, inputs: result.inputs,
-      stdout: result.programStdout, stderr: result.stderr + (result.error ? (result.stderr ? '\n' : '') + result.error : ''),
-      outcome: result.outcome, truncated: result.truncated, at: new Date().toISOString() });
+    if (lessonExample) {
+      if (result.outcome === 'success' && !result.truncated && matchesCourseExample(lessonExample, snapshot.code)) {
+        const key = exampleKey(lessonQuestion);
+        if (journal.response(key)?.answer !== 'passed') await journal.setResponse(key, { answer: 'passed' });
+      }
+    } else {
+      await journal.record({ source: snapshot.source, code: snapshot.code, inputs: result.inputs,
+        stdout: result.programStdout, stderr: result.stderr + (result.error ? (result.stderr ? '\n' : '') + result.error : ''),
+        outcome: result.outcome, truncated: result.truncated, at: new Date().toISOString() });
+      if (productionTestSchool && lessonQuestion && journal !== demoConfirmationStore) {
+        const progress = summarizePy21Demo(journal.snapshot().trials);
+        const earned = py21DemoChecks(lessonQuestion, progress).filter(check => check.passed).length;
+        for (let index = 1; index <= earned; index++) {
+          const key = exampleKey(lessonQuestion, index);
+          if (journal.response(key)?.answer !== 'passed') await journal.setResponse(key, { answer: 'passed' });
+        }
+      }
+    }
     trialRecordFailures.delete(snapshot.runId);
     if (journal !== confirmationStore && journal !== demoConfirmationStore) return;
     if (journal.lastError) showNotice(journal.lastError.message, true);
@@ -881,13 +918,17 @@ function run() {
   const source = effectiveSource(question);
   const setupCode = effectiveSetupCode(question) || '', runId = crypto.randomUUID();
   runGeneration++;
-  const record = isPy21DemoQuestion(source) || referencedByConfirmation(source) || py21Mode && cloudPanel.hasSchoolQuestion(source);
+  const example = isExampleStep(source);
+  const record = example || referencedByConfirmation(source) || py21Mode && cloudPanel.hasSchoolQuestion(source);
   const errorContext = { workspace: errorHistoryWorkspace(),
     school: !!(productionPanel && trialStoragePrefix &&
-      (cloudPanel.hasSchoolQuestion(question) || productionPanel.recordsExample(question))),
+      (cloudPanel.hasSchoolQuestion(question) || productionPanel.recordsExample(question) ||
+        cloudPanel.lessonDrafts && isExampleStep(question))),
     reference: { setId: question.setId, questionId: question.questionId, version: question.version } };
   runSnapshot = { key: questionKey(question), code, stdin: e.stdin, runId, setupCode,
-    source: { questionId: source.questionId, version: source.version }, recordTrial: record && setupCode === (source.setupCode || ''), errorContext };
+    source: { questionId: source.questionId, version: source.version }, recordTrial: record && setupCode === (source.setupCode || ''),
+    journal: currentJournalStore(source), lessonQuestion: example && !py21Mode ? source : null,
+    lessonExample: sourceLesson?.step(source), errorContext };
   outputs.set(runSnapshot.key, { code, setupCode, runId, stdin: e.stdin, text: '', stdout:'',programStdout:'',inputs:[],inputEcho:'',stderr: '', error: '', outcome:'not_run',truncated:false,status: '準備中', files: [] });
   runner.run({ code, setupCode, stdin: stdinLines(e.stdin) });
   renderOutput();
@@ -961,15 +1002,16 @@ function localFileEntries() {
     return selectedSet.questions.filter(q => q.kind === 'code').map(currentEntry)
       .filter(entry => entry.updatedAt || entry.practiced || entry.stdin);
   }
-  if (py21LessonStep(question)) {
+  if (lessonStep(question)) {
     // 解説を開き直した直後でも、訪問済みの例文の下書きをすべて書き出す。
-    return selectedSet.questions.filter(isPy21DemoQuestion).map(currentEntry)
+    return selectedSet.questions.filter(isExampleStep).map(currentEntry)
       .filter(entry => entry.updatedAt || entry.code || entry.stdin || entry.practiced);
   }
-  return [...entries.values()].filter(entry => !py21LessonStep(entry));
+  return [...entries.values()].filter(entry => !lessonStep(entry));
 }
-function currentJournalStore() {
-  return py21Mode || !py21LessonStep(question) ? confirmationStore : demoConfirmationStore;
+function currentJournalStore(q = question) {
+  return py21Mode || !lessonStep(q) || (productionTestSchool && trialStoragePrefix)
+    ? confirmationStore : demoConfirmationStore;
 }
 async function exportLocalFile() {
   if (!question || trialSuspended) throw new Error('問題を開いてからファイルに保存してください。');
@@ -1133,23 +1175,43 @@ function prepareImport(rawEntries, source, confirmationJournal = null, legacySes
   if (confirmationJournal) confirmationJournal = confirmationStore.scopedJournal(confirmationJournal);
   if (confirmationJournal && !confirmationJournal.trials.length && !Object.keys(confirmationJournal.responses).length) confirmationJournal = null;
   const responses = Object.entries(confirmationJournal?.responses || {});
-  const hasDemoRecords = confirmationJournal?.trials.some(({ source }) => source.version === PY21_DEMO_VERSION) ||
-    responses.some(([key]) => key.startsWith(PY21_DEMO_VERSION + '/'));
-  if (hasDemoRecords && (!demoConfirmationStore || !confirmationJournal.trials.every(({ source }) => isPy21DemoQuestion(source)) ||
-      !responses.every(([key, response]) => isPy21ReadRecord(key, response))))
+  const isLessonRecord = (version, questionId) => {
+    const baseId = questionId.replace(/-practice-\d+$/, '');
+    return !!lessonStep({ version, questionId: baseId });
+  };
+  const lessonRecords = confirmationJournal?.trials.some(({ source }) => isLessonRecord(source.version, source.questionId)) ||
+    responses.some(([key]) => isLessonRecord(...key.split('/')));
+  if (productionTest) {
+    // 保存ファイルに別の単元の記録があっても、この単元のID・版だけを復元する。
+    const knownKeys = new Set(catalog.sets.flatMap(set => set.questions.map(questionKey)));
+    confirmationJournal = confirmationJournal && {
+      ...confirmationJournal,
+      trials: confirmationJournal.trials.filter(trial => knownKeys.has(questionKey(trial.source))),
+      responses: Object.fromEntries(responses.filter(([key]) => {
+        const [version, questionId] = key.split('/');
+        return knownKeys.has(key) || isLessonRecord(version, questionId) ||
+          version === 'python-test-quiz-v1' && productionTest.quizzes.includes(questionId);
+      }))
+    };
+    if (!confirmationJournal?.trials.length && !Object.keys(confirmationJournal?.responses || {}).length)
+      confirmationJournal = null;
+  } else if (lessonRecords && (!demoConfirmationStore ||
+      !confirmationJournal.trials.every(({ source }) => isPy21DemoQuestion(source)) ||
+      !responses.every(([key, value]) => isPy21ReadRecord(key, value)))) {
     throw new Error('条件分岐のステップの記録は、通常の動作確認サンプルから取り込んでください。');
+  }
   const known = new Set(catalog.sets.flatMap(s => s.questions.filter(q => q.kind !== 'explanation').map(questionKey)));
   const matching = rawEntries.filter(e => known.has(questionKey(e)));
   if (!matching.length && !confirmationJournal) throw new Error('現在表示できる問題・版と一致するコードがありません。元のファイルは保持してください。');
   pendingLegacySession = legacySession;
   pendingImport = matching; pendingConfirmationJournal = confirmationJournal;
-  pendingJournalStore = hasDemoRecords ? demoConfirmationStore : confirmationStore;
-  const recordNote = hasDemoRecords ? '解説の進捗と練習の試行記録も取り込みます。'
+  pendingJournalStore = lessonRecords && !trialStoragePrefix ? demoConfirmationStore : confirmationStore;
+  const recordNote = lessonRecords ? '解説の進捗と練習の試行記録も取り込みます。'
     : confirmationJournal ? '試行履歴も既存の記録を保護して取り込みます。' : '';
   const unmatched = rawEntries.length - matching.length;
   const importNote = matching.length ? `${source}から${matching.length}件のコードを取り込みます。` : `${source}の記録を取り込みます。`;
   $('import-description').textContent = importNote + (unmatched ? `問題や版を確認できないコードが${unmatched}件あります。` : '') + recordNote;
-  $('import-preview').textContent = matching[0]?.code || `試行${confirmationJournal?.trials.length || 0}回・${hasDemoRecords ? '確認済みの解説' : '確認問題の回答'}${responses.length}件`;
+  $('import-preview').textContent = matching[0]?.code || `試行${confirmationJournal?.trials.length || 0}回・${lessonRecords ? '解説と例文練習の記録' : '確認問題の回答'}${responses.length}件`;
   openDialog($('import-dialog'));
 }
 async function applyImport() {
@@ -1185,17 +1247,11 @@ function bindJournal() {
   removeJournalListener?.();
   const initial = confirmationStore.snapshot();
   let lastSnapshot = JSON.stringify(initial);
-  if (py21Mode) {
-    demoProgress = py21Course.summarizeTrialExamples(initial.trials);
-    demoRead = initial.responses;
-  }
+  if (py21Mode || (productionTestSchool && trialStoragePrefix)) readLessonProgress(initial);
   removeJournalListener = confirmationStore.subscribe(() => {
     const snapshot = confirmationStore.snapshot(), serialized = JSON.stringify(snapshot);
     if (serialized !== lastSnapshot) {
-      if (py21Mode) {
-        demoProgress = py21Course.summarizeTrialExamples(snapshot.trials);
-        demoRead = snapshot.responses;
-      }
+      if (py21Mode || (productionTestSchool && trialStoragePrefix)) readLessonProgress(snapshot);
       lastSnapshot = serialized; editGeneration++; cloudPanel?.confirmationsEdited?.(); confirmationPanel.render(question);
     }
     updateProgress(); updateNavigationRatings(); cloudPanel?.render();
@@ -1241,20 +1297,23 @@ function useTrialStorage(scoped) {
   bindJournal();
   return confirmationStore;
 }
+function readLessonProgress(snapshot) {
+  demoRead = snapshot.responses;
+  demoProgress = py21Mode ? py21Course.summarizeTrialExamples(snapshot.trials) : summarizePy21Demo(snapshot.trials);
+}
 function initDemoConfirmationStore() {
-  // 公開デモの試行記録は、学校連携で同期する確認記録とは別の保存キーを使う。
-  demoConfirmationStore = new ConfirmationStore(undefined, { keyPrefix: productionTestPrefix + 'demo-py21.' });
+  // 公開モードの記録を学校アカウントへ自動で引き継がない。
+  const setId = productionTest ? 'demo-' + productionTest.id : PY21_DEMO_SET;
+  demoConfirmationStore = new ConfirmationStore(undefined, { keyPrefix: productionTestPrefix + setId + '.' });
   const initial = demoConfirmationStore.snapshot();
   let serialized = JSON.stringify(initial);
-  demoProgress = summarizePy21Demo(initial.trials);
-  demoRead = initial.responses;
+  readLessonProgress(initial);
   demoConfirmationStore.subscribe(() => {
     const snapshot = demoConfirmationStore.snapshot();
     const current = JSON.stringify(snapshot);
     if (current !== serialized) {
       serialized = current;
-      demoProgress = summarizePy21Demo(snapshot.trials);
-      demoRead = snapshot.responses;
+      if (!trialStoragePrefix) readLessonProgress(snapshot);
       editGeneration++;
     }
     updateProgress();
@@ -1264,7 +1323,7 @@ function initDemoConfirmationStore() {
 function courseQuestionProgress(q, tab) {
   if (tab === 'lesson') {
     if (!isExampleStep(q)) return stateLabel(q);
-    const checks = py21DemoChecks(lessonReference(q), demoProgress);
+    const checks = exampleChecks(q);
     return '動作確認 ' + checks.filter(check => check.passed).length + ' / ' + checks.length;
   }
   const rating = ratingFor(q);
@@ -1277,7 +1336,7 @@ function courseQuestionProgress(q, tab) {
 }
 function leaveCourseQuestion() {
   if (runner.active) runner.stop('学習内容を切り替えたため停止しました。');
-  if (question && question.kind !== 'explanation') {
+  if (question) {
     cloudPanel.flushDrafts(question, { ...currentEntry(question) }).catch(error => showNotice(error.message, true));
   }
 }
@@ -1308,7 +1367,7 @@ async function init() {
   let productionOptions;
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
-      import('./production-test-ui.mjs?v=20261218-tab-scores1'),
+      import('./production-test-ui.mjs?v=20261219-course-rollout1'),
       import('./production-test-connection.mjs?v=20261218-connection-resume1')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
@@ -1368,7 +1427,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261218-connection-resume1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261219-course-rollout1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     question:()=>productionCourse && !productionCourse.canEdit ? null : question,entry:q=>({...currentEntry(q)}),run:q=>outputs.get(questionKey(q)),running:()=>!!runner.active,
     notice:(message,level,reveal=true)=>showNotice(message,level,reveal),closeMenus:()=>closeMenus(true),addCatalog:addCloudCatalog,importDraft:importCloudDraft,pendingRecords,
@@ -1377,6 +1436,7 @@ async function init() {
     findQuestion:e=>catalog?.sets.flatMap(s=>s.questions).find(q=>questionKey(q)===questionKey(e)),
     draftEntries:()=>catalog?.sets.flatMap(s=>s.questions).filter(q=>q.kind!=='confirmation'&&q.kind!=='explanation').map(q=>({q,entry:{...currentEntry(q)}}))||[],
     pilot: py21Mode ? 'py21' : null, useTrialStorage, suspendTrialWorkspace,
+    courseLesson: q => !!productionTest && !!lessonStep(q),
     flushErrorHistory: productionPanel ? async () => { await pendingRecords(); return productionPanel.flushErrors(); } : undefined,
     canConnect: () => !productionTestSchool || !!productionPublicCatalog,
     workspaceHasUnsaved: () => !!(unpersistedDrafts.size || trialRecordFailures.size || confirmationStore.hasUnpersistedChanges() || confirmationPanel.unrecorded()),
@@ -1522,19 +1582,21 @@ async function init() {
   const initialGeneration=catalogGeneration;
   try {
     if (productionTestMode) {
-      const [{ ProductionCourse }, publicCatalog] = await Promise.all([
-        import('./production-course.mjs?v=20261218-tab-scores1'),
-        loadProductionTest(productionTest, { publicOnly:productionTestSchool })
-      ]);
+      const { ProductionCourse } = await import('./production-course.mjs?v=20261219-course-rollout1');
+      const { py21LessonSet } = productionTest.id === 'py21'
+        ? await import('./py21-lesson.mjs?v=20261219-course-rollout1') : {};
+      if (!py21LessonSet) sourceLesson = await loadCourseLesson(productionTest);
+      const publicCatalog = productionTestCatalog(productionTest, py21LessonSet ?? sourceLesson.set);
       if (initialGeneration !== catalogGeneration) return;
       catalog = publicCatalog;
       if (productionTestSchool) productionPublicCatalog = structuredClone(publicCatalog);
-      if (catalog.sets.some(set => set.setId === PY21_DEMO_SET)) initDemoConfirmationStore();
+      initDemoConfirmationStore();
       const publicStore = store;
       productionCourse = new ProductionCourse(productionTest, {
         sets: () => catalog?.sets ?? [],
         quizzes: () => productionPanel?.quizzesWithProgress() ?? [],
         needsConnection: () => productionTestSchool && !cloudPanel.connected,
+        schoolPending: () => !productionTestSchool,
         openQuestion: selectSet,
         openQuiz: (id, position) => productionPanel?.openQuiz(id, position),
         leaveQuiz: () => productionPanel?.leaveQuiz(),
@@ -1542,8 +1604,13 @@ async function init() {
         questionProgress: courseQuestionProgress,
         exerciseRating: set => cloudPanel.connected && !trialSuspended ? setRating(set, ratingFor) : null,
         position: (slot, value) => {
-          const target = slot === 'tab' || slot === 'lesson' ? publicStore : store;
-          try { return target?.last(value, slot ? 'course.' + productionTest.id + '.' + slot : ''); } catch { return undefined; }
+          const target = slot === 'tab' ? publicStore : store;
+          const key = slot ? 'course.' + productionTest.id + '.' + slot : '';
+          try {
+            const position = target?.last(value, key);
+            if (position || value !== undefined || slot !== 'lesson') return position;
+            return publicStore?.last(undefined, key);
+          } catch { return undefined; }
         },
         notice: showNotice,
         openDialog
@@ -1552,8 +1619,8 @@ async function init() {
       pendingRequested = false;
       productionCourse.start(target, params.get('tab'), productionTest.quizzes.find(id => id === params.get('quiz')));
       cloudPanel.render();
-      showNotice(productionTestSchool ? '学校アカウントに接続すると、検証用の演習と確認テストを開けます。' :
-        '単元別の本番前検証です。検証用のブラウザへ作業を保存します。');
+      showNotice(productionTestSchool ? '学校アカウントに接続すると、学習結果をクラウドに保存し、配付された演習や確認テストを開けます。' :
+        'この単元の練習結果はこのブラウザに保存します。学校アカウントとの連携は準備中です。');
       if (productionTestSchool) await cloudPanel.resume();
       return;
     } else {

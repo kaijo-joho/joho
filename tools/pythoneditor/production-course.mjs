@@ -1,4 +1,4 @@
-import { productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261218-lesson-flow1';
+import { productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261219-course-rollout1';
 
 const $ = id => document.getElementById(id);
 const labels = { lesson: '解説・例文練習', exercises: '演習問題', quiz: '確認テスト' };
@@ -78,7 +78,7 @@ export class ProductionCourse {
 
   makeTabs() {
     const groups = { lesson: [], exercises: this.unit.exercises, quiz: this.unit.quizzes };
-    const tabs = Object.entries(groups).flatMap(([tab, sets]) => (sets.length ? sets : ['']).map((setId, index) => {
+    const tabs = Object.entries(groups).filter(([tab, ids]) => tab === 'lesson' || ids.length).flatMap(([tab, sets]) => (sets.length ? sets : ['']).map((setId, index) => {
       const button = document.createElement('button');
       const variant = setId.match(/[ab]$/)?.[0].toUpperCase() ?? String(index + 1);
       button.type = 'button';
@@ -183,6 +183,7 @@ export class ProductionCourse {
 
   open(tab, target = {}) {
     this.closeNarrowList();
+    if (!this.tabs.some(button => button.dataset.tab === tab)) tab = 'lesson';
     if (tab === 'quiz') {
       const quizzes = this.host.quizzes();
       const saved = this.host.position('quiz')?.quiz;
@@ -219,7 +220,8 @@ export class ProductionCourse {
     const connect = tab !== 'lesson' && this.host.needsConnection();
     const message = connect ? '学校アカウントに接続すると、配付された' + labels[tab] + 'を開けます。'
       : tab === 'lesson' ? 'この単元の教材を確認できません。'
-      : 'この単元で利用できる' + labels[tab] + 'を確認できません。';
+      : this.host.schoolPending() ? 'この単元の' + labels[tab] + 'は学校アカウントへの配付準備中です。'
+      : 'このアカウントに配付された' + labels[tab] + 'はありません。';
     $('course-notice-title').textContent = labels[tab];
     $('course-notice-text').textContent = message;
     $('course-notice-text').dataset.tone = connect ? 'info' : tab === 'lesson' ? 'error' : 'warning';
@@ -239,11 +241,14 @@ export class ProductionCourse {
 
     const last = set.questions.at(-1) === q;
     const nextSet = this.exercises.find(item => this.unit.exercises.indexOf(item.setId) > this.unit.exercises.indexOf(set.setId));
-    const nextTab = tab === 'lesson' ? 'exercises' : 'quiz';
+    const nextTab = tab === 'lesson' && this.unit.exercises.length ? 'exercises' : this.unit.quizzes.length ? 'quiz' : null;
+    const nextExercise = tab === 'exercises' && nextSet;
     const continueButton = $('course-continue');
-    $('course-next-activity').hidden = !last;
-    continueButton.textContent = tab === 'exercises' && nextSet ? exerciseTitle(nextSet.setId) + 'へ' : labels[nextTab] + 'へ';
-    continueButton.onclick = () => tab === 'exercises' && nextSet ? this.open('exercises', { set: nextSet.setId }) : this.open(nextTab);
+    $('course-next-activity').hidden = !last || !(nextExercise || nextTab);
+    if (nextExercise || nextTab) {
+      continueButton.textContent = (nextExercise ? exerciseTitle(nextSet.setId) : labels[nextTab]) + 'へ';
+      continueButton.onclick = () => nextExercise ? this.open('exercises', { set: nextSet.setId }) : this.open(nextTab);
+    }
   }
 
   show(tab, view, setId) {
@@ -302,12 +307,12 @@ export class ProductionCourse {
     const items = (set, tab) => set.questions.map(q => [q.title, this.host.questionProgress(q, tab),
       () => this.open(tab, { set: set.setId, question: q.questionId, version: q.version })]);
     if (this.lesson) section(labels.lesson, items(this.lesson, 'lesson'));
-    const unavailable = tab => [[labels[tab], this.host.needsConnection() ? '要接続' : '利用できる項目を確認中', () => this.open(tab)]];
+    const unavailable = tab => [[labels[tab], this.host.needsConnection() ? '要接続' : this.host.schoolPending() ? '配付準備中' : '配付なし', () => this.open(tab)]];
     if (this.exercises.length) {
       for (const set of this.exercises) section(labels.exercises + ' ' + exerciseTitle(set.setId), items(set, 'exercises'));
-    } else section(labels.exercises, unavailable('exercises'));
+    } else if (this.unit.exercises.length) section(labels.exercises, unavailable('exercises'));
     const quizzes = this.host.quizzes();
-    section(labels.quiz, quizzes.length ? quizzes.map(item => [item.title, item.status, () => this.open('quiz', { quiz: item.id })])
+    if (this.unit.quizzes.length) section(labels.quiz, quizzes.length ? quizzes.map(item => [item.title, item.status, () => this.open('quiz', { quiz: item.id })])
       : unavailable('quiz'));
     this.host.openDialog(dialog);
   }

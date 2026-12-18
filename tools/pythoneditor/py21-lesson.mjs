@@ -79,21 +79,23 @@ const markup = {
   RETURN_DOM_FRAGMENT: true,
   ALLOWED_TAGS: [
     'h3', 'h4', 'p', 'strong', 'b', 'em', 'tt', 'code', 'pre', 'a', 'br',
-    'figure', 'img', 'table', 'thead', 'tbody', 'tr', 'th', 'td',
+    'div', 'span', 'ul', 'ol', 'li', 'dl', 'dt', 'dd', 'sup', 'sub', 'details', 'summary',
+    'figure', 'figcaption', 'img', 'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
     'svg', 'title', 'desc', 'defs', 'marker', 'path', 'rect', 'circle', 'text', 'clippath'
   ],
   ALLOWED_ATTR: [
     'class', 'id', 'src', 'href', 'alt', 'width', 'height', 'scope', 'colspan', 'rowspan',
     'role', 'aria-labelledby', 'aria-describedby', 'viewBox', 'x', 'y', 'rx', 'cx', 'cy', 'r', 'd',
-    'marker-end', 'markerWidth', 'markerHeight', 'markerUnits', 'refX', 'refY', 'orient', 'clip-path'
+    'marker-end', 'markerWidth', 'markerHeight', 'markerUnits', 'refX', 'refY', 'orient', 'clip-path', 'data-no-wrap'
   ],
-  ALLOW_DATA_ATTR: false
+  ALLOW_DATA_ATTR: false,
+  FORBID_CONTENTS: ['script', 'style', 'iframe', 'form', 'button', 'select']
 };
 
-function adjustLinks(fragment) {
+function adjustLinks(fragment, pageURL) {
   for (const link of fragment.querySelectorAll('a[href]')) {
-    const url = new URL(link.getAttribute('href'), sourceURL);
-    if (url.origin !== sourceURL.origin || !url.pathname.endsWith('.html')) {
+    const url = new URL(link.getAttribute('href'), pageURL);
+    if (url.origin !== pageURL.origin || !url.pathname.endsWith('.html')) {
       link.removeAttribute('href');
       continue;
     }
@@ -102,8 +104,9 @@ function adjustLinks(fragment) {
     link.rel = 'noopener noreferrer';
   }
   for (const img of fragment.querySelectorAll('img[src]')) {
-    const url = new URL(img.getAttribute('src'), sourceURL);
-    if (url.href !== new URL('./img/py21_002.png', sourceURL).href) img.remove();
+    const url = new URL(img.getAttribute('src'), pageURL);
+    const images = new URL('./img/', pageURL);
+    if (url.origin !== images.origin || !url.pathname.startsWith(images.pathname)) img.remove();
     else img.src = url.href;
   }
   // SVG内の参照は、同じ図のマーカー・クリップだけに限定する。
@@ -114,30 +117,46 @@ function adjustLinks(fragment) {
   }
 }
 
-function normalizeCode(pre) {
-  const code = pre.querySelector('code');
-  if (!code) return;
-  // 教材HTMLの字下げだけを外し、Pythonの相対的なインデントを残す。
+export function lessonCode(code) {
+  if (!code) return '';
   const lines = code.textContent.replace(/^\s*\n|\n\s*$/g, '').split('\n');
   const indents = lines.filter(line => line.trim()).map(line => line.match(/^ */)[0].length);
-  if (indents.length) {
-    const indent = Math.min(...indents);
-    code.textContent = lines.map(line => line.slice(indent).trimEnd()).join('\n');
+  if (!indents.length) return '';
+  const indent = Math.min(...indents);
+  return lines.map(line => line.slice(indent).trimEnd()).join('\n');
+}
+
+export function renderLessonBlocks(blocks, pageURL) {
+  const template = document.createElement('template');
+  template.content.append(...blocks.map(node => node.cloneNode(true)));
+  const fragment = DOMPurify.sanitize(template.innerHTML, markup);
+  adjustLinks(fragment, pageURL);
+  for (const pre of fragment.querySelectorAll('pre')) {
+    const code = pre.querySelector('code');
+    if (code) {
+      code.textContent = lessonCode(code);
+      if (pre.classList.contains('python')) highlightPythonExample(code);
+    }
+    pre.tabIndex = 0;
   }
-  pre.tabIndex = 0;
-  if (pre.classList.contains('python')) highlightPythonExample(code);
+  for (const result of fragment.querySelectorAll('pre.result, div.result')) {
+    const code = result.previousElementSibling;
+    if (result.matches('pre')) joinExampleOutput(code?.matches('pre.python') ? code : null, result);
+    else if (code?.matches('pre.python')) joinExampleOutput(code, result);
+  }
+  for (const node of fragment.querySelectorAll('table, figure')) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'py21-material-scroll';
+    wrapper.tabIndex = 0;
+    wrapper.setAttribute('aria-label', node.tagName === 'TABLE' ? '教材の表' : '教材の図');
+    node.before(wrapper);
+    wrapper.append(node);
+  }
+  return fragment;
 }
 
 function materialForStep(blocks, step, heading) {
-  const template = document.createElement('template');
-  template.content.append(...step.blocks.map(index => blocks[index].cloneNode(true)));
-  const fragment = DOMPurify.sanitize(template.innerHTML, markup);
-  adjustLinks(fragment);
-  for (const pre of fragment.querySelectorAll('pre')) normalizeCode(pre);
-  for (const result of fragment.querySelectorAll('pre.result')) {
-    const code = result.previousElementSibling;
-    joinExampleOutput(code?.matches('pre.python') ? code : null, result);
-  }
+  const fragment = renderLessonBlocks(step.blocks.map(index => blocks[index]), sourceURL);
   if (fragment.firstElementChild?.tagName === 'H3' && fragment.firstElementChild.textContent.trim() === heading)
     fragment.firstElementChild.remove();
   if (step.id === 'syntax') {
@@ -149,14 +168,6 @@ function materialForStep(blocks, step, heading) {
     const guide = document.createElement('p');
     guide.textContent = 'Pythonエディタでは、Tabで半角スペース4個分のインデントを入力できます。';
     fragment.append(guide, colab);
-  }
-  for (const node of fragment.querySelectorAll('table, figure')) {
-    const wrapper = document.createElement('div');
-    wrapper.className = 'py21-material-scroll';
-    wrapper.tabIndex = 0;
-    wrapper.setAttribute('aria-label', node.tagName === 'TABLE' ? '教材の表' : '教材の図');
-    node.before(wrapper);
-    wrapper.append(node);
   }
   return fragment;
 }
