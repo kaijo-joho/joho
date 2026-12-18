@@ -83,6 +83,20 @@ export function renderDraftConflict(question, cloudDraft, localEntry) {
   renderConflictComparison(cloudDraft, localEntry);
 }
 
+export async function verifyDraftConnection(connection, bridge) {
+  try {
+    const session = await bridge.connect();
+    if (session.account !== connection.account || session.actorKey !== connection.actorKey ||
+        session.spreadsheetId !== connection.spreadsheetId || session.schemaVersion !== 1) {
+      throw new Error('学校アカウントと保存先が一致しません。再接続してください。');
+    }
+    return { bridge, session };
+  } catch (error) {
+    bridge.dispose();
+    throw error;
+  }
+}
+
 export class ToolsDraftPanel {
   constructor(host, render, options = {}) {
     this.host = host; this.update = render; this.options = options; this.loads = new Map(); this.conflicts = new Map(); this.generation = 0;
@@ -142,16 +156,16 @@ export class ToolsDraftPanel {
       $('cloud-conflict').close();
     }
   }
-  async attach(connection) {
+  async attach(connection, verified) {
     const generation = ++this.generation;
     this.connected = false; if (this.auto) this.auto.connected = false; this.confirmation?.dispose(); this.update();
-    const bridge = this.options?.bridgeFactory ? this.options.bridgeFactory(connection) : new ToolsBridge(connection.storeURL, { binding: connection.binding });
-    let session;
-    try { session = await bridge.connect(); } catch (e) { bridge.dispose(); if (generation !== this.generation) return false; throw e; }
-    if (generation !== this.generation) { bridge.dispose(); return false; }
-    if (session.account !== connection.account || session.actorKey !== connection.actorKey || session.spreadsheetId !== connection.spreadsheetId || session.schemaVersion !== 1) {
-      bridge.dispose(); throw new Error('学校アカウントと保存先が一致しません。再接続してください。');
+    if (!verified) {
+      const bridge = this.options?.bridgeFactory ? this.options.bridgeFactory(connection) : new ToolsBridge(connection.storeURL, { binding: connection.binding });
+      try { verified = await verifyDraftConnection(connection, bridge); }
+      catch (e) { if (generation !== this.generation) return false; throw e; }
     }
+    const { bridge, session } = verified;
+    if (generation !== this.generation) { bridge.dispose(); return false; }
     if (this.client && this.client.session.actorKey !== session.actorKey) {
       for (const {draft} of this.conflicts.values()) this.host.archive({ ...draft, practiced: false }, '学校アカウント切り替え前のクラウド競合');
       this.conflicts.clear(); this.conflict = null;

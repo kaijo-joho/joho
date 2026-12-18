@@ -139,7 +139,7 @@ export class ProductionTestPanel {
       if (this.client !== client) return;
       status.textContent = result.collected ? result.collected + '人分を集計しました。' : '新しい学習記録はありません。';
       if (result.remaining) status.textContent += ' 残り' + result.remaining + '人分はもう一度集計してください。';
-      if (result.pending) status.textContent += ' 保存の確定待ちが' + result.pending + '人分あります。';
+      if (result.pending) status.textContent += ' 新しい保存の確定待ちが' + result.pending + '人分あります。';
       if (result.unavailable) status.textContent += ' 読み取りを確認できなかった保存先が' + result.unavailable + '人分あります。';
     } catch (error) {
       if (this.client === client) status.textContent = error.message;

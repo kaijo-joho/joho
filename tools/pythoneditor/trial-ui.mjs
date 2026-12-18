@@ -1,6 +1,6 @@
 import { questionKey } from './core.mjs';
 import { CloudError, GoogleBridge, bridgeURL, codeHash, submissionText, confirmationSubmission } from './cloud.mjs?v=20261215-py21-live1';
-import { ToolsDraftPanel } from './tools-store-ui.mjs?v=20261218-validation-fixes1';
+import { ToolsDraftPanel, verifyDraftConnection } from './tools-store-ui.mjs?v=20261218-validation-continuation1';
 import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession, TRIAL_PROTOCOL, TRIAL_KIND } from './trial.mjs?v=20261219-course-rollout1';
 import { authErrors, retryErrors } from './tools-store.mjs?v=20261218-validation-fixes1';
 import { trialConfig } from './trial-config.mjs?v=20261017-school-trial1';
@@ -117,7 +117,8 @@ export class TrialPanel {
         if (this.stageUnit) this.bridge.checkExpiry();
       } catch (error) {
         if (generation !== this.generation) return;
-        if (previous && this.activeSession === previous && this.allowOfflineResume && retryErrors.has(error.code)) {
+        const canResumeOffline = retryErrors.has(error.code) || this.stageUnit && error.code === 'disconnected';
+        if (previous && this.activeSession === previous && this.allowOfflineResume && canResumeOffline) {
           this.pauseCloud();
           this.bridge.dispose();
           this.host.onTrialReady(previous, { offline: true });
@@ -153,17 +154,24 @@ export class TrialPanel {
     const workspace = new TrialStorage(storage, session.scopeId, session.actorKey, this.stageUnit ? 'production-test' : pilot ? 'py21' : 'legacy');
     // 本人キーが付いた既存の送信控えと、以前の接続記録を元の場所に保持する。
     const receiptStorage = pilot || this.stageUnit ? workspace : new TrialStorage(storage, session.scopeId);
-    if (workspace.prefix !== this.workspacePrefix) {
-      if (this.client || this.host.question()) {
-        await this.host.pendingRecords?.();
-        if (generation !== this.generation) return false;
-        if (this.drafts?.unsaved() || this.host.workspaceHasUnsaved()) {
-          const message = this.client
-            ? '以前の試用に未保存の作業があります。元のアカウントに再接続し、作業を保存してください。'
-            : 'このタブに未保存の作業があります。「ファイルに保存」で控えを残してから、新しいタブで試用へ接続してください。';
-          throw new CloudError('workspace_unsaved', message);
-        }
+    const changesWorkspace = workspace.prefix !== this.workspacePrefix;
+    if (changesWorkspace && (this.client || this.host.question())) {
+      await this.host.pendingRecords?.();
+      if (generation !== this.generation) return false;
+      if (this.drafts?.unsaved() || this.host.workspaceHasUnsaved()) {
+        const message = this.client
+          ? '以前の試用に未保存の作業があります。元のアカウントに再接続し、作業を保存してください。'
+          : 'このタブに未保存の作業があります。「ファイルに保存」で控えを残してから、新しいタブで試用へ接続してください。';
+        throw new CloudError('workspace_unsaved', message);
       }
+    }
+    const client = new TrialClient((...args) => this.bridge.call(...args), session, receiptStorage);
+    const connection = session.store.connection;
+    // 保存先の確認に成功するまで、直前に確認した作業領域と配付一覧を使う。
+    const verified = this.stageUnit ? await verifyDraftConnection(connection, client.storeBridge(connection)) : undefined;
+    if (generation !== this.generation) { verified?.bridge.dispose(); return false; }
+    if (this.stageUnit) this.bridge.checkExpiry();
+    if (changesWorkspace) {
       if (this.drafts) {
         this.drafts.generation++;
         this.drafts.auto?.dispose();
@@ -173,7 +181,6 @@ export class TrialPanel {
       this.host.confirmationStore = this.host.useTrialStorage(workspace);
       this.workspacePrefix = workspace.prefix;
     }
-    const client = new TrialClient((...args) => this.bridge.call(...args), session, receiptStorage);
     this.client = client; this.states.clear(); this.ratings.clear(); this.readEpochs.clear(); this.comparisons.clear();
     this.keys = new Set(session.catalog.sets.flatMap(set => set.questions.map(questionKey)));
     this.lessonDrafts = session.stage?.lessonDrafts === true;
@@ -191,7 +198,7 @@ export class TrialPanel {
     }
     this.host.addCatalog(session.catalog);
     if (this.stageUnit) this.drafts.retainQuestions(q => this.canSyncDraft(q));
-    const attached = await this.drafts.attach(session.store.connection);
+    const attached = await this.drafts.attach(connection, verified);
     if (generation !== this.generation || !attached) return false;
     if (!this.drafts.connected) throw this.drafts.lastFailure || new CloudError('disconnected', '保存先との接続を確認できません。');
     return true;

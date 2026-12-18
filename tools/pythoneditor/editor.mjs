@@ -1179,6 +1179,8 @@ function restoreDialog() {
   } catch (e) { showNotice(e.message, true); }
 }
 function prepareImport(rawEntries, source, confirmationJournal = null, legacySession = null) {
+  const schoolImportTip = productionTestSchool && !trialStoragePrefix && confirmationJournal
+    ? '学校用に取り込む場合は、学校アカウントへの接続後に同じファイルを開いてください。' : '';
   if (confirmationJournal) confirmationJournal = confirmationStore.scopedJournal(confirmationJournal);
   if (confirmationJournal && !confirmationJournal.trials.length && !Object.keys(confirmationJournal.responses).length) confirmationJournal = null;
   if (productionTest && confirmationJournal) {
@@ -1214,7 +1216,8 @@ function prepareImport(rawEntries, source, confirmationJournal = null, legacySes
   }
   const known = new Set(catalog.sets.flatMap(s => s.questions.filter(q => q.kind !== 'explanation').map(questionKey)));
   const matching = rawEntries.filter(e => known.has(questionKey(e)));
-  if (!matching.length && !confirmationJournal) throw new Error('現在表示できる問題・版と一致するコードがありません。元のファイルは保持してください。');
+  if (!matching.length && !confirmationJournal)
+    throw new Error('現在表示できる問題・版と一致するコードがありません。元のファイルは保持してください。' + schoolImportTip);
   pendingLegacySession = legacySession;
   pendingImport = matching; pendingConfirmationJournal = confirmationJournal;
   pendingJournalStore = lessonRecords && !trialStoragePrefix ? demoConfirmationStore : confirmationStore;
@@ -1223,6 +1226,9 @@ function prepareImport(rawEntries, source, confirmationJournal = null, legacySes
   const unmatched = rawEntries.length - matching.length;
   const importNote = matching.length ? `${source}から${matching.length}件のコードを取り込みます。` : `${source}の記録を取り込みます。`;
   $('import-description').textContent = importNote + (unmatched ? `問題や版を確認できないコードが${unmatched}件あります。` : '') + recordNote;
+  $('import-scope').hidden = !schoolImportTip;
+  $('import-scope').textContent = schoolImportTip
+    ? '続けると、公開練習の記録としてこのブラウザに保存されます。' + schoolImportTip : '';
   $('import-preview').textContent = matching[0]?.code || `試行${confirmationJournal?.trials.length || 0}回・${lessonRecords ? '解説と例文練習の記録' : '確認問題の回答'}${responses.length}件`;
   openDialog($('import-dialog'));
 }
@@ -1379,7 +1385,7 @@ async function init() {
   let productionOptions;
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
-      import('./production-test-ui.mjs?v=20261218-validation-fixes1'),
+      import('./production-test-ui.mjs?v=20261218-validation-continuation1'),
       import('./production-test-connection.mjs?v=20261218-connection-resume1')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
@@ -1439,7 +1445,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261218-validation-fixes1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261218-validation-continuation1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     question:()=>productionCourse && !productionCourse.canEdit ? null : question,entry:q=>({...currentEntry(q)}),run:q=>outputs.get(questionKey(q)),running:()=>!!runner.active,
     notice:(message,level,reveal=true)=>showNotice(message,level,reveal),closeMenus:()=>closeMenus(true),addCatalog:addCloudCatalog,importDraft:importCloudDraft,pendingRecords,
