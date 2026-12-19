@@ -987,18 +987,96 @@ const reviseUnit = {
     });
   },
   py46(step) {
-    const example = step('0e6bf431');
-    if (example) example.blocks.splice(example.blocks.indexOf(example.sample), 0,
-      element('p', inline('[x for x in arr if x < pivot]'),
-        ' は、条件を満たす要素を集めたリストを作る内包表記です。分けたリストに対して同じ関数を呼び直すことを再帰といいます。',
-        '要素が0個か1個になったら呼び出しを終えます。'));
+    const introduction = step('dc4e1fd3');
+    if (introduction) introduction.blocks = [
+      element('p', 'クイックソートは、基準となる値「ピボット（pivot）」と比べてリストを分け、分けた範囲に同じ整列処理を繰り返す方法です。'),
+      element('p', '関数が自分自身を呼び出すことを「再帰」といいます。調べる範囲の要素が0個か1個になったら、その呼び出しを終えます。')
+    ];
+
+    const procedure = step('8bd227a1');
+    if (procedure) procedure.blocks = [
+      element('p', '位置交換版の手順です。', inline('start'), ' と ', inline('end'), ' は処理する範囲の両端の添字で、両端の要素も含めます。'),
+      element('ol',
+        element('li', inline('start >= end'), ' なら、範囲の要素数が0個か1個なので終了します。'),
+        element('li', '中央の添字 ', inline('middle = (start + end) // 2'), ' を求め、その位置にある値を ', inline('pivot'),
+          ' に入れます。偶数個なら中央の2要素のうち左側を選びます。この分割が終わるまでピボットの値は固定します。'),
+        element('li', inline('left'), ' を ', inline('start'), ' に、', inline('right'), ' を ', inline('end'), ' に置きます。'),
+        element('li', inline('left <= right'), ' の間は、現在の添字から調べます。',
+          element('ol',
+            element('li', '左は ', inline('arr[left] < pivot'), ' の間だけ右へ進み、ピボット以上の値で止まります。'),
+            element('li', '右は ', inline('arr[right] > pivot'), ' の間だけ左へ進み、ピボット以下の値で止まります。'),
+            element('li', 'どちらの走査もピボットと等しい値で止まります。', inline('left <= right'), ' なら2か所の値を交換します。',
+              '同じ位置を指しているときは値がそのままです。どちらの場合も ', inline('left'), ' を1増やし、', inline('right'), ' を1減らします。'))),
+        element('li', '分割後、', inline('start'), ' から ', inline('right'), ' まではピボット以下、',
+          inline('left'), ' から ', inline('end'), ' まではピボット以上です。同じ値が両側に入る場合もあります。',
+          'まだ範囲内の値は並べ替えの途中なので、両方の範囲について同じ関数を再帰的に呼び出します。')),
+      element('p', 'ここで取り出すのは、整列する前の中央位置の値です。ピボットの選び方には、無作為に選ぶ方法や、複数の候補を並べて中央の値を選ぶ方法もあります。')
+    ];
+
+    const flowchart = step('6c51db87');
+    if (flowchart) {
+      flowchart.interactiveLinkText = '元の教材でフローチャートを操作する';
+      flowchart.blocks.unshift(element('p', 'リンク先の「フローチャート」で「この配列で開始」を押します。「次へ」と「戻る」で、',
+        '各処理に対応する配列、添字、通った経路を確認できます。'));
+    }
+
+    const demo = step('8feddf2f');
+    if (demo) {
+      demo.interactiveLinkText = '元の教材で配列デモを操作する';
+      demo.blocks.unshift(
+        element('p', '「次へ」でピボットの選択や交換を1ステップずつ進め、「戻る」で直前の状態へ戻れます。'),
+        element('p', '配列デモは左右の添字が交差した時点で走査を打ち切り、異なる位置を入れ替えたときだけ交換を数えます。',
+          'Pythonの位置交換版は左右それぞれの ', inline('while'), ' 条件を調べ切り、同じ位置でも代入して両方の添字を進めます。'),
+        element('p', 'たとえば ', inline('[3, 4, 0, 1, 2]'), ' の要素とピボットの値の比較は、配列デモでは15回、Pythonの位置交換版では16回です。'));
+    }
+
+    const inPlace = step('4b157297');
+    inPlace?.blocks.unshift(
+      element('p', inline('left'), '、', inline('right'), '、', inline('middle'), ' はリストの添字です。関数は元のリストを直接並べ替え、',
+        '戻り値は ', inline('None'), ' です。'),
+      element('p', '見本は8要素なので、最初の中央の添字は3、ピボットは値0です。最初の分割のあと、',
+        '添字0の1個と、添字1〜7の7個に分けて処理します。'));
+
+    const forLoop = step('b765cb89');
+    if (forLoop?.sample) {
+      forLoop.blocks = forLoop.blocks.filter(node => !isElement(node) || !node.matches('p') ||
+        !text(node).startsWith('さらに内包表記を用いると'));
+      blockMatching(forLoop, 'p', node => text(node).startsWith('Pythonでは'))?.replaceChildren(
+        '各要素を1回ずつ取り出し、ピボットより小さい値は ', inline('left'), '、等しい値は ', inline('middle'),
+        '、大きい値は ', inline('right'), ' に入れます。ここでの3つの名前は、それぞれのリストを表します。');
+      forLoop.blocks.splice(forLoop.blocks.indexOf(forLoop.sample), 0,
+        element('p', inline('left'), ' と ', inline('right'), ' を再帰で並べ替え、', inline('middle'),
+          ' はそのまま間につなぎます。元のリストを保ったまま結果を返します。要素が0個か1個なら、渡されたリスト自体を返します。'),
+        element('p', '偶数個のときは ', inline('len(arr) // 2'), ' で中央の右側を選びます。',
+          'この見本は添字4の値7が最初のピボットです。'));
+    }
+
+    const comprehension = step('0e6bf431');
+    comprehension?.blocks.unshift(
+      element('p', inline('[x for x in arr if x < pivot]'), ' は、条件を満たす要素を集めたリストを作る内包表記です。',
+        '小さい値の ', inline('left'), ' と同様に、等しい値を ', inline('middle'), '、大きい値を ', inline('right'), ' に集めます。',
+        '3つのリストを1つずつ作るので、1回の分割で対象のリストを3回調べます。'),
+      element('p', 'for文版と同じように、小さい側と大きい側を再帰で並べ替え、等しいリストを間につないで結果を返します。',
+        '元のリストを保ち、0個または1個ならそのリスト自体を返します。見本の最初のピボットは、中央の右側にある値7です。'));
+
     const features = step('4671260b');
-    amendText(features, 'ほぼソートされている配列に対しては、挿入ソートの方が速いです',
-      'ほぼ整列済みで要素の移動が少ないときは、挿入ソートが有利な場合があります');
-    const caveat = blockMatching(features, 'p', node => text(node).startsWith('しかしながら、ピボットの選び方'));
-    if (caveat) features.blocks.splice(features.blocks.indexOf(caveat) + 1, 0,
-      element('p', '見本と同じく中央の値を基準にしても、', inline('[3, 4, 0, 1, 2]'),
-        ' では基準値が0になり、0より小さい側は空になります。基準値が小さい値と大きい値をどう分けるかで、処理回数が変わります。'));
+    if (features) features.blocks = [
+      element('h4', 'ほぼ半分ずつ分けられる場合'),
+      element('p', '要素数を ', inline('n'), ' とします。ほぼ半分ずつに分けられると、要素が1個になるまでの段数は ',
+        inline('log₂ n'), ' 程度です。各段で分割対象になる要素は合計で高々 ', inline('n'), ' 個なので、全体の処理は ',
+        inline('n log₂ n'), ' の規模になります。'),
+      element('p', '二分探索は調べる範囲を片側に絞ります。クイックソートは分けた両側を処理します。'),
+      element('h4', '分割の偏りが続く場合'),
+      element('p', 'たとえば ', inline('[3, 4, 0, 1, 2]'), ' では、中央の値は0です。3グループ版では0より小さい側が空になり、',
+        '位置交換版では最初に1個と4個の範囲に分かれます。'),
+      element('p', '大きい側にほとんどの要素が残る分割が続くと、一度に調べる要素の数が少しずつしか減りません。',
+        'この場合、全体の処理は ', inline('n²'), ' の規模で増えます。ほぼ整列済みのリストでは、挿入ソートの方が少ない処理で済む場合もあります。'),
+      element('h4', '比較回数の例'),
+      element('p', '実際の回数は、分割方法や数え方によって変わります。見本の8要素を並べ替えると、要素とピボットの値の比較は、',
+        '位置交換版で40回、for文版で56回、内包表記版で96回です。', inline('<'), '、', inline('>'), '、', inline('=='),
+        ' で値を調べるたびに1回と数え、添字どうしの比較は除きます。'),
+      element('p', 'for文版と内包表記版では、ピボットと等しいグループをまとめます。たとえば8要素が全部同じ値なら、どちらも最初の分割で終わります。')
+    ];
   },
   py51(step) {
     moveIntroduction(step('95a77fa8'), step('6b822679'), '実習5 リサジュー曲線');

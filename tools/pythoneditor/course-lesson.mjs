@@ -1,6 +1,6 @@
 import { questionKey } from './core.mjs';
 import { lessonCode, renderLessonBlocks } from './py21-lesson.mjs?v=20261219-py43-reviewed1';
-import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=20261219-py45-reviewed1';
+import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=20261219-py46-reviewed1';
 
 const py22Examples = new Map([
   ['while文の例（ループ変数）', 'loop-counter'],
@@ -130,7 +130,7 @@ export async function loadCourseLesson(unit) {
         link.href = step.url.href;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
-        link.textContent = '元の教材でデモを操作する';
+        link.textContent = step.interactiveLinkText ?? '元の教材でデモを操作する';
         const paragraph = document.createElement('p');
         paragraph.append(link);
         fragment.append(paragraph);
