@@ -246,6 +246,73 @@ const reviseUnit = {
       ' がどの値になっているかを追ってみましょう。');
     if (leap) leap.question.prompt = '見本を入力し、`year = 2024` のまま実行して★を付けましょう。';
   },
+  py31(step) {
+    const introduction = step('6240abea');
+    blockMatching(introduction, 'p', node => text(node).startsWith('リストとは'))?.replaceChildren(
+      'リストは、複数の値を順序付きでまとめられる Python のデータ型です。中に入っている値を要素と呼びます。');
+    blockMatching(introduction, 'p', node => text(node).startsWith('int型やbool型'))?.replaceChildren(
+      '図の仕切りには、左から要素が入ります。「値1」は先頭の要素で、指定するときのインデックスは0です。');
+    blockMatching(step('10b970de'), 'p')?.replaceChildren(
+      '要素をカンマで区切り、角括弧 ', inline('[ ]'), ' で囲みます。', inline('[]'),
+      ' は要素が0個の空のリストです。');
+
+    const positive = step('9f991c55'), negative = step('a9b16c9d');
+    const negativeIntro = blockMatching(positive, 'p', node => text(node).startsWith('インデックス番号に'));
+    if (negative && negativeIntro) {
+      positive.blocks.splice(positive.blocks.indexOf(negativeIntro), 1);
+      negativeIntro.replaceChildren(inline('-1'), ' は末尾、', inline('-2'), ' は末尾の1つ前です。',
+        '5要素のリストでは、', inline('0〜4'), ' または ', inline('-5〜-1'), ' の添字を使えます。',
+        '範囲を外れた位置や、空のリストの要素を取得すると ', inline('IndexError'), ' になります。');
+      negative.blocks.unshift(negativeIntro);
+      const table = blockMatching(positive, 'table')?.cloneNode(true);
+      if (table) {
+        const label = element('th', '負のインデックス');
+        label.scope = 'row';
+        table.rows[0].after(element('tr', label, ...[-5,-4,-3,-2,-1].map(index => element('td', inline(String(index))))));
+        negative.blocks.splice(1, 0, table);
+      }
+    }
+    blockMatching(step('ba89e7ae'), 'p')?.replaceChildren(
+      inline('numbers[i] = 値'), ' のように、既にある位置を指定して書き換えます。',
+      '見本では3個目を99に変えます。末尾に新しい要素を加える操作には、次の節で学ぶ ', inline('append()'), ' を使います。');
+    blockMatching(step('cd233796'), 'p')?.replaceChildren(
+      'リストの基本で扱った取得と書き換えに続いて、要素数を調べる ', inline('len()'), '、末尾に追加する ',
+      inline('append()'), '、指定した値を数える ', inline('count()'), '、順番を入れ替える ', inline('shuffle()'), ' を試します。');
+    blockMatching(step('a10b2a50'), 'p')?.replaceChildren(
+      inline('len(numbers)'), ' はリスト全体の要素数を返します。空のリストなら0です。');
+    blockMatching(step('937c9242'), 'p')?.replaceChildren(
+      inline('numbers.append(57)'), ' は、元のリストの末尾に57を加えます。呼び出しの値は ', inline('None'),
+      ' です。更新したリストを見るには、次の行で ', inline('print(numbers)'), ' と書きます。');
+    blockMatching(step('42dba702'), 'p')?.replaceChildren(
+      inline('numbers.count(22)'), ' は値が22の要素だけを数えます。該当する要素がなければ0です。',
+      inline('len(numbers)'), ' は全要素を数えます。');
+    const shuffle = step('7ee31666');
+    blockMatching(shuffle, 'p')?.replaceChildren(
+      'このステップの † は、あとで授業に出てくる応用項目の印です。', inline('random.shuffle(numbers)'),
+      ' はリスト自体の並びを変え、呼び出しの値は ', inline('None'), ' です。',
+      '続く ', inline('print(numbers)'), ' で変更後のリストを表示します。何度か実行すると、順番が変わることがあります。',
+      '元の要素とそれぞれの個数が保たれているか見比べましょう。');
+    const output = blockMatching(shuffle, 'pre.result')?.querySelector('code');
+    if (output) output.textContent = output.textContent.split('#')[0].trimEnd();
+
+    const elementLoop = step('c7e790e0'), indexLoop = step('0435b9d8');
+    for (const [entry, source] of [
+      [elementLoop, 'for 変数 in リスト:\n    # 繰り返し処理'],
+      [indexLoop, 'for インデックス番号 in range(len(リスト)):\n    # 繰り返し処理']
+    ]) {
+      const syntax = blockMatching(entry, 'pre.python.example')?.querySelector('code');
+      if (syntax) syntax.textContent = source;
+    }
+    blockMatching(indexLoop, 'p', node => text(node).startsWith('要素のインデックス番号を使って'))?.replaceChildren(
+      '前のステップの ', inline('for fruit in fruits:'), ' は、要素だけを順に取り出します。位置も使う場合は、',
+      inline('range(len(fruits))'), ' でインデックスを順に作り、', inline('fruits[i]'), ' でその位置の要素を取得します。');
+    blockMatching(step('5f9d835a'), 'p')?.replaceChildren(
+      '繰り返しの前に ', inline('doubled_numbers = []'), ' で空のリストを一度だけ作ります。',
+      '各回で元の要素を2倍し、そのリストの末尾へ加えます。');
+    blockMatching(step('bf0374e4'), 'p')?.replaceChildren(
+      '繰り返しの前に ', inline('total = 0'), ' で合計を一度だけ初期化します。',
+      '各回で要素を1つ足し、すべての要素を処理し終えたところで合計を表示します。');
+  },
   py32(step) {
     const quadratic = step('39e2bbfa');
     if (!quadratic) return;
