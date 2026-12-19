@@ -34,12 +34,7 @@ export function productionTestExerciseRevision(unitId) {
 
 // 公開レッスンだけの更新では、学校向けの演習版や保存キーを変更しない。
 export function productionTestEditorRevision(unitId) {
-  if (['py21', 'py22', 'py24', 'py31', 'py51', 'py52', 'py53'].includes(unitId)) return '20261220-stage3';
-  if (['py23', 'py25', 'py33'].includes(unitId)) return '20261220-stage2';
-  if (unitId === 'py32') return '20261220-work1';
-  if (['py11', 'py12', 'py13'].includes(unitId)) return '20261220-py11-13-reviewed1';
-  if (unitId === 'py46') return '20261219-py46-reviewed1';
-  return productionTestExerciseRevision(unitId);
+  return productionTestUnit(unitId) ? '20261220-stage4' : undefined;
 }
 
 export const productionTestTabs = Object.freeze(['lesson', 'exercises', 'quiz']);

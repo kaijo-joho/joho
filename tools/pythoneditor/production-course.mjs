@@ -1,4 +1,5 @@
-import { productionTestExerciseRevision, productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261220-stage3';
+import { productionTestExerciseRevision, productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261220-stage4';
+import { CourseActivities } from './course-activities.mjs?v=20261220-stage4';
 import { questionKey } from './core.mjs';
 
 const $ = id => document.getElementById(id);
@@ -13,6 +14,7 @@ export class ProductionCourse {
   constructor(unit, host) {
     this.unit = unit;
     this.host = host;
+    this.activities = new CourseActivities(this);
     this.lessonId = 'demo-' + unit.id;
     this.narrow = matchMedia('(max-width: 830px)');
     this.tab = 'lesson';
@@ -141,6 +143,7 @@ export class ProductionCourse {
       const rating = this.host.exerciseRating(set);
       return [set.setId, rating?.total > 0 && !rating.example ? '★' + rating.earned + '/' + rating.total : ''];
     }));
+    if (this.view === 'quiz') this.activities.suggest('quiz');
     const quizScores = new Map(this.host.quizzes().map(({ id, score }) =>
       [id, score ? quizPoints(score) : '']));
     let updated = false;
@@ -284,6 +287,7 @@ export class ProductionCourse {
     const tab = set.setId === this.lessonId ? 'lesson' : 'exercises';
     this.pending = undefined;
     this.show(tab, 'question', set.setId);
+    this.activities.suggest(tab, set.questions.indexOf(q) + 1);
     const key = questionKey(q);
     const current = [...$('question-list').querySelectorAll('button[data-key]')].find(button => button.dataset.key === key);
     const context = $('course-list-context');
@@ -320,6 +324,7 @@ export class ProductionCourse {
   show(tab, view, setId) {
     this.tab = tab;
     this.view = view;
+    if (view !== 'question') this.activities.suggest(view === 'quiz' ? 'quiz' : 'notice');
     this.host.position('tab', { tab });
     document.body.dataset.courseTab = tab;
     document.body.dataset.courseView = view;

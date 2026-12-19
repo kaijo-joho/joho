@@ -201,7 +201,7 @@ body[data-production-course] #question-nav #production-test-quiz-links {
   box-shadow: inset 3px 0 var(--accent);
 }
 #workspace[data-course-view="notice"] > :not(#course-notice),
-#workspace[data-course-view="quiz"] > :not(#py21-quiz-panel) { display: none; }
+#workspace[data-course-view="quiz"] > :not(#py21-quiz-panel, .practice-suggestions) { display: none; }
 body[data-production-course] :is(#course-notice, #py21-quiz-panel) { margin-block-start: 0; }
 #course-notice .py21-actions:has(> button[hidden]) { display: none; }
 #course-step-position { margin-block: -.3rem .5rem; font-size: .9em; }
@@ -364,3 +364,46 @@ body[data-production-course] #py21-progress-status:empty { display: none; }
 }
 
 .py21-quiz-image { display: block; max-width: 100%; height: auto; }
+
+/* 復習は、提出用の入力欄・結果・下書きから独立させる。 */
+#course-retry-code, #course-retry-quiz { min-block-size: 44px; padding-inline: .8em; }
+#course-retry-quiz { margin-inline-start: auto; }
+dialog.course-retry {
+  width: min(920px, calc(100% - 24px));
+  max-width: none;
+  max-height: 92dvh;
+  padding: 0 clamp(.8rem, 2vw, 1.5rem) 1.4rem;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  scroll-padding-block-start: 6.5rem;
+}
+.course-retry > header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 10;
+  background: var(--panel);
+  border-block-end: 1px solid var(--line);
+  margin-block-end: .75rem;
+  padding-block: .6rem;
+}
+.course-retry-bar, .course-retry-cases {
+  display: flex;
+  align-items: center;
+  gap: .4rem .8rem;
+  flex-wrap: wrap;
+}
+.course-retry-bar h2 { font-size: 1.07em; flex: 1 1 12rem; margin: 0; }
+.course-retry button { margin: 0; min-block-size: 44px; }
+.course-retry-return { padding: .65rem; background: var(--warning-bg); color: var(--warning-text); }
+.course-retry-return p { margin-block: 0 .35rem; }
+.course-retry-return button { margin: .3em .6em 0 0; }
+.course-retry-content > .prompt { margin: .8rem 0; }
+.course-retry-content > .course-retry-cases:not(:empty) { margin-block: .5em; }
+.course-retry-content > [role="status"]:not(:empty) { margin-block-start: .65rem; font-weight: 650; }
+.course-retry-content > ul { margin-block: .5em; padding-inline-start: 1.2em; }
+.course-retry-content > .py21-actions { margin-block: .7rem; }
+.course-retry-content .py21-quiz-item { margin-inline: 0; }
+@media (max-height: 520px), (max-width: 500px) {
+  .course-retry > header { position: static; }
+  .course-retry { scroll-padding-block-start: .6rem; }
+}

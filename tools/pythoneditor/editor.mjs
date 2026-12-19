@@ -16,7 +16,7 @@ import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no
 import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=20261218-validation-work-status1';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261017-confirmation-sync1';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
-import { productionTestCatalog, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261220-stage3';
+import { productionTestCatalog, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261220-stage4';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
 import { loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=20261220-stage2';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus } from './course-work-status.mjs?v=20261218-validation-work-status1';
@@ -57,7 +57,7 @@ const teacherPreviewMode = params.get('mode') === 'teacher-preview';
 const schoolTrialMode = params.get('mode') === 'school-trial';
 const py21Mode = schoolTrialMode && params.get('pilot') === 'py21';
 let reopenQuiz = py21Mode && params.get('view') === 'quiz';
-let productionPanel, productionPublicCatalog, productionCourse;
+let productionPanel, productionPublicCatalog, productionCourse, courseRetry, retryCodeButton;
 let py21UI, py21Quiz, py21, py21Course, trialStoragePrefix = '', trialSuspended = false, removeJournalListener;
 const includesVersion = version => py21Mode === py21TrialVersion(version);
 const requested = { set: params.get('set'), question: params.get('question') || params.get('practice'), version: params.get('version') };
@@ -437,6 +437,28 @@ function renderLessonProgress(set) {
   const exercises = py21Mode ? py21UI.requirements(set.exerciseSets) : [];
   $('progress').textContent = [labels.reading, labels.practice, ...exercises].join('\n');
 }
+function setupCourseRetry(module) {
+  courseRetry = module.courseRetry(openDialog);
+  retryCodeButton = document.createElement('button');
+  retryCodeButton.type = 'button';
+  retryCodeButton.id = 'course-retry-code';
+  retryCodeButton.textContent = 'もう一度練習する';
+  retryCodeButton.setAttribute('aria-haspopup', 'dialog');
+  retryCodeButton.hidden = true;
+  $('course-code-link').before(retryCodeButton);
+  retryCodeButton.addEventListener('click', () => {
+    if (trialSuspended || !productionCourse?.canEdit || !question || runner.active || retryCodeButton.hidden) return;
+    const q = question;
+    const step = sourceLesson?.step(q);
+    const material = step ? sourceLesson.material(q) : demoMaterial?.get(q.questionId)?.cloneNode(true);
+    const policy = cloudPanel?.activeSession?.assessments.find(item => questionKey(item) === questionKey(q));
+    const view = questionStructure(q, { groupTitle: questionGroupTitles.get(questionKey(q)) });
+    courseRetry.open(view.title, content => module.retryCode(content, q, {
+      code: q.templateCode, setupCode: effectiveSetupCode(q) || '', step, material, policy, prompt: view.prompt
+    }));
+  });
+}
+
 function renderCourseQuestionWork() {
   const q = question;
   if (!productionTest || !q || !productionCourse?.canEdit) return;
@@ -445,12 +467,16 @@ function renderCourseQuestionWork() {
   if (row.hidden) return;
   const key = questionKey(q), code = q.kind === 'code', example = isExampleStep(q);
   $('course-code-link').hidden = !code;
+  if (!code) retryCodeButton.hidden = true;
   const drafts = cloudPanel?.drafts;
   const connected = cloudPanel?.connected && drafts?.connected;
   let browser = ['未保存'];
   let cloudState = connected ? 'new' : 'disconnected';
   if (code) {
     const entry = currentEntry(q);
+    retryCodeButton.hidden = !(entry.practiced || outputs.has(key) ||
+      (example ? exampleChecks(q).some(check => check.passed) : ratingFor(q)?.earned != null));
+    retryCodeButton.disabled = runner.active || trialSuspended;
     if (!store || unpersistedDrafts.has(key) || !store.revisions.has(store.key(entry))) browser = ['保存を確認', 'error'];
     else if (entry.updatedAt || entry.practiced || $('save-status').dataset.tone === 'success') browser = ['保存済み', 'success'];
     if (connected) cloudState = drafts.status(q)?.status ?? 'loading';
@@ -1423,9 +1449,11 @@ function bindJournal() {
 function suspendTrialWorkspace() {
   if (trialSuspended) return;
   trialSuspended = true;
+  courseRetry?.close();
   $('error-history-status').textContent = '';
   renderErrorSearchRecord();
   py21Quiz?.reset();
+  productionCourse?.activities.reset();
   productionPanel?.reset();
   document.body.dataset.trialLocked = '';
   if (runner.active) runner.stop('試用アカウントの接続を確認するため停止しました。');
@@ -1533,7 +1561,7 @@ async function init() {
   let productionOptions;
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
-      import('./production-test-ui.mjs?v=20261219-validation-ui-review1'),
+      import('./production-test-ui.mjs?v=20261220-stage4'),
       import('./production-test-connection.mjs?v=20261219-py21-reviewed1')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
@@ -1542,6 +1570,7 @@ async function init() {
       loginLinks:productionTestLoginLinks(productionTestConfig, location.origin) };
     productionPanel = new ProductionTestPanel({
       store: () => confirmationStore, errorHistory, openDialog,
+      retryQuiz: (title, start) => courseRetry.open(title, start),
       open: () => { closeMenus(); if (runner.active) runner.stop('確認テストへ移動しました。'); },
       leave: () => cm?.refresh(),
       isQuizOpen: () => productionCourse?.view === 'quiz' && !trialSuspended,
@@ -1748,13 +1777,13 @@ async function init() {
   addEventListener('beforeunload', e => {
     const demoPending = demoConfirmationStore?.pending.size ||
       (demoConfirmationStore?.lastError && (Object.keys(demoRead).length || demoConfirmationStore.snapshot().trials.length));
-    if (unpersistedDrafts.size || trialWrites.size || trialRecordFailures.size || confirmationStore.pending.size ||
+    if (courseRetry?.unsaved() || unpersistedDrafts.size || trialWrites.size || trialRecordFailures.size || confirmationStore.pending.size ||
         confirmationStore.hasUnpersistedChanges() || demoPending || confirmationPanel.unrecorded() || cloudPanel?.unsaved()) {
       e.preventDefault();
       e.returnValue = '';
     }
   });
-  addEventListener('pagehide', () => { runner.dispose(); advicePanel.dispose(); });
+  addEventListener('pagehide', () => { courseRetry?.close(); runner.dispose(); advicePanel.dispose(); });
   if (py21Mode) {
     showNotice('py21の限定試用です。指定の学校アカウントに接続してください。', false, true);
     return;
@@ -1771,7 +1800,10 @@ async function init() {
   const initialGeneration=catalogGeneration;
   try {
     if (productionTestMode) {
-      const { ProductionCourse } = await import('./production-course.mjs?v=20261220-stage3');
+      const [{ ProductionCourse }, retry] = await Promise.all([
+        import('./production-course.mjs?v=20261220-stage4'), import('./course-retry.mjs?v=20261220-stage4')
+      ]);
+      setupCourseRetry(retry);
       const { py21ValidationLessonSet } = productionTest.id === 'py21'
         ? await import('./py21-lesson.mjs?v=20261220-stage2') : {};
       if (!py21ValidationLessonSet) sourceLesson = await loadCourseLesson(productionTest);
@@ -1784,6 +1816,7 @@ async function init() {
       productionCourse = new ProductionCourse(productionTest, {
         sets: () => catalog?.sets ?? [],
         quizzes: () => productionPanel?.quizzesWithProgress() ?? [],
+        practice: () => !trialSuspended && cloudPanel.connected ? productionPanel?.practice ?? [] : [],
         needsConnection: () => productionTestSchool && !cloudPanel.connected,
         schoolPending: () => !productionTestSchool,
         openQuestion: selectSet,

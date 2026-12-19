@@ -53,6 +53,114 @@ function appendQuizImage(parent, asset) {
   img.decoding = 'async';
   parent.append(img);
 }
+function appendQuestions(block, section, { answers, change, review, explanations, retry = false }) {
+  if (section.prompt) block.append(markdown(section.prompt));
+  appendSample(block, section.code, section.output);
+  appendQuizImage(block, section.image);
+  for (const item of section.items) {
+    const field = element('fieldset', undefined, 'py21-quiz-item');
+    field.append(element('legend', '(' + item.number + ') ' + item.prompt));
+    const list = element('div', undefined, 'py21-quiz-choices');
+    const mark = review?.get(item.id);
+    appendSample(field, item.code, item.output);
+    appendQuizImage(field, item.image);
+    if (['NUMBER', 'FLOAT', 'TEXT'].includes(item.type)) {
+      const label = element('label', undefined, 'py21-quiz-number');
+      const input = element('input');
+      input.type = 'text'; input.inputMode = item.type === 'TEXT' ? 'text' : 'decimal'; input.maxLength = item.type === 'TEXT' ? 250 : 80; input.autocomplete = 'off';
+      input.value = (retry ? answers[item.id] : mark?.selected ?? answers?.[item.id]) ?? '';
+      input.addEventListener('input', () => change(item.id, input.value));
+      label.append(element('span', item.type === 'TEXT' ? '記述の回答' : '数値の回答'), input);
+      list.append(label);
+      if (mark) list.append(element('p', '正解 ' + mark.correct.join(' / '), 'py21-quiz-correct'));
+    }
+    for (const [index, choice] of item.choices.entries()) {
+      const label = element('label', undefined, 'py21-quiz-option');
+      const radio = element('input');
+      radio.type = 'radio';
+      radio.name = (retry ? 'retry-' : 'quiz-') + item.id;
+      radio.value = String(index);
+      radio.checked = mark && !retry ? mark.selected === index : answers?.[item.id] === index;
+      radio.addEventListener('change', () => change(item.id, index));
+      const choiceText = element(item.type === 'SELECT_STR' ? 'span' : 'code', choice);
+      if (choiceText.tagName === 'CODE' && choice.includes('\n')) {
+        label.classList.add('py21-quiz-option--multiline');
+      }
+      label.append(radio, choiceText);
+      if (mark?.correct.includes(index)) {
+        label.dataset.correct = 'true';
+        label.append(element('span', '正解', 'py21-quiz-correct'));
+      }
+      list.append(label);
+    }
+    field.append(list);
+    if (retry && mark) {
+      if (!Object.hasOwn(answers, item.id)) field.append(element('p', '未回答', 'muted'));
+      if (mark.explanation) field.append(markdown(mark.explanation));
+    } else if (mark) {
+      const summary = element('p', undefined, 'py21-quiz-mark');
+      const label = mark.selected === null ? '未回答' : mark.earned ? '正解' : '不正解';
+      summary.dataset.tone = mark.selected === null ? 'warning' : mark.earned ? 'success' : 'error';
+      summary.append(element('strong', label), element('span', mark.earned + ' / ' + item.points + ' 点'));
+      field.append(summary);
+      if (mark.explanation) field.append(markdown(mark.explanation));
+    }
+    block.append(field);
+  }
+  if (explanations?.get(section.number)) {
+    block.append(element('h4', '問' + section.number + 'の解説'), markdown(explanations.get(section.number)));
+  }
+}
+
+// 受験番号も提出用フォームも持たない独立した復習。採点後に届いた正解を答え合わせに使う。
+function quizReview(content, quiz, review, explanations) {
+  const answers = Object.create(null);
+  const questions = element('div');
+  const controls = element('div', undefined, 'py21-actions');
+  const count = element('span');
+  count.setAttribute('role', 'status');
+  const total = quiz.sections.reduce((sum, section) => sum + section.items.length, 0);
+  const reveal = element('button', '正解・解説と見比べる', 'primary');
+  reveal.type = 'button';
+  const note = element('p', '採点済みの問題を、前回の回答を見ずに解いてみましょう。得点を記録するには元の画面の「新しく受験する」を使います。');
+  controls.append(count, reveal);
+  const bottom = reveal.cloneNode(true);
+  content.append(note, controls, questions, bottom);
+  let showing = false;
+  function change(id, value) {
+    if (typeof value === 'string' && !value.trim()) delete answers[id];
+    else answers[id] = value;
+    updateCount();
+  }
+  function updateCount() {
+    const done = Object.keys(answers).length;
+    count.textContent = '復習の回答　' + done + ' / ' + total + ' 問';
+    reveal.disabled = bottom.disabled = done === 0;
+  }
+  function render() {
+    questions.replaceChildren();
+    for (const section of quiz.sections) {
+      const block = element('section', undefined, 'py21-quiz-section');
+      const heading = element('h3', '問' + section.number);
+      heading.tabIndex = -1;
+      block.append(heading);
+      appendQuestions(block, section, { answers, change, retry:true,
+        ...(showing ? { review, explanations } : {}) });
+      if (showing) for (const field of block.querySelectorAll('fieldset')) field.disabled = true;
+      questions.append(block);
+    }
+    reveal.textContent = bottom.textContent = showing ? '復習の回答に戻る' : '正解・解説と見比べる';
+  }
+  for (const button of [reveal, bottom]) button.addEventListener('click', () => {
+    showing = !showing;
+    render();
+    questions.querySelector('h3')?.focus();
+  });
+  updateCount();
+  render();
+  return { dirty: () => Object.keys(answers).length > 0 };
+}
+
 export function storedQuizDraft(store, key) {
   try {
     const value = JSON.parse(store.response(key)?.answer ?? 'null');
@@ -367,65 +475,27 @@ export class Py21QuizPanel {
           jump.dataset.state = earned === possible ? 'complete' : 'review';
         }
       }
-      if (section.prompt) block.append(markdown(section.prompt));
-      appendSample(block, section.code, section.output);
-      appendQuizImage(block, section.image);
-      for (const item of section.items) {
-        const field = element('fieldset', undefined, 'py21-quiz-item');
-        field.append(element('legend', '(' + item.number + ') ' + item.prompt));
-        const list = element('div', undefined, 'py21-quiz-choices');
-        const mark = review.get(item.id);
-        appendSample(field, item.code, item.output);
-        appendQuizImage(field, item.image);
-        if (['NUMBER', 'FLOAT', 'TEXT'].includes(item.type)) {
-          const label = element('label', undefined, 'py21-quiz-number');
-          const input = element('input');
-          input.type = 'text'; input.inputMode = item.type === 'TEXT' ? 'text' : 'decimal'; input.maxLength = item.type === 'TEXT' ? 250 : 80; input.autocomplete = 'off';
-          input.value = mark?.selected ?? this.draft?.answers[item.id] ?? '';
-          input.addEventListener('input', () => this.change(item.id, input.value));
-          label.append(element('span', item.type === 'TEXT' ? '記述の回答' : '数値の回答'), input);
-          list.append(label);
-          if (mark) list.append(element('p', '正解 ' + mark.correct.join(' / '), 'py21-quiz-correct'));
-        }
-        for (const [index, choice] of item.choices.entries()) {
-          const label = element('label', undefined, 'py21-quiz-option');
-          const radio = element('input');
-          radio.type = 'radio';
-          radio.name = 'quiz-' + item.id;
-          radio.value = String(index);
-          radio.checked = mark ? mark.selected === index : this.draft?.answers[item.id] === index;
-          radio.addEventListener('change', () => this.change(item.id, index));
-          const choiceText = element(item.type === 'SELECT_STR' ? 'span' : 'code', choice);
-          if (choiceText.tagName === 'CODE' && choice.includes('\n')) {
-            label.classList.add('py21-quiz-option--multiline');
-          }
-          label.append(radio, choiceText);
-          if (mark?.correct.includes(index)) {
-            label.dataset.correct = 'true';
-            label.append(element('span', '正解', 'py21-quiz-correct'));
-          }
-          list.append(label);
-        }
-        field.append(list);
-        if (mark) {
-          const summary = element('p', undefined, 'py21-quiz-mark');
-          const label = mark.selected === null ? '未回答' : mark.earned ? '正解' : '不正解';
-          summary.dataset.tone = mark.selected === null ? 'warning' : mark.earned ? 'success' : 'error';
-          summary.append(element('strong', label), element('span', mark.earned + ' / ' + item.points + ' 点'));
-          field.append(summary);
-          if (mark.explanation) field.append(markdown(mark.explanation));
-        }
-        block.append(field);
-      }
-      if (explanations.get(section.number)) {
-        block.append(element('h4', '問' + section.number + 'の解説'), markdown(explanations.get(section.number)));
-      }
+      appendQuestions(block, section, { answers:this.draft?.answers, review, explanations,
+        change:(id, value) => this.change(id, value) });
       root.append(block);
     }
     if (this.result) {
       const score = element('p', undefined, 'py21-quiz-score');
       score.append(element('strong', String(this.result.score)), element('span', ' / ' + this.result.maxScore + ' 点'));
       results.append(element('h3', '採点結果'), score);
+      if (this.host.retryQuiz && this.items.length && this.items.every(item => review.has(item.id))) {
+        const retry = element('button', 'もう一度解く（復習）');
+        retry.id = 'course-retry-quiz';
+        retry.type = 'button';
+        retry.setAttribute('aria-haspopup', 'dialog');
+        const result = this.result;
+        retry.addEventListener('click', () => {
+          if (!this.active || !this.finished || this.result !== result || !this.quiz) return;
+          this.host.retryQuiz($('py21-quiz-title').textContent,
+            content => quizReview(content, this.quiz, review, explanations));
+        });
+        results.append(retry);
+      }
     }
   }
   render() {

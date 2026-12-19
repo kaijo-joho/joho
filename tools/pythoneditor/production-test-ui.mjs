@@ -1,6 +1,6 @@
 import { authErrors } from './tools-store.mjs?v=20261215-py21-live1';
 import { ErrorHistorySync } from './error-history.mjs?v=20261218-error-history1';
-import { Py21QuizPanel, storedQuizDraft } from './py21-quiz.mjs?v=20261219-validation-ui-review1';
+import { Py21QuizPanel, storedQuizDraft } from './py21-quiz.mjs?v=20261220-stage4';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus } from './course-work-status.mjs?v=20261218-validation-work-status1';
 
 const $ = id => document.getElementById(id);
@@ -44,6 +44,7 @@ export class ProductionTestPanel {
     this.quizId = null;
     this.quiz.reset();
     this.available = [];
+    this.practice = [];
     this.quizStates = new Map();
     $('py21-quiz-title').textContent = '確認テスト';
     $('production-test-quiz-links').hidden = true;
@@ -68,6 +69,7 @@ export class ProductionTestPanel {
       this.errorSync.schedule();
     }
     this.available = session.stage.quizzes;
+    this.practice = !offline && Array.isArray(session.stage.practice) ? session.stage.practice : [];
     $('production-test-quiz-links').hidden = !this.available.length;
     this.readSummaries();
     if (!offline && session.stage.canCollect) {
