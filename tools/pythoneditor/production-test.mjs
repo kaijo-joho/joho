@@ -34,6 +34,7 @@ export function productionTestExerciseRevision(unitId) {
 
 // 公開レッスンだけの更新では、学校向けの演習版や保存キーを変更しない。
 export function productionTestEditorRevision(unitId) {
+  if (['py21', 'py22', 'py23', 'py24', 'py25', 'py32'].includes(unitId)) return '20261220-work1';
   if (['py11', 'py12', 'py13'].includes(unitId)) return '20261220-py11-13-reviewed1';
   if (unitId === 'py46') return '20261219-py46-reviewed1';
   return productionTestExerciseRevision(unitId);

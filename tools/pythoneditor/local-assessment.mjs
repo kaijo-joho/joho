@@ -3,7 +3,7 @@ import { legacyAssessmentHelpers as H } from './local-assessment-helpers.mjs?v=2
 export const LOCAL_ASSESSMENT_ENGINE = 'python-local-rules-hash-20261017-v1';
 const HASH = /^[a-f0-9]{64}$/, ID = /^[A-Za-z][A-Za-z0-9_.-]{0,119}$/;
 const SUBSTRINGS = ['text', 'compact', 'quoted'];
-const FEATURES = [...SUBSTRINGS, 'assignmentExact', 'assignmentCommutative', 'assignmentExpanded', 'comparison', 'excludedComparison', 'boolean', 'printAny', 'printEnd', 'function', 'numericOutput', 'forRange', 'swap', 'outputTokens', 'outputShape', 'printEndSpace', 'fibonacciUpdate', 'numpyGrid'];
+const FEATURES = [...SUBSTRINGS, 'assignmentExact', 'assignmentCommutative', 'assignmentExpanded', 'comparison', 'excludedComparison', 'boolean', 'printAny', 'printEnd', 'function', 'numericOutput', 'forRange', 'swap', 'outputTokens', 'outputShape', 'printEndSpace', 'fibonacciUpdate', 'numpyGrid', 'integerTest'];
 const OUTPUT_SHAPES = {
   'output-rows': 'rows', 'output-list-rows': 'list-rows', 'output-tabs': 'tabs', 'output-coordinates': 'coordinates',
   'output-after-input': 'after-input'
@@ -329,6 +329,31 @@ function outputShape(mode, value, inputEcho) {
   return [mode, coordinates.map(point => point.slice(1).map(Number).join(',')).sort()];
 }
 
+// 整数の比較は条件式全体を照合し、数値の先頭や複合条件の一部だけでは一致させない。
+function integerTest(text) {
+  const header = text.trim().match(/^(if|while)\b(.+):\s*$/);
+  if (!header) return null;
+  const expression = header[2].trim();
+  if (expression.length > 512) return null;
+  const unwrap = value => {
+    let text = value.trim();
+    while (text.startsWith('(') && text.endsWith(')')) {
+      text = text.slice(1,-1).trim();
+    }
+    return text;
+  };
+  let test = unwrap(expression);
+  const negate = /^not\b/.test(test);
+  if (negate) test = unwrap(test.slice(3));
+  const match = test.match(/^(\w+)\s*(<=|>=|==|!=|<|>)\s*(\w+)$/);
+  if (!match) return null;
+  let [, name, op, number] = match;
+  if (/^\d/.test(name)) [name, op, number] = [number, H.reverseComparisonOp_(op), name];
+  if (!/^[a-zA-Z_]\w*$/.test(name) || !/^\d(?:_?\d)*$/.test(number)) return null;
+  if (negate) op = {'<':'>=', '>':'<=', '==':'!=', '!=':'==', '>=':'<', '<=':'>'}[op];
+  return [header[1],name,op,number.replaceAll('_','')];
+}
+
 function add(features, kind, value) { features.push(fingerprint(kind,value)); }
 function addLiteral(features, word) {
   const assignment=H.parseSimpleAssignment_(word);
@@ -339,6 +364,11 @@ function addLiteral(features, word) {
 function compileAtom(raw, target) {
   const word=H.normalizeKeywordWhitespace_(raw), features=[];
   need(word && !word.startsWith('re:'), '正規表現の非公開条件はこのローカル判定版に対応していません。');
+  if (target === 'code' && word.startsWith('integer-test:')) {
+    const test = integerTest(word.slice('integer-test:'.length));
+    need(test, '整数を比較する条件式を確認してください。');
+    return [fingerprint('integerTest', test)];
+  }
   if (target === 'code' && word.startsWith('numpy-series:')) {
     const [name, kind, ...args] = word.slice('numpy-series:'.length).trim().split(/\s+/);
     const values = args.map(arg=>gridNumber(arg));
@@ -548,14 +578,24 @@ export function validateAssessmentPolicy(raw) {
   need(Array.isArray(raw.checks)&&raw.checks.length>0&&raw.checks.length<=2000&&Array.isArray(raw.ranges)&&raw.ranges.length>0&&raw.ranges.length<=30,'評価項目を確認してください。');
   const seen=new Set(), checks=raw.checks.map(check=>{only(check,['id','kind','points']);safeId(check.id);need(!seen.has(check.id)&&['line','code','output'].includes(check.kind)&&Number.isFinite(check.points)&&check.points>0&&check.points<=1000,'配点を確認してください。');seen.add(check.id);return clone(check);});
   const used=new Set(), regionIds=new Set(), ranges=raw.ranges.map(range=>{
-    only(range,['regionId','startMarker','endMarker','minLines','lineId','conditions']);safeId(range.regionId);need(!regionIds.has(range.regionId),'区間が重複しています。');regionIds.add(range.regionId);
+    only(range,['regionId','startMarker','endMarker','minLines','lineId','conditions','work']);safeId(range.regionId);need(!regionIds.has(range.regionId),'区間が重複しています。');regionIds.add(range.regionId);
     for(const marker of [range.startMarker,range.endMarker])need(marker===null||typeof marker==='string'&&marker.length>0&&marker.length<=300,'採点マーカーを確認してください。');
     need(Number.isInteger(range.minLines)&&range.minLines>=1&&range.minLines<=200000&&Array.isArray(range.conditions)&&range.conditions.length<=2000,'区間条件を確認してください。');
     const line=checks.find(check=>check.id===range.lineId);need(line&&line.kind==='line'&&line.points===1&&!used.has(line.id),'行数項目を確認してください。');used.add(line.id);
     const conditions=range.conditions.map(condition=>{only(condition,['id','target','steps']);const check=checks.find(check=>check.id===condition.id);need(check&&check.kind===condition.target&&check.kind!=='line'&&!used.has(check.id),'照合対象を確認してください。');used.add(check.id);
       need(Array.isArray(condition.steps)&&condition.steps.length>0&&condition.steps.length<=100,'確認段階を確認してください。');
       return {id:condition.id,target:condition.target,steps:condition.steps.map(step=>{only(step,['mode','expressions']);need(['single','any','all'].includes(step.mode)&&Array.isArray(step.expressions)&&step.expressions.length>0&&step.expressions.length<=100,'確認段階の条件を確認してください。');return {mode:step.mode,expressions:step.expressions.map(validateExpression)};})};});
-    return {regionId:range.regionId,startMarker:range.startMarker,endMarker:range.endMarker,minLines:range.minLines,lineId:range.lineId,conditions};
+    const result = {regionId:range.regionId,startMarker:range.startMarker,endMarker:range.endMarker,minLines:range.minLines,lineId:range.lineId,conditions};
+    if (range.work !== undefined) {
+      only(range.work, ['starter', 'blanks', 'requires']);
+      const { starter, blanks, requires } = range.work;
+      need(Array.isArray(starter) && starter.length <= 200 && starter.every(x => typeof x === 'string' && HASH.test(x)) &&
+        Array.isArray(blanks) && blanks.length <= 20 && blanks.every(x => typeof x === 'string' && /^[\p{L}_]{1,40}$/u.test(x)) &&
+        Array.isArray(requires) && requires.length > 0 && requires.length <= conditions.length &&
+        requires.every(id => conditions.some(c => c.target === 'code' && c.id === id)), '解答欄の判定条件を確認してください。');
+      result.work = clone(range.work);
+    }
+    return result;
   });
   need(used.size===checks.length&&checks.reduce((sum,check)=>sum+check.points,0)<=100000,'評価項目の対応を確認してください。');
   const policy={schema:1,engineVersion:raw.engineVersion,rubricVersion:raw.rubricVersion,policyHash:raw.policyHash,questionId:raw.questionId,version:raw.version,kind:'code',checks,ranges};
@@ -569,6 +609,12 @@ function featureCandidates(kind,source,run) {
   if(kind==='assignmentExact')for(const a of assignments(source))out.push([a.lhs,a.op,H.normalizeExactAssignmentRhs_(a.rhs)]);
   else if(kind==='assignmentCommutative')for(const a of assignments(source).filter(a=>a.op==='='))for(const form of expressionForms(a.rhs))out.push([a.lhs,form]);
   else if(kind==='assignmentExpanded')for(const a of assignments(source).filter(a=>a.op==='='))for(const candidate of H.buildExpandedRhsForms_(a.rhs))for(const form of expandedForms(candidate.value))out.push([a.lhs,form]);
+  else if(kind==='integerTest') {
+    for (const line of source.split('\n')) {
+      const test = integerTest(line);
+      if (test) out.push(test);
+    }
+  }
   else if(kind==='comparison')for(const candidate of H.extractConditionExpressionCandidates_(source)){const c=H.parseComparisonForOperandEquivalence_(candidate);if(c)out.push(...comparisonForms(c));}
   else if (kind === 'excludedComparison') {
     for (const candidate of H.extractConditionExpressionCandidates_(source)) {
@@ -625,6 +671,33 @@ function extractRanges(code,ranges) {
     need(start<=end&&!used.some(previous=>start<previous.end&&end>previous.start),'markers_invalid');used.push({start,end});out.push(lines.slice(start,end).join('\n'));}
   return out;
 }
+// 新基準の区間だけ、行数に代えて指定した処理の有無を見る。旧基準の判定は保持する。
+function answerLines(source) {
+  return source.split('\n').map(line => H.stripPythonCommentChunk_(line).trimEnd()).filter(line => line.trim());
+}
+function starterKey(line) {
+  return assessmentCodeHash(H.normalizeSimpleStringLiterals_(H.compactCodeOutsideStringLiterals_(line)));
+}
+export function compileAnswerWork(template, range, blanks, requires) {
+  const [source] = extractRanges(template, [range]);
+  return { starter: answerLines(source).map(starterKey), blanks, requires };
+}
+function answerWork(source, rule) {
+  const lines = answerLines(source), starter = new Set(rule.starter), edited = [];
+  let unfinished = false;
+  for (const line of lines) {
+    const text = line.trim();
+    const field = text.match(/^(?:if|while)\b(.*):$/)?.[1] ?? text.match(/^[a-zA-Z_]\w*\s*=(?!=)(.*)$/)?.[1];
+    const value = field?.replace(/[()\s]/g, '');
+    const missing = value === '' || rule.blanks.includes(value);
+    if (missing) unfinished = true;
+    if (!missing && (!starter.size || !starter.has(starterKey(line)))) edited.push(line);
+  }
+  // 未記入欄が残る場合も、本人が記入した行は部分点の対象にする。
+  const attempted = edited.length > 0, complete = attempted && !unfinished;
+  return { attempted, complete, code: (complete ? lines : edited).join('\n') };
+}
+
 export function evaluateAssessment(rawPolicy,input) {
   const policy=validateAssessmentPolicy(rawPolicy);need(plain(input)&&plain(input.run),'実行記録を確認してください。');
   const code=boundedText(input.code),codeHash=assessmentCodeHash(code),run=input.run;
@@ -633,9 +706,15 @@ export function evaluateAssessment(rawPolicy,input) {
   try{parts=extractRanges(code,policy.ranges);}catch(error){if(!error.message.endsWith('markers_invalid'))throw error;diagnostics.push('markers_invalid');}
   const completed = usable && run.outcome === 'success' && typeof run.stdout === 'string' ? run : {};
   if(!usable)diagnostics.push(run.codeHash&&run.codeHash!==codeHash?'stale_output':'output_unavailable');
+  const work = new Map();
   for(const [index,range] of policy.ranges.entries()) {
-    const source=parts?.[index]??'',random=/\bimport\s+random\b|\brandom\./i.test(source),output=usable?run.outputText??'':'';
-    statuses.set(range.lineId,{passed:!!parts&&source.split('\n').filter(line=>line.trim()).length>=range.minLines,eligible:true});
+    const rawSource = parts?.[index] ?? '';
+    const answer = range.work && answerWork(rawSource, range.work);
+    if (answer) work.set(range, answer);
+    const source = answer ? answer.code : rawSource;
+    const random = /\bimport\s+random\b|\brandom\./i.test(source), output = usable ? run.outputText ?? '' : '';
+    const enoughLines = !answer && !!parts && source.split('\n').filter(line => line.trim()).length >= range.minLines;
+    statuses.set(range.lineId, { passed:enoughLines, eligible:true });
     const codeConditions=range.conditions.filter(c=>c.target==='code'),outputConditions=range.conditions.filter(c=>c.target==='output');
     const codeHit=matcher(source,allFeatures(codeConditions)),outputHit=matcher(H.normalizeKeywordWhitespace_(output),allFeatures(outputConditions),completed);
     for(const condition of range.conditions){const eligible=!(condition.target==='output'&&random);statuses.set(condition.id,{passed:eligible?!!parts&&conditionPass(condition,condition.target==='output'?outputHit:codeHit):null,eligible});}
@@ -648,6 +727,16 @@ export function evaluateAssessment(rawPolicy,input) {
       const matched = replaceOutput ? rule.cases.some(id => passed.has(id)) : rule.cases.every(id => passed.has(id));
       statuses.set(rule.id, {passed: !!parts && (matched || !replaceOutput && previous.passed), eligible:true});
     }
+  }
+  for (const [range, answer] of work) {
+    if (!answer.attempted) {
+      for (const { id } of range.conditions) statuses.set(id, { passed:false, eligible:true });
+    }
+    const passed = answer.complete && range.work.requires.every(id => statuses.get(id).passed);
+    statuses.set(range.lineId, { passed, eligible:true });
+  }
+  if (parts && work.size === policy.ranges.length && ![...work.values()].some(answer => answer.attempted)) {
+    diagnostics.push('answer_empty');
   }
   const checks=policy.checks.map(check=>({id:check.id,passed:statuses.get(check.id).passed,points:check.points,eligible:statuses.get(check.id).eligible}));
   const total=checks.reduce((sum,check)=>sum+(check.eligible?check.points:0),0),earned=checks.reduce((sum,check)=>sum+(check.eligible&&check.passed?check.points:0),0);

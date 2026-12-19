@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { LOCAL_ASSESSMENT_ENGINE, compileAssessment, validateAssessmentPolicy, evaluateAssessment, assessmentCodeHash, assessmentEvidenceHash,
+import { LOCAL_ASSESSMENT_ENGINE, compileAssessment, compileAnswerWork, validateAssessmentPolicy, evaluateAssessment, assessmentCodeHash, assessmentEvidenceHash,
   assessmentCanonical, studyOutputHash, studyResults } from '../local-assessment.mjs';
 const plain=value=>JSON.parse(JSON.stringify(value));
 const ctx=vm.createContext({console});
@@ -338,4 +338,54 @@ test('NumPyの配列生成を、始点・末尾・刻み幅と端点の指定で
       assert.deepEqual(plain(ctx.PythonEditorLocalAssessment.evaluate(policy, sample)), result);
     }
   }
+});
+
+function workPolicy(keywords, template, requires) {
+  const policy = compileAssessment(snapshot(keywords, { minLines: 4 }));
+  const range = policy.ranges[0];
+  range.work = compileAnswerWork(template, range, ['条件式', '式'], requires);
+  delete policy.policyHash;
+  policy.policyHash = assessmentCodeHash(assessmentCanonical(policy));
+  return validateAssessmentPolicy(policy);
+}
+
+test('整数の比較では条件式全体を照合し、旧版には新しい規則を適用しない', () => {
+  const template = 'if 条件式:\n    print("ok")';
+  const policy = workPolicy(['integer-test:if size < 37: || integer-test:if size <= 36:'], template, ['r1-c1']);
+  for (const [expression, expected] of [
+    ['size < 37', true], ['37 > size', true], ['(size <= 36)', true], ['not (size >= 37)', true],
+    ['size < 370', false], ['size < 37.5', false], ['size < 37 and size > 2', false],
+    ['size < 38  # size < 37', false], ['sample_size < 37', false], ['size <= 37', false]
+  ]) {
+    const sample = input(template.replace('条件式',expression));
+    const result = evaluateAssessment(policy, sample);
+    assert.equal(result.starEarned, Number(expected), expression);
+    assert.deepEqual(plain(ctx.PythonEditorLocalAssessment.evaluate(policy, sample)), result);
+  }
+  const old = compileAssessment(snapshot(['print("ok")'], { minLines:4 }));
+  assert.equal(evaluateAssessment(old, input(template)).earned, 1);
+  assert.equal(evaluateAssessment(old, input(template + '\n# a\n# b')).earned, 2);
+});
+
+test('未編集・空欄・コメントは加点せず、書きかけの処理は独立して判定する', () => {
+  const template = 'while 条件式:\n    print("#")\n    x = 式';
+  const policy = workPolicy(['print("#")','x = x + 2'], template, ['r1-c1','r1-c2']);
+  for (const code of [template, '', '# note', template + '\n# x = x + 2', template.replace('条件式','').replace('式',''),
+    template.replace('x = 式','x=式').replaceAll('\n','\r\n')]) {
+    const result = evaluateAssessment(policy, input(code));
+    assert.ok(result.diagnostics.includes('answer_empty'));
+    assert.equal(result.earned, 0);
+    assert.equal(result.starEarned, 0);
+  }
+  const partial = template.replace('x = 式','x = x + 2');
+  const result = evaluateAssessment(policy, input(partial));
+  assert.equal(result.starEarned, 1);
+  assert.ok(!result.diagnostics.includes('answer_empty'));
+  const code = partial.replace('条件式','x < 8');
+  for (const sample of [code, code+'\n# note', code+'\n\n']) {
+    assert.equal(evaluateAssessment(policy, input(sample)).earned, 3);
+  }
+  const invalid = plain(policy);
+  invalid.ranges[0].work.requires = ['invalid'];
+  assert.throws(() => validateAssessmentPolicy(invalid), /解答欄/);
 });

@@ -65,3 +65,20 @@ test('a delayed response or failure from an earlier session never updates the ne
   const p = panel({ client: { policy, pending: () => null, recover: () => delayed }, render() {} }); const old = p.refreshCurrent(); await Promise.resolve();
   p.generation++; p.client = { policy, pending: () => null }; reject(new Error('old session disconnected')); await old; assert.equal(p.states.size, 0);
 }));
+
+test('未入力の案内はメニューを閉じるクリックの後に残し、別の問題には出さない', async () => dom(async element => {
+  const notices = [];
+  const p = panel({ evaluateAssessment: () => ({ diagnostics:['answer_empty'] }) });
+  p.host.notice = (message, level) => notices.push({ message, level });
+  await p.prepareSubmit();
+  assert.equal(element('submit-dialog').open, false);
+  assert.equal(notices.length, 0);
+  await new Promise(resolve => setTimeout(resolve, 5));
+  assert.equal(notices.length, 1);
+  assert.match(notices[0].message, /解答.*入力/);
+  assert.equal(notices[0].level, 'warning');
+  await p.prepareSubmit();
+  p.host.question = () => null;
+  await new Promise(resolve => setTimeout(resolve, 5));
+  assert.equal(notices.length, 1);
+}));
