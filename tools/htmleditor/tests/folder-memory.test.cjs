@@ -12,19 +12,23 @@ class FakeDatabase {
   transaction(_name, mode) {
     if (this.failTransaction) throw this.failTransaction;
     const db = this;
+    let pending = 0;
+    function done() { if (--pending === 0) tx.oncomplete?.(); }
     const tx = { error: null, abort() { this.aborted = true; this.onabort?.(); } };
     tx.objectStore = () => ({
       get(key) {
+        pending++;
         const request = {};
         setTimeout(() => {
           if (tx.aborted) return;
           request.result = db.values.get(key);
           request.onsuccess?.();
-          if (!db.hangTransaction) tx.oncomplete?.();
+          if (!db.hangTransaction) done();
         }, 0);
         return request;
       },
       put(value, key) {
+        pending++;
         const request = {};
         setTimeout(() => {
           if (tx.aborted) return;
@@ -37,7 +41,7 @@ class FakeDatabase {
             db.values.set(key, value);
             request.result = key;
             request.onsuccess?.();
-            tx.oncomplete?.();
+            done();
           } else {
             tx.pendingWrite = [key, value];
           }
@@ -45,13 +49,14 @@ class FakeDatabase {
         return request;
       },
       delete(key) {
+        pending++;
         const request = {};
         setTimeout(() => {
           if (tx.aborted) return;
           if (!db.hangTransaction) {
             db.values.delete(key);
             request.onsuccess?.();
-            tx.oncomplete?.();
+            done();
           }
         }, 0);
         return request;
@@ -180,6 +185,26 @@ test('実習・最終課題・自由編集の接続先を別記憶し、一つ�
   await lesson.save(targets[0]);await final.save(targets[1]);await free.save(targets[2]);
   assert.equal(await lesson.load(),targets[0]);assert.equal(await final.load(),targets[1]);assert.equal(await free.load(),targets[2]);
   await free.forget();assert.equal(await free.load(),null);assert.equal(await final.load(),targets[1]);assert.equal(await lesson.load(),targets[0]);
+});
+
+test('前回の相対パスは接続先ごとに分離し、古いタブや解除後の書き込みを無視する',async()=>{
+  const idb = new FakeIndexedDB();
+  const open = () => FolderMemory.create(idb,{mode:'final'});
+  const first = open(), next = open();
+  idb.db.values.set('final-directory',handle('HTML最終課題'));
+  await first.load();
+  await first.rememberPath('pages/home.html');
+  await next.load();
+  assert.equal(next.lastPath,'pages/home.html');
+  await next.save(handle('HTML最終課題'));
+  await next.rememberPath('style.css');
+  await first.rememberPath('stale.html');
+  await next.load();
+  assert.equal(next.lastPath,'style.css');
+  await next.forget();
+  await first.rememberPath('stale.html');
+  assert.equal(await next.load(),null);
+  assert.equal(idb.db.values.size,0);
 });
 
 test('明示した既存子フォルダだけを接続し、子フォルダ読取の無応答でも以前の接続を保つ',async()=>{

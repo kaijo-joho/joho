@@ -79,6 +79,10 @@ try{
  assert.equal(await currentMode(final),'final');assert(await final.locator('#submitBtn').isDisabled());
  assert.equal(await final.locator('.identity-toolbar').count(),0);assert.equal(await final.locator('#lessonIframe').getAttribute('src'),null);
  const headerBefore=await projectHeader(final);
+ assert.equal(await final.locator('#leftPane').evaluate(el=>el.offsetWidth),250);
+ assert.equal(await final.locator('#toolbar #finalModeStatus').innerText(),'最終課題');
+ assert.equal(await final.locator('#openFilesBtn').isVisible(),false);
+ assert.equal(await final.locator('#viewMenu #lessonPickerBtn').count(),1);
  await final.locator('#splitLeft').focus();await final.keyboard.press('Enter');assert(await final.locator('body').evaluate(n=>n.classList.contains('left-collapsed')));
  assert.deepEqual(await projectHeader(final),headerBefore);
  await final.keyboard.press('Enter');await final.keyboard.press('ArrowLeft');
@@ -89,15 +93,21 @@ try{
  assert.equal(report.documentRequests.length,1);assert.match(report.documentRequests[0],/\/preview\?tab=t.0$/);
  await final.locator('[data-choice="close"]').click();await idle(final);assert.equal(await final.locator('#assignmentDocBtn').evaluate(n=>n===document.activeElement),true);
  ok('最終課題は専用URL・要項モーダルと別タブの入口・提出停止');
- const templateButton = final.getByRole('button',{name:'テンプレートを取得',exact:true});
+ const templateButton = final.locator('#finalTemplateBtn');
+ const startButton = final.locator('#practiceOpenBtn');
  const templateSource = await final.evaluate(() => window.HTML_FINAL_PROJECT_CONFIG.templateSource);
  if (engine === 'chromium') {
   await templateButton.click();
   assert.match(await final.locator('#toast').innerText(), /フォルダを接続/);
-  await final.locator('#connectFolderBtn').click();
+  assert.equal(await startButton.innerText(),'作品フォルダを接続…');
+  await startButton.click();
   await idle(final);
+  assert.equal(await startButton.innerText(),'テンプレートを取得');
+  assert.equal(await final.locator('#projectPanelIntro').isVisible(),false);
   await final.setViewportSize({width:390,height:950});
-  await templateButton.click();
+  assert.equal(await final.locator('#centerPane').isVisible(),false);
+  assert.equal(await final.locator('#rightPane').isVisible(),false);
+  await startButton.click();
   await idle(final);
   const indexEntry = final.locator('#finalFileTree button').filter({hasText:/^index\.html$/});
   assert(await indexEntry.isVisible());
@@ -108,7 +118,9 @@ try{
    const folder = await window.showDirectoryPicker();
    return (await (await folder.getFileHandle('index.html')).getFile()).text();
   }),templateSource);
-  await indexEntry.click();
+  await final.locator('#paneNav button[data-pane="center"]').click();
+  assert.equal(await startButton.innerText(),'index.htmlを開く');
+  await startButton.click();
   await idle(final);
   assert.equal(await current(final),templateSource);
   await setCode(final,templateSource.replace('{観光地の名称}','編集中の作品'));
@@ -158,9 +170,23 @@ try{
  const activePath=()=>tree.locator('[aria-current="true"]').getAttribute('data-path');
  const nested=branch('pages/archive').getByRole('button',{name:'about.html',exact:true});
  assert.equal(await activePath(),'index.html');
- assert.deepEqual(await tree.locator(':scope > ul > li > details > summary').allTextContents(),['images','pages']);
- assert.equal(await branch('images').locator('button').count(),0);
- assert(await branch('images').getByText('photo.png',{exact:true}).isVisible());
+ assert.deepEqual(await tree.locator(':scope > ul > li > details > summary').allTextContents(),['images(1)','pages']);
+ assert.equal(await tree.locator(':scope > ul > li').first().innerText(),engine==='chromium'?'index.html':'html16-01.html');
+ assert.equal(await branch('images').evaluate(node=>node.open),false);
+ await branch('images').locator('summary').click();
+ const photoEntry=branch('images').getByRole('button',{name:'photo.png',exact:true});
+ await setCode(final,home+'<!--写真を確認-->');
+ await photoEntry.click();
+ await final.locator('#imageDetails').filter({hasText:/photo\.png\s+\d+ × \d+ px/}).waitFor({timeout:5000});
+ assert.equal(await final.locator('#previewContainer').isVisible(),false);
+ assert.equal(await activePath(),'index.html');
+ assert.equal(await current(final),home+'<!--写真を確認-->');
+ assert(await final.locator('#dirtyMark').isVisible());
+ await final.screenshot({path:join(evidence,'final-image.png')});
+ await final.locator('#closeImageBtn').click();
+ assert.equal(await final.locator('#previewContainer').isVisible(),true);
+ await setCode(final,home);
+ ok('画像だけを表示して寸法を確認しても、編集中のファイルと未保存の内容を維持');
  assert.equal(await tree.locator('details[data-folder="pages"] details[data-folder="pages/archive"]').count(),1);
  const pagesToggle=branch('pages').locator(':scope > summary');
  // WebKitは閉じたdetails内の孫要素にも以前の矩形を返す。親の開閉状態と実際の高さを確認する。
@@ -172,6 +198,7 @@ try{
  }
  await final.locator('#projectRefreshBtn').click();await idle(final);
  assert(await pagesCollapsed());
+ if(engine==='chromium')assert(await branch('images').evaluate(node=>node.open));
  if(engine==='chromium')assert(await branch('styles').getByText('空のフォルダ').isVisible());
  await pagesToggle.click();
  await nested.click();await idle(final);
@@ -196,10 +223,41 @@ try{
  const cssCopies=()=>final.evaluate(()=>HtmlEditorRecovery.create(localStorage).list().items
   .filter(item=>item.mode==='final'&&item.fileName==='style.css'&&item.kind==='auto'));
  for(let i=0;i<5;i++){await cssEntry.click();await idle(final);}
+ const pageSelect=final.locator('#previewPage');
+ assert.equal(await pageSelect.inputValue(),'index.html');
+ const checkColor=color=>final.waitForFunction(color=>{
+  const page=document.querySelector('#previewIframe').contentDocument;
+  return page?.querySelector('h1')?.textContent==='作品' && getComputedStyle(page.body).color===color;
+ },color,{timeout:5000});
+ await checkColor('rgb(0, 0, 128)');
+ // WebKitで切り替え直後に空のページが残らないことも確認する。
+ for(let round=0;round<4;round++){
+  await pageSelect.selectOption('pages/about.html');
+  await final.frameLocator('#previewIframe').getByRole('heading',{name:'紹介'}).waitFor({timeout:5000});
+  assert.match(await final.locator('#previewNotice').innerText(),/style\.css を読み込んでいません/);
+  assert.equal(await activePath(),'style.css');
+  await pageSelect.selectOption('index.html');
+  await checkColor('rgb(0, 0, 128)');
+ }
+ await final.screenshot({path:join(evidence,'final-css.png')});
  const copies=await cssCopies();
  assert.equal(copies.length,1);assert.equal(copies[0].content,await current(final));
  assert.equal(await final.locator('#recoveryWarning').isVisible(),false);
  await setCode(final,'body { color: blue; }');
+ await final.locator('#runBtn').click();await idle(final);
+ await checkColor('rgb(0, 0, 255)');
+ assert(await final.locator('#dirtyMark').isVisible());
+ if(engine==='chromium') {
+  const diskCss=()=>final.evaluate(async()=> (await (await (await window.showDirectoryPicker()).getFileHandle('style.css')).getFile()).text());
+  assert.equal(await diskCss(),'body{color:navy}');
+  await setCode(final,'body { color: green; }');
+  await final.locator('#saveBtn').click();await idle(final);
+  await checkColor('rgb(0, 128, 0)');
+  assert.equal(await diskCss(),'body { color: green; }');
+  assert.equal(await final.locator('#dirtyMark').isVisible(),false);
+  await setCode(final,'body { color: blue; }');
+ }
+ ok('CSS編集中に対象HTMLを切替、更新で下書きを確認し、直接保存時は保存したCSSを反映');
  await final.locator('#finalFileTree button').filter({hasText:/^index\.html$/}).click();
  await final.locator('[data-choice="discard"]').click();await idle(final);
  const afterEdit=await cssCopies();
@@ -207,6 +265,7 @@ try{
  assert(afterEdit.some(item=>item.docId===copies[0].docId&&item.content===copies[0].content));
  ok('CSSを5回開いても未編集の控えは1件で、再読込後の未保存編集は別に保持');
  const edited=home.replace('</body>','<p>未保存の編集</p></body>');await setCode(final,edited);await final.waitForTimeout(650);
+ await final.locator('#viewMenu > summary').click();
  await final.locator('#lessonPickerBtn').click();
  const [lesson]=await Promise.all([context.waitForEvent('page'),final.locator('#actionBody a').filter({hasText:'1-6.'}).click()]);pages.push(lesson);await idle(lesson);
  assert.equal(await currentMode(lesson),'lesson');assert.match(await lesson.locator('#lessonIframe').getAttribute('src'),/html16\.html/);
@@ -215,6 +274,20 @@ try{
  ok('最終課題から実習は別タブ、元の未保存内容・作品フォルダを維持');
  await lesson.locator('#displayMenuWrap > summary').click();const [otherFinal]=await Promise.all([context.waitForEvent('page'),lesson.locator('#finalModeLink').click()]);pages.push(otherFinal);await idle(otherFinal);
  assert.equal(await currentMode(otherFinal),'final');assert.equal(await current(otherFinal),'');assert.match(lesson.url(),/lesson=html16/);
+ if(engine==='chromium'){
+  assert.equal(await otherFinal.locator('#practiceOpenBtn').innerText(),'前回のファイルを開く');
+  assert.equal(await otherFinal.locator('#emptyStateMessage').innerText(),'index.html');
+  await otherFinal.locator('#practiceOpenBtn').click();await idle(otherFinal);
+  assert.equal(await current(otherFinal),home);
+  await otherFinal.locator('[data-path="pages/about.html"]').click();await idle(otherFinal);
+  await otherFinal.reload();await idle(otherFinal);
+  assert.equal(await current(otherFinal),'');
+  assert.equal(await otherFinal.locator('#emptyStateMessage').innerText(),'pages/about.html');
+  assert.equal(await otherFinal.locator('#openIndexBtn').isVisible(),true);
+  await otherFinal.locator('#openIndexBtn').click();await idle(otherFinal);
+  assert.equal(await current(otherFinal),home);
+  ok('前回のファイルはパスだけを示し、本人の操作で再開。index.htmlも直接開ける');
+ }
  assert.equal(await lesson.locator('#displayMenuWrap').evaluate(n=>n.open),false);
  ok('実習から最終課題も別タブで開き、ファイルは自動で開かない');
  async function createFinalFile(name){
@@ -251,7 +324,7 @@ try{
   await free.locator('#connectFolderBtn').click();await idle(free);
   await lesson.locator('#connectFolderBtn').click();await lesson.locator('#actionDialog[open]').waitFor();await lesson.locator('[data-choice="cancel"]').click();await idle(lesson);
   const keys=await final.evaluate(()=>new Promise((done,reject)=>{const req=indexedDB.open('joho.htmleditor.folder-memory.v1');req.onerror=()=>reject(req.error);req.onsuccess=()=>{const db=req.result,r=db.transaction('handles').objectStore('handles').getAllKeys();r.onsuccess=()=>{done(r.result);db.close();};};}));
-  assert.deepEqual(keys.sort(),['directory','final-directory','free-directory']);
+  assert.deepEqual(keys.sort(),['directory','final-directory','final-resume','free-directory']);
   await otherFinal.reload();await idle(otherFinal);assert.equal(await current(otherFinal),'');assert.match(await otherFinal.locator('#folderStatusText').textContent(),/HTML最終課題/);
   ok('Chrome合成フォルダへ保存・3つの接続先を別記憶・再読込で文書を自動復旧しない');
  }else{

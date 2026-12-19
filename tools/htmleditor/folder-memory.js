@@ -1,4 +1,4 @@
-/* HTMLエディタの接続フォルダーハンドルだけを保存する。 */
+/* 接続先を記憶する。最終課題だけ、再開候補の相対パスも同じ接続先に結び付ける。 */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.HtmlEditorFolderMemory = factory();
@@ -21,6 +21,8 @@
   function create(indexedDB, {mode = 'lesson'} = {}) {
     if (!['lesson', 'final', 'free'].includes(mode)) throw new Error('フォルダの用途を確認してください。');
     const handleKey = mode === 'lesson' ? HANDLE_KEY : mode + '-directory';
+    const resumeKey = 'final-resume';
+    let connectionId = null;
     if (!indexedDB || typeof indexedDB.open !== 'function') {
       throw new Error('このブラウザーではフォルダー接続を記憶できません。');
     }
@@ -106,17 +108,51 @@
 
     return {
       async load() {
-        const handle = await transact('readonly', store => store.get(handleKey), true);
+        let resume;
+        const handle = await transact('readonly', store => {
+          if (mode === 'final') resume = store.get(resumeKey);
+          return store.get(handleKey);
+        }, true);
         if (handle === undefined) return null;
         validateHandle(handle);
+        connectionId = resume?.result?.id ?? null;
+        this.lastPath = typeof resume?.result?.path === 'string' ? resume.result.path : '';
         return handle;
       },
       async save(handle) {
         validateHandle(handle);
-        await transact('readwrite', store => store.put(handle, handleKey), false);
+        const id = mode === 'final' ? crypto.randomUUID() : null;
+        await transact('readwrite', store => {
+          if (id) store.put({id}, resumeKey);
+          return store.put(handle, handleKey);
+        }, false);
+        connectionId = id;
+        this.lastPath = '';
+      },
+      async rememberPath(path) {
+        if (mode !== 'final') return;
+        // 古いタブから別の接続先に候補を書き込まない。旧版からの初回は識別子を補う。
+        const expectedId = connectionId;
+        const id = expectedId || crypto.randomUUID();
+        let written = false;
+        await transact('readwrite', store => {
+          const folder = store.get(handleKey), record = store.get(resumeKey);
+          record.onsuccess = () => {
+            if (!folder.result || (record.result?.id ?? null) !== expectedId) return;
+            store.put({id, path}, resumeKey);
+            written = true;
+          };
+          return record;
+        }, false);
+        if (written && connectionId === expectedId) { connectionId = id; this.lastPath = path; }
       },
       async forget() {
-        await transact('readwrite', store => store.delete(handleKey), false);
+        await transact('readwrite', store => {
+          if (mode === 'final') store.delete(resumeKey);
+          return store.delete(handleKey);
+        }, false);
+        connectionId = null;
+        this.lastPath = '';
       }
     };
   }

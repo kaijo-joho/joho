@@ -18,7 +18,12 @@
   const finalEnabled = window.HTML_FINAL_PROJECT_CONFIG?.enabled === true;
   const finalTemplate = window.HTML_FINAL_PROJECT_CONFIG?.templateSource;
   let editorMode = 'free', treeState = {};
+  let cssTarget = '', imagePath = '', previewRequest = 0;
   const editable = path => /\.(html?|css)$/i.test(path);
+  const isHtml = path => /\.html?$/i.test(path);
+  const isImage = path => /\.(?:jpe?g|png|gif|svg|webp|ico)$/i.test(path);
+  const finalCss = () => editorMode === 'final' && /\.css$/i.test(doc?.fileName);
+  const inCurrentFolder = () => doc && (fs.isConnected() ? doc.binding === fs.dirHandle : doc.importedSource === fs);
   const content = () => cm.getValue();
   const dirty = () => doc && content() !== doc.savedContent;
   function positionNotice() {
@@ -52,6 +57,27 @@
     requestAnimationFrame(sync);
   }
   function errorMessage(error) { return error && error.message || '操作を完了できませんでした。'; }
+  function finalStart() {
+    const files = fs.getFileList();
+    const index = files.find(path => path === 'index.html') || files.find(path => /^index\.html?$/i.test(path));
+    if (!fs.isConnected() && !files.length) {
+      if (rememberedFolder) return {label:'前回のフォルダへ再接続', message:'「' + rememberedFolder.name + '」の利用を許可してください。', action:() => reconnectFolder(true)};
+      return {label:fs.isSupported() ? '作品フォルダを接続…' : '作品フォルダを読み込む…',
+        message:'Finderの「書類」に作った「HTML最終課題」を選んでください。', action:openFolder};
+    }
+    const last = fs.isConnected() && rememberedFolder === fs.dirHandle && folderMemory?.lastPath;
+    if (last && editable(last) && files.includes(last)) {
+      return {label:'前回のファイルを開く', message:last, action:() => exclusive(() => loadFile(last)), index:last !== index && index};
+    }
+    if (index) return {label:index + 'を開く', message:'作品のトップページを開きます。', action:() => exclusive(() => loadFile(index))};
+    return {label:'テンプレートを取得', message:'作品のトップページになる index.html を用意します。', action:getFinalTemplate};
+  }
+  function rememberFinalFile() {
+    if (editorMode !== 'final' || !doc?.binding || doc.binding !== rememberedFolder || !folderMemory) return;
+    folderMemory.rememberPath(doc.fileName).catch(() => {
+      $('folderMemoryNotice').textContent = '前回のファイルを記憶できませんでした。次回は作品フォルダの一覧から開いてください。';
+    });
+  }
   function displayState() {
     document.body.classList.toggle('has-document', Boolean(doc));
     $('emptyState').hidden = Boolean(doc);
@@ -83,7 +109,8 @@
     $('splitLeft').setAttribute('aria-label',(project ? 'ファイル一覧' : '解説') + 'を折りたたむ。左右矢印キーで幅を調整');
     const leftTab = document.querySelector('#paneNav button[data-pane="left"]');
     if (leftTab) leftTab.textContent = project ? 'ファイル' : '解説';
-    $('openFilesBtn').dataset.tip = final ? '作品フォルダの一覧からHTML・CSSを開きます（⌘O）。' : 'OSのファイル選択でHTML・CSSを開きます（⌘O）。';
+    $('openFilesBtn').hidden = final;
+    if (!final) $('openFilesBtn').dataset.tip = 'OSのファイル選択でHTML・CSSを開きます（⌘O）。';
     $('finalProjectPanel').hidden = !project;
     $('leftPaneContent').hidden = project;
     $('practiceBar').hidden = project;
@@ -100,27 +127,39 @@
     $('useFinalChildBtn').hidden = !final;
     $('useFinalChildBtn').disabled = busy;
     $('newProjectFileBtn').disabled = busy;
-    $('projectRefreshBtn').disabled = busy;
+    $('projectRefreshBtn').disabled = busy || final && !fs.isConnected() && !fs.readOnly;
     $('finalModeStatus').hidden = !final;
-    $('finalModeStatus').textContent = '最終課題 — ' + (fs.getDirectoryName() || '作品フォルダ未接続') + ' ／ 提出機能は準備中';
-    $('emptyStateMessage').textContent = final ? '作品フォルダを接続し、HTML・CSSを開くか、新しいファイルを作成します。' : project ? 'HTML・CSSファイルを開くか、左の一覧から新しいファイルを作成します。' : '';
+    if (final && !doc) {
+      const start = finalStart();
+      $('emptyStateMessage').textContent = start.message;
+      $('practiceOpenBtn').textContent = start.label;
+      $('openIndexBtn').hidden = !start.index;
+      $('openIndexBtn').disabled = busy;
+      if (start.index) $('openIndexBtn').textContent = start.index + 'を開く';
+    } else if (!final) {
+      $('emptyStateMessage').textContent = project ? 'HTML・CSSファイルを開くか、左の一覧から新しいファイルを作成します。' : '';
+      $('practiceOpenBtn').textContent = project ? 'HTML・CSSファイルを開く…' : '保存済みの実習ファイルを開く…';
+    }
     $('emptyStateMessage').hidden = !project;
-    $('practiceOpenBtn').textContent = final ? '作品フォルダを開く…' : project ? 'HTML・CSSファイルを開く…' : '保存済みの実習ファイルを開く…';
+    if (final) {
+      $('previewPage').disabled = busy;
+      $('closeImageBtn').disabled = busy;
+      $('openPreviewTabBtn').disabled ||= finalCss() && (!$('previewPage').value || dirty());
+    }
     if (project) {
       $('projectPanelTitle').textContent = final ? '作品フォルダ' : 'ファイル';
-      $('projectPanelIntro').textContent = final ? (fs.getDirectoryName() ?
-        '子フォルダは名前を押すと開閉できます。写真はFinderで images に移動します。' :
-        'Finderで「書類」に「HTML最終課題」を作って接続します。写真は自分で images に移動します。') :
-        'HTML・CSS・画像をまとめたフォルダを接続すると、一覧やプレビューで使えます。';
-      $('finalFolderLabel').hidden = final && Boolean(fs.getDirectoryName());
+      $('projectPanelIntro').hidden = final;
+      if (!final) $('projectPanelIntro').textContent = 'HTML・CSS・画像をまとめたフォルダを接続すると、一覧やプレビューで使えます。';
+      $('finalFolderLabel').hidden = final;
       $('finalFolderLabel').textContent = fs.getDirectoryName() || 'フォルダ未接続';
       if (!rememberedFolder) $('folderAlertMessage').textContent = final ? 'Finderで作成した「HTML最終課題」を接続します。' : '上書き保存や画像の表示には、作業するフォルダを接続します。';
       $('saveBtn').dataset.tip = '開いているHTML・CSSに上書き保存し、プレビューを更新します（⌘S）。';
       $('findErrorsBtn').dataset.tip = '自分で見直しても見つからないときに、該当する行番号からヒントを確認できます。';
-      $('toggleLessonBtn').textContent = 'ファイル一覧を開閉';
-      document.querySelector('#viewMenu > summary').dataset.tip = 'ファイル一覧・プレビューを開閉し、列配置を初期値に戻します。';
-      $('toggleLessonBtn').textContent = 'ファイル一覧を開閉';
-      document.querySelector('#viewMenu > summary').dataset.tip = 'ファイル一覧・プレビューを開閉し、列配置を初期値に戻します。';
+      if (final && fs.readOnly) {
+        $('folderAlertMessage').textContent = '読み取り専用です。編集したファイルはコピーをダウンロードして保存してください。';
+        $('connectFolderBtn').textContent = 'フォルダを読み直す…';
+      }
+      document.querySelector('#viewMenu > summary').dataset.tip = final ? 'ファイル一覧・プレビューの表示を変更したり、実習を別タブで開いたりします。' : 'ファイル一覧・プレビューを開閉し、列配置を初期値に戻します。';
       renderFinalTree();
     }
     updateSubmission();
@@ -230,6 +269,7 @@
     cm.clearHistory();
     if (!options.restored) doc.savedContent = content();
     replacing = false; displayState(); runPreview(options.fragment);
+    if (!options.restored) rememberFinalFile();
     notify(doc.saveMessage, options.restored || !options.binding ? 'warning' : 'success');
     requestAnimationFrame(() => cm.refresh());
     if (doc.hasWork) autoSave({opened:!options.restored});
@@ -409,16 +449,93 @@
     if (icon) badge.append(icon.cloneNode(true));
     badge.append(document.createTextNode(label)); parent.append(badge);
   }
+  function clearImage() {
+    if (!imagePath) return;
+    imagePath = '';
+    document.body.classList.remove('previewing-image');
+    $('closeImageBtn').hidden = $('imagePreview').hidden = true;
+    $('imagePreview').querySelector('img')?.remove();
+    $('imageDetails').textContent = '';
+    $('finalFileTree').querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
+    paneLayout?.refresh();
+  }
+  function showImage(path) {
+    clearImage();
+    const url = fs.blobUrlMap.get(path);
+    if (!url) { notify('画像を読み込めません。一覧を読み直してください。','warning'); return; }
+    imagePath = path;
+    document.body.classList.add('previewing-image');
+    $('imagePreview').hidden = $('closeImageBtn').hidden = false;
+    const image = new Image();
+    image.alt = path;
+    $('imageDetails').textContent = path + ' を読み込んでいます…';
+    image.onload = () => {
+      if (image.isConnected) $('imageDetails').textContent = path + '　' + image.naturalWidth + ' × ' + image.naturalHeight + ' px';
+    };
+    image.onerror = () => {
+      if (!image.isConnected) return;
+      image.remove();
+      $('imageDetails').textContent = path + ' を表示できません。Finderで画像を確認してください。';
+    };
+    $('imagePreview').append(image);
+    image.src = url;
+    for (const entry of $('finalFileTree').querySelectorAll('[aria-pressed]')) entry.setAttribute('aria-pressed',String(entry.dataset.path === path));
+    setPane('right');
+    paneLayout?.refresh();
+  }
+  function selectCssPage() {
+    const pages = inCurrentFolder() ? fs.getFileList().filter(isHtml) : [];
+    if (!pages.includes(cssTarget)) cssTarget = pages.find(path => /^index\.html?$/i.test(path)) || pages[0] || '';
+    const select = $('previewPage');
+    if (select.options.length !== pages.length || pages.some((path,i) => select.options[i].value !== path)) {
+      select.replaceChildren(...pages.map(path => new Option(path,path)));
+    }
+    select.value = cssTarget;
+    $('previewTarget').hidden = !cssTarget;
+    return cssTarget;
+  }
+  async function previewCssPage(request, css) {
+    const path = selectCssPage();
+    const entries = fs.fileEntries;
+    const current = () => request === previewRequest && entries === fs.fileEntries && path === cssTarget;
+    preview.clear();
+    if (!path) {
+      $('previewNotice').textContent = inCurrentFolder() ? '作品フォルダにHTMLファイルを用意すると、このCSSを使ったページを確認できます。' :
+        '作品フォルダに保存するか、一覧からCSSを開くと、このCSSを使ったページを確認できます。';
+      $('previewNotice').hidden = false;
+      return;
+    }
+    try {
+      const source = await fs.readFile(path,{activate:false});
+      if (current()) preview.update(source,path,'',false,css);
+    } catch (error) {
+      if (!current()) return;
+      $('previewNotice').textContent = 'HTMLをプレビューできません。' + errorMessage(error);
+      $('previewNotice').hidden = false;
+    }
+  }
   function runPreview(fragment = '') {
+    const request = ++previewRequest;
+    clearImage();
+    $('previewTarget').hidden = true;
     if (!doc) return;
     if (/\.css$/i.test(doc.fileName)) {
       const result = Diagnostics.check(content(), {mode:'css', supports:(name, value) => CSS.supports(name, value),
         selector:value => { try { document.createDocumentFragment().querySelector(value); return true; } catch { return false; } }});
+      if (finalCss()) {
+        receiveDiagnostics(result);
+        if (result.valid) return previewCssPage(request, {path:doc.fileName, text:content()});
+        selectCssPage();
+        preview.clear();
+        preview.showBlocked();
+        return;
+      }
       preview.update('<html><body></body></html>', doc.fileName);
       if (!result.valid) preview.showBlocked();
       $('previewNotice').textContent = result.valid ? 'CSSは保存してから、参照しているHTMLを開いて確認します。' : 'コードに問題があります。修正してから更新してください。';
       $('previewNotice').hidden = false; receiveDiagnostics(result); return;
     }
+    if (editorMode === 'final' && inCurrentFolder()) cssTarget = doc.fileName;
     preview.update(content(), doc.fileName, fragment);
   }
   function refreshPreview() {
@@ -430,7 +547,7 @@
   }
   function openProjectPreview() {
     if (!doc || busy || $('actionDialog').open) return;
-    if (!/\.html?$/i.test(doc.fileName)) {
+    if (!isHtml(doc.fileName) && !finalCss()) {
       notify('表示したいHTMLを開いてから、プレビューを別タブで開いてください。');
       return;
     }
@@ -440,6 +557,12 @@
     }
     window.HtmlProjectPreview.open(() => exclusive(async () => {
       if (fs.isConnected()) await fs.scanDirectory();
+      if (finalCss()) {
+        await runPreview();
+        if (!cssTarget || dirty()) throw Error('HTMLを選び、CSSを保存してから別タブで開いてください。');
+        return {path:cssTarget, source:await fs.readFile(cssTarget,{activate:false}), unsaved:false,
+          folderName:fs.getDirectoryName(), files:await fs.copyPreviewFiles(cssTarget)};
+      }
       runPreview();
       const folderName = doc.binding && doc.binding === fs.dirHandle ? fs.getDirectoryName() : '';
       return {path:doc.fileName, source:content(), unsaved:dirty(), folderName, files:await fs.copyPreviewFiles(doc.fileName)};
@@ -540,7 +663,8 @@
   }
   async function fileList() {
     if (editorMode !== 'lesson') {
-      setPane('left'); renderFinalTree();
+      setPane(editorMode === 'final' && !doc && !fs.getFileList().some(editable) ? 'center' : 'left');
+      renderFinalTree();
       return;
     }
     const files = fs.getFileList();
@@ -559,17 +683,18 @@
   }
   function renderFinalTree() {
     const root = $('finalFileTree'), final = editorMode === 'final', source = fs.dirHandle || fs;
-    const current = final && doc && (fs.isConnected() ? doc.binding === source : doc.importedSource === source) ? doc.fileName : '';
+    const current = final && inCurrentFolder() ? doc.fileName : '';
     const files = fs.getFileList(), directories = final ? fs.directoryPaths : [];
     const signature = JSON.stringify([fs.getDirectoryName(),directories,files]);
     const sameSource = treeState.source === source;
     if (!sameSource || treeState.signature !== signature) {
-      const closed = new Set();
+      if (!sameSource) cssTarget = '';
+      const expanded = new Map();
       if (final && sameSource) {
-        for (const group of root.querySelectorAll('details:not([open])')) closed.add(group.dataset.folder);
+        for (const group of root.querySelectorAll('details')) expanded.set(group.dataset.folder,group.open);
       }
       root.replaceChildren();
-      buildFileList(root, files, directories, closed, final);
+      buildFileList(root, files, directories, expanded, final);
     } else if (treeState.current === current && treeState.busy === busy) return;
     for (const button of root.querySelectorAll('button')) {
       button.disabled = busy;
@@ -584,13 +709,19 @@
     }
     treeState = {source,signature,current,busy};
   }
-  function buildFileList(root, files, directories, closed, final) {
+  function buildFileList(root, files, directories, expanded, final) {
     function row(parent, name, tag, icon) {
       if (!final) return textNode(parent, (icon === 'open' ? '📁 ' : '') + name, tag);
       const node = textNode(parent,'',tag);
       node.className = 'tree-row';
-      const svg = window.JohoIcons?.create(icon,{size:18});
-      if (svg) node.append(svg);
+      if (icon === 'open' || icon === 'file') {
+        const svg = window.JohoIcons?.create(icon,{size:18});
+        if (svg) node.append(svg);
+      } else {
+        const glyph = textNode(node,'','span');
+        glyph.className = 'file-glyph glyph-' + icon;
+        glyph.setAttribute('aria-hidden','true');
+      }
       textNode(node,name,'span');
       return node;
     }
@@ -614,8 +745,13 @@
       const item = parent === root ? root : textNode(parent,'','li');
       const group = textNode(item,'','details');
       group.dataset.folder = path;
-      group.open = !closed.has(path);
-      row(group,baseName(path),'summary','open');
+      const images = final && baseName(path).toLowerCase() === 'images';
+      group.open = expanded.get(path) ?? !images;
+      const summary = row(group,baseName(path),'summary','open');
+      if (images) {
+        const count = files.filter(file => file.startsWith(path + '/')).length;
+        textNode(summary,'(' + count + ')','span').className = 'file-count';
+      }
       const list = childList(group);
       folders.set(path,list);
       return list;
@@ -625,20 +761,28 @@
       const paths = new Set(directories);
       for (const path of files) if (path.includes('/')) paths.add(parentPath(path));
       const byName = new Intl.Collator('ja',{numeric:true}).compare;
-      for (const path of [...paths].sort(byName)) listFor(path);
       files.sort(byName);
+      for (const path of files.filter(path => !path.includes('/') && editable(path))) addFile(path);
+      for (const path of [...paths].sort(byName)) listFor(path);
     }
-    for (const path of files) {
+    function addFile(path) {
       const parent = listFor(parentPath(path));
       const item = textNode(parent,'',parent === root ? 'div' : 'li');
-      const label = row(item,baseName(path),editable(path) ? 'button' : 'span','file');
-      if (editable(path)) {
+      const image = final && isImage(path);
+      const icon = image ? 'image' : isHtml(path) ? 'html' : editable(path) ? 'css' : 'file';
+      const label = row(item,baseName(path),editable(path) || image ? 'button' : 'span',icon);
+      if (editable(path) || image) {
         label.type = 'button';
         if (final) label.dataset.path = path;
         else label.className = 'btn';
-        label.addEventListener('click', () => exclusive(() => loadFile(path)));
+        if (image) {
+          label.setAttribute('aria-pressed','false');
+          label.dataset.tip = '画像とサイズをプレビューします。編集中のファイルは変わりません。';
+          label.addEventListener('click', () => showImage(path));
+        } else label.addEventListener('click', () => exclusive(() => loadFile(path)));
       }
     }
+    for (const path of files) if (!final || path.includes('/') || !editable(path)) addFile(path);
     if (!top.childElementCount) {
       textNode(top,'このフォルダにはファイルがありません。新しいHTML・CSSを作成するか、Finderでファイルを用意してください。',final ? 'li' : 'p');
     }
@@ -772,7 +916,13 @@
   }
   function openSavedFile() {
     if (busy || $('actionDialog').open) return;
-    if (editorMode === 'final') { if (fs.getFileList().length) { setPane('left'); return; } return openFolder(); }
+    if (editorMode === 'final') {
+      if (!fs.getDirectoryName()) return rememberedFolder ? reconnectFolder(true) : openFolder();
+      setPane('left');
+      const tree = $('finalFileTree');
+      (tree.querySelector('button[aria-current]') || tree.querySelector('button') || $('newProjectFileBtn')).focus();
+      return;
+    }
     if (!fs.isConnected() || typeof window.showOpenFilePicker !== 'function') {
       $('fileInput').click(); return;
     }
@@ -879,7 +1029,7 @@
           throw Error('Mac上のファイルが別の操作で変更されています。上書きせず、編集中の内容をダウンロードして比較してください。');
         }
       } else if (await fs.hasFile(saved.fileName, saved.binding, {nested:editorMode !== 'lesson'}) && !fs.hasNewFileAttempt?.(saved.fileName,saved.content,saved.binding)) {
-        throw Error('保存の確認後に同名ファイルが作成されました。上書きせず、「開く」から確認してください。');
+        throw Error('保存の確認後に同名ファイルが作成されました。上書きせず、' + (editorMode === 'final' ? 'ファイル一覧' : '「開く」') + 'から確認してください。');
       }
       if (!current()) throw Error('内容または保存先が変わりました。もう一度保存してください。');
       if (!saved.bound && !exists) await fs.writeNewFile(saved.fileName,saved.content,saved.binding,{nested:editorMode !== 'lesson',locked:true});
@@ -889,6 +1039,7 @@
       doc.verifiedSave = {directory:saved.binding, content:saved.content}; // close後の読戻しまでロック内で確認済み。
     });
     doc.saveMessage = 'Macのファイルに保存しました：' + saved.fileName;
+    rememberFinalFile();
     displayState(); notify(doc.saveMessage, 'success');
     try {
       if (!recovery) throw Error('保存領域を利用できません。');
@@ -1027,6 +1178,7 @@
     try { storage = window.localStorage; } catch { /* 記憶できなくても列の操作は利用できる。 */ }
     const layoutStorage = storage && editorMode !== 'lesson' ? {getItem:key=>storage.getItem(key+'.'+editorMode),setItem:(key,value)=>storage.setItem(key+'.'+editorMode,value),removeItem:key=>storage.removeItem(key+'.'+editorMode)} : storage;
     paneLayout = window.HtmlEditorLayout.mount({document, window, storage:layoutStorage,
+      initialLeftWidth:editorMode === 'final' ? 250 : 0, leftLabel:editorMode === 'lesson' ? '解説' : 'ファイル一覧',
       onChange:() => { cm.refresh(); positionNotice(); },
       onStorageError:() => notify('列配置を記憶できませんでした。今回の表示・編集・保存は続けられます。', 'warning')});
   }
@@ -1050,7 +1202,7 @@
     const helpMode = {lesson:'practice', final:'final'}[editorMode];
     const helpOptions = {
       title:'HTMLエディタの使い方', root, opener, isBusy:() => busy,
-      returnToEditor:() => doc ? cm.focus() : $(helpMode === 'final' ? 'openFilesBtn' : 'practiceOpenBtn').focus(),
+      returnToEditor:() => doc ? cm.focus() : $('practiceOpenBtn').focus(),
       bounds:() => ({top:$('toolbar').getBoundingClientRect().bottom + 8, bottom:innerHeight - 8})
     };
     if (helpMode && location.origin === 'https://joho.kaijo.ed.jp' && window.top === window &&
@@ -1058,7 +1210,7 @@
       const about = root.querySelector('[data-help-topic="about"]');
       try {
         window.JohoToolHelpDesk.create({...helpOptions, appId:'htmleditor', mode:helpMode,
-          appVersion:'0.11.4', guideRevision:helpMode === 'final' ? 4 : 3,
+          appVersion:'0.11.4', guideRevision:helpMode === 'final' ? 5 : 3,
           storageKey:'joho.htmleditor.help.' + helpMode + '.v1',
           about, fallback:root.querySelector('[data-help-topic="' + (helpMode === 'final' ? 'intro' : 'save') + '"]'),
           createConsultation:window.HtmlEditorHelpConsultation?.create,
@@ -1185,11 +1337,11 @@
     preview = new window.HtmlPreview({iframe:$('previewIframe'), fs, onDiagnostics:receiveDiagnostics,
       onTitle:title => {
         const label = $('previewTitle');
-        label.hidden = title === null || /\.css$/i.test(doc?.fileName || '');
+        label.hidden = title === null || (!finalCss() && /\.css$/i.test(doc?.fileName || ''));
         label.textContent = label.hidden ? '' : title || 'タイトル未設定';
         label.dataset.tip = label.hidden ? '' : title ? 'HTMLのtitleタグ：' + title : 'HTMLのtitleタグがないか、中が空です。';
       },
-      onNotice:message => { if (/\.css$/i.test(doc?.fileName || '')) return; $('previewNotice').textContent = message; $('previewNotice').hidden = !message; }});
+      onNotice:message => { if (!finalCss() && /\.css$/i.test(doc?.fileName || '')) return; $('previewNotice').textContent = message; $('previewNotice').hidden = !message; }});
     cm = CodeMirror.fromTextArea($('codeEditor'), {
       mode:'htmlmixed', lineNumbers:true, gutters:['CodeMirror-linenumbers'], autoCloseTags:false, smartIndent:false, electricChars:false,
       indentUnit:2, tabSize:2, lineWrapping:true, readOnly:'nocursor',
@@ -1204,7 +1356,7 @@
     $('freeModeLink').href = Modes.link(location.href,'free');
     for (const id of ['finalModeLink','freeModeLink']) $(id).addEventListener('click',event=>closeMenus(event.currentTarget));
     $('lessonModeLink').addEventListener('click',event=>{ closeMenus(event.currentTarget); lessonPicker(); });
-    $('lessonPickerBtn').addEventListener('click',lessonPicker);
+    $('lessonPickerBtn').addEventListener('click',event=>{ closeMenus(event.currentTarget); lessonPicker(); });
     $('assignmentDocBtn').addEventListener('click',assignmentDocument);
     $('finalTemplateBtn').addEventListener('click',getFinalTemplate);
     $('assignmentDocMenuBtn').addEventListener('click',event=>{ closeMenus(event.currentTarget); assignmentDocument(); });
@@ -1212,8 +1364,11 @@
     $('newProjectFileBtn').addEventListener('click',newProjectFile);
     $('useFinalChildBtn').addEventListener('click',event=>{ closeMenus(event.currentTarget); useFinalChildFolder(); });
     $('projectRefreshBtn').addEventListener('click', () => exclusive(async () => {
+      if (editorMode === 'final' && fs.readOnly) { $('directoryInput').click(); return; }
       if (fs.isConnected()) await fs.scanDirectory();
-      renderFinalTree(); runPreview();
+      renderFinalTree();
+      if (imagePath && fs.fileEntries.has(imagePath)) showImage(imagePath);
+      else runPreview();
     }));
     for (const lesson of catalog) {
       const option = document.createElement('option'); option.value = lesson.id; option.textContent = lesson.title; $('lessonSelect').append(option);
@@ -1244,21 +1399,33 @@
       event.currentTarget.focus();
       if (editorMode === 'lesson') { practiceSteps(); return; }
       exclusive(() => modal(editorMode === 'final' ? '最終課題の手順' : '編集の手順', (body,button) => {
-        textNode(body,editorMode === 'final' ? 'Finderで「書類／HTML最終課題」を作って接続します。「テンプレートを取得」で index.html を用意し、一覧から開きます。写真は自分で images へ移動します。' : 'HTML・CSSを開くか、左のファイル一覧で新しいファイルを作成します。フォルダを接続するとMacへ上書き保存できます。');
-        textNode(body,'作品フォルダを接続し、階層一覧からHTML・CSSを開いて編集・保存します。Finderで素材を変更したら、一覧やプレビューを更新します。');
+        textNode(body,editorMode === 'final' ? 'Finderで「書類／HTML最終課題」を作って接続します。中央の「テンプレートを取得」または上部の「テンプレート」で index.html を用意し、一覧から開きます。写真は自分で images へ移動します。' : 'HTML・CSSを開くか、左のファイル一覧で新しいファイルを作成します。フォルダを接続するとMacへ上書き保存できます。');
+        if (editorMode === 'final') {
+          textNode(body,'左のフォルダ名で開閉し、ファイル名でHTML・CSSを開きます。画像を選ぶと右側で画像と大きさを確認できます。新しいファイルは「＋」、Finderで変更した後はその横の「一覧を読み直す」を使います。');
+          textNode(body,'CSSを編集するときは、プレビューの「表示するHTML」で確認するページを選びます。そのHTMLから読み込んでいるCSSを保存すると、表示も更新されます。');
+        } else textNode(body,'作品フォルダを接続し、階層一覧からHTML・CSSを開いて編集・保存します。Finderで素材を変更したら、一覧やプレビューを更新します。');
         textNode(body,'保存は⌘S、プレビュー更新は⌘Enterです。ページやリンク、写真の見え方は自分でも確認します。');
-        if (editorMode === 'final') textNode(body,'要項は上部の「課題を確認」で開けます。「実習を開く」から説明を別タブで確認できます。作品の提出機能は準備中です。');
+        if (editorMode === 'final') textNode(body,'要項は「課題を確認」、実習の参照は「表示」→「実習を開く…」から行えます。画面が狭いときは「設定」から開けます。作品の提出機能は準備中です。');
         button('閉じる','close');
       }));
     });
     document.addEventListener('pages:ready', updateDistribution);
     document.addEventListener('html-editor:catalog-change', updateDistribution);
-    for (const id of ['openFilesBtn','practiceOpenBtn']) $(id).addEventListener('click', event => { closeMenus(event.currentTarget); openSavedFile(); });
+    $('openFilesBtn').addEventListener('click', event => { closeMenus(event.currentTarget); openSavedFile(); });
+    $('practiceOpenBtn').addEventListener('click', event => {
+      closeMenus(event.currentTarget);
+      if (editorMode === 'final') finalStart().action(event);
+      else openSavedFile();
+    });
+    $('openIndexBtn').addEventListener('click', () => {
+      const path = finalStart().index;
+      if (path) exclusive(() => loadFile(path));
+    });
     $('openOtherFileBtn').addEventListener('click', event => { closeMenus(event.currentTarget); if (!busy) $('fileInput').click(); });
     $('fileInput').addEventListener('change', () => importSelection($('fileInput'), false));
     $('directoryInput').addEventListener('change', () => importSelection($('directoryInput'), true));
     $('settingsFolderBtn').addEventListener('click', event => { closeMenus(event.currentTarget); if (!busy) openFolder(); });
-    $('connectFolderBtn').addEventListener('click', () => { if (!busy) rememberedFolder ? reconnectFolder(true) : openFolder(); });
+    $('connectFolderBtn').addEventListener('click', () => { if (!busy) rememberedFolder && !fs.readOnly ? reconnectFolder(true) : openFolder(); });
     $('reconnectFolderBtn').addEventListener('click', event => { closeMenus(event.currentTarget); reconnectFolder(true); });
     $('disconnectBtn').addEventListener('click', event => { closeMenus(event.currentTarget); disconnectFolder(); });
     $('saveBtn').addEventListener('click', save);
@@ -1267,6 +1434,19 @@
     $('restoreBtn').addEventListener('click', event => { closeMenus(event.currentTarget); exclusive(() => restore()); });
     $('submitBtn').addEventListener('click', event => { event.currentTarget.focus(); submit(); });
     $('runBtn').addEventListener('click', refreshPreview);
+    $('previewPage').addEventListener('change', () => {
+      if (!finalCss() || busy) return;
+      cssTarget = $('previewPage').value;
+      runPreview();
+    });
+    $('closeImageBtn').addEventListener('click', () => {
+      const entry = $('finalFileTree').querySelector('[aria-pressed="true"]');
+      clearImage();
+      if (window.matchMedia('(max-width: 1050px)').matches || !doc) setPane('left');
+      if (entry?.getClientRects().length) entry.focus();
+      else if (doc) cm.focus();
+      else $('practiceOpenBtn').focus();
+    });
     $('findErrorsBtn').addEventListener('click', findErrors);
     $('openPreviewTabBtn').addEventListener('click', openProjectPreview);
     $('toggleLessonBtn').addEventListener('click', event => {
@@ -1305,7 +1485,7 @@
       if (hintHelp) hintHelp.textContent = 'まずは自分で見直してください。必要なときだけ「エラーを探す」を使い、黄色い枠の行番号からヒントを確認できます。編集すると通常の行番号に戻ります。';
       const panel = document.querySelector('[data-help-topic="intro"]');
       const note = document.createElement('p');
-      note.textContent = editorMode === 'final' ? '「テンプレートを取得」で、接続した作品フォルダに index.html を保存し、一覧から開きます。要項は「課題を確認」、実習の参照は「実習を開く」から別タブで行えます。提出機能は準備中です。' : '自由編集では授業の解説・課題取得・提出を使いません。ファイル一覧の「新しいファイル」からHTML・CSSを作成できます。';
+      note.textContent = editorMode === 'final' ? '作品フォルダを接続し、中央の「テンプレートを取得」または上部の「テンプレート」で index.html を保存します。中央のボタンか左の一覧から開きます。フォルダ名で開閉し、画像を選ぶと大きさを確認できます。CSSを編集するときは「表示するHTML」でページを選びます。実習の参照は「表示」→「実習を開く…」から行えます。提出機能は準備中です。' : '自由編集では授業の解説・課題取得・提出を使いません。ファイル一覧の「新しいファイル」からHTML・CSSを作成できます。';
       panel?.append(note);
     }
     setupHelp();

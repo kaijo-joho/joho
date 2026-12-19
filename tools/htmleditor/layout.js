@@ -9,28 +9,30 @@
   const KEY = 'joho.htmleditor.layout.v1';
   const DEFAULTS = Object.freeze({v:1, leftRatio:.32, rightRatio:.5, leftCollapsed:false, rightCollapsed:false});
   const clamp = (value, minimum, maximum) => Math.max(minimum, Math.min(maximum, value));
-  function parse(value) {
+  function parse(value, defaults = DEFAULTS) {
     try {
       const data = JSON.parse(value);
       if (!data || data.v !== 1 || !['leftRatio','rightRatio'].every(key =>
+        (key === 'leftRatio' && defaults.leftRatio === null && data.leftRatio === null) ||
         typeof data[key] === 'number' && Number.isFinite(data[key]) && data[key] >= .05 && data[key] <= .95) ||
-        !['leftCollapsed','rightCollapsed'].every(key => typeof data[key] === 'boolean')) return {...DEFAULTS};
+        !['leftCollapsed','rightCollapsed'].every(key => typeof data[key] === 'boolean')) return {...defaults};
       return Object.fromEntries(Object.keys(DEFAULTS).map(key => [key, data[key]]));
-    } catch { return {...DEFAULTS}; }
+    } catch { return {...defaults}; }
   }
-  function mount({document:doc, window:win, storage = null, onChange = () => {}, onStorageError = () => {}}) {
+  function mount({document:doc, window:win, storage = null, initialLeftWidth = 0, leftLabel = '解説', onChange = () => {}, onStorageError = () => {}}) {
+    const defaults = initialLeftWidth ? {...DEFAULTS, leftRatio:null} : DEFAULTS;
     const get = id => doc.getElementById(id);
     const body = doc.body, main = get('mainContainer'), editing = get('editingPanes');
     const compact = () => win.matchMedia('(max-width: 1050px)').matches;
     const controls = {
-      left:{pane:get('leftPane'), bar:get('splitLeft'), menu:get('toggleLessonBtn'), label:'解説', sign:1},
+      left:{pane:get('leftPane'), bar:get('splitLeft'), menu:get('toggleLessonBtn'), label:leftLabel, sign:1},
       right:{pane:get('rightPane'), bar:get('splitRight'), menu:get('togglePreviewBtn'), label:'プレビュー', sign:-1}
     };
-    let state = {...DEFAULTS}, gesture = null, queued = false, failed = false, disposed = false;
+    let state = {...defaults}, gesture = null, queued = false, failed = false, disposed = false;
     const listeners = [];
     const listen = (node, type, action, options) => { node.addEventListener(type, action, options); listeners.push(() => node.removeEventListener(type, action, options)); };
     function storageFailed() { if (!failed) { failed = true; onStorageError(); } }
-    try { if (storage) state = parse(storage.getItem(KEY)); } catch { storageFailed(); }
+    try { if (storage) state = parse(storage.getItem(KEY), defaults); } catch { storageFailed(); }
     function persist(reset = false) {
       if (!storage) return;
       try { if (reset) storage.removeItem(KEY); else storage.setItem(KEY, JSON.stringify(state)); }
@@ -85,7 +87,8 @@
         }
         const size = bounds(side);
         if (!compact() && size.extent > 0 && !collapsed) {
-          const width = clamp(size.extent * state[side + 'Ratio'], size.minimum, size.maximum);
+          const ratio = state[side + 'Ratio'];
+          const width = clamp(ratio === null ? initialLeftWidth : size.extent * ratio, size.minimum, size.maximum);
           if (Math.abs(control.pane.getBoundingClientRect().width - width) > .5) control.pane.style.width = width + 'px';
           control.pane.style.flex = 'none';
         }
@@ -186,7 +189,7 @@
     render();
     return Object.freeze({
       toggle, setCollapsed, refresh:render,
-      reset() { if (gesture) finish({pointerId:gesture.pointerId}, true); state = {...DEFAULTS}; persist(true); render(); },
+      reset() { if (gesture) finish({pointerId:gesture.pointerId}, true); state = {...defaults}; persist(true); render(); },
       get state() { return {...state}; },
       dispose() { if (gesture) finish({pointerId:gesture.pointerId}, true); disposed = true; observer?.disconnect(); documentObserver?.disconnect(); listeners.forEach(remove => remove()); }
     });

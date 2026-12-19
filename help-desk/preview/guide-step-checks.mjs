@@ -298,12 +298,12 @@ const final = {
         'Finderの［書類］で、学校の案内どおりに用意したフォルダの名前を確認します。'),
       { ...check('Chromeの利用許可を確認しましたか？', '許可した', '許可できない', folderPermission.instruction), skip: '許可の案内は出なかった' },
     ],
-    result: check('上部に作品フォルダの名前が表示されましたか？', '名前が表示された', '名前が表示されない',
-      'エディタの上部で接続先を確認します。名前が違う場合は［フォルダを接続・変更…］で選び直します。'),
+    result: check('ファイル一覧の先頭に作品フォルダの名前が表示されましたか？', '名前が表示された', '名前が表示されない',
+      'ファイル一覧の先頭で接続先を確認します。名前が違う場合は［フォルダを接続・変更…］で選び直します。'),
   },
   'op-final-template': { steps: [
     check('接続した作品フォルダの名前が出ましたか？', '名前が出た', '名前が出ない',
-      '［フォルダを接続…］から、Finderで用意した作品フォルダを選びます。'),
+      '中央の［作品フォルダを接続…］から、Finderで用意した作品フォルダを選びます。'),
     {
       ...check('テンプレート取得の結果を確認できましたか？', '結果が出た', '保存できない',
         '直接保存できない場合は、ダウンロードしたファイルをFinderで作品フォルダに移します。既存の index.html があれば先に内容を確かめます。', {
@@ -353,7 +353,7 @@ const classroomReceipt = check('課題に「提出済み」と表示されてい
   });
 
 const publishedProfiles = {
-  htmleditor: { 2: standalone, 3: practice, 4: final },
+  htmleditor: { 2: standalone, 3: practice, 4: final, 5: final },
   pythoneditor: { 2: {
     'op-run': { steps: [
       check('実行ボタンを押すと、実行が始まりましたか？', '始まった', '反応しない',
@@ -436,7 +436,7 @@ const finalEntries = {
 
 export function documentedEntry(guide, flow) {
   if (guide?.app_id !== 'htmleditor') return null;
-  const entries = { 2: practiceEntries, 3: practiceEntries, 4: finalEntries }[guide.guide_revision];
+  const entries = { 2: practiceEntries, 3: practiceEntries, 4: finalEntries, 5: finalEntries }[guide.guide_revision];
   const answer = flow?.history.at(-1);
   return entries?.[answer?.item_id]?.[answer?.choice_id];
 }

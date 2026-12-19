@@ -114,13 +114,30 @@
         } catch { /* 親がアクセスできない画面には介入しない。 */ }
       });
     }
-    update(source, basePath = '', fragment = '', linked = false) {
+    clear() {
+      this.revision++;
+      this.releaseStylesheets();
+      this.localLinks.clear();
+      this.renderedHtml = this.fragment = this.basePath = '';
+      this.linked = false; this.cssPreview = null;
+      this.onTitle(null); this.onNotice('');
+      // WebKit では空の srcdoc と直後の HTML の読み込みが競合する。
+      // 読み込み待ちの間は旧表示を隠し、次の内容が決まってから一度だけ遷移する。
+      if (this.iframe) this.iframe.hidden = true;
+    }
+    renderFrame() {
+      if (!this.iframe) return;
+      this.iframe.srcdoc = this.renderedHtml;
+      this.iframe.hidden = false;
+    }
+    update(source, basePath = '', fragment = '', linked = false, cssPreview = null) {
       this.revision++; this.linked = linked;
+      this.cssPreview = cssPreview;
       this.basePath = basePath;
       this.fragment = typeof fragment === 'string' && fragment.startsWith('#') ? fragment : '';
       this.releaseStylesheets();
       this.renderedHtml = this.transform(source);
-      if (this.iframe) this.iframe.srcdoc = this.renderedHtml;
+      this.renderFrame();
     }
     releaseStylesheets() {
       for (const url of this.stylesheetUrls) URL.revokeObjectURL(url);
@@ -136,7 +153,7 @@
         const source = await fs.readFile(link.path, {activate:false});
         // 更新・別ファイルの選択・フォルダ変更後に古い読取りを表示しない。
         if (!current() || !fs.fileEntries.has(link.path)) return;
-        this.update(source, link.path, link.fragment, true);
+        this.update(source, link.path, link.fragment, true, this.cssPreview);
       } catch (error) {
         if (!current()) return;
         if (restoreOnFailure && this.iframe) this.iframe.srcdoc = this.renderedHtml;
@@ -146,20 +163,21 @@
     blocked() {
       this.localLinks.clear(); this.fragment = ''; this.onTitle(null);
       const message = this.projectView ? 'このページのコードをエディタで見直してください。' :
-        this.linked ? 'リンク先のコードに問題があります。「開く」からリンク先のファイルを開いて修正してください。プレビューを更新すると編集中のファイルへ戻ります。' :
+        this.cssPreview ? '表示するHTMLのコードに問題があります。ファイル一覧からHTMLを開いて確認してください。' :
+        this.linked ? 'リンク先のコードに問題があります。リンク先のファイルを開いて修正してください。プレビューを更新すると編集中のファイルへ戻ります。' :
         'コードに問題があります。修正してからプレビューを更新してください。まずは自分で見直し、必要なときは「エラーを探す」を使えます。';
       this.onNotice(message);
       return '<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + CSP + '"></head><body>' +
         '<div role="alert" style="font-family:sans-serif;line-height:1.7;padding:20px;background:#fff4df;color:#723c00">' +
         '<strong>プレビューを表示していません</strong><p>' + message + '</p></div></body></html>';
     }
-    showBlocked() { this.revision++; this.releaseStylesheets(); this.renderedHtml = this.blocked(); if (this.iframe) this.iframe.srcdoc = this.renderedHtml; }
+    showBlocked() { this.revision++; this.releaseStylesheets(); this.renderedHtml = this.blocked(); this.renderFrame(); }
     transform(source) {
       // 行番号のヒントを出せる編集画面でだけ追加で検査する。
-      const result = diagnostics.check(source, {attributeSpacing:this.onDiagnostics !== null && !this.linked,
+      const result = diagnostics.check(source, {attributeSpacing:this.onDiagnostics !== null && !this.linked && !this.cssPreview,
         supports:typeof CSS === 'undefined' ? null : (name, value) => CSS.supports(name, value),
         selector:value => { try { document.createDocumentFragment().querySelector(value); return true; } catch { return false; } }});
-      if (!this.linked) this.onDiagnostics?.(result);
+      if (!this.linked && !this.cssPreview) this.onDiagnostics?.(result);
       if (!result.valid) return this.blocked();
       // DOMParserの入力時点から通信禁止の方針を先頭へ置く。生徒のCSP等は後で除去する。
       const doc = new DOMParser().parseFromString('<meta http-equiv="Content-Security-Policy" content="' + CSP + '">' + source, 'text/html');
@@ -180,12 +198,16 @@
         if (url) node.setAttribute('src', url);
         else { missing.add(src); node.removeAttribute('src'); }
       });
+      let applied = false;
       doc.querySelectorAll('link').forEach(node => {
         const href = node.getAttribute('href') || '';
         const stylesheet = node.rel.toLowerCase() === 'stylesheet';
         const file = stylesheet && !external(href) && this.fs?.resolveStylesheet(href, this.basePath);
         if (!file) { if (stylesheet) missing.add(href || 'CSS'); node.remove(); return; }
-        const css = rewriteCssImages(file.text, this.fs, file.path, missing);
+        // 編集中のCSSは、そのパスを参照しているページだけに適用する。
+        const editing = this.cssPreview && this.cssPreview.path === file.path;
+        if (editing) applied = true;
+        const css = rewriteCssImages(editing ? this.cssPreview.text : file.text, this.fs, file.path, missing);
         // CSSは別のBlobとして渡し、外部CSSの本文をHTMLのstyle要素に埋め込まない。
         const url = URL.createObjectURL(new Blob([css], {type:'text/css;charset=utf-8'}));
         this.stylesheetUrls.add(url);
@@ -213,7 +235,8 @@
         } else node.removeAttribute('href');
       });
       const linkedNotice = !this.projectView && this.linked ? 'リンク先をプレビューしています：' + this.basePath + '。編集中のファイルは変わりません。更新すると元の表示へ戻ります。' : '';
-      this.onNotice([linkedNotice, missing.size ? '表示できない参照：' + [...missing].slice(0,8).join('、') +
+      const cssNotice = this.cssPreview && !applied ? 'このページは ' + this.cssPreview.path + ' を読み込んでいません。表示するHTMLやlinkタグを確認してください。' : '';
+      this.onNotice([linkedNotice, cssNotice, missing.size ? '表示できない参照：' + [...missing].slice(0,8).join('、') +
         '。画像やCSSを含むフォルダを読み込み、相対パスを確認してください。外部素材の自動読込は行いません。' : ''].filter(Boolean).join(' '));
       this.localLinks = localLinks;
       return '<!doctype html>\n' + doc.documentElement.outerHTML;

@@ -27,8 +27,10 @@
   --ui-size: 14px;
 }
 
-.final-mode-status { color: var(--accent); background: var(--accent-soft); }
-.final-mode-status { margin: 0; padding: .5rem .75rem; overflow-wrap: anywhere; }
+.final-mode-status {
+  color: var(--accent); background: var(--accent-soft); font-weight: 700; font-size: .85rem;
+  padding: .42em .72em; border-radius: 6px; margin-inline-end: 6px;
+}
 #finalProjectPanel { height: 100%; box-sizing: border-box; padding: 1rem; overflow: auto; font-size: var(--ui-size); }
 #finalProjectPanel h2 { font-size: 1.15em; }
 #finalFileTree { overflow-wrap: anywhere; }
@@ -36,16 +38,25 @@
 .project-tree button { text-align: start; max-width: 100%; white-space: normal; overflow-wrap: anywhere; min-height: 44px; }
 .project-tree summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 /* 最終課題の作品フォルダ。枝線は親から最後の子の行までつなぐ。 */
-.mode-final #finalProjectPanel { padding: 12px; }
-.mode-final #projectPanelTitle { margin: 0; }
-.mode-final #projectPanelIntro { line-height: 1.55; margin: .5em 0; }
+.mode-final #leftPane { width: 250px; }
+.mode-final #finalProjectPanel { padding: 0 8px 12px; scroll-padding-block-start: 70px; }
+.mode-final .project-heading {
+  display: flex; align-items: center; justify-content: space-between; gap: 4px;
+  padding: 6px 2px; min-height: 57px; position: sticky; top: 0; z-index: 1;
+  background: var(--panel); border-bottom: 1px solid var(--line);
+}
+.mode-final #projectPanelTitle { margin: 0; font-size: .95em; overflow-wrap: anywhere; }
+.mode-final .project-actions { margin: 0; flex-wrap: nowrap; flex: none; gap: 4px; }
+.mode-final .project-actions .btn { padding: 4px; justify-content: center; width: 34px; min-height: 34px; }
+.mode-final .project-actions svg { width: 19px; height: 19px; }
+.mode-final .project-actions span { display: none; }
 .mode-final #finalFileTree {
   container-type: inline-size;
   --row-height: 36px;
   --branch: clamp(10px, 6cqi, 22px);
   --branch-color: color-mix(in srgb, var(--muted) 28%, var(--line));
 }
-.mode-final #finalFileTree:not(:empty) { border-top: 1px solid var(--line); padding-top: 6px; }
+.mode-final #finalFileTree:not(:empty) { padding-top: 6px; }
 .mode-final .project-tree { margin: 0; padding: 0; }
 .mode-final #finalFileTree > .project-tree { margin-inline-start: 14px; }
 .mode-final .project-tree li {
@@ -88,6 +99,20 @@
 }
 .mode-final #finalFileTree .tree-root { padding-inline-start: 5px; font-weight: 700; }
 .mode-final .tree-row svg { flex: none; color: var(--muted); }
+.mode-final .file-count { color: var(--muted); font-size: .9em; font-weight: 400; }
+.mode-final .tree-row .file-glyph { flex: none; width: 18px; font: 700 14px/1 var(--font-code); text-align: center; white-space: nowrap; }
+.mode-final .glyph-html::before { content: '<>'; color: light-dark(#ae4b14, #ffb075); }
+.mode-final .glyph-css::before { content: '{}'; color: var(--accent); }
+.mode-final .glyph-image {
+  height: 15px; color: light-dark(#067164, #5ed9bf);
+  position: relative; border: 1.6px solid currentColor; border-radius: 3px;
+}
+.mode-final .glyph-image::before, .mode-final .glyph-image::after {
+  content: ''; position: absolute; background: currentColor;
+}
+.mode-final .glyph-image::before { width: 3px; height: 3px; top: 2px; left: 2px; border-radius: 50%; }
+.mode-final .glyph-image::after { inset: 2px 1px 1px; clip-path: polygon(0 100%,28% 52%,43% 71%,69% 13%,100% 100%); }
+.mode-final #finalFileTree button[aria-pressed="true"] { background: var(--bg); outline: 1px solid var(--line); }
 .mode-final .tree-row span { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .mode-final #finalFileTree summary.tree-row { font-weight: 600; list-style: none; }
 .mode-final .tree-row:is(.tree-root,summary) svg { color: var(--accent); }
@@ -116,6 +141,7 @@
 .mode-final .project-tree .tree-empty { display: flex; align-items: center; font-size: .9em; }
 @media (any-pointer: coarse) {
   .mode-final #finalFileTree { --row-height: 44px; }
+  .mode-final .project-actions .btn { width: 44px; min-height: 44px; }
 }
 .project-archive-list { max-height: 14rem; overflow: auto; overflow-wrap: anywhere; }
 .project-transfer-status { padding: .75rem 0; }
@@ -468,7 +494,12 @@ body.mode-lesson.not-connected #warningBar {
 }
 
 #emptyState .btn { min-height: 44px; white-space: normal; }
-body:not(.has-document) #editingPanes > .pane,
+.mode-final #emptyState { flex-direction: column; gap: 12px; overflow: auto; text-align: center; min-width: 0; }
+.mode-final #emptyState p { margin: 0; max-width: 38em; line-height: 1.75; text-wrap: balance; }
+.mode-final #emptyState > * { overflow-wrap: anywhere; max-width: 100%; flex: none; }
+.mode-final #emptyState .btn { padding-inline: 18px; justify-content: center; }
+body:not(.has-document) #editingPanes > #centerPane,
+body:not(.has-document,.previewing-image) #editingPanes > #rightPane,
 body:not(.has-document) #splitRight { display: none !important; }
 
 /* ペイン基本スタイル */
@@ -590,6 +621,24 @@ body.pane-resizing::after {
 .preview-heading { display: flex; align-items: baseline; gap: 10px; min-width: 0; flex: 1; }
 .preview-heading .pane-title { flex: none; }
 #previewTitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.preview-target {
+  display: flex; align-items: center; gap: 8px; flex: none; padding: 6px 10px;
+  background: var(--panel); border-bottom: 1px solid var(--line); font-size: .86rem;
+}
+.preview-target label { flex: none; }
+#previewPage {
+  flex: 1; min-width: 0; min-height: 36px; font: inherit; color: var(--text); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 6px; padding-inline: 6px; text-overflow: ellipsis;
+}
+#previewPage:focus-visible { outline: 2px solid var(--accent); }
+@media (any-pointer: coarse) { #previewPage { min-height: 44px; } }
+.previewing-image :is(#previewTitle,#previewTarget,#previewNotice,#previewContainer,#runBtn,#openPreviewTabBtn) { display: none; }
+#imagePreview {
+  display: flex; flex-direction: column; flex: 1; min-height: 0; margin: 0;
+  padding: 12px; background: var(--bg); gap: 12px; overflow: auto;
+}
+#imageDetails { text-align: center; overflow-wrap: anywhere; line-height: 1.5; font-size: .9rem; }
+#imagePreview img { max-width: 100%; min-height: 0; margin: auto; object-fit: contain; }
 
 /* 左ペイン内部 */
 #leftPaneContent {
@@ -911,6 +960,7 @@ select { font: inherit; color: var(--text); background: var(--panel); border: 1p
   #paneNav [aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 700; }
   #mainContainer .splitter { display: none; }
   body[data-pane="left"] #workspace { display: none; }
+  body.previewing-image[data-pane="right"] #emptyState { display: none; }
   #workspace { width: 100%; }
   #mainContainer .pane { display: none !important; width: 100% !important; min-width: 0; flex: 1 !important; }
   body[data-pane="left"] #leftPane, body[data-pane="center"] #centerPane, body[data-pane="right"] #rightPane { display: flex !important; }
@@ -1004,7 +1054,6 @@ body.lesson-example-expanded #toast { display: none !important; }
   :is(.mode-final,.mode-free) #toolbar { flex-wrap: nowrap; align-items: center; }
   :is(.mode-final,.mode-free) #toolbar .brand,
   :is(.mode-final,.mode-free) #assignmentDocBtn,
-  :is(.mode-final,.mode-free) #lessonPickerBtn,
   :is(.mode-final,.mode-free) #practiceStepsBtn,
   .mode-final #submitBtn { display: none; }
   :is(.mode-final,.mode-free) #toolbar .practice-actions { flex-wrap: nowrap; }
@@ -1013,4 +1062,11 @@ body.lesson-example-expanded #toast { display: none !important; }
 }
 @media (max-width: 600px) {
   :is(.mode-final,.mode-free) #viewMenu { display: none; }
+}
+@media (min-width: 601px) {
+  .mode-final #lessonModeLink { display: none; }
+}
+@container (max-width: 550px) {
+  .mode-final .final-mode-status { margin: 0; padding-inline: .45em; }
+  .mode-final #finalTemplateBtn { font-size: min(.85rem, 14px); }
 }

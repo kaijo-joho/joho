@@ -193,6 +193,7 @@ try {
   await frame.locator('.site-display-settings__trigger').click();
   const pre=frame.locator('pre[data-code-example-enhanced]').first(), tools=frame.locator('.code-example-tools').first();
   const example=await pre.textContent();
+  await tools.locator('.code-example-menu-trigger').click();
   await tools.locator('[data-action="increase"]').click();
   assert.equal(await pre.getAttribute('data-code-example-scale'),'1.05');
   await tools.locator('[data-action="enlarge"]').scrollIntoViewIfNeeded();
