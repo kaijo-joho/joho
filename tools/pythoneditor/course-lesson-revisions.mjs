@@ -566,6 +566,64 @@ const reviseUnit = {
       syntax.textContent = 'for キー変数 in 辞書:\n    値 = 辞書[キー変数]';
     }
   },
+  py41(step) {
+    const introduction = step('0a4b91da');
+    const opening = blockMatching(introduction, 'p');
+    const listLesson = opening?.querySelector('a');
+    opening?.replaceChildren(
+      'リニアサーチ（線形探索法）は、リストの先頭から探す値と要素を1つずつ比較する方法です。',
+      'リストを並べ替える準備は不要です。最初に一致した時点で探索を終え、最後まで一致しなければ未発見です。');
+    if (listLesson) opening.append(' リストを順に調べる方法は「', listLesson, '」で扱いました。');
+
+    const flow = step('882687aa');
+    if (flow) {
+      flow.url.hash = 'linear-flow-target';
+      flow.blocks.unshift(element('p',
+        '元の教材のフローチャートで探索値に45を入れて「この値で開始」を押し、「次へ」で進めましょう。',
+        '10、23、45の順に3回比較し、', inline('x = 2'), ' で終わります。13でも同じ手順を試すと、7回比較して ',
+        inline('x = -1'), ' のまま終わります。'), element('p',
+        '図の「x番目」は、先頭を0とするインデックス番号です。見本ではループの後の ', inline('if x != -1:'),
+        ' で、発見した場合と未発見の場合のどちらの出口に進むかを決めます。'));
+    }
+    step('e248582a')?.blocks.unshift(element('p',
+      '元の教材の操作デモでは、新しい配列を作り、探す値を変えられます。結果の「インデックス番号」は0から数えた位置です。',
+      '45と13を同じ配列で比べるには、前のステップのフローチャートを使います。'));
+
+    const program = step('66e7909a');
+    const note = blockMatching(program, 'p');
+    note?.replaceChildren(inline('arr'), ' は array（配列）を略した変数名です。', inline('x = -1'),
+      ' はこのプログラムで未発見を表す印です。一致したら0以上の添字を ', inline('x'), ' に入れ、', inline('break'),
+      ' でループを終えます。同じ値が複数あっても、最初に一致した位置が残ります。');
+    if (program?.sample) {
+      program.blocks.splice(program.blocks.indexOf(program.sample), 0,
+        element('p', '下は探索値に45を入力したときの例です。'));
+      program.question.prompt = '見本を入力して実行し、出力欄で探索値に45を入れましょう。再実行して13を入れ、表示の違いを確かめましょう。';
+      const output = blockMatching(program, 'pre.result')?.querySelector('code');
+      if (output) output.textContent = output.textContent.replace(/ +# 45と入力した場合/g, '');
+    }
+
+    const count = step('fbdf499a');
+    if (count) count.blocks = [
+      element('p', '探索回数は、探す値とリストの要素を比較した回数です。先頭の添字は0なので、最初の一致が添字 ',
+        inline('i'), ' なら ', inline('i + 1'), ' 回比較します。'),
+      element('ul', element('li', '先頭で一致すると1回です。'), element('li',
+        'リストの要素が ', inline('n'), ' 個のとき、末尾で初めて一致する場合も、最後まで見つからない場合も ', inline('n'), ' 回です。')),
+      element('h4', '平均探索回数'),
+      element('p', '要素の重複がない ', inline('n ≥ 1'), ' 個のリストを考えます。探す値はリストにあり、どの位置にある確率も同じとします。',
+        '1回から ', inline('n'), ' 回までがそれぞれ確率 ', inline('1/n'), ' で起こるので、比較回数の合計を ', inline('n'), ' で割ります。'),
+      element('p', inline('(1 + 2 + … + n) ÷ n = (n + 1) ÷ 2')),
+      element('p', '要素が7個なら、平均は ', inline('(1 + 2 + 3 + 4 + 5 + 6 + 7) ÷ 7 = 4'), ' 回です。')
+    ];
+
+    const extrema = step('a53ec9c7');
+    const first = blockMatching(extrema, 'p');
+    first?.replaceChildren('要素が1個以上あるリストの最大値や最小値を、先頭から調べます。',
+      '先頭の値を暫定値に使うので、要素がすべて負でも扱えます。');
+    blockMatching(extrema, 'p', node => node !== first)?.replaceChildren(
+      '添字1から末尾まで比較し、最大値を探すときはより大きい値、最小値を探すときはより小さい値で更新します。',
+      '要素が ', inline('n'), ' 個なら比較回数は ', inline('n − 1'), ' 回です。要素が1個なら比較は0回で、先頭の値が答えです。',
+      '位置も保存する場合、同じ値では更新せずにおくと最初の位置が残ります。');
+  },
   py43(step) {
     const trace = step('b5634390');
     const history = step('71513605');

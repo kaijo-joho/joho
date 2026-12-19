@@ -1,6 +1,6 @@
 import { questionKey } from './core.mjs';
 import { lessonCode, renderLessonBlocks } from './py21-lesson.mjs?v=20261219-content-review1';
-import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=20261219-py34-reviewed1';
+import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=20261219-py41-reviewed1';
 
 const py22Examples = new Map([
   ['while文の例（ループ変数）', 'loop-counter'],
