@@ -34,11 +34,18 @@
     $('options-list').replaceChildren();markOptions=e.type==='mark-grid'?M.clone(state.options):[];if(e.type!=='mark-grid')state.options.forEach(choiceRow);markChoiceSummary();if(e.type==='omr'){var f=page().fields.find(function(f){return f.id===e.field_id;});$('choice-properties').hidden=f.kind==='digits';$('digit-properties').hidden=f.kind!=='digits';}layoutToggles();$('count-properties').hidden=!$('allow-multiple').checked;numericToggles();
     $('field-draft-status').textContent=result.error||(result.pending?'未適用の設定を復元しました。上の「設定を適用」でまとめて反映します。':'');$('field-draft-status').classList.toggle('pending',!!result.error);
   }
+  function syncElementListSelection(){
+    $('element-list').querySelectorAll('button').forEach(function(button){
+      var active=button.dataset.elementId===selected;
+      button.classList.toggle('selected',active);button.setAttribute('aria-pressed',String(active));
+    });
+  }
   function render(){if(!definition)return;$('title').value=definition.title;$('year').value=definition.academic_year;$('paper').value=definition.paper.size;$('orientation').value=definition.paper.orientation;$('purpose').value=definition.purpose;$('print-mode').value=M.printMode(definition);$('grade-mode').value=definition.grade.mode;$('grade-value').value=definition.grade.value||'1';$('grade-premark').checked=!!definition.grade.premark;$('fixed-grade-properties').hidden=definition.grade.mode!=='fixed';
     $('version').textContent='版 '+definition.layout_version+(dirty?' · 編集中':' · 読込・保存済み');
     $('page').replaceChildren.apply($('page'),definition.pages.map(function(p,i){var o=el('option',p.number+' / '+p.side);o.value=i;return o;}));$('page').value=String(pageIndex);$('print-mode-hint').textContent=M.printMode(definition)==='duplex'?'両面：奇数ページが表、偶数ページが裏です。印刷ダイアログでも両面を選びます。':'片面：各ページを別の用紙へ印刷します。';renderPageList();
-    $('element-list').replaceChildren.apply($('element-list'),page().elements.map(function(e){var item=el('li'),b=el('button');b.classList.toggle('selected',e.id===selected);var f=e.type==='omr'?page().fields.find(function(f){return f.id===e.field_id;}):null;
+    $('element-list').replaceChildren.apply($('element-list'),page().elements.map(function(e){var item=el('li'),b=el('button');b.dataset.elementId=e.id;var f=e.type==='omr'?page().fields.find(function(f){return f.id===e.field_id;}):null;
       b.append(el('span',e.type==='text'?e.runs.map(function(r){return r.text;}).join('').slice(0,32):e.type!=='omr'?e.label:f.label));b.append(el('small',kindName(e)));b.addEventListener('click',function(){select(e.id);});item.append(b);return item;}));
+    syncElementListSelection();
     $('undo').disabled=!undo.length;$('redo').disabled=!redo.length;properties();preview();return emitDefinition(false);
   }
   function emitDefinition(force){var canonical=M.canonical(definition);if(force||canonical!==lastEmitted){lastEmitted=canonical;var event=new CustomEvent('omr-editor-change',{detail:M.clone(definition)});event.persistence={ok:false};event.view={pageIndex:pageIndex,zoom:Number($('zoom').value)};window.dispatchEvent(event);lastPersistence=event.persistence;}return lastPersistence;}
@@ -58,6 +65,7 @@
       if(!hit){if(event.target===svg||event.target.tagName==='rect')select(null);return;}
       event.preventDefault();++sequence;
       selected=hit.getAttribute('data-hit')||hit.getAttribute('data-resize');
+      syncElementListSelection();
       var e=current(),box=svg.getBoundingClientRect(),size=M.size(definition);
       drag={svg:svg,pointerId:event.pointerId,id:selected,index:pageIndex,resize:hit.hasAttribute('data-resize'),edge:hit.getAttribute('data-edge')||'se',startX:event.clientX,startY:event.clientY,x:e.x,y:e.y,width:e.width,height:e.height,ratioX:size[0]/box.width,ratioY:size[1]/box.height,base:definition,candidate:definition,checking:false};
       $('text-editor').blur();range=null;

@@ -127,7 +127,7 @@
     });});row.append(description,b);host.append(row);});
   });});
   $('qr-action').addEventListener('click',function(){finalizeVersion();});
-  window.OMRRegistrationUI={preview:preview,requestPrint:requestPrint,finalize:finalizeVersion,exportPdf:exportPdf,isBusy:function(){return busy;},isOpen:function(){return flow.active&&$('registration-dialog').open;},catalog:function(){setup();return controller.catalog(ui().store);},openVersion:async function(entry){setup();var result=await controller.openVersion(ui().store,entry);packets.set(result.document.localId,result.packet);return result;}};
+  window.OMRRegistrationUI={preview:preview,requestPrint:requestPrint,finalize:finalizeVersion,exportPdf:exportPdf,isBusy:function(){return busy;},isOpen:function(){return flow.active&&$('registration-dialog').open;},catalog:function(){setup();return controller.catalog(ui().store);},openVersion:async function(entry,isCurrent){setup();var result=await controller.openVersion(ui().store,entry,isCurrent);if(result)packets.set(result.document.localId,result.packet);return result;}};
   window.addEventListener('omr-workspace-state',render);
   window.addEventListener('omr-connection-closed',function(){historyKey='';packets.clear();refreshCanvas();render();});
 })();

@@ -83,11 +83,13 @@
       }
       assert(workspace.actor===actor,'ログイン状態が変わりました');return result;
     }
-    async openVersion(workspace,entry){
+    async openVersion(workspace,entry,isCurrent){
       var actor=workspace.actor,form=entry.form,v=entry.version;
       assert(actor&&workspace.storeConfigured&&v.status==='registered','確定済みの版を選んでください');
       var packet=await this.load(v.registrationId,{formId:form.formId,paperNumber:v.paperNumber,versionId:v.sourceVersionId,documentSha256:v.documentSha256,ownerId:actor});
+      if(isCurrent&&!isCurrent())return null;
       var latest=await workspace.rpc('load',{formId:form.formId});await workspace.verify(latest);
+      if(isCurrent&&!isCurrent())return null;
       assert(workspace.actor===actor&&latest.formId===form.formId&&latest.paperNumber===v.paperNumber&&latest.editorFormId===packet.candidate.document.definition.form_id,'確定版と現在の保存先が一致しません');
       // The frozen body stays intact. Subsequent edits branch from the latest
       // revision, preserving all earlier registered versions and local tabs.

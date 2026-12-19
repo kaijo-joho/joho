@@ -73,17 +73,32 @@
   $('cloud-status').textContent=!store.actor?'ログイン未確認':unknownPending?'前回の保存結果は未確認 · 確定処理を再開できます':rejected?(d.pending.rejected.code==='CONFLICT'?'保存競合 · 最新版を確認して保存先を更新してください':'保存先の確認が必要'):cloud+' · 版は未確定';window.dispatchEvent(new Event('omr-workspace-state'));
 
  }
- async function listCloud(){
-  var body=dialog('確定済みの版を開く（クラウド）');body.textContent='確定済みの版を確認中…';
-  if(!window.OMRRegistrationUI)throw Error('版の一覧を準備できません。画面を再読み込みしてください');
-  var entries=await window.OMRRegistrationUI.catalog();body.replaceChildren();
-  if(!entries.length)body.textContent='確定済みの版はありません。作成途中のデータはこの一覧には表示しません。';
-  entries.forEach(function(entry){var f=entry.form,v=entry.version,b=button(f.title+'　'+v.academicYear+'年度 版'+v.releaseVersion+'（用紙番号 '+v.paperNumber+'）',async function(){
-    capture();await window.OMRRegistrationUI.openVersion(entry);$('document-dialog').close();apply();tell('確定済みの版を別タブで開きました。編集すると新しい下書きになり、元の確定版は保持します。');
-   });b.dataset.cloudVersion=v.registrationId;body.append(b);
+ function listCloud(){
+  var registration=window.OMRRegistrationUI,modal=$('document-dialog');
+  return loadDocumentDialog('確定済みの版を開く（クラウド）','確定済みの版を確認中…',function(){
+   if(!registration)throw Error('版の一覧を準備できません。画面を再読み込みしてください');
+   return registration.catalog();
+  },function(body,entries){
+   body.replaceChildren();
+   if(!entries.length){body.textContent='確定済みの版はありません。作成途中のデータはこの一覧には表示しません。';return;}
+   var opening=false;
+   entries.forEach(function(entry){
+    var f=entry.form,v=entry.version,b=button(f.title+'　'+v.academicYear+'年度 版'+v.releaseVersion+'（用紙番号 '+v.paperNumber+'）',async function(){
+     function isCurrent(){return modal.open&&b.parentNode===body;}
+     if(opening||!isCurrent())return;
+     opening=true;
+     var result;
+     try{capture();result=await registration.openVersion(entry,isCurrent);}
+     catch(error){if(!isCurrent())return;throw error;}
+     finally{opening=false;}
+     if(!result||!isCurrent())return;
+     modal.close();apply();tell('確定済みの版を別タブで開きました。編集すると新しい下書きになり、元の確定版は保持します。');
+    });
+    b.dataset.cloudVersion=v.registrationId;body.append(b);
+   });
   });
  }
- async function loadBindingDialog(title,message,request,show){
+ async function loadDocumentDialog(title,message,request,show){
   var body=dialog(title),loading=document.createElement('p');
   loading.textContent=message;loading.setAttribute('role','status');body.append(loading);
   // 開き直すたびに要素を交換し、以前の取得結果を新しい画面へ反映させない。
@@ -108,14 +123,14 @@
     var cancel=document.createElement('button');cancel.type='button';cancel.id='cancel-cloud-bind';cancel.textContent='キャンセル';cancel.addEventListener('click',function(){$('document-dialog').close();});
     var confirm=button('下書きを保持して保存先を更新',async function(){sameDocument();var result=await store.bindExisting(record.formId,record.versionId,function(){return store.current()===original&&$('document-dialog').open&&confirm.isConnected;});$('document-dialog').close();renderState();tell('用紙番号 '+result.paperNumber+' の保存先を更新しました。現在の下書きは保持しています。「版を確定して保存（クラウド）」で新しい版を作成できます。');});confirm.id='confirm-cloud-bind';confirmBody.append(open,cancel,confirm);
   }
-  return loadBindingDialog('保存済みの用紙を指定','同じ用紙の保存先を確認中…',function(){return store.matchRegistered();},function(body,candidates){
+  return loadDocumentDialog('保存済みの用紙を指定','同じ用紙の保存先を確認中…',function(){return store.matchRegistered();},function(body,candidates){
    sameDocument();body.replaceChildren();
    if(!candidates.length){body.textContent='同じ用紙の保存先は見つかりませんでした。';return;}
    var note=document.createElement('p');note.textContent='クラウドの内容と現在の下書きを比較して、保存先を確認します。確認だけでは保存・QR発行は行いません。';body.append(note);
    candidates.forEach(function(candidate){
     var option=button(candidate.title+'　用紙番号 '+candidate.paperNumber+'　保存更新'+candidate.revision,function(){
      sameDocument();
-     return loadBindingDialog('下書きとクラウドの内容を確認','クラウドの最新版を読み戻しています…',function(){return store.inspectRegistered(candidate.formId);},showComparison);
+     return loadDocumentDialog('下書きとクラウドの内容を確認','クラウドの最新版を読み戻しています…',function(){return store.inspectRegistered(candidate.formId);},showComparison);
     });option.dataset.bindForm=candidate.formId;body.append(option);
    });
   });
