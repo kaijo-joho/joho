@@ -225,6 +225,16 @@ try{
  for(let i=0;i<5;i++){await cssEntry.click();await idle(final);}
  const pageSelect=final.locator('#previewPage');
  assert.equal(await pageSelect.inputValue(),'index.html');
+ const pickerClear=async()=>{
+  const tip=await final.locator('#toast').boundingBox(), picker=await pageSelect.boundingBox();
+  assert(tip && picker && (tip.y+tip.height<=picker.y || tip.y>=picker.y+picker.height),'通知がHTML選択欄に重ならない');
+  const view=await final.locator('#viewMenu').boundingBox(), settings=await final.locator('#displayMenuWrap').boundingBox();
+  assert(tip.x>view.x+view.width && tip.x+tip.width<settings.x && tip.y+tip.height<=view.y+view.height+1,'広い画面では通知を上部の空きに収める');
+ };
+ await pickerClear();
+ await final.locator('#previewIframe').hover();
+ assert.equal(await final.locator('.joho-tip.show').count(),0);
+ assert.equal(await final.locator('#previewIframe').getAttribute('title'),'Webページプレビュー');
  const checkColor=color=>final.waitForFunction(color=>{
   const page=document.querySelector('#previewIframe').contentDocument;
   return page?.querySelector('h1')?.textContent==='作品' && getComputedStyle(page.body).color===color;
@@ -253,6 +263,7 @@ try{
   await setCode(final,'body { color: green; }');
   await final.locator('#saveBtn').click();await idle(final);
   await checkColor('rgb(0, 128, 0)');
+  await pickerClear();
   assert.equal(await diskCss(),'body { color: green; }');
   assert.equal(await final.locator('#dirtyMark').isVisible(),false);
   await setCode(final,'body { color: blue; }');

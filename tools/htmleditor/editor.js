@@ -29,11 +29,23 @@
   function positionNotice() {
     const workspace = $('workspace').getBoundingClientRect(), panes = $('editingPanes').getBoundingClientRect();
     const area = workspace.width ? workspace : $('mainContainer').getBoundingClientRect();
-    const headers = [...document.querySelectorAll('#editingPanes .pane-header')].filter(node => node.getClientRects().length);
+    const toast = $('toast');
+    toast.style.maxWidth = Math.min(650, Math.max(240, area.width - 24)) + 'px';
+    // 最終課題の短い通知は、ツールバーの空きに収まれば作品に重ねない。
+    if (editorMode === 'final' && toast.offsetWidth) {
+      const start = $('viewMenu').getBoundingClientRect(), end = $('displayMenuWrap').getBoundingClientRect();
+      const height = toast.offsetHeight;
+      if (start.width && end.left - start.right >= toast.offsetWidth + 24 &&
+          Math.abs(start.top - end.top) < 2 && height <= start.height) {
+        toast.style.top = (start.top + (start.height - height) / 2) + 'px';
+        toast.style.left = ((start.right + end.left) / 2) + 'px';
+        return;
+      }
+    }
+    const headers = [...document.querySelectorAll('#editingPanes .pane-header, #previewTarget, #imageDetails')].filter(node => node.getClientRects().length);
     const top = headers.length ? Math.max(...headers.map(node => node.getBoundingClientRect().bottom)) : panes.top || area.top;
-    $('toast').style.top = Math.max(8, top + 8) + 'px';
-    $('toast').style.left = (area.left + area.width / 2) + 'px';
-    $('toast').style.maxWidth = Math.min(650, Math.max(240, area.width - 24)) + 'px';
+    toast.style.top = Math.max(8, top + 8) + 'px';
+    toast.style.left = (area.left + area.width / 2) + 'px';
   }
   function notify(message, kind = 'info') {
     $('toast').textContent = message; $('toast').dataset.kind = kind; $('toast').style.display = 'block';
@@ -1574,7 +1586,8 @@
       if (details.open) { document.querySelectorAll('.menu-wrap').forEach(other => { if (other !== details) other.open = false; }); positionMenus(); }
     }));
     document.querySelectorAll('[data-menu-hint]').forEach(node => { const label = node.textContent; node.replaceChildren(); menuHint(node, node.dataset.menuHint, label); });
-    try { window.JohoUI?.tooltip({keyboard:true}); } catch { /* 説明が使えなくても編集は継続。 */ }
+    // iframe の title は読み上げ用に残し、直上のHTML選択欄にツールチップを重ねない。
+    try { window.JohoUI?.tooltip({keyboard:true, skip:node => editorMode === 'final' && node.id === 'previewIframe'}); } catch { /* 説明が使えなくても編集は継続。 */ }
     initSplitters();
     window.addEventListener('beforeunload', event => { autoSave(); if (dirty() || submissionPanel?.needsAttention()) { event.preventDefault(); event.returnValue = ''; } });
     window.addEventListener('pagehide', autoSave);
