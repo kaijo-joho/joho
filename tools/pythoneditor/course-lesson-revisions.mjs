@@ -378,6 +378,91 @@ const reviseUnit = {
     quadratic.question.prompt =
       '見本を入力して実行し、出力欄で a に 1、b に -5、c に 6 を順に入力しましょう。符号と小数点には半角の - と . を使い、1つずつ Enter で確定します。';
   },
+  py33(step) {
+    const basics = step('4393198c');
+    blockMatching(basics, 'p')?.replaceChildren(
+      'リストの中にリストを入れたものを2次元リストといいます。表に見立てると、外側のリストの要素が1行ずつに対応し、',
+      'それぞれの行リストにはその行の値が入ります。');
+    const notation = blockMatching(basics, 'pre.python.example');
+    if (notation) basics.blocks.splice(basics.blocks.indexOf(notation), 0,
+      element('p', '下は書式です。次の「2次元リストの定義」で、実行できる例を示します。'));
+    const definition = step('081b54c4');
+    blockMatching(definition, 'p')?.replaceChildren(
+      inline('data'), ' に3つの行リストを入れます。この例では各行に4つの値があります。',
+      'Pythonでは行によってリストの長さが異なっていても構いません。');
+
+    const value = step('1e2a8f9b'), row = step('e30e81df');
+    const rowCount = step('783a00a3'), rowLength = step('7078c6a7');
+    const indexedValues = step('2181de84'), indexedRows = step('4c08e9dc');
+    const directValues = step('7436b7d4'), directRows = step('debe27ec');
+    for (const [entry, title] of [
+      [value, '行と列を指定して値を取得'], [row, '行リストを取得'],
+      [rowCount, '行数を取得'], [rowLength, '指定した行の要素数を取得'],
+      [indexedValues, '添字を使って値を順に表示'], [indexedRows, '添字を使って行リストを表示'],
+      [directValues, '行から取り出した値を順に表示'], [directRows, '行リストを順に取り出して表示']
+    ]) {
+      if (entry) entry.question.title = title;
+    }
+    blockMatching(value, 'p')?.replaceChildren(
+      inline('data[i][j]'), ' は、行の添字 ', inline('i'), ' と列の添字 ', inline('j'), ' で1つの値を取り出します。',
+      'どちらの添字も0から始まります。', inline('data[1][2]'), ' は上から2番目、左から3番目の値 ', inline('23'), ' です。');
+    const table = blockMatching(value, 'table');
+    for (const header of table?.querySelectorAll('th') ?? []) {
+      const coordinate = text(header).match(/^(\d)(行|列)目$/);
+      if (!coordinate) continue;
+      header.scope = coordinate[2] === '行' ? 'row' : 'col';
+      header.textContent = `${coordinate[2]}の添字 ${coordinate[1]}`;
+    }
+    blockMatching(step('464958f4'), 'p')?.replaceChildren(
+      inline('data[1][2] = 99'), ' と代入すると、上から2番目、左から3番目の値だけが99に変わります。');
+    blockMatching(rowCount, 'p')?.replaceChildren(
+      inline('len(data)'), ' は外側のリストの長さを返します。この例では行リストが3つあるので、行数は3です。');
+
+    for (const [previous, next, prefix, contents] of [
+      [value, row, 'data[i]のように', [inline('data[i]'), ' は行リストを1つ取り出します。',
+        inline('data[1]'), ' なら上から2番目の行 ', inline('[21, 22, 23, 24]'), ' が返ります。']],
+      [rowCount, rowLength, 'また、len(data[2])', [inline('len(data[2])'), ' は上から3番目の行にある値を数えます。この見本では4個です。',
+        '行ごとに長さが違うときも、その行の個数を取得できます。']],
+      [indexedValues, indexedRows, '外側のループ内で', [inline('print(data[i])'), ' で行リストを丸ごと表示します。',
+        '外側のループだけで1行ずつ進み、角括弧とカンマを含むリストの形で出力します。']],
+      [directValues, directRows, 'この方法では', [inline('for row in data:'), ' で行リストを1つずつ取り出し、',
+        inline('print(row)'), ' でそのまま表示します。行や列の添字を用意せず、外側のループだけで書けます。']]
+    ]) {
+      const introduction = blockMatching(previous, 'p', node => text(node).startsWith(prefix));
+      if (!introduction || !next) continue;
+      previous.blocks.splice(previous.blocks.indexOf(introduction), 1);
+      introduction.replaceChildren(...contents);
+      next.blocks.unshift(introduction);
+    }
+
+    const loops = step('33d0e17b');
+    blockMatching(loops, 'p')?.replaceChildren(
+      '各行をリストとして表示するには、行を取り出す1つの ', inline('for'), ' 文を使います。',
+      '行の中の値を1つずつ表示するには、行を取り出す外側のループと、値を取り出す内側のループを使います。');
+    const references = blockMatching(loops, 'p', node => text(node).startsWith('基本的には'));
+    const [listLesson, nestedLesson] = references?.querySelectorAll('a') ?? [];
+    if (listLesson && nestedLesson) references.replaceChildren('参照するステップは「', listLesson, '」と「', nestedLesson, '」です。');
+    blockMatching(indexedValues, 'p')?.replaceChildren('この見本は、行と列の位置を添字で指定して値を1つずつ表示します。');
+    blockMatching(indexedValues, 'p', node => text(node).startsWith('len(data)で'))?.replaceChildren(
+      '外側のループでは ', inline('i'), ' を0から ', inline('len(data) - 1'), ' まで変えて、行を先頭からたどります。');
+    blockMatching(indexedValues, 'p', node => text(node).startsWith('内側のループ'))?.replaceChildren(
+      '内側のループでは ', inline('j'), ' を0から ', inline('len(data[i]) - 1'), ' まで変えて、その行の値を先頭から表示します。');
+    blockMatching(directValues, 'p')?.replaceChildren(
+      '外側のループで行リストを ', inline('row'), ' に取り出し、その行の中の値を内側のループで ', inline('x'), ' に1つずつ取り出します。',
+      inline('row[0] = 99'), ' と書くと元の行の先頭が変わります。', inline('x = 99'), ' と書くと変数 ', inline('x'), ' に別の値が入ります。');
+
+    for (const entry of [indexedValues, directValues]) {
+      const result = blockMatching(entry, 'pre.result');
+      const code = result?.querySelector('code');
+      if (!code) continue;
+      code.textContent = code.textContent.trim().split('\n')
+        .map(line => line.trim().split(/ +/).join('\t') + '\t').join('\n');
+      result.classList.add('course-verbatim-output');
+      entry.blocks.splice(entry.blocks.indexOf(result) + 1, 0, element('p',
+        inline('end="\\t"'), ' で値の後にタブを入れます。タブは次の表示位置まで幅を空けるので、間隔は表示環境によって変わります。',
+        '字下げが1段浅い ', inline('print()'), ' は、内側のループを終えるたびに1回だけ改行します。'));
+    }
+  },
   py34(_step, entries) {
     for (const entry of entries) {
       for (const result of entry.blocks.filter(node => isElement(node) && node.matches('pre.result'))) {
