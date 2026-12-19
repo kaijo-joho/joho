@@ -4,6 +4,8 @@ import { validateConnection, TOOLS_CONNECTION_CACHE } from './tools-store.mjs?v=
 import { validateAssessmentPolicy } from './local-assessment.mjs?v=20261219-py21-reviewed1';
 import { PY21_ENGINE, PY21_VERSION, PY21_SET_IDS, validatePy21Policy } from './py21-assessment.mjs?v=20261215-py21-live1';
 
+import { productionTestExerciseRevision } from './production-test.mjs?v=20261219-py22-reviewed1';
+
 export const TRIAL_SCOPE = 'pythoneditor-school-trial-v1';
 export const TRIAL_PROTOCOL = 'python-editor-trial-rpc-v1';
 export const TRIAL_KIND = 'schooltrial';
@@ -88,7 +90,7 @@ export async function validateTrialSession(raw, { validatePolicy = validateAsses
         stage?.lessonDrafts !== undefined && typeof stage.lessonDrafts !== 'boolean' ||
         stage?.lessonProgress !== undefined && typeof stage.lessonProgress !== 'boolean' ||
         stage?.lessonProgress && (!stage.canCollect || stage.lessonDrafts !== true)) throw invalid();
-    if (stage?.exerciseArchive !== undefined && (stageUnit.id !== 'py21' || stage.exerciseArchive !== true ||
+    if (stage?.exerciseArchive !== undefined && (!productionTestExerciseRevision(stageUnit.id) || stage.exerciseArchive !== true ||
         typeof stage.legacyExercises !== 'boolean') ||
         raw.pilot !== undefined || stage?.subject !== stageUnit.id || typeof stage.canCollect !== 'boolean' ||
         stage.canCollect && raw.viewerRole !== 'teacherTrial' || !Array.isArray(quizIds) || new Set(quizIds).size !== quizIds.length ||

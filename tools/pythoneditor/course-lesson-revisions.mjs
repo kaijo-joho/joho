@@ -54,6 +54,44 @@ const reviseUnit = {
     amendText(format, '小数第2桁位まで', '小数第2位まで');
     amendText(format, '00000101', "'00000101'");
   },
+  py22(step) {
+    const overview = step('374de9e3');
+    const syntax = blockMatching(overview, 'p', node => text(node).startsWith('while文は次のように'));
+    syntax?.replaceChildren('while 文の行末に半角コロン ', inline(':'), ' を付けます。',
+      '次の行から、繰り返す処理を半角スペース4つ分だけ字下げします。');
+    const flowchart = blockMatching(overview, 'p.small-text');
+    if (flowchart) overview.blocks.splice(overview.blocks.indexOf(flowchart) + 1, 0,
+      element('p', '図の「条件」は、処理の前に毎回判定します。真なら字下げした処理を最後まで行い、条件の判定に戻ります。',
+        '最初の判定から偽なら、繰り返しは0回です。'));
+
+    const counter = step('loop-counter');
+    const counterIntro = blockMatching(counter, 'p', node => text(node).startsWith('次のコードは、変数'));
+    counterIntro?.replaceChildren(inline('i = 1'), ' から始め、', inline('i <= 5'), ' が真のあいだ ',
+      inline('i'), ' を表示して1増やします。5のときも表示します。そのあと ',
+      inline('i'), ' が6になり、次の判定で偽になるので終了します。');
+    if (counter) counter.question.prompt += ' 繰り返しが終わらないときは、出力欄の左にある停止ボタン（■）を押します。コードを直したら、同じ場所にある実行ボタンでやり直せます。';
+
+    const divisible = step('loop-condition-1');
+    const divisibleIntro = blockMatching(divisible, 'p', node => text(node).startsWith('nを100からはじめ'));
+    divisibleIntro?.replaceChildren('まず初期値の100が19で割り切れるかを調べます。割り切れない間は ',
+      inline('n'), ' を1増やして、次の判定へ戻ります。最初に割り切れる114で繰り返しを終えます。',
+      '字下げが戻った ', inline('print(n)'), ' は、繰り返しが終わってから1回だけ実行されます。');
+
+    const division = step('loop-condition-2');
+    const divisionIntro = blockMatching(division, 'p', node => text(node).startsWith('次のコードは、nが0になるまで'));
+    divisionIntro?.replaceChildren('まず初期値が0より大きいかを調べます。真なら2で割った余りを表示し、',
+      inline('n'), ' を2で整数除算した商に置き換えます。たとえば ', inline('15 // 2'), ' は7です。');
+    const ending = blockMatching(division, 'p', node => text(node).startsWith('最後は'));
+    ending?.replaceChildren('正の整数を2で整数除算すると毎回小さくなり、最後は ', inline('1 // 2'),
+      ' が0になります。', inline('/'), ' で割ると ', inline('1 / 2'),
+      ' は0.5になり、この時点で繰り返しは終わりません。');
+
+    const infinite = step('57a9abe5');
+    blockMatching(infinite, 'p', node => text(node).startsWith('例えば、ループ変数'))?.replaceChildren(
+      '条件がいつまでも真になるときは、ループ変数の更新を書き忘れていないか、更新行を字下げしたか、値が終了条件に近づく向きに変わるかを確認します。');
+    blockMatching(infinite, 'p', node => text(node).startsWith('万が一、無限ループ'))?.replaceChildren(
+      '止まらなくなったら、出力欄の左にある停止ボタン（■）を押します。コードを直し、実行し直しましょう。');
+  },
   py24(_step, entries) {
     for (const entry of entries) {
       const intro = blockMatching(entry, 'p', node => text(node).startsWith('range関数は、range(n)と書くと'));
@@ -145,5 +183,6 @@ export function reviseCourseLesson(unitId, steps) {
       text(node) !== 'Colaboratoryのノートブックに書き写しながら、理解しましょう。');
   }
   const byId = new Map(entries.map(step => [step.question.questionId, step]));
-  reviseUnit[unitId]?.(suffix => byId.get('demo-' + unitId + '-step-' + suffix), entries);
+  const prefix = 'demo-' + unitId + '-';
+  reviseUnit[unitId]?.(id => byId.get(prefix + id) ?? byId.get(prefix + 'step-' + id), entries);
 }

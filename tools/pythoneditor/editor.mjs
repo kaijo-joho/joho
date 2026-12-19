@@ -16,9 +16,9 @@ import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no
 import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=20261218-validation-work-status1';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261017-confirmation-sync1';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
-import { productionTestCatalog, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261219-course-rollout1';
+import { productionTestCatalog, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261219-py22-reviewed1';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { loadCourseLesson, matchesCourseExample } from './course-lesson.mjs?v=20261219-content-review1';
+import { loadCourseLesson, matchesCourseExample } from './course-lesson.mjs?v=20261219-py22-reviewed1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus } from './course-work-status.mjs?v=20261218-validation-work-status1';
 const $ = id => document.getElementById(id);
 // Only decoration is shared; the existing handlers retain their actions and labels.
@@ -275,15 +275,15 @@ function renderCourseSectionStars() {
   }
 }
 function exerciseStudy(q) {
-  if (productionTest?.id !== 'py21' || !q) return;
+  if (!productionTestExerciseRevision(productionTest?.id) || !q) return;
   return (cloudPanel?.client?.policy(q) ??
     cloudPanel?.activeSession?.assessments.find(policy => questionKey(policy) === questionKey(q)))?.study;
 }
 function renderExerciseChecks() {
-  if (productionTest?.id !== 'py21') return;
+  if (!productionTestExerciseRevision(productionTest?.id)) return;
   const stage = cloudPanel?.activeSession?.stage;
   const edition = $('course-exercise-edition');
-  edition.hidden = !stage?.exerciseArchive || !['py21a', 'py21b'].includes(question.setId);
+  edition.hidden = !stage?.exerciseArchive || !productionTest.exercises.includes(question.setId);
   if (!edition.hidden) {
     const url = new URL(location.href);
     url.searchParams.delete('version');
@@ -1537,7 +1537,7 @@ async function init() {
       import('./production-test-connection.mjs?v=20261219-py21-reviewed1')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
-    bridge.legacyExercises = productionTest.id === 'py21' && params.get('legacy') === '1';
+    bridge.legacyExercises = !!productionTestExerciseRevision(productionTest.id) && params.get('legacy') === '1';
     productionOptions = { stageUnit:productionTest, bridge, config:productionTestConfig,
       loginLinks:productionTestLoginLinks(productionTestConfig, location.origin) };
     productionPanel = new ProductionTestPanel({
@@ -1595,7 +1595,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261219-py21-reviewed1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261219-py22-reviewed1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     renderCourseWork: () => { renderCourseQuestionWork(); productionPanel?.renderQuizWork(); },
     question:()=>productionCourse && !productionCourse.canEdit ? null : question,entry:q=>({...currentEntry(q)}),run:q=>outputs.get(questionKey(q)),running:()=>!!runner.active,
@@ -1771,7 +1771,7 @@ async function init() {
   const initialGeneration=catalogGeneration;
   try {
     if (productionTestMode) {
-      const { ProductionCourse } = await import('./production-course.mjs?v=20261219-py21-reviewed1');
+      const { ProductionCourse } = await import('./production-course.mjs?v=20261219-py22-reviewed1');
       const { py21ValidationLessonSet } = productionTest.id === 'py21'
         ? await import('./py21-lesson.mjs?v=20261219-py21-reviewed1') : {};
       if (!py21ValidationLessonSet) sourceLesson = await loadCourseLesson(productionTest);

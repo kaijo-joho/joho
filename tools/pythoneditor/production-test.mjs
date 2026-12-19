@@ -10,6 +10,15 @@ export function productionTestUnit(id) {
 export function productionTestPage(unit) {
   return 'production-test-' + unit.id + '.html';
 }
+const reviewedExerciseVersions = new Map([
+  ['py21', '20261219-py21-reviewed1'],
+  ['py22', '20261219-py22-reviewed1']
+]);
+
+export function productionTestExerciseRevision(unitId) {
+  return reviewedExerciseVersions.get(unitId);
+}
+
 export const productionTestTabs = Object.freeze(['lesson', 'exercises', 'quiz']);
 
 export function productionTestEditorURL(entryURL) {
@@ -25,9 +34,12 @@ export function productionTestEditorURL(entryURL) {
   }
   const tab = entry.searchParams.get('tab');
   if (productionTestTabs.includes(tab)) editor.searchParams.set('tab', tab);
-  if (unit.id === 'py21') {
-    editor.searchParams.set('v', '20261219-py21-reviewed1');
-    if (entry.searchParams.get('legacy') === '1') editor.searchParams.set('legacy', '1');
+  const revision = productionTestExerciseRevision(unit.id);
+  if (revision) {
+    editor.searchParams.set('v', revision);
+    const oldPy22Exercise = unit.id === 'py22' && unit.exercises.includes(editor.searchParams.get('set')) &&
+      editor.searchParams.get('version') === 'colab-import-20261014-v1';
+    if (entry.searchParams.get('legacy') === '1' || oldPy22Exercise) editor.searchParams.set('legacy', '1');
   }
   return editor;
 }

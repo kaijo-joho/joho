@@ -47,16 +47,22 @@ function network(id, actorKey = actorA, scopeId = scope) {
   return { calls, bridge: new ProductionTestBridge(config, { id }, makeBridge) };
 }
 
-test('the earlier exercise edition is an explicit py21 link and reuses the authorized store route', async t => {
+test('reviewed exercise editions reuse the authorized store route', async t => {
   clockAndStorage(t);
   const start = 'https://example.test/tools/pythoneditor/production-test-';
   assert.equal(productionTestEditorURL(start + 'py21.html?legacy=1&set=py21b').searchParams.get('legacy'), '1');
-  assert.equal(productionTestEditorURL(start + 'py22.html?legacy=1&set=py22b').searchParams.has('legacy'), false);
-  const earlier = network('py21');
-  earlier.bridge.legacyExercises = true;
-  await earlier.bridge.connect();
-  assert.deepEqual(earlier.calls[0].input, {subject:'py21'});
-  assert.deepEqual(earlier.calls[1].input.body, {legacyExercises:true});
+  assert.equal(productionTestEditorURL(start + 'py22.html?legacy=1&set=py22b').searchParams.get('legacy'), '1');
+  const oldLink = productionTestEditorURL(start + 'py22.html?set=py22b&question=py22b_1-04&version=colab-import-20261014-v1');
+  assert.equal(oldLink.searchParams.get('legacy'), '1');
+  assert.equal(oldLink.searchParams.get('version'), 'colab-import-20261014-v1');
+  assert.equal(productionTestEditorURL(start + 'py23.html?legacy=1&set=py23b').searchParams.has('legacy'), false);
+  for (const subject of ['py21', 'py22']) {
+    const earlier = network(subject);
+    earlier.bridge.legacyExercises = true;
+    await earlier.bridge.connect();
+    assert.deepEqual(earlier.calls[0].input, {subject});
+    assert.deepEqual(earlier.calls[1].input.body, {legacyExercises:true});
+  }
 });
 
 test('a new unit rechecks authorization and keeps the original one-hour expiry', async t => {
