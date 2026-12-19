@@ -92,6 +92,60 @@ const reviseUnit = {
     blockMatching(infinite, 'p', node => text(node).startsWith('万が一、無限ループ'))?.replaceChildren(
       '止まらなくなったら、出力欄の左にある停止ボタン（■）を押します。コードを直し、実行し直しましょう。');
   },
+  py23(step) {
+    const branching = step('74e98efd');
+    blockMatching(branching, 'p', node => text(node).startsWith('次のコードは'))?.replaceChildren(
+      inline('n = 1'), ' から始め、4と5の両方で割り切れる最小の正の整数を求めます。',
+      '条件式は繰り返しを続ける条件です。4か5の少なくとも一方で割り切れない間は、',
+      '割り切れ方を表示します。どの分岐を通っても、最後に ', inline('n'), ' を1ずつ増やします。',
+      '両方で割り切れたら繰り返しを終え、その値を表示します。');
+    blockMatching(branching, 'p', node => text(node).startsWith('この例のwhile文の条件式'))?.replaceChildren(
+      '見本どおりに実行して★が付いたら、ドモルガンの法則を使って条件式を ',
+      inline('not (n % 4 == 0 and n % 5 == 0)'), ' に書き換え、表示が同じになるか確かめましょう。');
+
+    const collatz = step('babcb4a1');
+    blockMatching(collatz, 'p', node => text(node).startsWith('任意の正の整数'))?.replaceChildren(
+      '正の整数から始めます。偶数なら ', inline('n // 2'), ' で2で割った整数の商を求め、',
+      '奇数なら ', inline('3 * n + 1'), ' で3倍して1を足します。',
+      'どの正の整数から始めても、これを繰り返すといずれ1に達する、というのがコラッツ予想です。');
+    blockMatching(collatz, 'p', node => text(node).startsWith('例えば、'))?.replaceChildren(
+      '見本では、6 → 3 → 10 → 5 → 16 → 8 → 4 → 2 → 1 と変化します。',
+      '最初に初期値を表示し、', inline('n > 1'), ' の間だけ次の値を求めます。',
+      '初期値を1にすると、1だけ表示して終了します。ほかの初期値も試し、その値から1に達するか確かめましょう。');
+
+    const breakStep = step('9d126764');
+    blockMatching(breakStep, 'p', node => text(node).startsWith('break文は'))?.replaceChildren(
+      inline('break'), ' を実行すると、現在の繰り返しを終え、', inline('while'), ' 文の次の処理へ進みます。');
+    blockMatching(breakStep, 'p', node => text(node).startsWith('次の例では'))?.replaceChildren(
+      inline('i'), ' が3になると、', inline('print()'), ' より先に ', inline('break'),
+      ' を実行するので、3は表示されません。');
+
+    const infinite = step('3c7ff495');
+    blockMatching(infinite, 'p', node => text(node).startsWith('while文は'))?.replaceChildren(
+      inline('while True:'), ' は毎回条件が真になります。繰り返しの途中で終了条件を調べ、',
+      '満たしたら ', inline('break'), ' でループを抜けます。');
+    blockMatching(infinite, 'p', node => text(node).startsWith('次の例では、aの初期値'))?.replaceChildren(
+      '見本では、', inline('a'), ' を表示して2倍に1を足し、そのあとで100より大きいかを調べます。',
+      '初期値が100を超えていても、判定より前の処理は1回実行されます。',
+      'ループから抜けられないときは、出力欄の左にある停止ボタン（■）を押します。');
+    for (const [entry, condition] of [[breakStep, '条件式'], [infinite, 'True']]) {
+      const example = blockMatching(entry, 'pre.python.example')?.querySelector('code');
+      if (example) example.textContent = [
+        'while ' + condition + ':', '    # 繰り返しの処理', '    if 終了条件:', '        break'
+      ].join('\n');
+    }
+
+    const input = step('4699d7dd');
+    const introduction = blockMatching(infinite, 'p', node => text(node).startsWith('次の例では、ユーザー'));
+    if (input && introduction) {
+      infinite.blocks.splice(infinite.blocks.indexOf(introduction), 1);
+      introduction.replaceChildren('入力した文字列を表示し、次の入力を待ちます。半角小文字の ',
+        inline('exit'), ' を入力すると ', inline('break'), ' で終了します。');
+      input.blocks.unshift(introduction);
+    }
+    if (input) input.question.prompt =
+      '見本を入力して実行しましょう。出力欄に半角で `kaijo`、`school`、`exit` を順に入力し、そのたびに Enter を押します。途中で止めるときは、出力欄の左にある停止ボタン（■）を押します。';
+  },
   py24(_step, entries) {
     for (const entry of entries) {
       const intro = blockMatching(entry, 'p', node => text(node).startsWith('range関数は、range(n)と書くと'));

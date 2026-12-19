@@ -55,8 +55,12 @@ test('reviewed exercise editions reuse the authorized store route', async t => {
   const oldLink = productionTestEditorURL(start + 'py22.html?set=py22b&question=py22b_1-04&version=colab-import-20261014-v1');
   assert.equal(oldLink.searchParams.get('legacy'), '1');
   assert.equal(oldLink.searchParams.get('version'), 'colab-import-20261014-v1');
-  assert.equal(productionTestEditorURL(start + 'py23.html?legacy=1&set=py23b').searchParams.has('legacy'), false);
-  for (const subject of ['py21', 'py22']) {
+  assert.equal(productionTestEditorURL(start + 'py23.html?legacy=1&set=py23b').searchParams.get('legacy'), '1');
+  const oldPy23 = productionTestEditorURL(start + 'py23.html?set=py23b&question=py23b_1-01&version=colab-import-20261014-v1');
+  assert.equal(oldPy23.searchParams.get('legacy'), '1');
+  assert.equal(oldPy23.searchParams.get('version'), 'colab-import-20261014-v1');
+  assert.equal(productionTestEditorURL(start + 'py24.html?legacy=1&set=py24b').searchParams.has('legacy'), false);
+  for (const subject of ['py21', 'py22', 'py23']) {
     const earlier = network(subject);
     earlier.bridge.legacyExercises = true;
     await earlier.bridge.connect();
