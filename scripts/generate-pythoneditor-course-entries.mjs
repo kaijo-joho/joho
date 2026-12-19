@@ -1,11 +1,11 @@
 // Test entries share the same course shell. This generator does not publish or change lesson links.
 import { readFile, writeFile } from 'node:fs/promises';
-import { productionTestExerciseRevision, productionTestUnits } from '../tools/pythoneditor/production-test.mjs';
+import { productionTestEditorRevision, productionTestUnits } from '../tools/pythoneditor/production-test.mjs';
 
 const check = process.argv.includes('--check');
 for (const unit of productionTestUnits) {
   const page = new URL('../tools/pythoneditor/production-test-' + unit.id + '.html', import.meta.url);
-  const entryVersion = productionTestExerciseRevision(unit.id) ?? '20261219-course-rollout1';
+  const entryVersion = productionTestEditorRevision(unit.id) ?? '20261219-course-rollout1';
   const html = `<!doctype html>
 <html lang="ja">
 <head>

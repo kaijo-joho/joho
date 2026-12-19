@@ -135,25 +135,288 @@ function fillSortPractice(step, {
 
 const reviseUnit = {
   py11(step) {
-    const subtraction = step('e3ca52df');
-    const directions = blockMatching(subtraction, 'p', node => text(node).startsWith('Colaboratoryノートブック左上の'));
-    directions?.replaceChildren('下の見本をコード欄に入力して実行すると、引き算の結果が出力欄に表示されます。');
+    const intro = step('8bd416f7');
+    if (intro) intro.blocks = [
+      element('p', '次の「足し算」から、見本の式をコード欄に入力します。出力欄の左にある実行ボタン（▶）を押すと、結果が出力欄に表示されます。Macではコード欄で⌘Enterを押しても実行できます。'),
+      element('p', 'この画面では、最後の行が計算式なら、その値が自動で表示されます。たとえば ',
+        inline('1 + 1'), ' と ', inline('2 + 2'), ' を2行に書いて一度に実行すると、表示されるのは最後の式の値 ', inline('4'), ' だけです。'),
+      element('p', inline('print(1 + 1)'), ' と ', inline('print(2 + 2)'), ' を2行に書くと、',
+        inline('2'), ' と ', inline('4'), ' が順に表示されます。Pythonファイルを実行するときも、値を表示するには ', inline('print()'), ' を使います。'),
+      element('p', inline('+'), ' や ', inline('-'), '、', inline('*'), ' など、計算に使う記号を', element('strong', '演算子'),
+        'といいます。式の数字・演算子・括弧は半角で入力します。演算子の前後に半角スペースを入れると、式が読みやすくなります。')
+    ];
+
+    for (const entry of [step('4e55b703'), step('e3ca52df')]) {
+      if (!entry) continue;
+      entry.blocks = entry.blocks.filter(node => !isElement(node) || !node.querySelector('img[src*="_colab_"]'));
+    }
+    const addition = step('4e55b703');
+    if (addition) addition.question.prompt = 'コード欄に `123 + 456` と入力し、出力欄の左の▶で実行しましょう。出力欄に `579` と表示されますか？';
+
+    const division = step('57e939c3');
+    const zero = blockMatching(division, 'p', node => text(node).startsWith('ただし、0'));
+    if (zero) {
+      division.blocks.splice(division.blocks.indexOf(zero), 0, element('p',
+        '整数どうしでも ', inline('/'), ' を使うと結果は浮動小数点数（float型）になります。割り切れる ', inline('10 / 5'), ' の結果も ', inline('2.0'), ' です。'));
+      zero.replaceChildren('0で割るとエラーになります。次の例では、コードの1行目にエラーがあります。最後の行でエラー名と理由を確認しましょう。');
+    }
+    blockMatching(division, 'pre.result', node => text(node).includes('ZeroDivisionError'))?.replaceChildren(
+      element('code', 'Traceback (most recent call last):\n  File "<コード>", line 1, in <module>\n    123 / 0\n    ~~~~^~~\nZeroDivisionError: division by zero'));
+    if (division) division.question.prompt = '★の対象は `123 / 5` です。実行して出力を確かめましょう。そのあとで、`123 / 0` のエラーも試せます。';
+
+    step('901fe35b')?.blocks.push(element('p', inline('//'), ' は割り算の結果を、それ以下で最も大きい整数に丸めます。',
+      inline('-7 / 2'), ' は ', inline('-3.5'), ' なので、', inline('-7 // 2'), ' は ', inline('-4'), ' です。'));
+    step('ab4e8963')?.blocks.push(element('p', '「割られる数 ＝ 割る数 × 商 ＋ 余り」という関係は負の数でも成り立ちます。',
+      inline('-7 // 2'), ' の商は ', inline('-4'), ' で、', inline('-7 = 2 × (-4) + 1'), ' となるので、', inline('-7 % 2'), ' は ', inline('1'), ' です。'));
+    step('ead75e93')?.blocks.push(element('p', '累乗が続くときは右側からまとめます。', inline('2 ** 3 ** 2'),
+      ' は ', inline('2 ** (3 ** 2)'), ' の意味で、', inline('2 ** 9'), ' を計算すると ', inline('512'), ' になります。'));
+
+    blockMatching(step('8ffcd4f8'), 'p')?.replaceChildren('文字列の外に半角の ', inline('#'),
+      ' を書くと、そこから行末までが', element('strong', 'コメント'), 'になります。コメントには日本語で説明を書けます。計算には影響しません。');
+    blockMatching(step('bd875ab2'), 'p')?.replaceChildren('計算の優先順位は、高い順に累乗 ', inline('**'), '、乗除と余り ',
+      inline('* / // %'), '、加減 ', inline('+ -'), ' です。累乗を除き、同じ順位なら左から計算します。',
+      '括弧を使うと中の計算を優先できます。括弧が入れ子（ネスト）になっているときは内側から計算します。');
+    // 複数の見本が並ぶ節では、次の見本の導入が前のステップの末尾に入る。
+    for (const [from, to, prefix] of [
+      ['8ffcd4f8', '85a7378a', '行頭からコメント'],
+      ['bd875ab2', '68c37a34', '次の式では、最初にカッコ内の減算'],
+      ['68c37a34', '9e1e823a', '次の式では、最初にカッコ内の加算'],
+      ['9e1e823a', '8609a290', '次の式では、最も内側'],
+      ['8609a290', '8102612a', '次の式では、内側のカッコ']
+    ]) {
+      const previous = step(from), next = step(to);
+      const paragraph = blockMatching(previous, 'p', node => text(node).startsWith(prefix));
+      if (paragraph && next) next.blocks.unshift(...previous.blocks.splice(previous.blocks.indexOf(paragraph), 1));
+    }
   },
-  py12(step, entries) {
-    const assignment = blockMatching(step('586b82d8'), 'p', node => /Google\s+Colaboratoryでは/.test(text(node)));
-    assignment?.replaceChildren('Python講座では、コードの最後が式の場合は、その値が出力欄に表示されます。',
-      '途中の値も表示するときは ', inline('print()'), ' を使います。');
-    const print = blockMatching(step('5173656a'), 'p', node => /Google\s+Colaboratoryでは/.test(text(node)));
-    print?.replaceChildren(inline('print()'), ' は、括弧内に指定した値や文字列を出力する関数です。');
-    for (const entry of entries) amendText(entry,
-      'Colaboratoryでは半角8文字で区切られるので、8文字以上の文字列と8文字未満の文字列が混在するときには注意が必要です。',
-      'タブで揃う位置は表示環境や文字列の長さによって変わります。');
+  py12(step) {
+    const errors = blockMatching(step('be4cd6c8'), 'ul')?.lastElementChild;
+    errors?.replaceChildren('エラーが出たら、出力欄の下の「エラーを探す」を押し、行番号の横の警告マークからヒントを開きましょう。',
+      element('p', '変数名のつづりや大文字・小文字、引用符の閉じ忘れを確認します。',
+        inline('print = 5'), ' のように代入すると、その後の ', inline('print()'), ' で ',
+        inline('TypeError'), ' が出ます。変数名を変えて、もう一度実行しましょう。'));
+    const assignment = step('586b82d8');
+    blockMatching(assignment, 'p', node => /Google\s+Colaboratoryでは/.test(text(node)))
+      ?.replaceChildren('この画面では最後の行に ', inline('a'), ' と書いても値が表示されます。',
+        'この練習では ', inline('print(a)'), ' を使って表示すると★が付きます。');
+    if (assignment) assignment.question.prompt = '見本の2行を入力し、`print(a)` で500を表示しましょう。';
+
+    const swap = step('d82fe71c');
+    const failure = step('8e123d3f');
+    const warning = blockMatching(swap, 'p', node => text(node).startsWith('変数tを用いないと'));
+    if (failure && warning) {
+      swap.blocks.splice(swap.blocks.indexOf(warning), 1);
+      warning.replaceChildren('次のように ', inline('a = b'), '、', inline('b = a'), ' の順に代入すると、',
+        '最初の代入で元の ', inline('a'), ' の値が失われます。続く ', inline('b = a'), ' では何が入るでしょうか。');
+      failure.blocks.unshift(warning);
+    }
+    const bmi = step('b5ffb3a2');
+    if (bmi) {
+      bmi.question.title = '変数を使った計算と単位換算';
+      const notes = bmi.blocks.filter(node => isElement(node) && node.matches('p'));
+      notes[1]?.replaceChildren('架空の身長169 cmと体重56 kgを使って、BMIを計算します。',
+        '身長を表す ', inline('height'), ' と体重を表す ', inline('weight'), ' に注目しましょう。');
+      notes[2]?.replaceChildren('身長を100で割って単位をcmからmに直します。体重（kg）を身長（m）の2乗で割った値がBMIです。');
+    }
+    blockMatching(step('c27020a6'), 'p')?.replaceChildren(
+      '変数名（識別子）は英字や日本語の文字、アンダースコア ', inline('_'), ' などで始められます。',
+      '数字は2文字目から使えます。', inline('dog01'), ' や ', inline('_count'), ' は使えますが、',
+      inline('1dog'), ' は使えません。', element('br'), '大文字と小文字は区別され、',
+      inline('age'), ' と ', inline('Age'), ' は別の名前です。');
+    blockMatching(step('0dcdec66'), 'p')?.replaceChildren(
+      'この授業では、英小文字・数字・アンダースコアを使って、値の意味が分かる名前を付けましょう。',
+      '複数の単語を ', inline('_'), ' でつなぐ書き方を ', inline('snake_case'), ' と呼びます。',
+      'たとえば、合計金額なら ', inline('total_price'), '、数学の得点なら ', inline('math_score'), ' と書きます。');
+    const reserved = step('7430b6a6');
+    if (reserved) {
+      reserved.question.title = '予約語と組み込みの名前';
+      amendText(reserved, 'finally, for, global', 'finally, for, from, global');
+      blockMatching(reserved, 'p', node => text(node).startsWith('また、アルファベット'))
+        ?.replaceChildren(inline('print'), ' や ', inline('str'), ' はPythonが用意している名前です。',
+          'これらに値を代入すると、同じ実行中に元の機能を呼び出せなくなることがあります。変数には別の名前を使いましょう。');
+    }
+
+    const types = step('61ca0709');
+    if (types?.sample) {
+      blockMatching(types, 'p')?.replaceChildren('同じ変数に別の型の値を代入できます。3回の出力を比べましょう。');
+      types.legacyModelCode = types.modelCode;
+      types.modelCode = types.modelCode.replace('計算結果(0.2)が小数になるので、aはfloat型になる',
+        '整数どうしでも / の結果はfloat型');
+      types.sample.querySelector('code').textContent = types.modelCode;
+      const result = blockMatching(types, 'pre.result');
+      if (result) result.replaceChildren(element('code', '1\n0.2\n1.0'));
+      types.blocks.push(element('p', '最初の ', inline('1'), ' は整数（int型）です。整数どうしを ',
+        inline('/'), ' で割ると、割り切れる場合も浮動小数点数（float型）になります。',
+        '2回目の ', inline('0.2'), ' と、それに5を掛けた ', inline('1.0'), ' はどちらもfloat型です。'));
+    }
+    const prediction = step('f5c59ac4');
+    if (prediction) prediction.question.prompt =
+      '実行する前に、`s = s + s` のたびに `*` が何個になるか予想しましょう。見本を入力して実行し、予想と比べましょう。';
+
+    const lines = step('5173656a');
+    blockMatching(lines, 'p', node => /Google\s+Colaboratoryでは/.test(text(node)))
+      ?.replaceChildren(inline('print()'), ' は括弧内の値を表示する関数です。通常は1回表示するたびに改行します。');
+    // 原稿では連続した見本の間に次の説明が入る。各ステップでは見本と出力を一組で残す。
+    const printExamples = [
+      ['470e1941', '同じ行に複数の変数を表示', '1回の ', inline('print()'), ' に複数の値をカンマで区切って渡すと、値の間に半角スペースが1つ入ります。'],
+      ['e603fd45', '末尾にピリオド', inline('end'), ' は1回の表示の最後に付ける文字列です。通常の改行 ', inline('"\\n"'), ' を ', inline('end="."'), ' でピリオドに変えます。'],
+      ['d8680af5', '改行しない場合', inline('end=""'), ' は末尾に何も付けません。次の ', inline('print()'), ' の内容がすぐ後ろに続きます。'],
+      ['1c316280', '末尾に半角スペース', inline('end=" "'), ' は改行の代わりに半角スペースを1つ付けます。最後の ', inline('durian'), ' の後にも空白があります。'],
+      ['6d81f0c7', '末尾にカンマと空白', inline('end=", "'), ' はカンマと半角スペースを付けます。最後の ', inline('durian'), ' の後にも両方が付きます。'],
+      ['97e8c478', 'print() で改行', '括弧の中が空の ', inline('print()'), ' は改行だけを出力します。この例では2行目で改行します。'],
+      ['8efbe6b5', 'カンマと空白で区切る', inline('sep'), ' は1回の表示で値と値の間に入れる文字列です。通常は半角スペース1つです。', inline('sep=", "'), ' でカンマと空白に変えます。末尾には付きません。'],
+      ['8afe1f00', '区切りなしで表示', inline('sep=""'), ' を指定すると、値と値の間に何も入らず、続けて表示されます。'],
+      ['caf7c7fb', 'タブで区切る', inline('sep="\\t"'), ' は値の間にタブを入れます。タブは次の区切り位置まで進めるので、空き幅は表示環境や直前の文字列の長さで変わります。'],
+      ['cefa0cde', '改行で区切る', inline('sep="\\n"'), ' は値の間に改行を入れます。4つの値を1回の ', inline('print()'), ' で1行ずつ表示できます。']
+    ];
+    const nextHeading = blockMatching(lines, 'h4', node => text(node) === '同じ行に複数の変数を表示');
+    if (nextHeading) lines.blocks.splice(lines.blocks.indexOf(nextHeading));
+    for (const [id, title, ...intro] of printExamples) {
+      const example = step(id);
+      const result = blockMatching(example, 'pre.result');
+      if (!example?.sample || !result) continue;
+      example.question.title = title;
+      const prepared = element('p', '変数は準備済みです（');
+      example.question.setupCode.split('\n').forEach((line, i) => {
+        prepared.append(i ? '、' : '', inline(line));
+      });
+      prepared.append('）。下の見本だけを入力しましょう。');
+      example.blocks = [element('p', ...intro), prepared, example.sample, result];
+      if (id === '1c316280' || id === '6d81f0c7') {
+        result.classList.add('course-verbatim-output');
+        result.replaceChildren(element('code', result.textContent.trimEnd() + ' '));
+      }
+    }
+    blockMatching(step('11db69c8'), 'p')?.replaceChildren('文字列の中の ', inline('\\n'),
+      ' は、表示するときに1文字の改行になります。', inline('"\\n"'), ' と ', inline('"¥n"'), ' は別の文字列です。');
+    for (const id of ['11db69c8', 'caf7c7fb', 'cefa0cde']) {
+      const entry = step(id);
+      if (!entry?.sample) continue;
+      const guide = element('p', '日本語配列のMacでは、バックスラッシュ ', inline('\\'), ' を ⌥ Option＋¥ で入力します。',
+        '円記号 ', inline('¥'), ' をそのまま入力すると、改行やタブになりません。');
+      const old = blockMatching(entry, 'p', node => text(node).includes('バックスラッシュ'));
+      if (old) entry.blocks[entry.blocks.indexOf(old)] = guide;
+      else entry.blocks.splice(1, 0, guide);
+    }
   },
   py13(step) {
-    amendText(step('6b846db0'), '数値を整数値にする', '数値や整数を表す文字列を整数にする');
+    blockMatching(step('120d5f87'), 'p')?.append(' ',
+      inline('print()'), ' の戻り値は ', inline('None'), ' です。');
+    const typeDisplay = name => "<class '" + name + "'>";
+    for (const [id, title, type] of [
+      ['1aea858b', '整数の型', 'int'], ['deedf8ae', '引用符で囲んだ数字の型', 'str'],
+      ['def03745', '小数の型', 'float'], ['1af2d450', '英単語の型', 'str'],
+      ['1ae18b2f', '変数の型を表示', 'int'], ['c42301cc', '文字列に変換した後の型', 'str']
+    ]) {
+      const example = step(id);
+      if (!example) continue;
+      example.question.title = 'type関数‡　' + title;
+      blockMatching(example, 'pre.result')?.querySelector('code')?.replaceChildren(typeDisplay(type));
+    }
+    blockMatching(step('1aea858b'), 'p')?.append(' このエディタでは、最後に書いた式の値が出力欄に表示されます。',
+      inline(typeDisplay('int')), ' は、調べた値が整数型であることを表します。');
+
+    const input = step('92b9d48f');
+    if (input) {
+      input.question.prompt = '最初の見本をコード欄に書いて実行し、出力欄で名前を入力してEnterを押しましょう。';
+      const paragraphs = input.blocks.filter(node => isElement(node) && node.matches('p'));
+      paragraphs[0]?.replaceChildren(inline('input()'), ' は質問を表示して入力を待ちます。Enterを押すと、入力した文字列を返します。',
+        '出力例では「サトシ」と入力しました。質問のすぐ後に名前が表示されます。');
+      if (input.sample) input.blocks.splice(input.blocks.indexOf(input.sample), 0, element('h4', '★の対象　名前を入力する見本'));
+      const firstNote = paragraphs[1];
+      if (firstNote) input.blocks.splice(input.blocks.indexOf(firstNote), 0,
+        element('p', inline('print("\\n")'), ' では、文字列の改行と ', inline('print()'), ' の末尾の改行で空行が2行入ります。'),
+        element('h4', '参考　同じ入力で型を比べる'));
+      firstNote?.replaceChildren('次の3例は、それぞれ ', inline('18'), ' と入力した場合です。',
+        '数字を入力しても、', inline('input()'), ' が返すのは文字列です。');
+      paragraphs[2]?.replaceChildren('整数として計算するときは ', inline('int()'), '、小数も扱うときは ', inline('float()'),
+        ' で変換します。次の ', inline('int(input(...))'), ' の例で ', inline('1.5'), ' と入力すると、文字列 ', inline('"1.5"'),
+        ' を整数に変換できないため ', inline('ValueError'), ' が出ます。');
+      const outputs = [
+        'あなたのなまえは？サトシ\n\n\nふむ・・・\nサトシ　と　いうんだな！',
+        '整数を入力してください: 18\n' + typeDisplay('str'),
+        '整数を入力してください: 18\n' + typeDisplay('int'),
+        '実数値を入力してください: 18\n' + typeDisplay('float')
+      ];
+      const results = input.blocks.filter(node => isElement(node) && node.matches('pre.result'));
+      outputs.forEach((value, i) => results[i]?.querySelector('code')?.replaceChildren(value));
+    }
+
+    const io = blockMatching(step('e5bf5e80'), 'table');
+    io?.rows[1]?.cells[3]?.replaceChildren(inline('Hello!'), ' を表示。戻り値は ', inline('None'));
+    io?.rows[2]?.cells[3]?.replaceChildren('入力した文字列が ', inline('text'), ' に入る');
+    const conversion = step('6b846db0');
+    amendText(conversion, '数値を整数値にする', '数値や整数を表す文字列を整数にする');
+    amendText(conversion, '数値を浮動小数点数にする', '数値や数値を表す文字列を浮動小数点数にする');
+    blockMatching(conversion, 'p.small-text')?.replaceChildren('※ 浮動小数点数を渡したときの ', inline('int()'),
+      ' は小数部分を取り除き、0の方向へ丸めます。', inline('int(-22.8)'), ' は ', inline('-22'), ' です。');
     const format = step('43e03884');
+    amendText(format, '文字列を特定の書式にする', '値を指定した書式の文字列にして返す');
     amendText(format, '小数第2桁位まで', '小数第2位まで');
-    amendText(format, '00000101', "'00000101'");
+    const strings = blockMatching(format, 'table');
+    for (const result of strings?.querySelectorAll('td:last-child tt') ?? []) {
+      if (['00000101', '6.02'].includes(text(result))) result.textContent = "'" + text(result) + "'";
+    }
+    const other = step('91bb05a0');
+    amendText(other, '変数の型を返す', '引数の型を返す');
+    for (const result of blockMatching(other, 'table')?.querySelectorAll('td:last-child tt') ?? []) {
+      if (['int', 'str', 'float'].includes(text(result))) result.textContent = typeDisplay(text(result));
+    }
+
+    const first = step('4d7bc64b'), second = step('117da66e');
+    if (first) first.question.title = 'eval関数　文字列の式を計算';
+    if (second) second.question.title = 'eval関数　変数を含む式';
+    blockMatching(first, 'p')?.replaceChildren(inline('eval()'), ' は文字列に書かれた式を計算して結果を返します。');
+    const nextIntro = blockMatching(first, 'p', node => text(node).startsWith('引数に変数'));
+    if (second && nextIntro) {
+      first.blocks.splice(first.blocks.indexOf(nextIntro), 1);
+      nextIntro.replaceChildren('式の中で、先に値を入れた変数を使えます。ここでは ', inline('x'), ' の値が5です。');
+      second.blocks.unshift(nextIntro);
+    }
+    for (const example of [first, second]) {
+      if (!example) continue;
+      const note = blockMatching(example, 'p.small-text') ?? element('p');
+      note.replaceChildren('意図しないコードの実行を防ぐため、', inline('eval()'), ' には見本のように自分で書いた計算式だけを渡します。',
+        inline('input()'), ' で受け取った文字列は渡さず、数値への変換には ', inline('int()'), ' や ', inline('float()'), ' を使います。');
+      if (!example.blocks.includes(note)) example.blocks.unshift(note);
+    }
+
+    blockMatching(step('0077f8d7'), 'p')?.replaceChildren('関数や定数などをまとめて名前を付けたものがモジュールです。',
+      'モジュールを ', inline('import'), ' で読み込むと、中の関数や定数を使えます。たとえば ',
+      inline('math.sqrt'), ' は平方根を求める関数で、', inline('math.pi'), ' は円周率を表す定数です。',
+      '特定の目的に使う機能をまとめたものをライブラリと呼びます。');
+    blockMatching(step('e7df8cd7'), 'p')?.replaceChildren(inline('import random'), ' でモジュールを読み込み、',
+      inline('random.randint(1, 10)'), ' で1以上10以下の整数を一つ選びます。1と10も含みます。');
+    blockMatching(step('5082bcb3'), 'p')?.replaceChildren(inline('import random as r'), ' では、モジュールに ',
+      inline('r'), ' という別名を付けます。この例では ', inline('r.randint(1, 10)'), ' と書いて関数を呼び出します。');
+    blockMatching(step('d5b1646b'), 'p')?.replaceChildren(inline('from random import randint'), ' は ',
+      inline('randint'), ' という名前を読み込みます。この例ではモジュール名を付けずに ', inline('randint(1, 10)'), ' と呼び出せます。');
+    const wildcard = step('b51536c5');
+    const wildcardCode = blockMatching(wildcard, 'pre.python.example')?.querySelector('code');
+    if (wildcardCode) wildcardCode.textContent = wildcardCode.textContent.replace(
+      'mathモジュールのすべての関数を読み込む', 'mathモジュールの公開名をまとめて読み込む');
+    blockMatching(wildcard, 'p')?.replaceChildren(inline('from math import *'), ' は関数や定数など、公開されている名前をまとめて読み込みます。',
+      '同名の関数があると、どの関数を呼ぶかが変わります。たとえば、同じコードでこの行の後に使う ', inline('pow'), ' は ',
+      inline('math.pow'), ' を指します。', inline('from math import sqrt, pi'), ' のように必要な名前を指定すると、混同を防げます。');
+    const trig = blockMatching(wildcard, 'pre.result')?.querySelector('code');
+    if (trig) {
+      trig.textContent = trig.textContent.replace(/ +#.*$/gm, '');
+      wildcard.blocks.push(element('p', '小数を使う計算ではわずかな誤差が出ることがあります。3行目の値は0.5に近い値です。'));
+    }
+
+    const real = step('f6d6ca37'), integer = step('25159a7d');
+    moveIntroduction(real, integer, 'random.randint()');
+    blockMatching(integer, 'p')?.append(' この例では両端の1と6も出ます。');
+    for (const example of [real, integer]) {
+      const heading = blockMatching(example, 'h4', node => text(node) === example.question.title);
+      if (heading) example.blocks.splice(example.blocks.indexOf(heading), 1);
+    }
+    for (const example of [step('e7df8cd7'), step('5082bcb3'), step('d5b1646b'), real, integer]) {
+      const output = blockMatching(example, 'pre.result')?.querySelector('code');
+      if (!output) continue;
+      output.textContent = text(output).split('#')[0].trimEnd();
+      example.blocks.push(element('p', '乱数の値は実行ごとに変わることがあります。同じ値が続いても正常です。'));
+    }
   },
   py22(step) {
     const overview = step('374de9e3');

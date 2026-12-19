@@ -32,6 +32,13 @@ export function productionTestExerciseRevision(unitId) {
   return reviewedExerciseVersions.get(unitId);
 }
 
+// 公開レッスンだけの更新では、学校向けの演習版や保存キーを変更しない。
+export function productionTestEditorRevision(unitId) {
+  if (['py11', 'py12', 'py13'].includes(unitId)) return '20261220-py11-13-reviewed1';
+  if (unitId === 'py46') return '20261219-py46-reviewed1';
+  return productionTestExerciseRevision(unitId);
+}
+
 export const productionTestTabs = Object.freeze(['lesson', 'exercises', 'quiz']);
 
 export function productionTestEditorURL(entryURL) {
@@ -48,7 +55,7 @@ export function productionTestEditorURL(entryURL) {
   const tab = entry.searchParams.get('tab');
   if (productionTestTabs.includes(tab)) editor.searchParams.set('tab', tab);
   const revision = productionTestExerciseRevision(unit.id);
-  const editorRevision = unit.id === 'py46' ? '20261219-py46-reviewed1' : revision;
+  const editorRevision = productionTestEditorRevision(unit.id);
   if (editorRevision) editor.searchParams.set('v', editorRevision);
   if (revision) {
     const importedExercise = ['py22', 'py23', 'py24', 'py25', 'py31', 'py32', 'py41', 'py42', 'py43', 'py44', 'py45', 'py51', 'py52', 'py53'].includes(unit.id) && unit.exercises.includes(editor.searchParams.get('set')) &&

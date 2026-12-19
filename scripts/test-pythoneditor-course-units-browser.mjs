@@ -43,6 +43,30 @@ try {
     }
     console.log(unit.id, counts.join('/'));
   }
+  await openPractice('py11', 'demo-py11-step-57e939c3');
+  const trace = await material.locator('pre.result code').last().textContent();
+  assert.match(trace, /File "<コード>", line 1/);
+  assert.ok(trace.endsWith('ZeroDivisionError: division by zero'));
+
+  await openPractice('py13', 'demo-py13-step-1aea858b');
+  assert.equal(await material.locator('pre.result code').textContent(), "<class 'int'>");
+  const nameCode = await openPractice('py13', 'demo-py13-step-92b9d48f');
+  const transcripts = await material.locator('pre.result code').allTextContents();
+  assert.deepEqual(transcripts.slice(1), [
+    "整数を入力してください: 18\n<class 'str'>", "整数を入力してください: 18\n<class 'int'>",
+    "実数値を入力してください: 18\n<class 'float'>"
+  ]);
+  await codeEditor.evaluate((node, code) => node.CodeMirror.setValue(code), nameCode);
+  await page.locator('#run').click();
+  const field = page.locator('#input-line');
+  await field.fill('サトシ', { timeout:60000 });
+  await field.press('Enter');
+  await starCount.getByText('1 / 1 確認済み').waitFor();
+  assert.equal((await page.locator('#output').textContent()).trimEnd(), transcripts[0]);
+  await page.reload();
+  await starCount.getByText('1 / 1 確認済み').waitFor();
+  assert.equal(await codeEditor.evaluate(node => node.CodeMirror.getValue()), nameCode);
+
   await page.goto(site.url + 'production-test-py12.html');
   await page.locator('#question-list button').first().waitFor({ state:'attached' });
   const examples = await page.evaluate(async () => {
@@ -66,6 +90,7 @@ try {
     const example = page.locator('#py21-lesson-material .lesson-example > pre.python code');
     assert.equal(await example.count(), 1);
     const code = await example.textContent();
+    assert.match(await material.textContent(), /準備済み.*apple.*durian/);
     assert.match(await page.locator('#setup-code').textContent(), /d = "durian"$/m);
     await page.locator('.CodeMirror').evaluate((element, code) => element.CodeMirror.setValue(code), code);
     await page.locator('#run').click();
