@@ -106,3 +106,39 @@ test('GASとブラウザのpolicy/resultは同一、証拠hashは入力・出力
   assert.equal(ctx.PythonEditorLocalAssessment.evidenceHash(data),assessmentEvidenceHash(data));
   for(const changed of [{...data,stdin:'2'},{...data,run:{...data.run,outputText:'different'}},{...data,evidence:{trials:[]}}])assert.notEqual(assessmentEvidenceHash(changed),assessmentEvidenceHash(data));
 });
+
+test('rangeの引数個数と値の並びを別々に扱い、定数と変数を受理する',()=>{
+  const body=snapshot(['for-range:3 3 18 3','for-range:3','print-end-space']);
+  const policy=compileAssessment(body);
+  const examples=[
+    ['for i in range(3,19,3):\n    print(i,end=" ")',[true,true,true]],
+    ['初め, 終わり, 幅 = 3, 21, 3\nfor 数 in range(\n    初め, 終わり, 幅,\n):\n    print(数,end=" ")',[true,true,true]],
+    ['a=3\nb=22-2\nc=3\nfor n in range(a,b,c):\n    print(n,end=" ")',[true,true,true]],
+    ['for n in range(6,22,3):\n    print(n-3,end=" ")',[false,true,true]],
+    ['for n in range(3,19):\n    print(n,end=" ")',[false,false,true]],
+    ['note = """\nfor n in range(3,20,3):\n    print(n,end=" ")\n"""',[false,false,true]]
+  ];
+  for (const [code,[range,arity,space]] of examples) {
+    const data=input(code),local=evaluateAssessment(policy,data);
+    assert.deepEqual(local.checks.slice(1,3).map(check=>check.passed),[range,arity],code);
+    if(!code.includes('"""'))assert.equal(local.checks[3].passed,space,code);
+    assert.deepEqual(plain(ctx.PythonEditorLocalAssessment.evaluate(policy,data)),local);
+  }
+});
+
+test('出力の完全一致は入力欄の表示・桁の連結・失敗時の出力と区別する',()=>{
+  const body=snapshot(['exact-output: 3 6 9 12 15 18'],{target:'output'});
+  const policy=compileAssessment(body),code='for n in range(3,20,3):\n    print(n)';
+  for (const [stdout,outcome,wanted] of [
+    ['3\n6\n9\n12\n15\n18\n','success',true],
+    ['3 6 9 12 15 18 21','success',false],
+    ['369121518','success',false],
+    ['3 6 9 12 15 18','error',false]
+  ]) {
+    const data=input(code,'入力: 123\n'+stdout);
+    Object.assign(data.run,{stdout,outcome});
+    const local=evaluateAssessment(policy,data);
+    assert.equal(local.checks[1].passed,wanted);
+    assert.deepEqual(plain(ctx.PythonEditorLocalAssessment.evaluate(policy,data)),local);
+  }
+});

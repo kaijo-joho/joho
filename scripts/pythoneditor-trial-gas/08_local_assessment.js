@@ -2837,7 +2837,7 @@ const H = legacyAssessmentHelpers;
 const LOCAL_ASSESSMENT_ENGINE = 'python-local-rules-hash-20261017-v1';
 const HASH = /^[a-f0-9]{64}$/, ID = /^[A-Za-z][A-Za-z0-9_.-]{0,119}$/;
 const SUBSTRINGS = ['text', 'compact', 'quoted'];
-const FEATURES = [...SUBSTRINGS, 'assignmentExact', 'assignmentCommutative', 'assignmentExpanded', 'comparison', 'boolean', 'printAny', 'printEnd', 'function', 'numericOutput'];
+const FEATURES = [...SUBSTRINGS, 'assignmentExact', 'assignmentCommutative', 'assignmentExpanded', 'comparison', 'boolean', 'printAny', 'printEnd', 'function', 'numericOutput', 'forRange', 'outputTokens', 'printEndSpace', 'fibonacciUpdate'];
 const plain = x => x && Object.prototype.toString.call(x) === '[object Object]';
 function need(test, message) { if (!test) throw new Error('ローカル評価: ' + message); }
 function only(value, fields) { need(plain(value) && Object.keys(value).every(key => fields.includes(key)), '形式を確認してください。'); }
@@ -2937,6 +2937,93 @@ function comparisonForms(comparison) {
   }
   return out;
 }
+// Only the indicated for-range calls are inspected. No student expression is executed.
+function rangeInteger(argument, bindings, depth = 0) {
+  if (depth > 8 || argument.length > 512) return undefined;
+  const expression = H.stripOuterParens_(argument.trim());
+  if (/^[+-]?\d(?:_?\d)*$/.test(expression)) {
+    const value = Number(expression.replaceAll('_', ''));
+    return Number.isSafeInteger(value) ? value : undefined;
+  }
+  if (bindings.has(expression)) return bindings.get(expression);
+  const terms = H.splitTopLevelAddSub_(expression);
+  if (terms.length < 2) return undefined;
+  let value = 0;
+  for (const term of terms) {
+    const part = rangeInteger(term.expr, bindings, depth + 1);
+    if (part === undefined) return undefined;
+    value += term.sign * part;
+    if (!Number.isSafeInteger(value)) return undefined;
+  }
+  return value;
+}
+
+function forRangeSignatures(source) {
+  const code = source.replace(/"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'|#[^\r\n]*/g,
+    token => token.replace(/[^\r\n]/g, ' '));
+  const statements = /^[ \t]*(?:for[ \t]+[_\p{ID_Start}][_\p{ID_Continue}]*[ \t]+in[ \t]+range[ \t]*\(|([_\p{ID_Start}][_\p{ID_Continue}]*(?:[ \t]*,[ \t]*[_\p{ID_Start}][_\p{ID_Continue}]*)*)[ \t]*=(?!=)[ \t]*([^;\r\n]*))/gmu;
+  const bindings = new Map(), signatures = [];
+  for (const statement of code.matchAll(statements)) {
+    const [, targets, expression] = statement;
+    if (targets) {
+      const names = targets.split(',').map(name => name.trim());
+      const values = names.length === 1 ? [expression] : H.splitTopLevel_(H.stripOuterParens_(expression.trim()), ',');
+      const resolved = names.map((name, index) => values.length === names.length
+        ? rangeInteger(values[index], bindings) : undefined);
+      names.forEach((name, index) => bindings.set(name, resolved[index]));
+      continue;
+    }
+    const start = statement.index + statement[0].length;
+    let end = start, depth = 1;
+    while (end < code.length && end - start < 1024 && depth > 0) {
+      if (code[end] === '(') depth++;
+      if (code[end] === ')') depth--;
+      end++;
+    }
+    if (depth !== 0 || !/^[ \t]*:/.test(code.slice(end, end + 64))) continue;
+    const args = H.splitTopLevel_(code.slice(start, end - 1), ',');
+    if (!args.length || args.length > 3 || args.some(arg => !arg || /^\*/.test(arg))) continue;
+    const arity = args.length;
+    signatures.push([arity]);
+    const [first, stop, step] = args.map(arg => rangeInteger(arg, bindings));
+    const lower = arity === 1 ? 0 : first;
+    const upper = arity === 1 ? first : stop;
+    const increment = arity === 3 ? step : 1;
+    if (!Number.isSafeInteger(increment) || increment === 0) continue;
+    signatures.push([arity, increment]);
+    const distance = upper - lower;
+    if (!Number.isSafeInteger(distance) || distance / increment <= 0) continue;
+    const last = lower + (Math.ceil(distance / increment) - 1) * increment;
+    if (Number.isSafeInteger(last)) signatures.push([arity, lower, last, increment]);
+  }
+  return signatures;
+}
+
+function updatesFibonacci(source) {
+  const rows = source.split(/\r?\n/).map(line=>H.stripPythonCommentChunk_(line).trim()).filter(Boolean);
+  const isSum = value => ['a+b','b+a'].includes(H.stripOuterParens_(value));
+  const matches = (row, name, value) => row?.op === '=' && row.lhs === name && H.stripOuterParens_(row.rhs) === value;
+  const parsed = rows.map(row=>H.parseSimpleAssignment_(row));
+  for (const [index, raw] of rows.entries()) {
+    const tuple = H.compactKeywordText_(raw).match(/^(?:a,b|\(a,b\))=(.+)$/);
+    if (tuple) {
+      const pair = H.splitTopLevel_(H.stripOuterParens_(tuple[1]), ',');
+      if (pair.length === 2 && H.stripOuterParens_(pair[0]) === 'b' && isSum(pair[1])) return true;
+    }
+    const [first, second, third] = parsed.slice(index, index + 3);
+    if (!first || !second || !third || first.op !== '=' || ['a','b'].includes(first.lhs)) continue;
+    const keptPrevious = matches(first,first.lhs,'b') && second.op === '=' && second.lhs === 'b' &&
+      isSum(second.rhs) && matches(third,'a',first.lhs);
+    const keptNext = isSum(first.rhs) && matches(second,'a','b') && matches(third,'b',first.lhs);
+    if (keptPrevious || keptNext) return true;
+  }
+  return false;
+}
+
+function outputTokens(value) {
+  return value.normalize('NFKC').trim().split(/\s+/).filter(Boolean);
+}
+
 function add(features, kind, value) { features.push(fingerprint(kind,value)); }
 function addLiteral(features, word) {
   const assignment=H.parseSimpleAssignment_(word);
@@ -2947,6 +3034,19 @@ function addLiteral(features, word) {
 function compileAtom(raw, target) {
   const word=H.normalizeKeywordWhitespace_(raw), features=[];
   need(word && !word.startsWith('re:'), '正規表現の非公開条件はこのローカル判定版に対応していません。');
+  if (target === 'code' && word.startsWith('for-range:')) {
+    const args = word.slice('for-range:'.length).trim().split(/\s+/).map(Number);
+    need([1, 2, 4].includes(args.length) && [1, 2, 3].includes(args[0]) &&
+      args.every(Number.isSafeInteger), 'for 文の range 条件を確認してください。');
+    return [fingerprint('forRange',args)];
+  }
+  if (target === 'code' && word === 'print-end-space') return [fingerprint('printEndSpace',true)];
+  if (target === 'code' && word === 'fibonacci-update') return [fingerprint('fibonacciUpdate',true)];
+  if (target === 'output' && word.startsWith('exact-output:')) {
+    const expected = outputTokens(word.slice('exact-output:'.length));
+    need(expected.length > 0, '出力の照合条件を確認してください。');
+    return [fingerprint('outputTokens',expected)];
+  }
   if(target==='output') {
     const compact=H.compactKeywordText_(word), numeric=compact.match(/^([A-Za-z_]\w*)=([+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)$/);
     if(numeric)add(features,'numericOutput',[numeric[1],numeric[2]]);else add(features,'compact',compact);
@@ -3113,11 +3213,15 @@ function featureCandidates(kind,source) {
   else if(kind==='comparison')for(const candidate of H.extractConditionExpressionCandidates_(source)){const c=H.parseComparisonForOperandEquivalence_(candidate);if(c)out.push(...comparisonForms(c));}
   else if(kind==='boolean')for(const candidate of H.extractConditionExpressionCandidates_(source)){const c=H.canonicalLimitedBooleanCondition_(candidate);if(c)out.push(c);}
   else if(kind==='printAny'||kind==='printEnd')for(const call of H.extractPrintCallSignatures_(source))for(const form of printForms(call)){if(kind==='printAny')out.push(form);else if(call.hasEnd)out.push([form,endValue(call)]);}
+  else if(kind==='printEndSpace'&&H.extractPrintCallSignatures_(source).some(call=>call.hasEnd&&call.endValue===' '))out.push(true);
+  else if(kind==='forRange')out.push(...forRangeSignatures(source));
+  else if(kind==='fibonacciUpdate'&&updatesFibonacci(source))out.push(true);
+  else if(kind==='outputTokens')out.push(outputTokens(source));
   else if(kind==='function')for(const call of H.extractFunctionArgumentEquivalenceCalls_(source))out.push(...functionForms(call));
   else if(kind==='numericOutput') {const pattern=/(?:^|[^A-Za-z0-9_])([A-Za-z_]\w*)\s*=\s*([+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?![A-Za-z0-9_.])/g;let match;while((match=pattern.exec(H.normalizeKeywordWhitespace_(source))))out.push([match[1],match[2]]);}
   return out;
 }
-function matcher(source,features) {
+function matcher(source,features,stdout = '') {
   const cache=new Map(), groups=new Map();
   for(const f of features.filter(f=>SUBSTRINGS.includes(f.kind))){const key=f.kind+'/'+f.length;if(!groups.has(key))groups.set(key,new Set());groups.get(key).add(f.filter);}
   return feature=>{
@@ -3133,7 +3237,7 @@ function matcher(source,features) {
       }
       return cache.get(key).has(feature.digest);
     }
-    if(!cache.has(feature.kind))cache.set(feature.kind,new Set(featureCandidates(feature.kind,source).map(value=>fingerprint(feature.kind,value).digest)));
+    if(!cache.has(feature.kind))cache.set(feature.kind,new Set(featureCandidates(feature.kind,feature.kind==='outputTokens'?stdout:source).map(value=>fingerprint(feature.kind,value).digest)));
     return cache.get(feature.kind).has(feature.digest);
   };
 }
@@ -3153,12 +3257,13 @@ function evaluateAssessment(rawPolicy,input) {
   need(['success','error','stopped','not_run','environment_error'].includes(run.outcome)&&typeof run.truncated==='boolean','実行状態を確認してください。');boundedText(run.outputText??'',100000);
   const usable=['success','error'].includes(run.outcome)&&!run.truncated&&run.codeHash===codeHash, diagnostics=[], statuses=new Map();let parts;
   try{parts=extractRanges(code,policy.ranges);}catch(error){if(!error.message.endsWith('markers_invalid'))throw error;diagnostics.push('markers_invalid');}
+  const stdout = usable && run.outcome === 'success' && typeof run.stdout === 'string' ? run.stdout : '';
   if(!usable)diagnostics.push(run.codeHash&&run.codeHash!==codeHash?'stale_output':'output_unavailable');
   for(const [index,range] of policy.ranges.entries()) {
     const source=parts?.[index]??'',random=/\bimport\s+random\b|\brandom\./i.test(source),output=usable?run.outputText??'':'';
     statuses.set(range.lineId,{passed:!!parts&&source.split('\n').filter(line=>line.trim()).length>=range.minLines,eligible:true});
     const codeConditions=range.conditions.filter(c=>c.target==='code'),outputConditions=range.conditions.filter(c=>c.target==='output');
-    const codeHit=matcher(source,allFeatures(codeConditions)),outputHit=matcher(H.normalizeKeywordWhitespace_(output),allFeatures(outputConditions));
+    const codeHit=matcher(source,allFeatures(codeConditions)),outputHit=matcher(H.normalizeKeywordWhitespace_(output),allFeatures(outputConditions),stdout);
     for(const condition of range.conditions){const eligible=!(condition.target==='output'&&random);statuses.set(condition.id,{passed:eligible?!!parts&&conditionPass(condition,condition.target==='output'?outputHit:codeHit):null,eligible});}
   }
   if (policy.study) {

@@ -146,17 +146,54 @@ const reviseUnit = {
     if (input) input.question.prompt =
       '見本を入力して実行しましょう。出力欄に半角で `kaijo`、`school`、`exit` を順に入力し、そのたびに Enter を押します。途中で止めるときは、出力欄の左にある停止ボタン（■）を押します。';
   },
-  py24(_step, entries) {
-    for (const entry of entries) {
-      const intro = blockMatching(entry, 'p', node => text(node).startsWith('range関数は、range(n)と書くと'));
-      intro?.replaceChildren(inline('range(n)'), ' は、0から n - 1 までの n 個の整数を表します。',
-        'たとえば ', inline('range(5)'), ' を for 文で使うと、ループ変数に0、1、2、3、4が順に入り、処理を5回繰り返します。',
-        'ループ変数の名前には ', inline('i'), ' がよく使われます。');
-      const returned = blockMatching(entry, 'p', node => text(node).includes('range(5)は、[0, 1, 2, 3, 4]を返します。'));
-      returned?.replaceChildren(inline('range(5)'), ' を繰り返しに使うと、0から4までの整数が順に取り出されます。',
-        'リストで表示するには ', inline('list(range(5))'), ' と書きます。');
-      amendText(entry, 'range(5)は0、1、2、3、4という5個の整数を作り、', 'range(5)は0、1、2、3、4という5個の整数を表し、');
+  py24(step) {
+    const intro = step('2b36b8f1');
+    const syntax = blockMatching(intro, 'pre.python.example')?.querySelector('code');
+    if (syntax) syntax.textContent = 'for ループ変数 in range(回数):\n    # 繰り返し処理';
+    blockMatching(intro, 'p', node => text(node).startsWith('for文の末尾'))?.replaceChildren(
+      'for 文の行末に半角コロン ', inline(':'), ' を付け、繰り返す処理を半角スペース4つ分だけ字下げします。');
+
+    const rangeBasics = step('6edc8bc5');
+    blockMatching(rangeBasics, 'p', node => text(node).startsWith('range関数は、range(n)と書くと'))?.replaceChildren(
+      inline('range(5)'), ' を for 文に渡すと、0、1、2、3、4がループ変数 ', inline('i'),
+      ' に順に入り、処理を5回繰り返します。');
+    blockMatching(step('47014e3a'), 'p')?.replaceChildren(inline('range()'),
+      ' は整数の並びを表す range 型の値を作ります。for 文では整数を順に取り出せます。',
+      ' リストとして表示するには ', inline('print(list(range(5)))'), ' と書きます。',
+      ' 終了値そのものはいつも範囲の外です。');
+
+    const forms = [
+      ['c6c2a18a', 'range(終了値)', '開始値は0、刻み幅は1です。',
+        'range(5)', '0、1、2、3、4の5つを取り出します。'],
+      ['a7872126', 'range(開始値, 終了値)', '開始値から1ずつ増やし、終了値の手前までを使います。',
+        'range(10, 20)', '10から19までを取り出します。'],
+      ['385f0a9a', 'range(開始値, 終了値, ステップ)', 'ステップが正なら増え、負なら減ります。0は指定できません。',
+        'range(10, 20, 3)', '10、13、16、19を取り出します。開始値と終了値が同じ場合や、終了値から遠ざかる向きに進む場合は、for 文の処理は0回です。']
+    ];
+    for (const [id, form, description, example, values] of forms) {
+      const entry = step(id);
+      blockMatching(entry, 'p', node => text(node).startsWith('range('))?.replaceChildren(
+        inline(form), ' の使い方です。', description);
+      blockMatching(entry, 'p', node => text(node).startsWith('つまり'))?.replaceChildren(
+        inline(example), ' では、', values);
     }
+
+    const first = step('7d20dec9'), second = step('7c65e471');
+    blockMatching(first, 'p', node => text(node).startsWith('ステップには'))?.replaceChildren(
+      'ステップを ', inline('-1'), ' にすると、値が1ずつ減ります。繰り返すのは終了値より大きい間です。');
+    blockMatching(first, 'p', node => text(node).startsWith('range(5, 0, -1)'))?.replaceChildren(
+      inline('range(5, 0, -1)'), ' は5、4、3、2、1を取り出します。終了値の0は含みません。');
+    const secondIntro = blockMatching(first, 'p', node => text(node).startsWith('range(5, -1, -1)'));
+    if (secondIntro && second) {
+      first.blocks.splice(first.blocks.indexOf(secondIntro), 1);
+      secondIntro.replaceChildren(inline('range(5, -1, -1)'), ' は5、4、3、2、1、0を取り出します。');
+      second.blocks.unshift(secondIntro);
+    }
+
+    const sum = step('28191021');
+    blockMatching(sum, 'p', node => text(node).startsWith('と変化していきます'))?.replaceChildren(
+      '見本どおりに実行して★が付いたら、合計の途中経過も確かめましょう。',
+      inline('total = total + i'), ' のすぐ後に、同じ字下げで ', inline('print("i =", i, "total =", total)'), ' を加えて実行します。');
   },
   py25(step) {
     const result = blockMatching(step('24b86247'), 'pre.result');
