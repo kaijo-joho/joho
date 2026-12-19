@@ -389,3 +389,74 @@ test('未編集・空欄・コメントは加点せず、書きかけの処理�
   invalid.ranges[0].work.requires = ['invalid'];
   assert.throws(() => validateAssessmentPolicy(invalid), /解答欄/);
 });
+
+test('整数比較と添字の判定はコメントや古い代入を正解にしない', () => {
+  for (const [keyword, cases] of [
+    ['nonnegative-test:if height <= 90:', [
+      ['if 90 >= height: # 境界を含む\n    pass', true],
+      ['if not (height > 90):\n    pass', true],
+      ['if 0 <= height <= 90: pass', true],
+      ['if height >= 0 and height <= 90.0: pass', true],
+      ['if height >= 2 and height <= 90: pass', false],
+      ['if height <= 900:\n    pass', false],
+      ['# if height <= 90:\npass', false],
+    ]],
+    ['print-index:items -3', [
+      ['print(items[-3])', true],
+      ['print((items[-3]), end="")', true],
+      ['print(items[-3], items[1])', false],
+      ['位置 = -3\nprint(items[位置])', true],
+      ['j = -3\nj += 1\nprint(items[j])', false],
+      ['j = -3\nj = -2\nprint(items[j])', false],
+      ['x = "j = -3"\nprint(items[j])', false],
+      ['j = -3\nprint(other[j])', false],
+    ]],
+    ['statement:z=abs(v/3)', [
+      ['k = v / 3\nz = abs(k)', true],
+      ['k = v / 3\nk = 0\nz = abs(k)', false],
+      ['# z = abs(v/3)\nz = v', false],
+    ]],
+    ['statement:range(2,9):data.append(@)', [
+      ['for number in range(2,9):\n    data.append(number)', true],
+      ['for number in range(2,9):\n    data.append(number+1)', false],
+      ['for number in range(2,9):\n    pass\ndata.append(number)', false],
+    ]]
+  ]) {
+    const policy = compileAssessment(snapshot([keyword]));
+    for (const [code, passed] of cases) {
+      const data = input(code);
+      const result = evaluateAssessment(policy, data);
+      assert.equal(result.checks[1].passed, passed, code);
+      assert.deepEqual(plain(ctx.PythonEditorLocalAssessment.evaluate(policy, data)), result);
+    }
+  }
+});
+
+test('空白区切りを指定した確認だけ、数列の値・項数・順序と行数を照合する', () => {
+  const code = 'print("出力")';
+  for (const spacing of ['spaces', 'single-space']) {
+    const policy = compileAssessment(snapshot(['結果'], {target:'output'}));
+    const expected = studyOutputHash('2 4 16', {spacing});
+    policy.study = {
+      cases:[{id:'series', value:8, label:'数列', spacing, lines:[[expected]]}],
+      credit:[{id:'r1-c1', mode:'any-output', cases:['series']}]
+    };
+    delete policy.policyHash;
+    policy.policyHash = assessmentCodeHash(assessmentCanonical(policy));
+    validateAssessmentPolicy(policy);
+    for (const [stdout, pass] of [
+      ['2 4 16 \n', true], ['2  4 16', spacing === 'spaces'],
+      ['2416', false], ['2.4.16.', false], ['2 4 1 6', false], ['2 16 4', false],
+      ['2 4 -16', false], ['2 4\n16', false], ['0\n2 4 16', false], ['', false]
+    ]) {
+      const run = {code, outcome:'success', truncated:false, inputs:[{value:'8'}], stdout};
+      const {cases} = studyResults(policy.study, [run], code);
+      assert.equal(cases[0].passed, pass, stdout);
+      const data = input(code, stdout, {evidence:{runs:[{value:8, lines:stdout.trim().split('\n')}]}});
+      const result = evaluateAssessment(policy, data);
+      assert.equal(result.checks[1].passed, pass, stdout);
+      assert.deepEqual(plain(ctx.PythonEditorLocalAssessment.evaluate(policy, data)), result);
+    }
+  }
+  assert.equal(studyOutputHash('2 4 16'), studyOutputHash('2416'));
+});

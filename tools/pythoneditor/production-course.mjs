@@ -1,4 +1,4 @@
-import { productionTestExerciseRevision, productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261220-stage2';
+import { productionTestExerciseRevision, productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261220-stage3';
 import { questionKey } from './core.mjs';
 
 const $ = id => document.getElementById(id);

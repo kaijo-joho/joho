@@ -2837,7 +2837,7 @@ const H = legacyAssessmentHelpers;
 const LOCAL_ASSESSMENT_ENGINE = 'python-local-rules-hash-20261017-v1';
 const HASH = /^[a-f0-9]{64}$/, ID = /^[A-Za-z][A-Za-z0-9_.-]{0,119}$/;
 const SUBSTRINGS = ['text', 'compact', 'quoted'];
-const FEATURES = [...SUBSTRINGS, 'assignmentExact', 'assignmentCommutative', 'assignmentExpanded', 'comparison', 'excludedComparison', 'boolean', 'printAny', 'printEnd', 'function', 'numericOutput', 'forRange', 'swap', 'outputTokens', 'outputShape', 'printEndSpace', 'fibonacciUpdate', 'numpyGrid', 'integerTest'];
+const FEATURES = [...SUBSTRINGS, 'assignmentExact', 'assignmentCommutative', 'assignmentExpanded', 'comparison', 'excludedComparison', 'boolean', 'printAny', 'printEnd', 'function', 'numericOutput', 'forRange', 'swap', 'outputTokens', 'outputShape', 'printEndSpace', 'fibonacciUpdate', 'numpyGrid', 'printIndex', 'nonnegativeTest', 'integerTest', 'statement'];
 const OUTPUT_SHAPES = {
   'output-rows': 'rows', 'output-list-rows': 'list-rows', 'output-tabs': 'tabs', 'output-coordinates': 'coordinates',
   'output-after-input': 'after-input'
@@ -3081,6 +3081,69 @@ function forRangeSignatures(source) {
 
 const SWAP_TARGET = /^[A-Za-z_]\w*(?:\[(?:[+-]?\d+|[A-Za-z_]\w*(?:[+-]\d+)?)\])?$/;
 
+// 直前までの単純代入を同じブロックの関数引数に1段だけ展開する。
+// for の直下では range の両端とループ変数 (@) を文に対応付ける。
+function statementSignatures(source) {
+  const result = new Set(), bindings = new Map(), latest = new Map();
+  const names = /[_\p{ID_Start}][_\p{ID_Continue}]*/gu;
+  let loop;
+  function flush() {
+    for (const values of latest.values()) for (const value of values) result.add(value);
+    latest.clear();
+    bindings.clear();
+  }
+  for (const line of maskPythonStringsAndComments(source).split(/\r?\n/)) {
+    if (result.size + latest.size > 4096) break;
+    if (!line.trim()) continue;
+    if (line.length > 1024) { flush(); loop = undefined; continue; }
+    const indent = line.length - line.trimStart().length;
+    if (!indent) {
+      const header = /^for\s+([_\p{ID_Start}][_\p{ID_Continue}]*)\s+in\s+range\s*\((.+)\)\s*:\s*$/u.exec(line);
+      if (loop || header) flush();
+      loop = undefined;
+      if (header && header[2].length <= 128) {
+        const bounds = H.splitTopLevel_(header[2], ',');
+        if (bounds.length === 1) bounds.unshift('0');
+        if (bounds.length === 3 && bounds[2] === '1') bounds.pop();
+        loop = { variable: header[1], prefix: 'range(' + bounds.join(',') + '):', indent: null };
+        result.add(loop.prefix);
+        continue;
+      }
+    } else {
+      if (!loop) continue;
+      if (loop.indent === null) loop.indent = indent;
+      if (indent !== loop.indent) continue;
+    }
+    const prefix = loop?.prefix ?? '';
+    for (const raw of H.splitTopLevel_(line, ';')) {
+      const text = loop ? raw.replace(names, name => name === loop.variable ? '@' : name) : raw;
+      const parts = H.splitTopLevel_(text, '=');
+      if (parts.length !== 2) { result.add(prefix + text); continue; }
+      const targets = H.splitTopLevel_(H.stripOuterParens_(parts[0]), ',');
+      const values = H.splitTopLevel_(H.stripOuterParens_(parts[1]), ',');
+      if (targets.length !== values.length) continue;
+      const updates = [];
+      for (const [index, target] of targets.entries()) {
+        const name = target.replace(/[+*/%-]$/, '');
+        const value = H.stripOuterParens_(values[index]);
+        const forms = [prefix + target + '=' + value];
+        if (name === target) forms.push(prefix + '*=' + value);
+        // 変数名全体が一引数の場合だけ。式の一部や文字列には置換しない。
+        const call = /^([\w.]+)\(([_\p{ID_Start}][_\p{ID_Continue}]*)\)$/u.exec(value);
+        if (call && bindings.has(call[2])) forms.push(prefix + target + '=' + call[1] + '(' + bindings.get(call[2]) + ')');
+        updates.push([name, target === name ? value : undefined, forms]);
+      }
+      for (const [name, value, forms] of updates) {
+        if (value === undefined) bindings.delete(name);
+        else bindings.set(name, value);
+        latest.set(name, forms);
+      }
+    }
+  }
+  flush();
+  return result;
+}
+
 function swapSignatures(source) {
   const statements = maskPythonStringsAndComments(source).split(/\r?\n/)
     .flatMap(line => H.splitTopLevel_(line, ';')).map(line => line.trim()).filter(Boolean);
@@ -3164,6 +3227,33 @@ function outputShape(mode, value, inputEcho) {
 }
 
 // 整数の比較は条件式全体を照合し、数値の先頭や複合条件の一部だけでは一致させない。
+// 添字には直前までの単純な整数代入だけを用いる。分岐や未知の代入を越えて値を推測しない。
+function printIndexSignatures(source) {
+  const values = new Map(), result = [];
+  const assignment = /^([_\p{ID_Start}][_\p{ID_Continue}]*)\s*=(?!=)\s*(.+)$/u;
+  const access = /^([_\p{ID_Start}][_\p{ID_Continue}]*)\[([^\]]+)\]$/u;
+  for (const line of maskPythonStringsAndComments(source).split('\n')) {
+    if (!line.trim()) continue;
+    if (/^\s/.test(line) || line.length > 1024) { values.clear(); continue; }
+    for (const part of line.split(';')) {
+      const text = part.trim();
+      const bound = assignment.exec(text);
+      if (bound) {
+        values.set(bound[1], rangeInteger(bound[2], values));
+        continue;
+      }
+      const call = /^print\s*\((.*)\)$/.exec(text);
+      const [first, ...rest] = call ? H.splitTopLevel_(call[1], ',') : [];
+      const match = first && rest.every(arg => !arg || /^(?:sep|end|flush)=/.test(arg)) &&
+        access.exec(H.stripOuterParens_(first));
+      if (!match) { values.clear(); continue; }
+      const index = rangeInteger(match[2], values);
+      if (index !== undefined && !values.has(match[1])) result.push([match[1], index]);
+    }
+  }
+  return result;
+}
+
 function integerTest(text) {
   const header = text.trim().match(/^(if|while)\b(.+):\s*$/);
   if (!header) return null;
@@ -3188,6 +3278,22 @@ function integerTest(text) {
   return [header[1],name,op,number.replaceAll('_','')];
 }
 
+// 非負の整数を前提にする設問では、0 以上の確認が付いていても同じ境界として扱う。
+function nonnegativeTest(line) {
+  const header = /^\s*(if|while)\b([^:]+):/.exec(line);
+  if (!header || header[2].length > 512) return null;
+  const expression = header[2].trim().replace(/\b(\d+)\.0+\b/g, '$1');
+  const simple = integerTest(header[1] + ' ' + expression + ':');
+  if (simple) return simple;
+  // 0 <= x < k と、下限を and で結ぶ書き方に限定する。
+  const chain = /^0\s*<=\s*([a-zA-Z_]\w*)\s*(<=?)\s*(\d+)$/.exec(H.stripOuterParens_(expression));
+  if (chain) return [header[1], ...chain.slice(1)];
+  const terms = expression.split(/\band\b/).map(term => integerTest(header[1] + ' ' + term + ':'));
+  if (terms.length !== 2 || !terms.every(Boolean) || terms[0][1] !== terms[1][1]) return null;
+  const lower = terms.findIndex(t => t[2] === '>=' && t[3] === '0');
+  return lower < 0 ? null : terms[1 - lower];
+}
+
 function add(features, kind, value) { features.push(fingerprint(kind,value)); }
 function addLiteral(features, word) {
   const assignment=H.parseSimpleAssignment_(word);
@@ -3198,6 +3304,21 @@ function addLiteral(features, word) {
 function compileAtom(raw, target) {
   const word=H.normalizeKeywordWhitespace_(raw), features=[];
   need(word && !word.startsWith('re:'), '正規表現の非公開条件はこのローカル判定版に対応していません。');
+  if (target === 'code' && word.startsWith('statement:')) {
+    const text = word.slice('statement:'.length).replace(/\s/g, '');
+    need(text.length > 0 && text.length <= 1024, '照合する文を確認してください。');
+    return [fingerprint('statement', text)];
+  }
+  if (target === 'code' && word.startsWith('print-index:')) {
+    const parts = /^print-index:\s*([_\p{ID_Start}][_\p{ID_Continue}]*)\s+(-?\d+)$/u.exec(word);
+    need(parts && Number.isSafeInteger(Number(parts[2])), '表示する添字を確認してください。');
+    return [fingerprint('printIndex', [parts[1], Number(parts[2])])];
+  }
+  if (target === 'code' && word.startsWith('nonnegative-test:')) {
+    const test = nonnegativeTest(word.slice('nonnegative-test:'.length));
+    need(test, '整数を比較する条件式を確認してください。');
+    return [fingerprint('nonnegativeTest', test)];
+  }
   if (target === 'code' && word.startsWith('integer-test:')) {
     const test = integerTest(word.slice('integer-test:'.length));
     need(test, '整数を比較する条件式を確認してください。');
@@ -3316,10 +3437,13 @@ function validateStudy(study, checks) {
     Array.isArray(study.credit) && study.credit.length <= checks.length, '動作確認の設定を確認してください。');
   const ids = new Set(), practiceOnly = new Set();
   for (const item of study.cases) {
-    only(item, ['id', 'value', 'values', 'label', 'seed', 'lines', 'stdoutLine', 'preservePunctuation']);
+    only(item, ['id', 'value', 'values', 'label', 'seed', 'lines', 'stdoutLine', 'preservePunctuation', 'spacing']);
     safeId(item.id);
     need(!ids.has(item.id) && validStudyInput(item) && boundedText(item.label, 180).length &&
       (item.seed === undefined || item.values === undefined && Number.isInteger(item.seed) && item.seed >= 0 && item.seed <= 10000) &&
+      (item.spacing === undefined || ['spaces', 'single-space'].includes(item.spacing) &&
+        item.preservePunctuation === undefined && item.stdoutLine === undefined && item.seed === undefined &&
+        Array.isArray(item.lines) && item.lines.length === 1) &&
       (item.preservePunctuation === undefined || item.preservePunctuation === true) &&
       (item.stdoutLine === undefined || item.seed === undefined && Number.isInteger(item.stdoutLine) &&
         item.stdoutLine >= 1 && item.stdoutLine <= 100) &&
@@ -3343,13 +3467,19 @@ function validateStudy(study, checks) {
   return clone(study);
 }
 
-function studyOutputHash(value, {preservePunctuation = false} = {}) {
+function studyOutputHash(value, {preservePunctuation = false, spacing} = {}) {
+  // 空白区切りの数列は、指定した問題だけ項の境目・順序・符号を残す。行末の空白は許す。
+  if (spacing) {
+    const line = value.trim();
+    return assessmentCodeHash(spacing === 'spaces' ? line.replace(/ +/g, ' ') : line);
+  }
   // 数値を含む出力では、小数点を残して 12.0 と 120 を区別する。
   const ignored = preservePunctuation ? /\s/gu : /[\s,、。．.!！]/gu;
   return assessmentCodeHash(value.normalize('NFKC').replace(ignored, ''));
 }
 
 function studyMatches(item, run) {
+  if (item.spacing && run.lines.length !== 1) return false;
   const tail = run.lines.slice(-item.lines.length);
   return matchingStudyInput(item, run) && tail.length === item.lines.length &&
     item.lines.every((expected, index) => expected.includes(studyOutputHash(tail[index],item)));
@@ -3443,6 +3573,13 @@ function featureCandidates(kind,source,run) {
   if(kind==='assignmentExact')for(const a of assignments(source))out.push([a.lhs,a.op,H.normalizeExactAssignmentRhs_(a.rhs)]);
   else if(kind==='assignmentCommutative')for(const a of assignments(source).filter(a=>a.op==='='))for(const form of expressionForms(a.rhs))out.push([a.lhs,form]);
   else if(kind==='assignmentExpanded')for(const a of assignments(source).filter(a=>a.op==='='))for(const candidate of H.buildExpandedRhsForms_(a.rhs))for(const form of expandedForms(candidate.value))out.push([a.lhs,form]);
+  else if (kind === 'printIndex') return printIndexSignatures(source);
+  else if (kind === 'nonnegativeTest') {
+    for (const line of maskPythonStringsAndComments(source).split('\n')) {
+      const test = nonnegativeTest(line);
+      if (test) out.push(test);
+    }
+  }
   else if(kind==='integerTest') {
     for (const line of source.split('\n')) {
       const test = integerTest(line);
@@ -3460,6 +3597,7 @@ function featureCandidates(kind,source,run) {
   else if(kind==='boolean')for(const candidate of H.extractConditionExpressionCandidates_(source)){const c=H.canonicalLimitedBooleanCondition_(candidate);if(c)out.push(c);}
   else if(kind==='printAny'||kind==='printEnd')for(const call of H.extractPrintCallSignatures_(source))for(const form of printForms(call)){if(kind==='printAny')out.push(form);else if(call.hasEnd)out.push([form,endValue(call)]);}
   else if(kind==='printEndSpace'&&H.extractPrintCallSignatures_(source).some(call=>call.hasEnd&&call.endValue===' '))out.push(true);
+  else if(kind==='statement')return Array.from(statementSignatures(source));
   else if(kind==='numpyGrid')out.push(...numpyGridSignatures(source));
   else if(kind==='forRange')out.push(...forRangeSignatures(source));
   else if(kind==='fibonacciUpdate'&&updatesFibonacci(source))out.push(true);
