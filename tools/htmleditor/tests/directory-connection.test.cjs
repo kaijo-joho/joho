@@ -11,6 +11,29 @@ const directory=(name,files={'index.html':file('index.html',name)})=>({
 });
 const timeout=error=>error.name==='TimeoutError'&&/時間切れ/.test(error.message);
 
+test('空の子フォルダも走査成功時にだけ更新し、ファイル一覧や別の接続先に混ぜない',async()=>{
+  const fs=new HtmlFileSystem({includeHidden:true});
+  const root={...directory('作品'),async *entries(){
+    yield ['images',{...directory('images'),async *entries(){yield ['写真',directory('写真',{})];}}];
+    yield ['index.html',{kind:'file',getFile:async()=>file('index.html')}];
+  }};
+  await fs.reconnectDirectory(root);
+  assert.deepEqual(fs.directoryPaths,['images','images/写真']);
+  assert.deepEqual(fs.getFileList(),['index.html']);
+  root.entries=async function*(){yield ['new',directory('new',{})];throw Error('読取失敗');};
+  await assert.rejects(fs.scanDirectory(),/読取失敗/);
+  assert.deepEqual(fs.directoryPaths,['images','images/写真']);
+  root.entries=async function*(){yield ['css',directory('css',{})];};
+  await fs.scanDirectory();
+  assert.deepEqual(fs.directoryPaths,['css']);
+  assert.deepEqual(fs.getFileList(),[]);
+  await fs.importFiles([file('style.css')]);
+  assert.deepEqual(fs.directoryPaths,[]);
+  await fs.reconnectDirectory(root);
+  fs.disconnect();
+  assert.deepEqual(fs.directoryPaths,[]);
+});
+
 test('許可確認の応答喪失は時間切れとし、後からgrantedでも新しい接続先へ影響しない',async()=>{
   const fs=new HtmlFileSystem({directoryTimeoutMs:20}),late=deferred();
   await fs.reconnectDirectory(directory('before'));

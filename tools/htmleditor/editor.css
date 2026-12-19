@@ -35,6 +35,88 @@
 .project-tree { list-style: none; padding-inline-start: 1rem; }
 .project-tree button { text-align: start; max-width: 100%; white-space: normal; overflow-wrap: anywhere; min-height: 44px; }
 .project-tree summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+/* 最終課題の作品フォルダ。枝線は親から最後の子の行までつなぐ。 */
+.mode-final #finalProjectPanel { padding: 12px; }
+.mode-final #projectPanelTitle { margin: 0; }
+.mode-final #projectPanelIntro { line-height: 1.55; margin: .5em 0; }
+.mode-final #finalFileTree {
+  container-type: inline-size;
+  --row-height: 36px;
+  --branch: clamp(10px, 6cqi, 22px);
+  --branch-color: color-mix(in srgb, var(--muted) 28%, var(--line));
+}
+.mode-final #finalFileTree:not(:empty) { border-top: 1px solid var(--line); padding-top: 6px; }
+.mode-final .project-tree { margin: 0; padding: 0; }
+.mode-final #finalFileTree > .project-tree { margin-inline-start: 14px; }
+.mode-final .project-tree li {
+  position: relative;
+  padding-inline-start: var(--branch);
+  min-height: var(--row-height);
+}
+.mode-final .project-tree li::before,
+.mode-final .project-tree li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  border-inline-start: 1px solid var(--branch-color);
+  pointer-events: none;
+}
+.mode-final .project-tree li::before {
+  top: 0;
+  height: calc(var(--row-height) / 2);
+  width: calc(var(--branch) - 5px);
+  border-bottom: 1px solid var(--branch-color);
+}
+.mode-final .project-tree li:not(:last-child)::after {
+  top: calc(var(--row-height) / 2);
+  bottom: 0;
+}
+.mode-final #finalFileTree .tree-row {
+  display: flex;
+  align-items: center;
+  position: relative;
+  gap: 6px;
+  width: 100%;
+  min-height: var(--row-height);
+  border: 0;
+  border-radius: 5px;
+  padding: 4px 5px 4px 12px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+}
+.mode-final #finalFileTree .tree-root { padding-inline-start: 5px; font-weight: 700; }
+.mode-final .tree-row svg { flex: none; color: var(--muted); }
+.mode-final .tree-row span { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.mode-final #finalFileTree summary.tree-row { font-weight: 600; list-style: none; }
+.mode-final .tree-row:is(.tree-root,summary) svg { color: var(--accent); }
+.mode-final .tree-row::-webkit-details-marker { display: none; }
+.mode-final summary.tree-row::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -2px;
+  top: calc(var(--row-height) / 2 - 5px);
+  border: 5px solid transparent;
+  border-inline-start: 7px solid var(--muted);
+}
+.mode-final details[open] > summary.tree-row::before { transform: rotate(90deg); transform-origin: 3px center; }
+.mode-final #finalFileTree :is(summary,button) { cursor: pointer; }
+.mode-final #finalFileTree :is(summary,button:enabled):hover { background: var(--bg); }
+.mode-final #finalFileTree :is(summary,button):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mode-final #finalFileTree button:disabled { cursor: wait; }
+.mode-final #finalFileTree button[aria-current="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 700;
+  box-shadow: inset 3px 0 var(--accent);
+}
+.mode-final button[aria-current="true"] svg { color: inherit; }
+.mode-final #finalFileTree :is(span.tree-row,.tree-empty) { color: var(--muted); }
+.mode-final .project-tree .tree-empty { display: flex; align-items: center; font-size: .9em; }
+@media (any-pointer: coarse) {
+  .mode-final #finalFileTree { --row-height: 44px; }
+}
 .project-archive-list { max-height: 14rem; overflow: auto; overflow-wrap: anywhere; }
 .project-transfer-status { padding: .75rem 0; }
 .project-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-block: .6rem; }

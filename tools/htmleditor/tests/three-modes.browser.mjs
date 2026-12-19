@@ -14,6 +14,8 @@ const fixture=await mkdtemp('/private/tmp/html-three-mode-files-');
 const home='<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>作品</title><link rel="stylesheet" href="style.css"></head><body><h1>作品</h1><a href="pages/about.html">紹介</a><img src="images/photo.png" alt="写真"></body></html>';
 const about='<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>紹介</title></head><body><h1>紹介</h1><a href="../index.html">戻る</a></body></html>';
 await Promise.all(['images','pages'].map(p=>mkdir(join(fixture,p))));
+await mkdir(join(fixture,'pages/archive'));
+await writeFile(join(fixture,'pages/archive/about.html'),about.replaceAll('紹介','過去の紹介'));
 await Promise.all([writeFile(join(fixture,'index.html'),home),writeFile(join(fixture,'style.css'),'body { color: navy; background-image: url("images/photo.png"); }'),writeFile(join(fixture,'pages/about.html'),about),writeFile(join(fixture,'html16-01.html'),home),writeFile(join(fixture,'images/photo.png'),await readFile(join(root,'html/images/seaside-park.png')))]);
 const types={'.html':'text/html;charset=utf-8','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml'};
 const server=createServer(async(req,res)=>{
@@ -113,6 +115,10 @@ try{
   await final.setViewportSize({width:1440,height:950});
   await final.evaluate(async rows=>{
    const dir=await window.showDirectoryPicker();
+   const images=await dir.getDirectoryHandle('images',{create:true});
+   const photo=await(await images.getFileHandle('photo.png',{create:true})).createWritable();
+   await photo.write(await(await fetch('/html/images/seaside-park.png')).blob());
+   await photo.close();
    for(const [path,body] of rows){
     let dest=dir;
     const parts=path.split('/');
@@ -121,7 +127,7 @@ try{
     await writable.write(body);
     await writable.close();
    }
-  },[['index.html',home],['style.css','body{color:navy}'],['pages/about.html',about]]);
+  },[['index.html',home],['style.css','body{color:navy}'],['pages/about.html',about],['pages/archive/about.html',about.replaceAll('紹介','過去の紹介')]]);
   await templateButton.click();
   await idle(final);
   assert.match(await final.locator('#toast').innerText(), /index\.html があり/);
@@ -147,6 +153,39 @@ try{
   ok('直接保存に未対応のブラウザでは index.html をダウンロード');
  }
  assert.equal(await current(final),home);await final.frameLocator('#previewIframe').locator('h1').waitFor();
+ const tree=final.locator('#finalFileTree');
+ const branch=path=>tree.locator('details[data-folder="'+path+'"]');
+ const activePath=()=>tree.locator('[aria-current="true"]').getAttribute('data-path');
+ const nested=branch('pages/archive').getByRole('button',{name:'about.html',exact:true});
+ assert.equal(await activePath(),'index.html');
+ assert.deepEqual(await tree.locator(':scope > ul > li > details > summary').allTextContents(),['images','pages']);
+ assert.equal(await branch('images').locator('button').count(),0);
+ assert(await branch('images').getByText('photo.png',{exact:true}).isVisible());
+ assert.equal(await tree.locator('details[data-folder="pages"] details[data-folder="pages/archive"]').count(),1);
+ const pagesToggle=branch('pages').locator(':scope > summary');
+ // WebKitは閉じたdetails内の孫要素にも以前の矩形を返す。親の開閉状態と実際の高さを確認する。
+ const pagesCollapsed=()=>pagesToggle.evaluate(el=>!el.parentElement.open && el.parentElement.offsetHeight===el.offsetHeight);
+ await pagesToggle.focus();await final.keyboard.press('Enter');
+ assert(await pagesCollapsed());
+ if(engine==='chromium'){
+  await final.evaluate(async()=>{await (await window.showDirectoryPicker()).getDirectoryHandle('styles',{create:true});});
+ }
+ await final.locator('#projectRefreshBtn').click();await idle(final);
+ assert(await pagesCollapsed());
+ if(engine==='chromium')assert(await branch('styles').getByText('空のフォルダ').isVisible());
+ await pagesToggle.click();
+ await nested.click();await idle(final);
+ assert.equal(await activePath(),'pages/archive/about.html');
+ assert.equal(await current(final),about.replaceAll('紹介','過去の紹介'));
+ await setCode(final,about+'<!-- 未保存 -->');
+ await tree.locator('[data-path="pages/about.html"]').click();
+ await final.locator('[data-choice="cancel"]').click();await idle(final);
+ assert.equal(await activePath(),'pages/archive/about.html');
+ assert.equal(await current(final),about+'<!-- 未保存 -->');
+ await tree.locator('[data-path="index.html"]').click();
+ await final.locator('[data-choice="discard"]').click();await idle(final);
+ assert.equal(await activePath(),'index.html');
+ ok('作品ツリーの開閉・再走査・階層別の同名ファイル・キャンセル時の編集中表示を確認');
  const paneTops=await final.evaluate(()=>['leftPane','centerPane','rightPane'].map(id=>document.getElementById(id).getBoundingClientRect().top));
  assert(paneTops.every(top=>Math.abs(top-paneTops[0])<1),'ヘッダーの下に3列を揃える');
  await final.screenshot({path:join(evidence,'header-final-desktop.png'),fullPage:true});
@@ -197,9 +236,12 @@ try{
    assert.equal(await final.evaluate(async()=>await(await(await window.showDirectoryPicker()).getFileHandle('race.html')).getFile().then(f=>f.text())),'別の操作で保存した内容');
   }
   ok('新規保存直前の同名ファイルを上書きせず、再試行も元の編集内容を保持');
+  await pagesToggle.click();
   await createFinalFile('pages/extra.html');
   await final.locator('#saveBtn').click();await final.locator('[data-choice="save"]').click();await idle(final);
   assert.match(await final.locator('#toast').innerText(),/Macのファイルに保存しました/);
+  assert.equal(await activePath(),'pages/extra.html');
+  assert(await tree.locator('[aria-current="true"]').isVisible());
   assert.match(await final.evaluate(async()=>await(await(await(await window.showDirectoryPicker()).getDirectoryHandle('pages')).getFileHandle('extra.html')).getFile().then(f=>f.text())),/<!doctype html>/);
   await createFinalFile('missing/new.css');
   await final.locator('#saveBtn').click();await final.locator('[data-choice="save"]').click();await idle(final);
@@ -235,6 +277,10 @@ try{
      await projectHeader(page);
      if(width===390){
       await page.locator('#paneNav button[data-pane="left"]').click();assert(await page.locator('#toolbar').isVisible());await projectHeader(page);
+      if (page===final) {
+       assert(await page.locator('#finalProjectPanel').evaluate(el=>el.scrollWidth <= el.clientWidth+1));
+       await page.locator('#finalProjectPanel').screenshot({path:join(evidence,'tree-390-'+theme+'.png')});
+      }
       await page.locator('#displayMenuWrap > summary').click();assert(await page.locator('#editorDisplaySettings').isVisible());
       await page.locator('#stepsModeLink').click();await page.locator('#actionDialog[open]').waitFor();assert.match(await page.locator('#actionTitle').innerText(),/手順/);
       await page.locator('[data-choice="close"]').click();await idle(page);assert(await page.locator('#displayMenuWrap > summary').evaluate(n=>n===document.activeElement));

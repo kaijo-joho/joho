@@ -94,6 +94,7 @@
       this.includeHidden=includeHidden===true;
       if(!Number.isFinite(directoryTimeoutMs)||directoryTimeoutMs<=0)throw new Error('フォルダ確認の待機時間を確認してください。');
       this.directoryTimeoutMs=directoryTimeoutMs;this._pendingDirectoryOperation=null;
+      this.directoryPaths=[];
       this.dirHandle=null;this.dirName='';this.readOnly=false;this.fileEntries=new Map();this.blobUrlMap=new Map();this.currentFilePath='';this.listeners=new Set();this.newFileAttempts=new Map();
     }
     onChange(fn){this.listeners.add(fn);return()=>this.listeners.delete(fn)}
@@ -172,6 +173,8 @@
     }
     async _stageDirectory(root, signal) {
       const entries = new Map();
+      // 空のフォルダも一覧に残す。ファイル件数・プレビュー・提出の対象には混ぜない。
+      const directories = [];
       const blobs = new Map();
       let total = 0;
       const walk = async (dir, prefix, depth) => {
@@ -180,7 +183,11 @@
           if (!this.includeHidden && (name.startsWith('.') || name === 'node_modules')) continue;
           const relative = prefix ? `${prefix}/${name}` : name;
           safePath(relative);
-          if (entry.kind === 'directory') { await walk(entry, relative, depth + 1); continue; }
+          if (entry.kind === 'directory') {
+            directories.push(relative);
+            await walk(entry, relative, depth + 1);
+            continue;
+          }
           if (entry.kind !== 'file') continue;
           if (entries.size >= MAX_FILES) throw new Error('ファイル数が上限を超えています。');
           const file = await readOperation(()=>entry.getFile(),signal);
@@ -190,9 +197,13 @@
         }
       };
       try { await walk(root, '', 0); } catch (error) { this._revoke(blobs); throw error; }
-      return {entries, blobs};
+      return {entries, blobs, directories};
     }
-    _replace(s,h,name,ro){const old=this.blobUrlMap;this.fileEntries=s.entries;this.blobUrlMap=s.blobs;this.dirHandle=h;this.dirName=name||'';this.readOnly=ro;this.currentFilePath='';this._revoke(old)}
+    _replace(s,h,name,ro){
+      const old=this.blobUrlMap;
+      this.directoryPaths=s.directories || [];
+      this.fileEntries=s.entries;this.blobUrlMap=s.blobs;this.dirHandle=h;this.dirName=name||'';this.readOnly=ro;this.currentFilePath='';this._revoke(old);
+    }
     _revoke(m){for(const u of m.values()){try{URL.revokeObjectURL(u)}catch(_){}}}
     _clearBlobUrls(){this._revoke(this.blobUrlMap);this.blobUrlMap.clear()}
     async importFiles(files, opt = {}) {
@@ -425,7 +436,7 @@
       return locks?.request ? locks.request(FILE_WRITE_LOCK, write) : write();
     }
     async _getOrCreateFileHandle(path,{createParents=true}={}){const parts=path.split('/');let d=this.dirHandle;for(let i=0;i<parts.length-1;i++)d=await d.getDirectoryHandle(parts[i],{create:createParents});return d.getFileHandle(parts[parts.length-1],{create:true})}
-    disconnect(){this._pendingDirectoryOperation?.abort();this._clearBlobUrls();this.dirHandle=null;this.dirName='';this.readOnly=false;this.fileEntries.clear();this.newFileAttempts.clear();this.currentFilePath='';this._notify('disconnected')}
+    disconnect(){this._pendingDirectoryOperation?.abort();this._clearBlobUrls();this.dirHandle=null;this.dirName='';this.readOnly=false;this.directoryPaths=[];this.fileEntries.clear();this.newFileAttempts.clear();this.currentFilePath='';this._notify('disconnected')}
     saveDraft(content,meta={}){try{localStorage.setItem(DRAFT_STORAGE_KEY,JSON.stringify({content,meta,updatedAt:Date.now()}))}catch(e){console.warn('一時保存に失敗しました:',e)}}
     loadDraft(){try{const raw=localStorage.getItem(DRAFT_STORAGE_KEY);return raw?JSON.parse(raw):null}catch(_){return null}}
     clearDraft(){try{localStorage.removeItem(DRAFT_STORAGE_KEY)}catch(_){} }

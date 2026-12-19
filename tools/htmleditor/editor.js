@@ -17,7 +17,7 @@
   const Modes = window.HtmlEditorModes;
   const finalEnabled = window.HTML_FINAL_PROJECT_CONFIG?.enabled === true;
   const finalTemplate = window.HTML_FINAL_PROJECT_CONFIG?.templateSource;
-  let editorMode = 'free', treeSignature = '';
+  let editorMode = 'free', treeState = {};
   const editable = path => /\.(html?|css)$/i.test(path);
   const content = () => cm.getValue();
   const dirty = () => doc && content() !== doc.savedContent;
@@ -108,7 +108,11 @@
     $('practiceOpenBtn').textContent = final ? '作品フォルダを開く…' : project ? 'HTML・CSSファイルを開く…' : '保存済みの実習ファイルを開く…';
     if (project) {
       $('projectPanelTitle').textContent = final ? '作品フォルダ' : 'ファイル';
-      $('projectPanelIntro').textContent = final ? 'Finderで「書類」に「HTML最終課題」を作って接続します。写真は自分で images に移動します。' : 'HTML・CSS・画像をまとめたフォルダを接続すると、一覧やプレビューで使えます。';
+      $('projectPanelIntro').textContent = final ? (fs.getDirectoryName() ?
+        '子フォルダは名前を押すと開閉できます。写真はFinderで images に移動します。' :
+        'Finderで「書類」に「HTML最終課題」を作って接続します。写真は自分で images に移動します。') :
+        'HTML・CSS・画像をまとめたフォルダを接続すると、一覧やプレビューで使えます。';
+      $('finalFolderLabel').hidden = final && Boolean(fs.getDirectoryName());
       $('finalFolderLabel').textContent = fs.getDirectoryName() || 'フォルダ未接続';
       if (!rememberedFolder) $('folderAlertMessage').textContent = final ? 'Finderで作成した「HTML最終課題」を接続します。' : '上書き保存や画像の表示には、作業するフォルダを接続します。';
       $('saveBtn').dataset.tip = '開いているHTML・CSSに上書き保存し、プレビューを更新します（⌘S）。';
@@ -205,6 +209,8 @@
       binding:options.binding || null, openedFrom:options.openedFrom || null, verifiedSave:null, diskContent:options.diskContent ?? text,
       savedContent:options.restored ? null : text, hasWork:Boolean(options.hasWork),
       saveMessage:options.message || 'ファイルを開きました。'};
+    // 読取専用でも別の取込先にある同名ファイルを編集中として表示しない。
+    if (editorMode === 'final' && fs.readOnly && !options.restored) doc.importedSource = fs;
     cm.setOption('mode', /\.css$/i.test(fileName) ? 'css' : 'htmlmixed');
     cm.setValue(text);
     try {
@@ -552,33 +558,92 @@
     if (selected && selected !== 'cancel') await loadFile(selected);
   }
   function renderFinalTree() {
-    const root = $('finalFileTree'), signature = JSON.stringify([editorMode,fs.getDirectoryName(),fs.getFileList()]);
-    root.querySelectorAll('button').forEach(node => { node.disabled = busy; });
-    if (signature === treeSignature) return;
-    treeSignature = signature; root.replaceChildren();
-    if (!fs.getFileList().length) textNode(root,'このフォルダにはファイルがありません。新しいHTML・CSSを作成するか、Finderでファイルを用意してください。');
-    const folders = new Map([['',root]]);
-    for (const path of fs.getFileList()) {
-      const parts = path.split('/');
-      let parent = root, prefix = '';
-      for (const part of parts.slice(0,-1)) {
-        prefix += (prefix ? '/' : '') + part;
-        if (!folders.has(prefix)) {
-          const container = parent.tagName === 'UL' ? textNode(parent,'','li') : parent;
-          const group = textNode(container,'','details');
-          textNode(group,'📁 ' + part,'summary'); group.open = true;
-          const list = textNode(group,'','ul'); list.className = 'project-tree';
-          folders.set(prefix,list);
-        }
-        parent = folders.get(prefix);
+    const root = $('finalFileTree'), final = editorMode === 'final', source = fs.dirHandle || fs;
+    const current = final && doc && (fs.isConnected() ? doc.binding === source : doc.importedSource === source) ? doc.fileName : '';
+    const files = fs.getFileList(), directories = final ? fs.directoryPaths : [];
+    const signature = JSON.stringify([fs.getDirectoryName(),directories,files]);
+    const sameSource = treeState.source === source;
+    if (!sameSource || treeState.signature !== signature) {
+      const closed = new Set();
+      if (final && sameSource) {
+        for (const group of root.querySelectorAll('details:not([open])')) closed.add(group.dataset.folder);
       }
-      const item = textNode(parent,'',parent.tagName === 'UL' ? 'li' : 'div');
-      const label = textNode(item,parts.at(-1),editable(path) ? 'button' : 'span');
+      root.replaceChildren();
+      buildFileList(root, files, directories, closed, final);
+    } else if (treeState.current === current && treeState.busy === busy) return;
+    for (const button of root.querySelectorAll('button')) {
+      button.disabled = busy;
+      if (!final) continue;
+      if (button.dataset.path === current) {
+        button.setAttribute('aria-current','true');
+        // 折りたたんだ子フォルダに新しく保存したときだけ、その枝を開く。
+        if (current !== treeState.current) {
+          for (let group = button.closest('details'); group; group = group.parentElement.closest('details')) group.open = true;
+        }
+      } else button.removeAttribute('aria-current');
+    }
+    treeState = {source,signature,current,busy};
+  }
+  function buildFileList(root, files, directories, closed, final) {
+    function row(parent, name, tag, icon) {
+      if (!final) return textNode(parent, (icon === 'open' ? '📁 ' : '') + name, tag);
+      const node = textNode(parent,'',tag);
+      node.className = 'tree-row';
+      const svg = window.JohoIcons?.create(icon,{size:18});
+      if (svg) node.append(svg);
+      textNode(node,name,'span');
+      return node;
+    }
+    function childList(parent) {
+      const list = textNode(parent,'','ul');
+      list.className = 'project-tree';
+      return list;
+    }
+    let top = root;
+    if (final) {
+      if (!fs.getDirectoryName()) return;
+      row(root,fs.getDirectoryName(),'div','open').classList.add('tree-root');
+      top = childList(root);
+    }
+    const folders = new Map([['',top]]);
+    const parentPath = path => path.slice(0, Math.max(0,path.lastIndexOf('/')));
+    const baseName = path => path.slice(path.lastIndexOf('/') + 1);
+    function listFor(path) {
+      if (folders.has(path)) return folders.get(path);
+      const parent = listFor(parentPath(path));
+      const item = parent === root ? root : textNode(parent,'','li');
+      const group = textNode(item,'','details');
+      group.dataset.folder = path;
+      group.open = !closed.has(path);
+      row(group,baseName(path),'summary','open');
+      const list = childList(group);
+      folders.set(path,list);
+      return list;
+    }
+    if (final) {
+      // 読取専用のフォルダ選択では、ファイルの相対パスから親を補う。
+      const paths = new Set(directories);
+      for (const path of files) if (path.includes('/')) paths.add(parentPath(path));
+      const byName = new Intl.Collator('ja',{numeric:true}).compare;
+      for (const path of [...paths].sort(byName)) listFor(path);
+      files.sort(byName);
+    }
+    for (const path of files) {
+      const parent = listFor(parentPath(path));
+      const item = textNode(parent,'',parent === root ? 'div' : 'li');
+      const label = row(item,baseName(path),editable(path) ? 'button' : 'span','file');
       if (editable(path)) {
-        label.type = 'button'; label.className = 'btn';
-        label.disabled = busy;
+        label.type = 'button';
+        if (final) label.dataset.path = path;
+        else label.className = 'btn';
         label.addEventListener('click', () => exclusive(() => loadFile(path)));
       }
+    }
+    if (!top.childElementCount) {
+      textNode(top,'このフォルダにはファイルがありません。新しいHTML・CSSを作成するか、Finderでファイルを用意してください。',final ? 'li' : 'p');
+    }
+    if (final) for (const list of folders.values()) {
+      if (!list.childElementCount) textNode(list,'空のフォルダ','li').className = 'tree-empty';
     }
   }
   function lessonPicker(event) {
