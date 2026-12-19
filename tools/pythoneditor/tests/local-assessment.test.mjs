@@ -142,3 +142,62 @@ test('出力の完全一致は入力欄の表示・桁の連結・失敗時の�
     assert.deepEqual(plain(ctx.PythonEditorLocalAssessment.evaluate(policy,data)),local);
   }
 });
+
+test('行、タブ区切り、順不同の座標をそれぞれ照合する',()=>{
+  const code = 'pass';
+  for (const [keyword, correct, wrong] of [
+    ['output-rows: 1 2⏎3 4', ['1  2 \n 3 4\n'], ['1 2 3 4\n', '1 2\n\n3 4\n']],
+    ['output-tabs: 1␉2 ★⏎3␉4', ['1\t2 ★\n3\t4\n','1\t2 ★\t\n3\t4\t\n'], ['1 2 ★\n3 4\n', '1\t2★\t3\t4\n']],
+    ['output-coordinates: (-1, 0)⏎(0, 1)', ['(0,1)\n(-1, 0)\n'], ['(0,1)\n(0,1)\n', '(0,1)\n(-1,0)\n(1,1)\n']]
+  ]) {
+    const body=snapshot([keyword],{target:'output'}), policy=compileAssessment(body);
+    assert.deepEqual(plain(ctx.PythonEditorLocalAssessment.compile(body)),policy);
+    for (const [passed, examples] of [[true,correct],[false,wrong]]) {
+      for (const stdout of examples) {
+        const data=input(code,'入力: 123\n'+stdout);
+        data.run.stdout=stdout;
+        const local=evaluateAssessment(policy,data);
+        assert.equal(local.checks[1].passed,passed,stdout);
+        assert.deepEqual(plain(ctx.PythonEditorLocalAssessment.evaluate(policy,data)),local);
+      }
+    }
+  }
+});
+
+test('指定した出力行を練習で確認し、提出の配点に混ぜない',()=>{
+  const body=snapshot(['output-rows: a⏎b⏎c'],{target:'output'}), policy=compileAssessment(body);
+  const item={id:'second-row',value:4,label:'2行目',stdoutLine:2,lines:[[studyOutputHash('b')]]};
+  const code='pass';
+  const trial=stdout=>({code,outcome:'success',truncated:false,inputs:[{value:'4'}],stdout});
+  const expected=studyResults({cases:[item],credit:[]},[trial('a\nb\nc\n')],code);
+  assert.equal(expected.cases[0].passed,true);
+  assert.deepEqual(expected.evidence,{runs:[]});
+  for (const stdout of ['a\nx\nb\n','a\n']) {
+    const result=studyResults({cases:[item],credit:[]},[trial(stdout)],code);
+    assert.deepEqual(result.cases.map(({attempted,passed})=>[attempted,passed]),[[true,false]]);
+  }
+  function policyWith(study) {
+    const candidate={...policy,study};
+    delete candidate.policyHash;
+    candidate.policyHash=assessmentCodeHash(assessmentCanonical(candidate));
+    return candidate;
+  }
+  assert.doesNotThrow(()=>validateAssessmentPolicy(policyWith({cases:[item],credit:[]})));
+  assert.throws(()=>validateAssessmentPolicy(policyWith({cases:[item,item],credit:[]})),/動作確認/);
+  assert.throws(()=>validateAssessmentPolicy(policyWith({cases:[item],credit:[
+    {id:policy.checks[1].id,mode:'any-output',cases:[item.id]}
+  ]})),/配点/);
+});
+
+test('採点用入力の照合では、同じ出力でも別の入力を受理しない',()=>{
+  const body=snapshot(['output-after-input: 4⏎a⏎b'],{target:'output'});
+  const policy=compileAssessment(body);
+  for(const [value,stdout,passed] of [['4','a\nb\n',true],['14','a\nb\n',false],['4','a\nc\n',false]]){
+    const prompt='数を入力してください: ';
+    const data=input('pass',prompt+value+'\n'+stdout);
+    Object.assign(data.run,{stdout:prompt+stdout,inputEcho:value+'\n'});
+    const local=evaluateAssessment(policy,data);
+    assert.equal(local.checks[1].passed,passed);
+    assert.deepEqual(plain(ctx.PythonEditorLocalAssessment.evaluate(policy,data)),local);
+  }
+});

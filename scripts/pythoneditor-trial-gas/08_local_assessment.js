@@ -2837,7 +2837,11 @@ const H = legacyAssessmentHelpers;
 const LOCAL_ASSESSMENT_ENGINE = 'python-local-rules-hash-20261017-v1';
 const HASH = /^[a-f0-9]{64}$/, ID = /^[A-Za-z][A-Za-z0-9_.-]{0,119}$/;
 const SUBSTRINGS = ['text', 'compact', 'quoted'];
-const FEATURES = [...SUBSTRINGS, 'assignmentExact', 'assignmentCommutative', 'assignmentExpanded', 'comparison', 'boolean', 'printAny', 'printEnd', 'function', 'numericOutput', 'forRange', 'outputTokens', 'printEndSpace', 'fibonacciUpdate'];
+const FEATURES = [...SUBSTRINGS, 'assignmentExact', 'assignmentCommutative', 'assignmentExpanded', 'comparison', 'boolean', 'printAny', 'printEnd', 'function', 'numericOutput', 'forRange', 'outputTokens', 'outputShape', 'printEndSpace', 'fibonacciUpdate'];
+const OUTPUT_SHAPES = {
+  'output-rows': 'rows', 'output-tabs': 'tabs', 'output-coordinates': 'coordinates',
+  'output-after-input': 'after-input'
+};
 const plain = x => x && Object.prototype.toString.call(x) === '[object Object]';
 function need(test, message) { if (!test) throw new Error('ローカル評価: ' + message); }
 function only(value, fields) { need(plain(value) && Object.keys(value).every(key => fields.includes(key)), '形式を確認してください。'); }
@@ -3024,6 +3028,26 @@ function outputTokens(value) {
   return value.normalize('NFKC').trim().split(/\s+/).filter(Boolean);
 }
 
+function outputShape(mode, value, inputEcho) {
+  const text = value.replace(/\r\n?/g, '\n').replace(/^\n+|\n+$/g, '');
+  if (!text.trim()) return null;
+  const rows = text.split('\n');
+  if (mode === 'rows') return [mode, rows.map(outputTokens)];
+  if (mode === 'tabs') return [mode, rows.map(row => row.trimEnd().split('\t').map(outputTokens))];
+  if (mode === 'after-input') {
+    const [prompt, ...output] = rows;
+    const entered = (inputEcho ?? prompt).trim();
+    const number = Number(entered);
+    if (!/^[+-]?\d+$/.test(entered) || !Number.isSafeInteger(number) ||
+        !prompt.trimEnd().endsWith(entered) || !output.length) return null;
+    return [mode, number, output.map(outputTokens)];
+  }
+  const coordinates = rows.map(row => row.trim().match(/^\(\s*([+-]?\d+)\s*,\s*([+-]?\d+)\s*\)$/));
+  if (coordinates.some(point => !point || !point.slice(1).every(value => Number.isSafeInteger(Number(value))))) return null;
+  // 順序をそろえて照合し、同じ座標の重複表示は残す。
+  return [mode, coordinates.map(point => point.slice(1).map(Number).join(',')).sort()];
+}
+
 function add(features, kind, value) { features.push(fingerprint(kind,value)); }
 function addLiteral(features, word) {
   const assignment=H.parseSimpleAssignment_(word);
@@ -3046,6 +3070,15 @@ function compileAtom(raw, target) {
     const expected = outputTokens(word.slice('exact-output:'.length));
     need(expected.length > 0, '出力の照合条件を確認してください。');
     return [fingerprint('outputTokens',expected)];
+  }
+  if (target === 'output') {
+    const prefix = Object.keys(OUTPUT_SHAPES).find(key => word.startsWith(key + ':'));
+    if (prefix) {
+      const rows = word.slice(prefix.length + 1).trim().replaceAll('⏎', '\n').replaceAll('␉', '\t');
+      const expected = outputShape(OUTPUT_SHAPES[prefix], rows);
+      need(expected, '出力の行・座標の照合条件を確認してください。');
+      return [fingerprint('outputShape', expected)];
+    }
   }
   if(target==='output') {
     const compact=H.compactKeywordText_(word), numeric=compact.match(/^([A-Za-z_]\w*)=([+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)$/);
@@ -3107,16 +3140,19 @@ function validateStudy(study, checks) {
   only(study, ['cases', 'credit']);
   need(Array.isArray(study.cases) && study.cases.length > 0 && study.cases.length <= 16 &&
     Array.isArray(study.credit) && study.credit.length <= checks.length, '動作確認の設定を確認してください。');
-  const ids = new Set();
+  const ids = new Set(), practiceOnly = new Set();
   for (const item of study.cases) {
-    only(item, ['id', 'value', 'label', 'seed', 'lines']);
+    only(item, ['id', 'value', 'label', 'seed', 'lines', 'stdoutLine']);
     safeId(item.id);
     need(!ids.has(item.id) && Number.isSafeInteger(item.value) && boundedText(item.label, 180).length &&
       (item.seed === undefined || Number.isInteger(item.seed) && item.seed >= 0 && item.seed <= 10000) &&
+      (item.stdoutLine === undefined || item.seed === undefined && Number.isInteger(item.stdoutLine) &&
+        item.stdoutLine >= 1 && item.stdoutLine <= 100) &&
       Array.isArray(item.lines) && item.lines.length === (item.seed === undefined ? 1 : 2) &&
       item.lines.every(line => Array.isArray(line) && line.length > 0 && line.length <= 40 && line.every(hash => typeof hash === 'string' && HASH.test(hash))),
       '動作確認の入力と出力の設定を確認してください。');
     ids.add(item.id);
+    if (item.stdoutLine !== undefined) practiceOnly.add(item.id);
   }
   const credited = new Set();
   for (const rule of study.credit) {
@@ -3125,7 +3161,7 @@ function validateStudy(study, checks) {
     need(check && !credited.has(rule.id) && ['any-output', 'all-alternative'].includes(rule.mode) &&
       (rule.mode === 'any-output' ? check.kind === 'output' : ['code','line'].includes(check.kind)) &&
       Array.isArray(rule.cases) && rule.cases.length > 0 && new Set(rule.cases).size === rule.cases.length &&
-      rule.cases.every(id => ids.has(id)), '動作確認と配点の対応を確認してください。');
+      rule.cases.every(id => ids.has(id) && !practiceOnly.has(id)), '動作確認と配点の対応を確認してください。');
     credited.add(rule.id);
   }
   return clone(study);
@@ -3154,12 +3190,21 @@ function studyResults(study, trials, code) {
     const input = trial.inputs[0];
     const entered = input.value?.normalize('NFKC').trim();
     if (input.eof || !/^[+-]?\d+$/.test(entered ?? '') || !Number.isSafeInteger(Number(entered))) continue;
-    const lines = trial.stdout.split(/\r?\n/).filter(line => line.trim()).slice(-2);
-    if (lines.some(line => line.length > 500)) continue;
+    const output = trial.stdout.split(/\r?\n/).filter(line => line.trim());
+    const lines = output.slice(-2);
     const run = {value:Number(entered), lines};
     let added = false;
     for (const [index, item] of study.cases.entries()) {
       if (item.value !== run.value || cases[index].passed) continue;
+      if (item.stdoutLine !== undefined) {
+        // 指定行だけの確認は画面の練習用。提出の配点は通常の実行結果で照合する。
+        cases[index].attempted = true;
+        const selected = output[item.stdoutLine - 1];
+        cases[index].passed = selected !== undefined && selected.length <= 500 &&
+          studyMatches(item, {value:run.value, lines:[selected]});
+        continue;
+      }
+      if (lines.some(line => line.length > 500)) continue;
       if (item.seed === undefined || lines.length === 2 && item.lines[0].includes(studyOutputHash(lines[0]))) cases[index].attempted = true;
       if (studyMatches(item, run)) {
         cases[index].passed = true;
@@ -3205,7 +3250,7 @@ function validateAssessmentPolicy(raw) {
 }
 function allFeatures(conditions) { return conditions.flatMap(c=>c.steps.flatMap(s=>s.expressions.flatMap(e=>e.flatMap(a=>a.flatMap(o=>o.flatMap(f=>f)))))); }
 function assignments(source) { return H.normalizeKeywordText_(source).split(/[\r\n;]+/).flatMap(line=>line.split(':')).map(H.stripPythonCommentChunk_).map(H.parseSimpleAssignment_).filter(Boolean); }
-function featureCandidates(kind,source) {
+function featureCandidates(kind,source,run) {
   const out=[];
   if(kind==='assignmentExact')for(const a of assignments(source))out.push([a.lhs,a.op,H.normalizeExactAssignmentRhs_(a.rhs)]);
   else if(kind==='assignmentCommutative')for(const a of assignments(source).filter(a=>a.op==='='))for(const form of expressionForms(a.rhs))out.push([a.lhs,form]);
@@ -3217,11 +3262,16 @@ function featureCandidates(kind,source) {
   else if(kind==='forRange')out.push(...forRangeSignatures(source));
   else if(kind==='fibonacciUpdate'&&updatesFibonacci(source))out.push(true);
   else if(kind==='outputTokens')out.push(outputTokens(source));
+  else if(kind==='outputShape') {
+    out.push(...Object.values(OUTPUT_SHAPES).map(mode =>
+      mode === 'after-input' ? outputShape(mode,run.outputText ?? '',run.inputEcho ?? '') : outputShape(mode,source)
+    ).filter(Boolean));
+  }
   else if(kind==='function')for(const call of H.extractFunctionArgumentEquivalenceCalls_(source))out.push(...functionForms(call));
   else if(kind==='numericOutput') {const pattern=/(?:^|[^A-Za-z0-9_])([A-Za-z_]\w*)\s*=\s*([+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?![A-Za-z0-9_.])/g;let match;while((match=pattern.exec(H.normalizeKeywordWhitespace_(source))))out.push([match[1],match[2]]);}
   return out;
 }
-function matcher(source,features,stdout = '') {
+function matcher(source,features,run = {}) {
   const cache=new Map(), groups=new Map();
   for(const f of features.filter(f=>SUBSTRINGS.includes(f.kind))){const key=f.kind+'/'+f.length;if(!groups.has(key))groups.set(key,new Set());groups.get(key).add(f.filter);}
   return feature=>{
@@ -3237,7 +3287,8 @@ function matcher(source,features,stdout = '') {
       }
       return cache.get(key).has(feature.digest);
     }
-    if(!cache.has(feature.kind))cache.set(feature.kind,new Set(featureCandidates(feature.kind,feature.kind==='outputTokens'?stdout:source).map(value=>fingerprint(feature.kind,value).digest)));
+    if(!cache.has(feature.kind))cache.set(feature.kind,new Set(featureCandidates(feature.kind,
+      ['outputTokens','outputShape'].includes(feature.kind)?run.stdout ?? '':source,run).map(value=>fingerprint(feature.kind,value).digest)));
     return cache.get(feature.kind).has(feature.digest);
   };
 }
@@ -3257,13 +3308,13 @@ function evaluateAssessment(rawPolicy,input) {
   need(['success','error','stopped','not_run','environment_error'].includes(run.outcome)&&typeof run.truncated==='boolean','実行状態を確認してください。');boundedText(run.outputText??'',100000);
   const usable=['success','error'].includes(run.outcome)&&!run.truncated&&run.codeHash===codeHash, diagnostics=[], statuses=new Map();let parts;
   try{parts=extractRanges(code,policy.ranges);}catch(error){if(!error.message.endsWith('markers_invalid'))throw error;diagnostics.push('markers_invalid');}
-  const stdout = usable && run.outcome === 'success' && typeof run.stdout === 'string' ? run.stdout : '';
+  const completed = usable && run.outcome === 'success' && typeof run.stdout === 'string' ? run : {};
   if(!usable)diagnostics.push(run.codeHash&&run.codeHash!==codeHash?'stale_output':'output_unavailable');
   for(const [index,range] of policy.ranges.entries()) {
     const source=parts?.[index]??'',random=/\bimport\s+random\b|\brandom\./i.test(source),output=usable?run.outputText??'':'';
     statuses.set(range.lineId,{passed:!!parts&&source.split('\n').filter(line=>line.trim()).length>=range.minLines,eligible:true});
     const codeConditions=range.conditions.filter(c=>c.target==='code'),outputConditions=range.conditions.filter(c=>c.target==='output');
-    const codeHit=matcher(source,allFeatures(codeConditions)),outputHit=matcher(H.normalizeKeywordWhitespace_(output),allFeatures(outputConditions),stdout);
+    const codeHit=matcher(source,allFeatures(codeConditions)),outputHit=matcher(H.normalizeKeywordWhitespace_(output),allFeatures(outputConditions),completed);
     for(const condition of range.conditions){const eligible=!(condition.target==='output'&&random);statuses.set(condition.id,{passed:eligible?!!parts&&conditionPass(condition,condition.target==='output'?outputHit:codeHit):null,eligible});}
   }
   if (policy.study) {

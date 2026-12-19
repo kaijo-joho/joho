@@ -196,12 +196,55 @@ const reviseUnit = {
       inline('total = total + i'), ' のすぐ後に、同じ字下げで ', inline('print("i =", i, "total =", total)'), ' を加えて実行します。');
   },
   py25(step) {
-    const result = blockMatching(step('24b86247'), 'pre.result');
+    const branch = step('64113ad9');
+    const nested = step('24b86247');
+    for (const [entry, source] of [
+      [branch, 'for i in range(回数):\n    if 条件式:\n        # 条件を満たしたときの処理'],
+      [nested, 'for i in range(回数):\n    for j in range(回数):\n        # 繰り返す処理']
+    ]) {
+      const syntax = blockMatching(entry, 'pre.python.example')?.querySelector('code');
+      if (syntax) syntax.textContent = source;
+    }
+    blockMatching(branch, 'p', node => text(node).startsWith('次の例では'))?.replaceChildren(
+      inline('i'), ' に1から9まで順に入れ、1回ずつ3で割った余りを調べます。',
+      '余りが0のときだけ ', inline('print(i)'), ' を実行するので、3、6、9が表示されます。');
+
+    blockMatching(nested, 'p', node => text(node).includes('二重の繰り返し構造'))?.replaceChildren(
+      '外側の ', inline('i'), ' が九九表の行、内側の ', inline('j'), ' が列を決めます。',
+      '行が変わるたびに、', inline('j'), ' は1から始まります。ループが1段内側になるごとに、半角スペース4つ分を字下げします。');
+    blockMatching(nested, 'p', node => text(node).startsWith('次の例は'))?.replaceChildren(
+      '各行で9列分の積を表示するので、積の表示は9 × 9で81回です。内側の繰り返しを終えるたびに行末で改行するので、改行は9回です。');
+    const notes = blockMatching(nested, 'ol.notes');
+    if (notes) {
+      notes.replaceChildren(
+        element('li', inline('print(" ", end="")'), ' は、積が1桁のときだけ十の位に空白を1つ表示します。この空白は表の一部です。'),
+        element('li', inline('print(i * j, end=" ")'), ' は、', inline('if'),
+          ' の外側で、内側の for 文の中にあります。各列で積と区切りの空白を表示します。'),
+        element('li', inline('print()'), ' は、内側の for 文の外側で、外側の for 文の中にあります。行末で1回改行します。')
+      );
+    }
+    const result = blockMatching(nested, 'pre.result');
     const code = result?.querySelector('code');
     if (code) {
       code.textContent = code.textContent.trim().split('\n').map(line => ' ' + line.trim() + ' ').join('\n');
       result.classList.add('course-verbatim-output');
     }
+    const flag = step('6e29f483');
+    blockMatching(flag, 'p')?.replaceChildren(
+      'あとで使う条件の判定結果を覚えておく変数を、フラグといいます。',
+      '最初に ', inline('True'), ' または ', inline('False'), ' を代入し、条件を調べながら必要なときに値を更新します。',
+      '最後にフラグを参照し、その値に応じて処理を分けます。', inline('is_leap_year'),
+      ' のように、何が真なのかが分かる名前を付けます。');
+    const leap = step('c7276dfb');
+    blockMatching(leap, 'p', node => text(node).startsWith('閏年の判定'))?.replaceChildren(
+      inline('is_leap_year'), ' を最初は ', inline('False'), ' にします。4、100、400で割り切れるかは独立した3つの ',
+      inline('if'), ' 文で順に調べます。たとえば2000年では、判定のたびに ', inline('True'), '、',
+      inline('False'), '、', inline('True'), ' と変わります。最後の値で平年か閏年かを表示します。');
+    blockMatching(leap, 'p', node => text(node).startsWith('yearに1900'))?.replaceChildren(
+      '見本の2024年で星が付いたら、', inline('year'), ' を1900、2000、2023に変えて、順に試しましょう。',
+      '①〜③の各 ', inline('if'), ' 文の直後に、', inline('is_leap_year'),
+      ' がどの値になっているかを追ってみましょう。');
+    if (leap) leap.question.prompt = '見本を入力し、`year = 2024` のまま実行して★を付けましょう。';
   },
   py32(step) {
     const quadratic = step('39e2bbfa');
