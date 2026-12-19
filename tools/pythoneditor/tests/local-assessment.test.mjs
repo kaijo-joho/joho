@@ -310,3 +310,32 @@ test('配列の途中経過は行順と回数を照合し、配列内の空白�
     assert.deepEqual(plain(ctx.PythonEditorLocalAssessment.evaluate(policy, sample)), result);
   }
 });
+
+test('NumPyの配列生成を、始点・末尾・刻み幅と端点の指定で照合する', () => {
+  const specs = [
+    ['numpy-series: samples arange 0 4 1', [
+      ['samples = np.arange(5)', true],
+      ['stop = 4 + 1\nsamples = np.arange(\n    start=0, stop=stop, step=1,\n)', true],
+      ['samples = np.arange(0, 4)', false],
+      ['samples = np.arange(0, 5, 2)', false],
+      ['# samples = np.arange(5)\nsamples = np.arange(4)', false],
+      ['samples = np.arange(5)\nsamples = samples[:4]', false]
+    ]],
+    ['numpy-series: samples linspace 0 4', [
+      ['steps = 40 + 1\nsamples = np.linspace(0, 4, num=steps)', true],
+      ['samples = np.linspace(start=0, stop=4, endpoint=True, num=9)', true],
+      ['samples = np.linspace(0, 4, 9, False)', false],
+      ['samples = np.linspace(0, 4, 1)', false]
+    ]]
+  ];
+  for (const [keyword, cases] of specs) {
+    const policy = compileAssessment(snapshot([keyword]));
+    assert.ok(!JSON.stringify(policy).includes('samples'));
+    for (const [code, passed] of cases) {
+      const sample = input(code);
+      const result = evaluateAssessment(policy, sample);
+      assert.equal(result.checks[1].passed, passed, code);
+      assert.deepEqual(plain(ctx.PythonEditorLocalAssessment.evaluate(policy, sample)), result);
+    }
+  }
+});

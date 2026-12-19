@@ -2837,7 +2837,7 @@ const H = legacyAssessmentHelpers;
 const LOCAL_ASSESSMENT_ENGINE = 'python-local-rules-hash-20261017-v1';
 const HASH = /^[a-f0-9]{64}$/, ID = /^[A-Za-z][A-Za-z0-9_.-]{0,119}$/;
 const SUBSTRINGS = ['text', 'compact', 'quoted'];
-const FEATURES = [...SUBSTRINGS, 'assignmentExact', 'assignmentCommutative', 'assignmentExpanded', 'comparison', 'excludedComparison', 'boolean', 'printAny', 'printEnd', 'function', 'numericOutput', 'forRange', 'swap', 'outputTokens', 'outputShape', 'printEndSpace', 'fibonacciUpdate'];
+const FEATURES = [...SUBSTRINGS, 'assignmentExact', 'assignmentCommutative', 'assignmentExpanded', 'comparison', 'excludedComparison', 'boolean', 'printAny', 'printEnd', 'function', 'numericOutput', 'forRange', 'swap', 'outputTokens', 'outputShape', 'printEndSpace', 'fibonacciUpdate', 'numpyGrid'];
 const OUTPUT_SHAPES = {
   'output-rows': 'rows', 'output-list-rows': 'list-rows', 'output-tabs': 'tabs', 'output-coordinates': 'coordinates',
   'output-after-input': 'after-input'
@@ -2961,6 +2961,78 @@ function rangeInteger(argument, bindings, depth = 0) {
   }
   return value;
 }
+
+// NumPy配列の範囲は、採点区間内の定数と呼び出しの引数から照合する。
+function gridNumber(argument, bindings = new Map()) {
+  if (typeof argument !== 'string') return undefined;
+  const value = H.stripOuterParens_(argument.trim()).replace(/\s/g, '');
+  if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value)) return Number(value);
+  if (/^[+-]?np\.pi$/.test(value)) return value.startsWith('-') ? -Math.PI : Math.PI;
+  return rangeInteger(value, bindings);
+}
+
+function numpyGridValues(kind, argumentsText, bindings) {
+  const linspace = kind === 'linspace';
+  const names = linspace ? ['start','stop','num','endpoint'] : ['start','stop','step','dtype'];
+  const values = new Map();
+  const args = H.splitTopLevel_(argumentsText, ',');
+  if (!args.at(-1)?.trim()) args.pop();
+  if (args.length === 1 && !linspace && !args[0].includes('=')) values.set('stop',args[0]);
+  else {
+    let named = false;
+    for (const [index, arg] of args.entries()) {
+      const keyword = /^\s*([a-z]+)\s*=(?!=)\s*(.+)$/s.exec(arg);
+      if (!keyword && named) return;
+      named ||= !!keyword;
+      const name = keyword?.[1] ?? names[index];
+      if (![...names, 'dtype'].includes(name) || values.has(name)) return;
+      values.set(name, keyword?.[2] ?? arg);
+    }
+  }
+  const start = gridNumber(values.get('start') ?? (linspace ? undefined : '0'), bindings);
+  const stop = gridNumber(values.get('stop'), bindings);
+  const size = gridNumber(values.get('num') ?? '50', bindings);
+  const endpoint = values.get('endpoint')?.trim() ?? 'True';
+  if (!Number.isFinite(start) || !Number.isFinite(stop) || start >= stop) return;
+  if (linspace && (!Number.isSafeInteger(size) || size < 2 || !['True','False'].includes(endpoint))) return;
+  const step = linspace ? (stop-start)/(endpoint === 'True' ? size-1 : size) : gridNumber(values.get('step') ?? '1', bindings);
+  const points = linspace ? size : Math.ceil((stop-start)/step);
+  if (!(step > 0) || !Number.isSafeInteger(points) || points < 2) return;
+  const dtype = values.get('dtype')?.trim() ?? 'None';
+  const integers = ['int','np.int32','np.int64','np.int_'].includes(dtype);
+  if ((integers && (!Number.isInteger(start) || !Number.isInteger(step))) ||
+      (!integers && !['None','float','np.float64'].includes(dtype))) return;
+  const spacing = linspace ? step : start + step - start;
+  const last = linspace && endpoint === 'True' ? stop : start + (points - 1) * spacing;
+  if (spacing > 0 && Number.isFinite(last)) return [start,last,spacing];
+}
+
+const roundedGrid = value => Number(value.toPrecision(12));
+function numpyGridSignatures(source) {
+  const code = maskPythonStringsAndComments(source), bindings = new Map(), series = new Map();
+  for (const statement of code.matchAll(/^[ \t]*([A-Za-z_]\w*)[ \t]*=(?!=)[ \t]*/gm)) {
+    const name = statement[1], tail = code.slice(statement.index+statement[0].length, statement.index+statement[0].length+1024);
+    series.delete(name);
+    const call = /^np\s*\.\s*(arange|linspace)\s*\(/.exec(tail);
+    if (!call) {
+      bindings.set(name,gridNumber(tail.split(/[;\r\n]/,1)[0], bindings));
+      continue;
+    }
+    bindings.delete(name);
+    const start = call[0].length;
+    let end = start, depth = 1;
+    while (end < tail.length && depth > 0) {
+      if (tail[end] === '(') depth++;
+      if (tail[end] === ')') depth--;
+      end++;
+    }
+    if (depth !== 0 || !/^[ \t]*(?:[;\r\n]|$)/.test(tail.slice(end))) continue;
+    const values = numpyGridValues(call[1],tail.slice(start,end-1),bindings);
+    if (values) series.set(name,[name,call[1],...values.map(roundedGrid)]);
+  }
+  return [...series.values()].flatMap(signature=>[signature.slice(0,-1),signature]);
+}
+
 
 function maskPythonStringsAndComments(source) {
   return source.replace(/"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'|#[^\r\n]*/g,
@@ -3101,6 +3173,13 @@ function addLiteral(features, word) {
 function compileAtom(raw, target) {
   const word=H.normalizeKeywordWhitespace_(raw), features=[];
   need(word && !word.startsWith('re:'), '正規表現の非公開条件はこのローカル判定版に対応していません。');
+  if (target === 'code' && word.startsWith('numpy-series:')) {
+    const [name, kind, ...args] = word.slice('numpy-series:'.length).trim().split(/\s+/);
+    const values = args.map(arg=>gridNumber(arg));
+    need(/^[A-Za-z_]\w*$/.test(name ?? '') && ['arange','linspace'].includes(kind) &&
+      [2,3].includes(values.length) && values.every(Number.isFinite), 'NumPyの配列範囲を確認してください。');
+    return [fingerprint('numpyGrid',[name,kind,...values.map(roundedGrid)])];
+  }
   if (target === 'code' && word.startsWith('for-range:')) {
     const args = word.slice('for-range:'.length).trim().split(/\s+/).map(Number);
     need([1, 2, 4].includes(args.length) && [1, 2, 3].includes(args[0]) &&
@@ -3335,6 +3414,7 @@ function featureCandidates(kind,source,run) {
   else if(kind==='boolean')for(const candidate of H.extractConditionExpressionCandidates_(source)){const c=H.canonicalLimitedBooleanCondition_(candidate);if(c)out.push(c);}
   else if(kind==='printAny'||kind==='printEnd')for(const call of H.extractPrintCallSignatures_(source))for(const form of printForms(call)){if(kind==='printAny')out.push(form);else if(call.hasEnd)out.push([form,endValue(call)]);}
   else if(kind==='printEndSpace'&&H.extractPrintCallSignatures_(source).some(call=>call.hasEnd&&call.endValue===' '))out.push(true);
+  else if(kind==='numpyGrid')out.push(...numpyGridSignatures(source));
   else if(kind==='forRange')out.push(...forRangeSignatures(source));
   else if(kind==='fibonacciUpdate'&&updatesFibonacci(source))out.push(true);
   else if(kind==='outputTokens')out.push(outputTokens(source));

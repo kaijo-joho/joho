@@ -1079,12 +1079,98 @@ const reviseUnit = {
     ];
   },
   py51(step) {
+    moveIntroduction(step('afc1f2ea'), step('5ac641db'), '棒グラフの表示');
+    moveIntroduction(step('0a44bfe5'), step('65983157'), '三角関数');
+    moveIntroduction(step('6e53e98a'), step('bdccd974'), '実習2 サインカーブ');
     moveIntroduction(step('95a77fa8'), step('6b822679'), '実習5 リサジュー曲線');
     const install = step('c7109666');
     if (install) install.question.title = 'グラフで日本語を使う';
     prependColabNote(install,
-      'Python講座ではグラフの実行時に日本語表示用ライブラリも読み込みます。見本の import 文を書いて実行してください。');
+      'Python講座ではグラフの実行時に日本語化ライブラリを用意します。次のステップの見本にある import 文をコードの先頭に書きます。');
     prependColabNote(step('173ea24e'), 'グラフを表示したら、出力欄のグラフの下にある「ファイルに保存」を押すと、画像をPNGで保存できます。');
+
+    const line = step('afc1f2ea');
+    blockMatching(line, 'p', node => text(node).startsWith('$x$座標と$y$座標'))?.replaceChildren(
+      inline('x'), ' 座標と ', inline('y'), ' 座標の値を別々の配列に入れます。同じ添字の値が1組の座標です。',
+      inline('plt.plot(x, y)'), ' で点を順に結び、', inline('plt.show()'), ' で表示します。');
+    const format = step('88458c48');
+    blockMatching(format, 'p', node => text(node).startsWith('円などを縦横同じ比率'))?.replaceChildren(
+      inline('plt.axis("equal")'), ' は、x軸とy軸の1単位を画面上で同じ長さにします。円や楕円を本来の縦横比で表示するときに使います。');
+    blockMatching(format, 'p', node => text(node).startsWith('グラフの大きさを指定する場合'))?.replaceChildren(
+      inline('plt.figure(figsize=(横, 縦))'), ' を ', inline('plt.plot()'), ' の前に書きます。大きさの単位はインチです。');
+    const legendHeading = blockMatching(format, 'h5', node => text(node) === '凡例の表示');
+    if (legendHeading) format.blocks.splice(format.blocks.indexOf(legendHeading)+1,0,element('p',
+      '見本の ', inline('label'), ' に系列名を書きます。系列を描いたあとに ', inline('plt.legend()'), ' を呼ぶと、凡例に名前が表示されます。'));
+    for (const paragraph of format?.blocks.filter(node => isElement(node) && node.matches('p') && text(node).startsWith('colorは')) ?? []) {
+      paragraph.replaceChildren(inline('color'), ' は ', inline('"red"'), ' や ', inline('"blue"'), ' のほか、',
+        inline('"#FF5733"'), ' のように引用符付きのカラーコードでも指定できます。');
+    }
+
+    const generate = step('9e1dc0fd');
+    blockMatching(generate, 'p', node => text(node).startsWith('NumPyの機能を用いて'))?.replaceChildren(
+      inline('np.arange(start, stop, step)'), ' は、', inline('start'), ' から ', inline('step'), ' ずつ値を増やします。',
+      inline('stop'), ' は範囲の外側を指定する引数です。小数を刻むと丸め誤差で境界付近の値がずれるため、実際の末尾の値も確認しましょう。');
+    const arangeExample = blockMatching(generate, 'p', node => text(node).startsWith('例えば、'));
+    if (arangeExample) generate.blocks.splice(generate.blocks.indexOf(arangeExample)+1,0,element('p',
+      '両端の値と点数を指定するときは、円の例で使う ', inline('np.linspace(start, stop, num)'), ' が便利です。既定では両端を含みます。'));
+    blockMatching(generate, 'p', node => text(node).startsWith('Pythonでは、'))?.replaceChildren(
+      'Pythonでは、1.23 × 10⁴ を ', inline('1.23e4'), '、−5.67 × 10⁻⁸ を ', inline('-5.67e-8'), ' と書けます。');
+
+    blockMatching(step('d570da7d'), 'p', node => text(node).startsWith('NumPy配列'))?.replaceChildren(
+      'NumPy配列では ', inline('3 * x'), ' で各要素を3倍できます。', inline('3 * np.array([1, 2])'), ' の値は ', inline('[3, 6]'), ' です。',
+      'Pythonのリストの ', inline('3 * [1, 2]'), ' は要素の並びを繰り返し、', inline('[1, 2, 1, 2, 1, 2]'), ' になります。',
+      'リストの要素を一つずつ計算するときは、for文やリスト内包表記を使えます。');
+    blockMatching(step('0a44bfe5'), 'p', node => text(node).startsWith('np.log10(x)'))?.replaceChildren(
+      '正の値 ', inline('x'), ' の常用対数（底10）を ', inline('np.log10(x)'), ' で求めます。',
+      inline('np.log2(x)'), ' は底2、', inline('np.log(x)'), ' は自然対数です。');
+    const trig = step('65983157');
+    blockMatching(trig, 'p', node => text(node).startsWith('ただし、sin'))?.replaceChildren(
+      'NumPyの三角関数に渡す角はラジアンです。180°はπ radなので、度の配列を ', inline('np.radians(degrees)'), ' でラジアンに換算してから計算します。');
+    blockMatching(trig, 'p', node => text(node).startsWith('また、np.pi'))?.replaceChildren(inline('np.pi'), ' は円周率πです。');
+    if (trig) trig.blocks.push(element('p',
+      '180°と360°の正弦は理論上0です。浮動小数点の丸めにより、実行結果では0にごく近い小さな値が表示されます。'));
+    blockMatching(step('6e53e98a'), 'p', node => text(node).startsWith('次の例では、'))?.replaceChildren(
+      'この例では、放物線 ', inline('y = x²'), ' を描きます。');
+    blockMatching(step('bdccd974'), 'p', node => text(node).startsWith('次の例では、'))?.replaceChildren(
+      '横軸に使う ', inline('degrees'), ' は度のまま使い、正弦の計算には換算したラジアンを渡します。');
+
+    const sorting = step('d9a75797');
+    blockMatching(sorting, 'p', node => text(node).startsWith('挿入ソートの平均移動回数'))?.replaceChildren(
+      '要素数を ', inline('n'), ' とします。青は挿入ソートの平均移動回数の目安 ', inline('n(n − 1) ÷ 4'), '、',
+      '赤はクイックソートの処理量の増え方の目安 ', inline('n log₂ n'), ' です。二つの式でデータ数に対する増え方を比べます。');
+    if (sorting?.sample) {
+      sorting.legacyModelCode = sorting.modelCode;
+      sorting.modelCode = sorting.modelCode.replace('label="挿入ソート"', 'label="挿入ソート（平均移動の目安）"')
+        .replace('label="クイックソート"', 'label="クイックソート（増え方の目安）"');
+      sorting.sample.querySelector('code').textContent = sorting.modelCode;
+      const graph = blockMatching(sorting, '.result');
+      if (graph) {
+        graph.querySelector('img')?.setAttribute('alt', '式から求めた処理量の目安。青は挿入ソートの平均移動回数、赤はクイックソートの増え方。');
+        graph.append(element('p', '式から求めた処理量の目安。青は挿入ソートの平均移動回数、赤はクイックソートの増え方です。交点は2つの式の値が一致する位置です。'));
+      }
+    }
+
+    const circle = step('95a77fa8');
+    if (circle?.sample) circle.blocks.splice(0,circle.blocks.indexOf(circle.sample),
+      element('h4', '実習4 円のグラフ'),
+      element('p', '原点を中心とする半径1の円では、媒介変数 ', inline('t'), ' から座標の組 ', inline('(x, y)'),
+        ' を ', inline('x = cos(t)'), '、', inline('y = sin(t)'), ' で求め、順に結びます。'),
+      element('p', inline('np.linspace(-np.pi, np.pi, 1000)'), ' は −π と π を含めて1000点を等間隔に作ります。両端で同じ座標に戻ります。',
+        inline('plt.axis("equal")'), ' は縦横の1単位の長さをそろえます。'));
+    const lissajous = step('6b822679');
+    if (lissajous?.sample) {
+      lissajous.blocks.splice(0,lissajous.blocks.indexOf(lissajous.sample),
+        element('h4', '実習5 リサジュー曲線'),
+        element('p', '横方向と縦方向に振動する座標を組み合わせると、リサジュー曲線になります。',
+          'たとえば基準の信号を横軸に、測りたい信号を縦軸に置くと、周波数の比を調べる手がかりになります。'),
+        element('p', inline('x = sin(a × t + δ)'), '、', inline('y = sin(b × t)'), ' の組を、', inline('t'), ' が −π から π まで変わる順に結びます。',
+          inline('δ'), ' は振動の始まりのずれ（位相差）です。'),
+        element('p', '見本では横方向に3回、縦方向に4回振動します。', inline('δ = π ÷ 2'),
+          ' の図は右辺に3か所、上辺に4か所で接します。位相差を変えると形や接点の位置が変わります。'));
+      blockMatching(lissajous, 'p', node => text(node).startsWith('$a$,$b$の値'))?.replaceChildren(
+        '動きの違いを確かめるときは、', inline('a'), '、', inline('b'), '、', inline('delta'),
+        ' のうち一つだけを変えて、見本の形と比べましょう。');
+    }
   }
 };
 
