@@ -15,32 +15,6 @@ function button(label, click) {
   action.addEventListener('click', click);
   return action;
 }
-function link(text, href) {
-  const a = el('a', text);
-  a.href = href;
-  a.target = '_blank';
-  a.rel = 'noopener noreferrer';
-  return a;
-}
-
-// 配付先はサイトの公開メニューと共通。リンクがない単元のファイルIDは推測しない。
-export function legacyLinks(page, id) {
-  if (!page || page.release !== true || page.id !== id || page.fileName !== id + '.html') return [];
-  const links = [{ label:'旧教材ページ', href:'../../' + page.fileName }];
-  for (const [field, label] of [['practiceFile','ノートブック'], ['questionFile','演習問題']]) {
-    if (!Array.isArray(page[field])) continue;
-    for (const item of page[field]) {
-      if (item?.release !== true || !item.id?.startsWith(id) || !/\.ipynb$/i.test(item.fileName)) continue;
-      let url;
-      try { url = new URL(item.url); } catch { continue; }
-      if (url.origin !== 'https://script.google.com' || url.searchParams.get('type') !== 'file' ||
-          url.searchParams.get('target') !== item.id) continue;
-      links.push({ label:label + (field === 'questionFile' ? item.id.slice(id.length).toUpperCase() : ''), href:url.href });
-    }
-  }
-  return links;
-}
-
 export function unitPractice(unit, authorized, quizzes) {
   const items = [...(exampleActivities[unit.id] ?? [])];
   for (const x of authorized ?? []) {
@@ -58,11 +32,9 @@ export class CourseActivities {
     this.finished = new Set();
     const box = el('div', '', 'supplement-actions');
     const choose = button('追加練習', () => this.list());
-    const old = button('旧版 Colab', () => this.legacy());
     choose.id = 'practice-more';
-    old.id = 'legacy-colab';
-    for (const action of [choose, old]) action.setAttribute('aria-haspopup','dialog');
-    box.append(choose, old);
+    choose.setAttribute('aria-haspopup', 'dialog');
+    box.append(choose);
     $('course-list-note').after(box);
     this.place = el('div', '', 'practice-suggestions');
     $('course-next-activity').before(this.place);
@@ -95,26 +67,6 @@ export class CourseActivities {
   }
   dismiss() {
     if (!this.dirty || confirm('練習用のコードやメモは閉じると消えます。閉じますか？')) this.dialog?.close();
-  }
-  async legacy() {
-    const { d, open } = this.modal('旧版 Colab を使う');
-    const info = el('p','旧教材の配付状況を確認しています。');
-    d.append(info);
-    open();
-    const unit = this.course.unit;
-    try {
-      if (!window.pages) await import('../../js/pages.js');
-      if (!d.open) return;
-      const options = legacyLinks(window.pages?.[unit.id],unit.id);
-      info.textContent = unit.title;
-      const nav = el('div','','practice-menu');
-      for (const entry of options) nav.append(link(entry.label,entry.href));
-      d.append(el('p',options.length > 1 ?
-        '以前の実習を開きたい人は、学校アカウントで配付先を開いてください。別のタブで開きます。' :
-        '現在、この単元の配付ファイルへのリンクはありません。以前に保存したファイルはGoogle ドライブから開けます。'),
-        nav,link('Google ドライブを開く','https://drive.google.com/drive/'),
-        el('p','この画面の下書きや成績と、Colab の内容は別々に管理されます。','muted'));
-    } catch { info.textContent = '旧教材のメニューを読み込めませんでした。通信を確認して、開き直してください。'; }
   }
   items() {
     return unitPractice(this.course.unit,this.course.host.practice(),this.course.host.quizzes());

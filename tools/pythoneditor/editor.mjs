@@ -16,7 +16,7 @@ import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no
 import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=20261218-validation-work-status1';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261017-confirmation-sync1';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
-import { productionTestCatalog, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261220-stage4';
+import { productionTestCatalog, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261220-retry-inline';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
 import { loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=20261220-stage2';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus } from './course-work-status.mjs?v=20261218-validation-work-status1';
@@ -36,6 +36,7 @@ function updateThemeIcon() {
 const entries = new Map(), outputs = new Map(), docs = new Map(), questionGroupTitles = new Map(), trialWrites = new Set(), trialRecordFailures = new Set();
 let catalog, selectedSet, question, cm, store, runSnapshot, busy = false, pendingImport, pendingLegacySession;
 const unpersistedDrafts = new Set();
+const codeRetries = new Map();
 let cloudPanel, confirmationStore, confirmationPanel, pendingConfirmationJournal, pendingJournalStore, advicePanel;
 let demoConfirmationStore, demoProgress = new Map(), sourceLesson;
 let demoRead = {}, demoMaterial, demoMaterialPending, demoMaterialFailed = false, markingRead = false;
@@ -57,7 +58,7 @@ const teacherPreviewMode = params.get('mode') === 'teacher-preview';
 const schoolTrialMode = params.get('mode') === 'school-trial';
 const py21Mode = schoolTrialMode && params.get('pilot') === 'py21';
 let reopenQuiz = py21Mode && params.get('view') === 'quiz';
-let productionPanel, productionPublicCatalog, productionCourse, courseRetry, retryCodeButton;
+let productionPanel, productionPublicCatalog, productionCourse, courseRetry, reviewCodeRun;
 let py21UI, py21Quiz, py21, py21Course, trialStoragePrefix = '', trialSuspended = false, removeJournalListener;
 const includesVersion = version => py21Mode === py21TrialVersion(version);
 const requested = { set: params.get('set'), question: params.get('question') || params.get('practice'), version: params.get('version') };
@@ -114,6 +115,12 @@ function currentEntry(q = question) {
   }
   return entries.get(key);
 }
+function codeRetry(q = question) { return q && codeRetries.get(questionKey(q)); }
+function activeCodeRetry() { return productionCourse?.canEdit ? codeRetry() : undefined; }
+function visibleRun(q) {
+  const retry = codeRetry(q);
+  return retry ? retry.result : outputs.get(questionKey(q));
+}
 function codeValue() { return cm ? cm.getValue() : $('code').value; }
 function literalQuoteKey(event) {
   return !event.defaultPrevented && event.cancelable && !event.isComposing && event.keyCode !== 229
@@ -121,10 +128,11 @@ function literalQuoteKey(event) {
 }
 function mountCodeMirror() {
   if (!globalThis.CodeMirror) return;
+  const runFromKeyboard = () => run();
   const editor = CodeMirror.fromTextArea($('code'), {
     mode: 'python', readOnly: true, lineNumbers: true, indentUnit: 4, tabSize: 4, viewportMargin: 20, lineWrapping: true,
     extraKeys: { Tab: editor => editor.somethingSelected() ? editor.indentSelection('add') : editor.replaceSelection(' '.repeat(4), 'end'),
-      'Cmd-Enter': run, 'Ctrl-Enter': run, 'Shift-Enter': run }
+      'Cmd-Enter': runFromKeyboard, 'Ctrl-Enter': runFromKeyboard, 'Shift-Enter': runFromKeyboard }
   });
   editor.getWrapperElement().setAttribute('aria-label', 'Pythonコード');
   editor.getInputField().setAttribute('aria-label', 'Pythonコード');
@@ -143,9 +151,15 @@ function mountCodeMirror() {
 }
 function setCode(value, q) {
   if (cm) {
-    const key = questionKey(q);
-    if (!docs.has(key)) docs.set(key, new CodeMirror.Doc(value, 'python'));
-    cm.swapDoc(docs.get(key));
+    const retry = codeRetry(q);
+    if (retry) {
+      retry.doc ??= new CodeMirror.Doc(value, 'python');
+      if (cm.getDoc() !== retry.doc) cm.swapDoc(retry.doc);
+    } else {
+      const key = questionKey(q);
+      if (!docs.has(key)) docs.set(key, new CodeMirror.Doc(value, 'python'));
+      if (cm.getDoc() !== docs.get(key)) cm.swapDoc(docs.get(key));
+    }
     if (cm.getValue() !== value) cm.setValue(value);
     cm.setOption('readOnly', q.kind === 'observation' || q.kind === 'confirmation');
     cm.refresh();
@@ -165,8 +179,16 @@ function renderIndentGuides(editor, line, element) {
 }
 function dirty() {
   if (busy || !question || question.kind === 'explanation') return;
-  editGeneration++;
   clearErrorMarkers();
+  const retry = codeRetry();
+  if (retry) {
+    retry.code = codeValue();
+    retry.stdin = $('stdin').value;
+    updateProgress();
+    renderOutput();
+    return;
+  }
+  editGeneration++;
   const e = currentEntry();
   if (question.kind !== 'confirmation') e.code = codeValue();
   e.stdin = $('stdin').value;
@@ -203,12 +225,16 @@ function isExampleStep(q) {
 function exampleKey(q, index = 1) {
   return questionKey(q) + '-practice-' + index;
 }
-function exampleChecks(q, code) {
-  if (!sourceLesson?.step(q)) return py21DemoChecks(lessonReference(q), demoProgress, code);
+function exampleChecks(q, code, retry) {
+  if (!sourceLesson?.step(q)) {
+    const lesson = lessonReference(q);
+    return retry ? reviewCodeRun(lesson, {}, { code }, retry.trials).checks ?? []
+      : py21DemoChecks(lesson, demoProgress, code);
+  }
   return [{
     label: '見本を入力して実行',
-    passed: demoRead[exampleKey(q)]?.answer === 'passed',
-    attempted: outputs.get(questionKey(q))?.outcome === 'success'
+    passed: retry ? retry.examplePassed === true : demoRead[exampleKey(q)]?.answer === 'passed',
+    attempted: (retry ? retry.result : outputs.get(questionKey(q)))?.outcome === 'success'
   }];
 }
 function exampleCleared(q) {
@@ -312,7 +338,8 @@ function renderExerciseChecks() {
   }
   for (const button of list.querySelectorAll('button')) button.disabled = runner.active || trialSuspended;
   if (runner.active) return;
-  const { cases } = studyResults(study, currentJournalStore(question).trials([question]), effectiveCode(question));
+  const retry = codeRetry();
+  const { cases } = studyResults(study, retry ? retry.trials : currentJournalStore(question).trials([question]), displayCode(question));
   const passed = cases.filter(item => item.passed).length;
   setStatusText($('course-exercise-check-count'), `${passed} / ${cases.length} 確認済み`, passed === cases.length ? 'success' : 'info');
   for (const [index, item] of cases.entries()) {
@@ -325,7 +352,7 @@ function renderExampleChecks(next, isLast) {
   const panel = $('py21-demo-check');
   panel.hidden = !isExampleStep(question);
   if (panel.hidden) return;
-  const cases = exampleChecks(question, sourceLesson ? undefined : currentEntry().code);
+  const cases = exampleChecks(question, sourceLesson ? undefined : displayCode(question), codeRetry());
   const passed = cases.filter(test => test.passed).length;
   setStatusText($('py21-demo-check-count'), `${passed} / ${cases.length} 確認済み`, passed === cases.length ? 'success' : 'info');
   $('lesson-check-guide').hidden = cases.some(test => test.attempted || test.passed);
@@ -439,44 +466,72 @@ function renderLessonProgress(set) {
 }
 function setupCourseRetry(module) {
   courseRetry = module.courseRetry(openDialog);
-  retryCodeButton = document.createElement('button');
-  retryCodeButton.type = 'button';
-  retryCodeButton.id = 'course-retry-code';
-  retryCodeButton.textContent = 'もう一度練習する';
-  retryCodeButton.setAttribute('aria-haspopup', 'dialog');
-  retryCodeButton.hidden = true;
-  $('course-code-link').before(retryCodeButton);
-  retryCodeButton.addEventListener('click', () => {
-    if (trialSuspended || !productionCourse?.canEdit || !question || runner.active || retryCodeButton.hidden) return;
-    const q = question;
-    const step = sourceLesson?.step(q);
-    const material = step ? sourceLesson.material(q) : demoMaterial?.get(q.questionId)?.cloneNode(true);
-    const policy = cloudPanel?.activeSession?.assessments.find(item => questionKey(item) === questionKey(q));
-    const view = questionStructure(q, { groupTitle: questionGroupTitles.get(questionKey(q)) });
-    courseRetry.open(view.title, content => module.retryCode(content, q, {
-      code: q.templateCode, setupCode: effectiveSetupCode(q) || '', step, material, policy, prompt: view.prompt
-    }));
-  });
+  reviewCodeRun = module.reviewRun;
+  $('course-retry-code').addEventListener('click', toggleCodeRetry);
 }
-
+function retryHasInput(retry) {
+  return retry.code !== retry.initialCode || !!retry.stdin;
+}
+function toggleCodeRetry() {
+  const q = question, button = $('course-retry-code');
+  if (!productionCourse?.canEdit || q?.kind !== 'code' || trialSuspended || runner.active || button.disabled || button.hidden) return;
+  const key = questionKey(q), retry = codeRetry(q);
+  if (retry) {
+    if (retryHasInput(retry) && !confirm('この復習で入力した内容を消して、元の作業に戻りますか？')) return;
+    codeRetries.delete(key);
+  } else {
+    codeRetries.set(key, { code: q.templateCode, initialCode: q.templateCode, stdin: '', trials: [] });
+  }
+  busy = true;
+  try {
+    clearErrorMarkers();
+    loadCodeEditor(q);
+    $('stderr-section').open = false;
+  } finally {
+    busy = false;
+  }
+  updateProgress();
+  renderOutput();
+  renderErrorSearchRecord();
+  cloudPanel?.render();
+  if (retry) cloudPanel?.refreshCurrent().catch(error => cloudPanel.fail(error));
+  else focusCodeEditor();
+}
+function renderRetryControls(q) {
+  const retry = codeRetry(q);
+  $('course-code-retry-note').hidden = !retry;
+  const button = $('course-retry-code');
+  button.hidden = q.kind !== 'code' || !!q.useExistingQuestionCode || (!retry && !(
+    currentEntry(q).practiced || outputs.has(questionKey(q)) ||
+    (isExampleStep(q) ? exampleChecks(q).some(check => check.passed) : ratingFor(q)?.earned != null)
+  ));
+  button.disabled = runner.active || trialSuspended || !!cloudPanel?.working;
+  button.textContent = retry ? '元の作業に戻る' : 'もう一度練習する';
+  updateRetryFileControls(!!retry, q.kind === 'explanation');
+}
+function updateRetryFileControls(inReview, readOnly = false) {
+  $('save-browser').disabled = inReview || readOnly;
+  for (const id of ['save-file', 'open-file', 'restore-browser', 'finish-work']) $(id).disabled = inReview;
+}
 function renderCourseQuestionWork() {
   const q = question;
   if (!productionTest || !q || !productionCourse?.canEdit) return;
+  renderRetryControls(q);
   const row = $('course-question-work-row');
   row.hidden = q.kind === 'explanation' || q.kind === 'observation';
   if (row.hidden) return;
   const key = questionKey(q), code = q.kind === 'code', example = isExampleStep(q);
   $('course-code-link').hidden = !code;
-  if (!code) retryCodeButton.hidden = true;
+  if (codeRetry(q)) {
+    renderWorkStatus($('course-question-work'), {});
+    return;
+  }
   const drafts = cloudPanel?.drafts;
   const connected = cloudPanel?.connected && drafts?.connected;
   let browser = ['未保存'];
   let cloudState = connected ? 'new' : 'disconnected';
   if (code) {
     const entry = currentEntry(q);
-    retryCodeButton.hidden = !(entry.practiced || outputs.has(key) ||
-      (example ? exampleChecks(q).some(check => check.passed) : ratingFor(q)?.earned != null));
-    retryCodeButton.disabled = runner.active || trialSuspended;
     if (!store || unpersistedDrafts.has(key) || !store.revisions.has(store.key(entry))) browser = ['保存を確認', 'error'];
     else if (entry.updatedAt || entry.practiced || $('save-status').dataset.tone === 'success') browser = ['保存済み', 'success'];
     if (connected) cloudState = drafts.status(q)?.status ?? 'loading';
@@ -522,7 +577,7 @@ function updateProgress() {
   renderExplanationAction(next);
   renderPracticeReminder();
   $('py21-lesson-links').hidden = !lesson || !isLast;
-  $('work-status').textContent = stateLabel(question);
+  $('work-status').textContent = codeRetry() ? '復習中' : stateLabel(question);
   renderCourseQuestionWork();
   for (const button of $('question-list').querySelectorAll('button')) {
     const q = selectedSet.questions.find(q => questionKey(q) === button.dataset.key);
@@ -582,18 +637,7 @@ function selectQuestion(q, updateURL = true) {
   $('execution').hidden = explanation;
   $('save-browser').disabled = explanation;
   $('input-settings').disabled = explanation;
-  if (!explanation) {
-    const e = currentEntry();
-    const source = effectiveSource(q);
-    const setupCode = effectiveSetupCode(q);
-    $('setup').hidden = !setupCode; $('setup-code').textContent = setupCode;
-    $('observation-note').hidden = q.kind !== 'observation';
-    if (q.kind === 'observation') $('observation-note').textContent = 'この問題は確認用です。前の問題のコードを実行します。';
-    setCode(currentEntry(source).code, q);
-    $('stdin').value = e.stdin;
-    if (unpersistedDrafts.has(questionKey(q))) setStatusText($('save-status'), 'ブラウザ保存を確認してください', 'warning');
-    else setStatusText($('save-status'), e.updatedAt ? 'ブラウザの下書きから再開' : '雛形を表示中', 'info');
-  }
+  if (!explanation) loadCodeEditor(q);
   confirmationPanel?.render(q);
   renderLessonMaterial();
   if (lesson && !sourceLesson && !demoMaterialFailed) requestLessonMaterial();
@@ -615,6 +659,26 @@ function selectQuestion(q, updateURL = true) {
   }
   cloudPanel?.render();
   cloudPanel?.refreshCurrent().catch(e=>cloudPanel.fail(e));
+}
+function loadCodeEditor(q) {
+  const e = currentEntry(q), retry = codeRetry(q);
+  const setupCode = effectiveSetupCode(q);
+  $('setup').hidden = !setupCode; $('setup-code').textContent = setupCode;
+  $('observation-note').hidden = q.kind !== 'observation';
+  if (q.kind === 'observation') $('observation-note').textContent = 'この問題は確認用です。前の問題のコードを実行します。';
+  setCode(displayCode(q), q);
+  $('stdin').value = retry ? retry.stdin : e.stdin;
+  $('interactive-input').hidden = true;
+  $('input-line').value = '';
+  if (retry) setStatusText($('save-status'), '復習中', 'info');
+  else if (unpersistedDrafts.has(questionKey(q))) setStatusText($('save-status'), 'ブラウザ保存を確認してください', 'warning');
+  else setStatusText($('save-status'), e.updatedAt ? 'ブラウザの下書きから再開' : '雛形を表示中', 'info');
+}
+function focusCodeEditor() {
+  const target = $('lesson-practice').hidden ? $('code-cell') : $('lesson-practice');
+  if (cm) cm.focus();
+  else $('code').focus({ preventScroll: true });
+  target.scrollIntoView({ block: 'start' });
 }
 function ratingFor(q) {
   if (q.kind === 'observation') return {earned:0,total:0};
@@ -783,18 +847,24 @@ function buildQuestionGroup(group, level = 3, collapsible = false) {
 function renderOutput() {
   if (question.kind === 'explanation') {
     $('run').disabled = true;
+    $('course-code-retry-feedback').hidden = true;
     advicePanel?.contextChanged();
     return;
   }
-  const result = outputs.get(questionKey(question));
+  const retry = codeRetry(), result = visibleRun(question);
+  const stdin = retry ? retry.stdin : currentEntry().stdin;
   $('output').textContent = result?.text || '';
-  const prepared = stdinLines(currentEntry().stdin).length;
+  const prepared = stdinLines(stdin).length;
   $('stdin-indicator').textContent = prepared ? `（${prepared}行）` : '';
   $('input-settings').title = prepared ? `この問題には確認用の入力値が${prepared}行あります` : '通常は出力欄へ入力します';
   $('stderr-section').hidden = !result?.stderr; $('stderr').textContent = result?.stderr || '';
   $('error').hidden = !result?.error; $('error').textContent = result?.error || '';
-  const changed = result && (result.code !== effectiveCode(question) ||
-    result.setupCode !== (effectiveSetupCode(question) || '') || result.stdin !== currentEntry().stdin);
+  const changed = result && (result.code !== displayCode(question) ||
+    result.setupCode !== (effectiveSetupCode(question) || '') || result.stdin !== stdin);
+  const feedback = $('course-code-retry-feedback');
+  const feedbackText = retry && !changed ? result?.review ?? '' : '';
+  feedback.hidden = !feedbackText;
+  if (feedback.textContent !== feedbackText) feedback.textContent = feedbackText;
   $('result-note').hidden = !changed;
   $('result-note').textContent = changed ? '表示中の出力は変更前の結果です。' : '';
   $('find-errors').hidden = !diagnosticRun();
@@ -827,10 +897,11 @@ function clearErrorMarkers() {
 }
 function diagnosticRun() {
   if (!question || question.kind === 'explanation' || trialSuspended || runner.active || !effectiveSource(question)) return null;
-  const result = outputs.get(questionKey(question));
+  const result = visibleRun(question);
   if (!result || (!result.error && result.outcome !== 'success')) return null;
-  return result.code === effectiveCode(question) && result.setupCode === (effectiveSetupCode(question) || '') &&
-    result.stdin === currentEntry().stdin ? result : null;
+  const retry = codeRetry();
+  return result.code === displayCode(question) && result.setupCode === (effectiveSetupCode(question) || '') &&
+    result.stdin === (retry ? retry.stdin : currentEntry().stdin) ? result : null;
 }
 function currentErrorLocations(result = diagnosticRun()) {
   return (result?.diagnostics?.locations || []).filter(item => Number.isInteger(item.line) && item.line > 0 &&
@@ -841,7 +912,7 @@ function showErrorHint(location) {
   if (!result || (location && !currentErrorLocations(result).includes(location))) return;
   const environmentError = result.outcome === 'environment_error';
   const errorName = location?.name ?? result.diagnostics?.name;
-  const canConsult = !environmentError && !['SyntaxError', 'IndentationError', 'TabError'].includes(errorName);
+  const canConsult = !codeRetry() && !environmentError && !['SyntaxError', 'IndentationError', 'TabError'].includes(errorName);
   let hint;
   if (location) hint = errorHints(location);
   else if (environmentError) hint = { summary: '実行環境の準備中に止まりました。通信を確認し、もう一度実行してください。', steps: [] };
@@ -866,7 +937,7 @@ function showErrorHint(location) {
 function renderErrorSearchRecord() {
   const record = $('error-search-record');
   let message = '';
-  if (question && question.kind !== 'explanation' && !trialSuspended && !py21Quiz?.active && !productionPanel?.quiz.active) {
+  if (question && question.kind !== 'explanation' && !codeRetry() && !trialSuspended && !py21Quiz?.active && !productionPanel?.quiz.active) {
     if (outputs.get(questionKey(question))?.errorSearchRecord === 'failed') {
       message = '「エラーを探す」の利用記録をブラウザに保存できませんでした。';
     } else {
@@ -884,7 +955,7 @@ function renderErrorSearchRecord() {
 function findErrors() {
   const result = diagnosticRun();
   if (!result) return;
-  if (result.errorSearchRecord !== 'saved') {
+  if (!codeRetry() && result.errorSearchRecord !== 'saved') {
     try {
       if (!store) throw new Error('ブラウザ保存を利用できません。');
       store.recordErrorSearch(question);
@@ -949,9 +1020,10 @@ function effectiveSource(q) {
   return q;
 }
 function effectiveCode(q) { return currentEntry(effectiveSource(q)).code; }
+function displayCode(q) { return codeRetry(q)?.code ?? effectiveCode(q); }
 function effectiveSetupCode(q) { return q.kind === 'confirmation' ? effectiveSource(q).setupCode : q.setupCode; }
 function adviceSnapshot() {
-  if (trialSuspended || !question || question.kind === 'explanation' || !effectiveSource(question)) return null;
+  if (trialSuspended || !question || question.kind === 'explanation' || codeRetry() || !effectiveSource(question)) return null;
   const result = diagnosticRun();
   return { setId: question.setId, questionId: question.questionId, version: question.version,
     title: $('question-title').textContent || question.title,
@@ -1030,10 +1102,29 @@ async function recordTrial(snapshot, result) {
     updateProgress(); updateNavigationRatings();
   } catch (error) { trialRecordFailures.add(snapshot.runId); showNotice('試行記録を保存できません。' + error.message, true); }
 }
+function recordRetryRun(snapshot, result) {
+  const { retry, source, lessonExample, q } = snapshot;
+  if (snapshot.recordTrial && !lessonExample) {
+    retry.trials.push({ source, code: result.code, inputs: result.inputs, outcome: result.outcome,
+      truncated: result.truncated, stdout: result.programStdout });
+    if (retry.trials.length > 50) retry.trials.shift();
+  }
+  if (lessonExample) {
+    const review = reviewCodeRun(q, { step: lessonExample }, result, retry.trials);
+    retry.examplePassed ||= review.passed;
+  } else if (!isExampleStep(q)) {
+    const policy = cloudPanel?.activeSession?.assessments.find(item => questionKey(item) === snapshot.key);
+    try {
+      result.review = reviewCodeRun(q, { policy }, result, retry.trials).summary;
+    } catch {
+      result.review = '復習の判定ができませんでした。出力を見比べましょう。';
+    }
+  }
+}
 const runner = new PythonRunner(event => {
   if (!runSnapshot) return;
-  const result = outputs.get(runSnapshot.key);
-  if (!result) return;
+  const { result, retry, key } = runSnapshot;
+  if (retry ? retry.result !== result : outputs.get(key) !== result) return;
   if (event.type === 'text') { if(event.stream === 'stderr') result.stderr += event.text; else {result.text += event.text;if(event.stream==='input')result.inputEcho+=event.text;else { result.stdout+=event.text; if (!event.inputPrompt) result.programStdout+=event.text; }} }
   if (event.type === 'status') result.status = event.text;
   if (event.type === 'consumed-input') result.inputs.push({ prompt: event.prompt, value: event.value, ...(event.eof ? { eof: true } : {}) });
@@ -1045,17 +1136,20 @@ const runner = new PythonRunner(event => {
   if (event.type === 'done') {
     result.outcome='success';
     result.status = '実行が終了しました';
-    const e = entries.get(runSnapshot.key);
-    if (e && question.kind !== 'confirmation' && runSnapshot.code === effectiveCode(question) && e.stdin === runSnapshot.stdin) { e.practiced = true; saveAuto(e); }
+    if (!retry) {
+      const e = entries.get(runSnapshot.key);
+      if (e && question.kind !== 'confirmation' && runSnapshot.code === effectiveCode(question) && e.stdin === runSnapshot.stdin) { e.practiced = true; saveAuto(e); }
+    }
   }
   if (event.type === 'error') { result.error = event.error; result.diagnostics = event.diagnostics; result.status = 'エラーで終了しました';result.outcome=event.outcome || 'error';result.truncated=event.error.includes('出力が上限'); }
   if (event.type === 'stopped') {result.status = event.text;result.outcome='stopped';if(event.text.includes('上限'))showNotice(event.text,true);}
-  if (event.type === 'error') recordPythonError(runSnapshot, result);
+  if (event.type === 'error' && !retry) recordPythonError(runSnapshot, result);
   if (['done', 'error', 'stopped'].includes(event.type)) {
     $('interactive-input').hidden = true;
-    trackRunRecord(recordTrial(runSnapshot, result));
+    if (retry) recordRetryRun(runSnapshot, result);
+    else trackRunRecord(recordTrial(runSnapshot, result));
   }
-  if (questionKey(question) === runSnapshot.key) {
+  if (question && questionKey(question) === runSnapshot.key && codeRetry() === retry) {
     renderOutput(); updateProgress(); cloudPanel?.render();
     if (event.type === 'input') { $('input-line').focus(); $('input-line').scrollIntoView({block:'nearest'}); }
   }
@@ -1063,8 +1157,8 @@ const runner = new PythonRunner(event => {
 function run(studyCase) {
   if (trialSuspended || !question || question.kind === 'explanation' || runner.active ||
       productionCourse && !productionCourse.canEdit) return;
-  const e = currentEntry(), code = effectiveCode(question);
-  if (code.length > LIMITS.code || e.stdin.length > LIMITS.code) return showNotice('コードまたは入力値が長すぎます。', true);
+  const retry = codeRetry(), code = displayCode(question), stdin = retry ? retry.stdin : currentEntry().stdin;
+  if (code.length > LIMITS.code || stdin.length > LIMITS.code) return showNotice('コードまたは入力値が長すぎます。', true);
   clearErrorMarkers();
   const source = effectiveSource(question);
   const setupCode = effectiveSetupCode(question) || '', runId = crypto.randomUUID();
@@ -1076,12 +1170,15 @@ function run(studyCase) {
       (cloudPanel.hasSchoolQuestion(question) || productionPanel.recordsExample(question) ||
         cloudPanel.lessonDrafts && isExampleStep(question))),
     reference: { setId: question.setId, questionId: question.questionId, version: question.version } };
-  runSnapshot = { key: questionKey(question), code, stdin: e.stdin, runId, setupCode,
+  const result = { code, setupCode, runId, stdin, text: '', stdout: '', programStdout: '', inputs: [], inputEcho: '',
+    stderr: '', error: '', outcome: 'not_run', truncated: false, status: '準備中', files: [] };
+  runSnapshot = { q: question, key: questionKey(question), code, stdin, runId, setupCode, retry, result,
     source: { questionId: source.questionId, version: source.version }, recordTrial: record && setupCode === (source.setupCode || ''),
     journal: currentJournalStore(source), lessonQuestion: example && !py21Mode ? source : null,
     lessonExample: sourceLesson?.step(source), errorContext };
-  outputs.set(runSnapshot.key, { code, setupCode, runId, stdin: e.stdin, text: '', stdout:'',programStdout:'',inputs:[],inputEcho:'',stderr: '', error: '', outcome:'not_run',truncated:false,status: '準備中', files: [] });
-  runner.run({ code, setupCode, stdin: studyCase ? (studyCase.values ?? [studyCase.value]).map(String) : stdinLines(e.stdin),
+  if (retry) retry.result = result;
+  else outputs.set(runSnapshot.key, result);
+  runner.run({ code, setupCode, stdin: studyCase ? (studyCase.values ?? [studyCase.value]).map(String) : stdinLines(stdin),
     ...(studyCase?.seed === undefined ? {} : { seed: studyCase.seed }) });
   renderExerciseChecks();
   renderOutput();
@@ -1142,7 +1239,7 @@ function download(blob, name) {
   a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 function saveBrowser() {
-  if (!question || question.kind === 'explanation') return;
+  if (!question || question.kind === 'explanation' || activeCodeRetry()) return;
   if (confirmationPanel.unrecorded()) { showNotice('入力中の確認問題の回答があります。「回答を記録」を押してから保存してください。', true); return; }
   try {
     if (!store) throw new Error('ブラウザ保存が利用できません。');
@@ -1176,6 +1273,7 @@ function currentJournalStore(q = question) {
 }
 async function exportLocalFile() {
   if (!question || trialSuspended) throw new Error('問題を開いてからファイルに保存してください。');
+  if (activeCodeRetry()) throw new Error('「元の作業に戻る」から、下書きをファイルに保存できます。');
   const scope = trialStoragePrefix;
   await pendingRecords();
   if (trialSuspended || scope !== trialStoragePrefix) throw new Error('試用アカウントが切り替わりました。もう一度ファイルに保存してください。');
@@ -1467,7 +1565,8 @@ function useTrialStorage(scoped) {
   confirmationStore = new ConfirmationStore(scoped, { includesVersion });
   trialStoragePrefix = scoped.prefix;
   catalog = null; selectedSet = null; question = null;
-  entries.clear(); docs.clear(); outputs.clear(); questionGroupTitles.clear();
+  entries.clear(); docs.clear(); outputs.clear(); codeRetries.clear(); questionGroupTitles.clear();
+  runSnapshot = null;
   // 切替直後が解説でも、非表示の描画に元の利用者のコードを残さない。
   cm?.toTextArea();
   $('code').value = '';
@@ -1530,6 +1629,7 @@ function courseExerciseEvaluation(q, rating) {
 }
 function leaveCourseQuestion() {
   if (runner.active) runner.stop('学習内容を切り替えたため停止しました。');
+  if (activeCodeRetry()) updateRetryFileControls(false);
   if (question) {
     cloudPanel.flushDrafts(question, { ...currentEntry(question) }).catch(error => showNotice(error.message, true));
   }
@@ -1624,10 +1724,11 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261220-stage3')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261220-retry-inline')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     renderCourseWork: () => { renderCourseQuestionWork(); productionPanel?.renderQuizWork(); },
-    question:()=>productionCourse && !productionCourse.canEdit ? null : question,entry:q=>({...currentEntry(q)}),run:q=>outputs.get(questionKey(q)),running:()=>!!runner.active,
+    question:()=>productionCourse && (!productionCourse.canEdit || activeCodeRetry()) ? null : question,entry:q=>({...currentEntry(q)}),run:q=>outputs.get(questionKey(q)),running:()=>!!runner.active,
+    reviewingCode: () => !!activeCodeRetry(),
     notice:(message,level,reveal=true)=>showNotice(message,level,reveal),closeMenus:()=>closeMenus(true),addCatalog:addCloudCatalog,importDraft:importCloudDraft,pendingRecords,
     archive:(e,reason)=>{if(!store)throw new Error('ローカルの控えを保存できません。コードをファイルに保存してください。');store.archive(e,reason);},
     archiveEntries:reason=>{if(!store)throw new Error('切り替え前の控えを保存できません。ファイルに保存してください。');for(const e of entries.values())store.archive(e,reason);},
@@ -1711,10 +1812,7 @@ async function init() {
   if (productionTest) $('course-code-link').addEventListener('click', event => {
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     event.preventDefault();
-    const target = $('lesson-practice').hidden ? $('code-cell') : $('lesson-practice');
-    if (cm) cm.focus();
-    else $('code').focus({ preventScroll: true });
-    target.scrollIntoView({ block: 'start' });
+    focusCodeEditor();
   });
   $('finish-work').addEventListener('click', finishDialog);
   $('finish-save').addEventListener('click', finishWork);
@@ -1769,15 +1867,15 @@ async function init() {
     if (e.isComposing || help?.root.contains(e.target) || $('advice-panel').contains(e.target) || document.querySelector('dialog[open]')) return;
     if ((trialSuspended || py21Quiz?.active || productionCourse && !productionCourse.canEdit) && e.key !== 'Escape') return;
     if (e.key === 'Enter' && !e.altKey && (e.metaKey || e.ctrlKey || e.shiftKey) && !e.target.closest('#interactive-input')) {e.preventDefault();run();}
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {e.preventDefault();saveFile();}
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'o') {e.preventDefault();$('file-input').click();}
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (!activeCodeRetry()) saveFile(); }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'o') { e.preventDefault(); if (!activeCodeRetry()) $('file-input').click(); }
     if (e.key === 'Escape') {closeMenus(true);closeSetPicker(true);}
   });
   document.addEventListener('click', e => {if (!e.target.closest('.menu')) closeMenus();if(!e.target.closest('.set-picker'))closeSetPicker();});
   addEventListener('beforeunload', e => {
     const demoPending = demoConfirmationStore?.pending.size ||
       (demoConfirmationStore?.lastError && (Object.keys(demoRead).length || demoConfirmationStore.snapshot().trials.length));
-    if (courseRetry?.unsaved() || unpersistedDrafts.size || trialWrites.size || trialRecordFailures.size || confirmationStore.pending.size ||
+    if (courseRetry?.unsaved() || [...codeRetries.values()].some(retryHasInput) || unpersistedDrafts.size || trialWrites.size || trialRecordFailures.size || confirmationStore.pending.size ||
         confirmationStore.hasUnpersistedChanges() || demoPending || confirmationPanel.unrecorded() || cloudPanel?.unsaved()) {
       e.preventDefault();
       e.returnValue = '';
@@ -1801,7 +1899,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry] = await Promise.all([
-        import('./production-course.mjs?v=20261220-stage4'), import('./course-retry.mjs?v=20261220-stage4')
+        import('./production-course.mjs?v=20261220-retry-inline'), import('./course-retry.mjs?v=20261220-retry-inline')
       ]);
       setupCourseRetry(retry);
       const { py21ValidationLessonSet } = productionTest.id === 'py21'

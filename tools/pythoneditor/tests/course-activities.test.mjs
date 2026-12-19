@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { legacyLinks, unitPractice } from '../course-activities.mjs';
+import { unitPractice } from '../course-activities.mjs';
+import { legacyLinks } from '../production-course.mjs';
 import { exampleActivities } from '../course-activities-data.mjs';
 import { productionTestUnits } from '../production-test.mjs';
 

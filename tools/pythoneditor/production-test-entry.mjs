@@ -1,4 +1,4 @@
-import { productionTestEditorURL } from './production-test.mjs?v=20261220-stage4';
+import { productionTestEditorURL } from './production-test.mjs?v=20261220-retry-inline';
 
 try {
   location.replace(productionTestEditorURL(location.href));

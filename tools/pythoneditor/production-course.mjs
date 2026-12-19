@@ -1,5 +1,5 @@
-import { productionTestExerciseRevision, productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261220-stage4';
-import { CourseActivities } from './course-activities.mjs?v=20261220-stage4';
+import { productionTestExerciseRevision, productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261220-retry-inline';
+import { CourseActivities } from './course-activities.mjs?v=20261220-retry-inline';
 import { questionKey } from './core.mjs';
 
 const $ = id => document.getElementById(id);
@@ -9,6 +9,24 @@ const exerciseTitle = id => id.endsWith('a') ? 'A 基本問題' : 'B 応用問�
 const quizPoints = score => score.score + '/' + score.maxScore + '点';
 const matchesQuestion = (q, target) => (!target.question || q.questionId === target.question) &&
   (!target.version || q.version === target.version);
+
+// 配付先はサイトの公開メニューと共通。リンクがない単元のファイルIDは推測しない。
+export function legacyLinks(page, id) {
+  if (!page || page.release !== true || page.id !== id || page.fileName !== id + '.html') return [];
+  const links = [{ label:'旧教材ページ', href:'../../' + page.fileName }];
+  for (const [field, label] of [['practiceFile','ノートブック'], ['questionFile','演習問題']]) {
+    if (!Array.isArray(page[field])) continue;
+    for (const item of page[field]) {
+      if (item?.release !== true || !item.id?.startsWith(id) || !/\.ipynb$/i.test(item.fileName)) continue;
+      let url;
+      try { url = new URL(item.url); } catch { continue; }
+      if (url.origin !== 'https://script.google.com' || url.searchParams.get('type') !== 'file' ||
+          url.searchParams.get('target') !== item.id) continue;
+      links.push({ label:label + (field === 'questionFile' ? item.id.slice(id.length).toUpperCase() : ''), href:url.href });
+    }
+  }
+  return links;
+}
 
 export class ProductionCourse {
   constructor(unit, host) {
@@ -105,7 +123,7 @@ export class ProductionCourse {
 
   makeTabs() {
     const groups = { lesson: [], exercises: this.unit.exercises, quiz: this.unit.quizzes };
-    const tabs = Object.entries(groups).filter(([tab, ids]) => tab === 'lesson' || ids.length).flatMap(([tab, sets]) => (sets.length ? sets : ['']).map((setId, index) => {
+    const tabs = Object.entries(groups).filter(([tab, ids]) => tab !== 'quiz' || ids.length).flatMap(([tab, sets]) => (sets.length ? sets : ['']).map((setId, index) => {
       const button = document.createElement('button');
       const variant = setId.match(/[ab]$/)?.[0].toUpperCase() ?? String(index + 1);
       button.type = 'button';
@@ -270,8 +288,10 @@ export class ProductionCourse {
     this.host.leaveQuiz();
     this.pending = target;
     this.show(tab, 'notice', tab === 'quiz' ? target.quiz : target.set);
-    const connect = tab !== 'lesson' && this.host.needsConnection();
-    const message = connect ? '学校アカウントに接続すると、配付された' + labels[tab] + 'を開けます。'
+    const legacyOnly = tab === 'exercises' && !this.unit.exercises.length;
+    const connect = tab !== 'lesson' && !legacyOnly && this.host.needsConnection();
+    const message = legacyOnly ? 'この単元では、解説・例文練習と追加練習を利用できます。'
+      : connect ? '学校アカウントに接続すると、配付された' + labels[tab] + 'を開けます。'
       : tab === 'lesson' ? 'この単元の教材を確認できません。'
       : this.host.schoolPending() ? 'この単元の' + labels[tab] + 'は学校アカウントへの配付準備中です。'
       : 'このアカウントに配付された' + labels[tab] + 'はありません。';
@@ -345,6 +365,40 @@ export class ProductionCourse {
     $('course-list-context').hidden = true;
     $('course-list-title').hidden = false;
     $('course-notice').hidden = $('course-list-note').hidden = view !== 'notice';
+    const legacy = $('course-legacy-colab');
+    legacy.hidden = tab !== 'exercises';
+    if (!legacy.hidden) {
+      const target = view === 'notice' ? $('course-notice') : $('workspace');
+      if (legacy.parentElement !== target) {
+        if (view === 'notice') target.append(legacy);
+        else $('problem-cell').before(legacy);
+      }
+      this.loadLegacyLinks();
+    }
+  }
+
+  async loadLegacyLinks() {
+    if (this.legacyLinksReady || this.loadingLegacyLinks) return;
+    this.loadingLegacyLinks = true;
+    try {
+      if (!window.pages) await import('../../js/pages.js');
+      const { id } = this.unit;
+      const links = legacyLinks(window.pages?.[id], id).map(({ label, href }) => {
+        const link = document.createElement('a');
+        link.href = href;
+        link.textContent = label;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        return link;
+      });
+      $('course-legacy-links').prepend(...links);
+      $('course-legacy-status').textContent = '以前に作成したファイルは Google ドライブから開けます。';
+      this.legacyLinksReady = true;
+    } catch {
+      $('course-legacy-status').textContent = '配付先を読み込めませんでした。以前に保存したファイルは Google ドライブから開けます。';
+    } finally {
+      this.loadingLegacyLinks = false;
+    }
   }
 
   updateURL(target) {

@@ -204,6 +204,16 @@ body[data-production-course] #question-nav #production-test-quiz-links {
 #workspace[data-course-view="quiz"] > :not(#py21-quiz-panel, .practice-suggestions) { display: none; }
 body[data-production-course] :is(#course-notice, #py21-quiz-panel) { margin-block-start: 0; }
 #course-notice .py21-actions:has(> button[hidden]) { display: none; }
+#course-notice #course-legacy-colab { margin-block: .75rem 0; }
+#course-legacy-links { display: flex; flex-wrap: wrap; column-gap: 1em; }
+#course-legacy-links a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  color: var(--message-text);
+  text-underline-offset: .2em;
+}
+#course-legacy-status { margin: 0; }
 #course-step-position { margin-block: -.3rem .5rem; font-size: .9em; }
 .course-practice-state {
   display: inline-flex;
@@ -222,6 +232,9 @@ body[data-production-course] :is(#course-notice, #py21-quiz-panel) { margin-bloc
   gap: .4rem .65rem;
 }
 .course-work-row { justify-content: space-between; margin-block-end: .65rem; }
+.course-work-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7em; margin-inline-start: auto; }
+#course-code-retry-note { margin-block-start: 0; }
+#course-code-retry-feedback { margin: .65em .85em; }
 .course-work-status { margin: 0; font-size: .85em; }
 #course-quiz-work { margin-block-end: .75rem; }
 .course-work-status > div:not([hidden]) {
@@ -386,7 +399,7 @@ dialog.course-retry {
   margin-block-end: .75rem;
   padding-block: .6rem;
 }
-.course-retry-bar, .course-retry-cases {
+.course-retry-bar {
   display: flex;
   align-items: center;
   gap: .4rem .8rem;
@@ -397,10 +410,6 @@ dialog.course-retry {
 .course-retry-return { padding: .65rem; background: var(--warning-bg); color: var(--warning-text); }
 .course-retry-return p { margin-block: 0 .35rem; }
 .course-retry-return button { margin: .3em .6em 0 0; }
-.course-retry-content > .prompt { margin: .8rem 0; }
-.course-retry-content > .course-retry-cases:not(:empty) { margin-block: .5em; }
-.course-retry-content > [role="status"]:not(:empty) { margin-block-start: .65rem; font-weight: 650; }
-.course-retry-content > ul { margin-block: .5em; padding-inline-start: 1.2em; }
 .course-retry-content > .py21-actions { margin-block: .7rem; }
 .course-retry-content .py21-quiz-item { margin-inline: 0; }
 @media (max-height: 520px), (max-width: 500px) {

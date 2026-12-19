@@ -1,9 +1,7 @@
-// 「もう一度」は提出・下書き用のエディタや台帳を使わない。閉じると復習分だけ破棄する。
-import { createSandbox } from './course-sandbox.mjs?v=20261220-stage4';
+// 復習の判定は、通常の提出用の記録と独立させる。
 import { matchesCourseExampleRun } from './course-lesson.mjs?v=20261220-stage2';
 import { isPy21DemoQuestion, py21DemoChecks, summarizePy21Demo } from './demo-py21.mjs?v=20261214-py21-substeps1';
 import { assessmentCodeHash, evaluateAssessment, studyResults } from './local-assessment.mjs?v=20261220-stage3';
-import { renderPrompt } from './prompt.mjs?v=20261218-lesson-flow1';
 
 function element(tag, text, cls) {
   const node = document.createElement(tag);
@@ -19,11 +17,11 @@ function button(label, action) {
   return control;
 }
 
-// 採点用の入力は、このダイアログで実行した分だけを用いる。
+// 確認結果は、今回の復習で実行した内容から求める。
 export function reviewRun(question, { step, policy }, run, trials) {
   if (step) {
     const passed = matchesCourseExampleRun(step, run.code, run);
-    return { summary: passed ? '見本の動作を確認しました。' : '見本とコード・実行結果を見比べましょう。' };
+    return { passed, summary: passed ? '見本の動作を確認しました。' : '見本とコード・実行結果を見比べましょう。' };
   }
   if (isPy21DemoQuestion(question)) {
     return { checks: py21DemoChecks(question, summarizePy21Demo(trials), run.code) };
@@ -100,57 +98,4 @@ export function courseRetry(openDialog) {
     }
   }
   return { open, close, unsaved: () => !!active?.workspace.dirty() };
-}
-
-export function retryCode(content, question, { code, setupCode, material, prompt, step, policy }) {
-  if (material) {
-    const example = element('div', '', 'prompt');
-    example.append(material);
-    content.append(example);
-  }
-  const instruction = element('div', '', 'prompt');
-  renderPrompt(instruction, prompt);
-  content.append(instruction);
-  if (setupCode) {
-    const detail = element('details', '', 'prompt');
-    detail.append(element('summary', '実行前の準備コード'), element('pre', setupCode));
-    content.append(detail);
-  }
-  const host = element('div');
-  const status = element('p');
-  status.setAttribute('role', 'status');
-  const cases = element('div', '', 'course-retry-cases');
-  const checks = element('ul');
-  content.append(host, cases, status, checks);
-  const trials = [];
-  const sandbox = createSandbox(host, { code, setupCode, onChange() {
-    status.textContent = '';
-    checks.replaceChildren();
-  }, onFinish(run) {
-    if (sandbox.getCode() !== run.code) return;
-    const { questionId, version } = question;
-    // 直近の確認に必要なテキストだけを保持し、画像は複製しない。
-    if (policy?.study || isPy21DemoQuestion(question)) {
-      trials.push({ source: { questionId, version }, code: run.code, inputs: run.inputs,
-        outcome: run.outcome, truncated: run.truncated, stdout: run.programStdout });
-      if (trials.length > 50) trials.shift();
-    }
-    checks.replaceChildren();
-    try {
-      const result = reviewRun(question, { step, policy }, run, trials);
-      status.textContent = result.summary || '';
-      for (const item of result.checks ?? []) {
-        const label = item.passed ? '確認済み' : item.attempted ? '出力を確認' : '未確認';
-        checks.append(element('li', item.label + '　' + label));
-      }
-    } catch {
-      status.textContent = '復習の判定ができませんでした。出力を見比べましょう。';
-    }
-  }});
-  for (const item of policy?.study?.cases ?? []) {
-    cases.append(button(item.label, () => {
-      if (!sandbox.active) sandbox.run({ stdin: (item.values ?? [item.value]).map(String), seed: item.seed });
-    }));
-  }
-  return { dispose: () => sandbox.dispose(), dirty: () => sandbox.active || sandbox.getCode() !== code };
 }

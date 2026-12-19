@@ -155,7 +155,7 @@ export class TrialPanel {
     // 本人キーが付いた既存の送信控えと、以前の接続記録を元の場所に保持する。
     const receiptStorage = pilot || this.stageUnit ? workspace : new TrialStorage(storage, session.scopeId);
     const changesWorkspace = workspace.prefix !== this.workspacePrefix;
-    if (changesWorkspace && (this.client || this.host.question())) {
+    if (changesWorkspace && (this.client || this.host.question() || this.host.reviewingCode?.())) {
       await this.host.pendingRecords?.();
       if (generation !== this.generation) return false;
       if (this.drafts?.unsaved() || this.host.workspaceHasUnsaved()) {

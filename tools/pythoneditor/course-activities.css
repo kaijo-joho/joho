@@ -16,8 +16,6 @@ dialog.practice-dialog { width: min(760px,calc(100vw - 16px)); max-height: 92dvh
 .practice-menu { display: grid; gap: .65rem; margin-block: 1rem; }
 .practice-menu button { display: grid; text-align: left; gap: .15rem; }
 .practice-menu button small { color: var(--muted); }
-.practice-dialog a { color: var(--accent); display: flex; align-items: center; min-height: 44px; }
-.practice-menu a { padding: .5em 1em; background: var(--bg); border-radius: .5rem; }
 .practice-dialog h3 { font-size: 1.1em; margin-block: 1.3em .5em; }
 .practice-dialog label > textarea, .course-sandbox > textarea, .course-sandbox input {
   border: 1px solid var(--line); color: var(--text); background: var(--bg);
