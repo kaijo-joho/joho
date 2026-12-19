@@ -82,3 +82,14 @@ footer{display:flex;flex:none;justify-content:space-between;gap:12px;padding:5px
 @media print{.joho-tip{display:none!important}}
 
 .cloud-comparison{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.9em}.cloud-comparison th,.cloud-comparison td{border:1px solid var(--line);padding:7px;text-align:left;vertical-align:top;overflow-wrap:anywhere}.cloud-comparison th:first-child{width:22%}#open-cloud-comparison,#confirm-cloud-bind{min-width:0;white-space:normal;overflow-wrap:anywhere}
+
+.basic-templates{display:flex;flex-wrap:wrap;gap:8px}
+.basic-templates button{flex:1 0 auto;min-height:40px;padding-inline:1em}
+.basic-templates+h3{font-size:1.1em;margin:6px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+.template-hint,.template-status{margin:0;line-height:1.6;color:var(--muted)}
+.template-status.error{color:var(--danger)}
+.exam-templates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16em),1fr));gap:8px}
+.exam-templates button{display:grid;gap:3px;align-content:center;text-align:left;line-height:1.5;padding:9px 12px;white-space:normal}
+.exam-templates button:is(:hover,:focus-visible){border-color:var(--accent)}
+.exam-templates strong{font-size:1.1em}
+.exam-templates span{font-size:.95em;color:var(--muted)}

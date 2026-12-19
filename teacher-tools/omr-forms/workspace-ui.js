@@ -28,15 +28,30 @@
   catch(e){if(own!==connectionSequence||e.code==='CANCELLED')return;connectionStatus(e.code==='FORBIDDEN'?'学校アカウントでログインしてください。':e.code==='TIMEOUT'?'ログインを確認できませんでした。学校アカウントでログイン後、ログイン状態を再確認してください。':e.message,'error');$('connection-help').open=true;renderState();}
  }
  function saveFile(name,value){var url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)+'\n'],{type:'application/json;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);}
- var presetKey='omr-editor-presets/1',presets={subjects:['情報','国語','数学','理科','地理歴史','公民','英語','保健体育','芸術','技術・家庭','総合','教科外'],classifications:['授業WS','小テスト','参加申込','アンケート','授業記録','交換採点'],defaults:{usage:'worksheet',subject:'',classification:''}};
+ var presetKey='omr-editor-presets/1',presets={subjects:['情報','国語','数学','理科','地理歴史','公民','英語','保健体育','芸術','技術・家庭','総合','教科外'],classifications:['授業WS','小テスト','マーク式試験','参加申込','アンケート','授業記録','交換採点'],defaults:{usage:'worksheet',subject:'',classification:''}};
  try{var saved=JSON.parse(localStorage.getItem(presetKey));if(saved&&['subjects','classifications'].every(function(k){return Array.isArray(saved[k])&&saved[k].length<=100&&saved[k].every(function(v){return typeof v==='string'&&v.length<=500;});})&&saved.defaults&&['worksheet','application','quiz','survey','record','other'].includes(saved.defaults.usage)&&['subject','classification'].every(function(k){return typeof saved.defaults[k]==='string'&&saved.defaults[k].length<=500;}))presets=saved;}catch(_){}
  function presetLists(){[['subject-presets',presets.subjects],['classification-presets',presets.classifications]].forEach(function(pair){$(pair[0]).replaceChildren();pair[1].forEach(function(value){var option=document.createElement('option');option.value=value;$(pair[0]).append(option);});});}presetLists();
  $('edit-presets').addEventListener('click',run(function(){var body=dialog('入力候補・新規用紙の初期値'),fields={};[['subjects','教科の候補（1行に1つ）'],['classifications','分類の候補（1行に1つ）']].forEach(function(pair){var label=document.createElement('label'),input=document.createElement('textarea');label.textContent=pair[1];input.rows=7;input.value=presets[pair[0]].join('\n');fields[pair[0]]=input;label.append(input);body.append(label);});var usage=$('usage').cloneNode(true);usage.id='default-usage';usage.value=presets.defaults.usage;var usageLabel=document.createElement('label');usageLabel.textContent='新規用紙の用途';usageLabel.append(usage);body.append(usageLabel);['subject','classification'].forEach(function(k){var label=document.createElement('label'),input=document.createElement('input');label.textContent=k==='subject'?'新規用紙の教科':'新規用紙の分類';input.value=presets.defaults[k];input.maxLength=500;fields[k]=input;label.append(input);body.append(label);});body.append(button('このブラウザに設定を保存',function(){var next={defaults:{usage:usage.value,subject:fields.subject.value,classification:fields.classification.value}};['subjects','classifications'].forEach(function(k){next[k]=Array.from(new Set(fields[k].value.split('\n').map(function(v){return v.trim();}).filter(Boolean)));if(next[k].length>100||next[k].some(function(v){return v.length>500;}))throw Error('候補は100個以内、各500文字以内です');});var serialized=JSON.stringify(next);localStorage.setItem(presetKey,serialized);if(localStorage.getItem(presetKey)!==serialized)throw Error('入力候補を保存できません');presets=next;presetLists();$('document-dialog').close();tell('入力候補と新規用紙の初期値を保存しました。');}));}));
- function documentFrom(definition,template){var usage=template==='quiz'?'quiz':template==='camp'?'application':presets.defaults.usage;definition.purpose=usage==='quiz'?'scores':usage==='application'?'applications':'attendance';return{schema:'omr-editor-document/1',definition:definition,metadata:{usage:template==='quiz'?'quiz':template==='camp'?'application':presets.defaults.usage,subject:presets.defaults.subject,classification:presets.defaults.classification,templateId:template,tags:[]}};}
+ var basicTemplates=[['generic','汎用'],['camp','参加申込'],['quiz','交換採点用 小テスト']];
+ function templateName(id){
+  var exam=OMRExamTemplates.find(id),basic=basicTemplates.find(function(pair){return pair[0]===id;});
+  return exam?OMRExamTemplates.name(exam):basic?basic[1]:id;
+ }
+ function documentFrom(definition,template){
+  var exam=OMRExamTemplates.find(template);
+  var usage=(exam||template==='quiz')?'quiz':template==='camp'?'application':presets.defaults.usage;
+  definition.purpose=usage==='quiz'?'scores':usage==='application'?'applications':'attendance';
+  if(exam)OMRExamTemplates.populate(definition,exam);
+  return {schema:'omr-editor-document/1',definition:definition,metadata:{
+   usage:usage,subject:presets.defaults.subject,classification:presets.defaults.classification||(exam?'マーク式試験':''),
+   templateId:template,tags:[]
+  }};
+ }
  function freshDefinition(d){d=OMRDesigner.prepare(d);d.form_id='f-'+crypto.randomUUID().replace(/-/g,'').slice(0,14);d.layout_version=OMRDesigner.version();return d;}
  function capture(){if(activeId&&editor)sessions.set(activeId,editor.getSession());}
- function apply(){if(editor&&editor.isComposing&&editor.isComposing()){if(!applyQueued){applyQueued=true;window.addEventListener('omr-composition-end',function(){applyQueued=false;capture();apply();},{once:true});}return;}var d=store.current();if(!d)return;applying=true;try{var prepared=OMRDesigner.prepare(d.document.definition);if(OMRDesigner.canonical(prepared)!==OMRDesigner.canonical(d.document.definition)){var value=OMRDesigner.clone(d.document);value.definition=prepared;store.update(value);}editor.replace(d.document.definition,sessions.get(d.localId),store.getView(),d.localId);activeId=d.localId;['usage','subject','classification'].forEach(function(k){$(k).value=d.document.metadata[k];});$('tags').value=d.document.metadata.tags.join(', ');$('template-name').textContent='テンプレート：'+d.document.metadata.templateId;}finally{applying=false;}renderState();}
- function choose(id){capture();store.select(id);apply();var tab=$('document-tabs').querySelector('[data-tab="'+id+'"]');if(tab&&tab.scrollIntoView)tab.scrollIntoView({block:'nearest',inline:'nearest'});}
+ function apply(){if(editor&&editor.isComposing&&editor.isComposing()){if(!applyQueued){applyQueued=true;window.addEventListener('omr-composition-end',function(){applyQueued=false;capture();apply();},{once:true});}return;}var d=store.current();if(!d)return;applying=true;try{var prepared=OMRDesigner.prepare(d.document.definition);if(OMRDesigner.canonical(prepared)!==OMRDesigner.canonical(d.document.definition)){var value=OMRDesigner.clone(d.document);value.definition=prepared;store.update(value);}editor.replace(d.document.definition,sessions.get(d.localId),store.getView(),d.localId);activeId=d.localId;['usage','subject','classification'].forEach(function(k){$(k).value=d.document.metadata[k];});$('tags').value=d.document.metadata.tags.join(', ');$('template-name').textContent='テンプレート：'+templateName(d.document.metadata.templateId);}finally{applying=false;}renderState();}
+ function revealTab(id){var row=$('document-tabs').querySelector('[data-local-id="'+id+'"]');if(row&&row.scrollIntoView)row.scrollIntoView({block:'nearest',inline:'nearest'});}
+ function choose(id){capture();store.select(id);apply();revealTab(id);}
  function rename(id){if(store.currentId!==id)choose(id);var doc=store.documents.find(function(d){return d.localId===id;});if(!doc)return;var body=dialog('用紙の名前を変更'),input=document.createElement('input');input.value=doc.document.definition.title;input.maxLength=160;input.setAttribute('aria-label','用紙名');body.append(input,button('変更',function(){var value=input.value.trim();if(!value)throw Error('用紙名を入力してください');if(store.currentId!==id)throw Error('別の用紙に切り替わりました。変更する用紙を選び直してください');editor.rename(value);$('document-dialog').close();}));dialogOrigin=$('document-tabs').querySelector('[data-more="'+id+'"]')||dialogOrigin;input.focus();input.select();}
  function fieldDraftKeys(id){var found=[];for(var i=0;i<localStorage.length;i++){var key=localStorage.key(i);if(key&&(key.indexOf('omr-editor-field-drafts/1/'+id+'/')===0||key.indexOf('omr-editor-rich-drafts/1/'+id+'/')===0))found.push(key);}return found;}
  function isBusy(){return !!(store.busy||window.OMRRegistrationUI&&window.OMRRegistrationUI.isBusy&&window.OMRRegistrationUI.isBusy());}
@@ -135,7 +150,54 @@
    });
   });
  }
- async function templates(){var body=dialog('新しい用紙のテンプレート');[['generic','汎用'],['camp','参加申込'],['quiz','交換採点用 小テスト']].forEach(function(pair){body.append(button(pair[1],async function(){var r=await fetch('template-'+pair[0]+'.json');if(!r.ok)throw Error('テンプレートを取得できません');var d=await r.json();capture();store.add(documentFrom(freshDefinition(d),pair[0]));$('document-dialog').close();apply();tell('新しい用紙を開きました。');}));});}
+ function templates(){
+  var body=dialog('新しい用紙のテンプレート'),modal=$('document-dialog'),loading=false;
+  var basic=document.createElement('div'),exams=document.createElement('div'),heading=document.createElement('h3');
+  var hint=document.createElement('p'),status=document.createElement('p');
+  basic.className='basic-templates';exams.className='exam-templates';
+  heading.textContent='マーク式試験';
+  hint.className='template-hint';
+  hint.textContent='新しいタブで設問数・選択肢・段組を変更できます。楕円の自動読み取りは未対応です。';
+  status.setAttribute('role','status');status.className='template-status';status.hidden=true;
+  function current(){return modal.open&&body.contains(exams);}
+  function option(id){
+   var b=button(templateName(id),async function(){
+    if(loading||!current())return;
+    loading=true;
+    status.hidden=false;status.classList.remove('error');status.textContent='用紙を準備しています…';
+    body.querySelectorAll('[data-template]').forEach(function(item){item.disabled=true;});
+    try{
+     var file=OMRExamTemplates.find(id)?'generic':id;
+     var response=await fetch('template-'+file+'.json');
+     if(!response.ok)throw Error('テンプレートを取得できません。もう一度選択してください。');
+     var source=await response.json();
+     if(!current())return;
+     var value=documentFrom(freshDefinition(source),id);
+     capture();store.add(value);
+    }catch(e){
+     if(!current())return;
+     loading=false;
+     body.querySelectorAll('[data-template]').forEach(function(item){item.disabled=false;});
+     status.textContent=e.message;status.classList.add('error');b.focus();return;
+    }
+    // The QR button may change width when leaving a registered sheet.
+    var createdId=store.currentId;
+    window.addEventListener('omr-workspace-state',function(){
+     if(store.currentId===createdId)revealTab(createdId);
+    },{once:true});
+    modal.close();apply();tell('新しい用紙を開きました。');
+   });
+   b.dataset.template=id;
+   return b;
+  }
+  basicTemplates.forEach(function(pair){basic.append(option(pair[0]));});
+  OMRExamTemplates.presets.forEach(function(p){
+   var b=option(p.id),title=document.createElement('strong'),detail=document.createElement('span');
+   title.textContent=b.textContent;detail.textContent=OMRExamTemplates.description(p);
+   b.replaceChildren(title,detail);exams.append(b);
+  });
+  body.append(basic,heading,hint,exams,status);
+ }
  window.addEventListener('omr-connection-closed',function(event){$('connection-frame-host').replaceChildren();if(store){store.actor=null;store.storeConfigured=false;}connectionStatus(event.detail||'用紙管理の利用を終了しました。');if(store)renderState();});
  window.addEventListener('omr-editor-change',function(event){if(!store||applying||!store.current())return;try{var value=OMRDesigner.clone(store.current().document);value.definition=event.detail;store.update(value,event.view);if(event.persistence)event.persistence.ok=true;renderState();}catch(e){if(event.persistence){event.persistence.ok=false;event.persistence.error=e.message;}$('local-status').textContent='ブラウザ未保存';tell(e.message,true);}});
  window.addEventListener('omr-editor-view',function(event){if(!store||applying)return;try{store.setView(event.detail);}catch(e){tell(e.message,true);renderState();}});

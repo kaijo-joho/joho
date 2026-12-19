@@ -19,7 +19,9 @@ var OMRScene=(function(){
     rect(svg,[0,0,g.width_mm,g.height_mm],{fill:'#ffffff',stroke:'none'});
     g.markers.forEach(function(r,i){rect(svg,r,{fill:'#000',stroke:'none','data-marker':g.marker_ids[i]});});
     var titleSize=11*s,titleX=16; text(svg,titleX,hy+4*s,shorten(d.title,mx-titleX-3*s,titleSize),titleSize,{'data-header':'title','font-weight':'700'});
-    rect(svg,g.name_rect);text(svg,16,hy+17*s,'氏名',2.8*s/PT);
+    // B5 portrait has only 5 mm between the header alignment and the name box.
+    var nameSize=Math.min(2.8*s,(g.name_rect[0]-titleX-.8)/2);
+    rect(svg,g.name_rect);text(svg,titleX,hy+17*s,'氏名',nameSize/PT,{'data-header':'name'});
     g.digit_labels.forEach(function(t){text(svg,t[1],t[2],t[0],6*s,{'text-anchor':'middle','data-identity-heading':t[0]});});
     g.handwriting.forEach(function(b){rect(svg,b.rect,{'data-writing-role':b.role});});
     var defs=new Map(p.fields.map(function(f){return[f.id,f];}));
