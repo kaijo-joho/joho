@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja" data-theme="auto" data-text-size="standard" data-html-editor-shell="1" data-html-editor-entry-version="1" data-html-editor-build="html-final-layout-20261220-r1">
+<html lang="ja" data-theme="auto" data-text-size="standard" data-html-editor-shell="1" data-html-editor-entry-version="1" data-html-editor-build="html-final-tabs-20261220-r1">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="../shared/help-panel.css?v=html-editor-v3-20261002-enabled" integrity="sha384-OsGYmbRple2PdYGlQNWplPWAHxWva69GJs3d79q6F+7bdmK5hasuLodPO2YkA7VR" crossorigin="anonymous">
   <link id="helpDeskStyle" rel="stylesheet" href="../shared/help-panel-embed.css?v=help-desk-entry-20261210-r1" integrity="sha384-2nBn89/znRsXRIQ+Giax2MgiiXNo6MXmupcUtsLwuUCe/QnjYn9ktAMIKwwCRuUm" crossorigin="anonymous">
   <link rel="stylesheet" href="vendor/codemirror.min.css?v=html-editor-v3-20261002-enabled" data-editor-required integrity="sha384-zaeBlB/vwYsDRSlFajnDd7OydJ0cWk+c2OWybl3eSUf6hW2EbhlCsQPqKr3gkznT" crossorigin="anonymous">
-  <link rel="stylesheet" href="editor.css?v=html-final-layout-20261220-r1" data-editor-required integrity="sha384-tqCoU1UIS1WncUZ5lY7/RgjFIL4Y+4gKmtKc3mh7IcNluAtm22neSKNAHIUgrn49" crossorigin="anonymous">
+  <link rel="stylesheet" href="editor.css?v=html-final-tabs-20261220-r1" data-editor-required integrity="sha384-90oiLVziS3Ayie5SZvm+XPq/bacwMZww5R/W97ct1Tix97NHyoOuvTVbIRxs3Pcf" crossorigin="anonymous">
   <link rel="stylesheet" href="feedback.css?v=html-grading-review-20261130-r1" integrity="sha384-IAGPvbNIOT2ZRp/+DAOfjtYfPW+JBmUN0Rw8ZLmDh7dA7MpmeVKF+ApxONOnr97K" crossorigin="anonymous">
   <link rel="stylesheet" href="../../css/display-settings.css?v=display-settings-20261026-r1" integrity="sha384-IrW1qsVKYNqen4SeokdHLEIkHSyuGXASeEhOiQ7Ye5uMRD7celjRy4PTw15Prp2w" crossorigin="anonymous">
 </head>
@@ -170,6 +170,10 @@
         <button class="btn" id="saveBtn" type="button" data-tip="開いている実習ファイルに上書き保存し、プレビューを更新します（⌘S）。直接保存できない場合は保存方法を案内します。" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-joho-icon="save"><use href="../shared/ui-icons.svg?v=20261113#save"/></svg><span>保存</span></button>
         </div>
       </div>
+      <div id="fileTabsBar" hidden>
+        <div id="fileTabs" role="tablist" aria-label="開いているファイル"></div>
+        <button type="button" id="saveAllBtn" class="btn" data-tip="未保存のファイルを順に保存します。変更が競合した場合はそこで止まります。" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-joho-icon="save"><use href="../shared/ui-icons.svg?v=20261113#save"/></svg><span>すべて保存</span></button>
+      </div>
       <p id="hintNotice" hidden></p>
       <div id="editorContainer"><textarea id="codeEditor" aria-label="HTML・CSSコード"></textarea></div>
     </section>
@@ -318,11 +322,11 @@
 <script src="routing.js?v=html-project-header-20261117-r1" data-editor-required integrity="sha384-Qpfip6HsGxMhqAugO4ole0nckFRJ3JRIktctFBSPtxZqKvyiMW6fqnOpxgC6I4/T" crossorigin="anonymous"></script>
 <script src="navigation.js?v=html-editor-layout-20261026-r1" data-editor-required integrity="sha384-SSqeFBXrJRRMxT42MuCTEBdqdMmEK0wJTnin7DDG8RxXLrgcL1uJWTi77sgfn8/d" crossorigin="anonymous"></script>
 <script src="recovery.js?v=html-project-header-20261117-r1" data-editor-required integrity="sha384-GUtgtJTOLXhP4RmZyMmxZNQozuNZX8V76aHE/JTw3Whdq/qXg/EnMc6g84XeYt50" crossorigin="anonymous"></script>
-<script src="filesystem.js?v=html-editor-tree-20261219-r1" data-editor-required integrity="sha384-VyE5PI8MQ0UZRAPcgyOtH05jw3Qc774YO4xSyIUNKMUIUcnuNrew9vWlEuLhtQ7t" crossorigin="anonymous"></script>
+<script src="filesystem.js?v=html-final-tabs-20261220-r1" data-editor-required integrity="sha384-3y+Y+UH9Is684qnlXJpGDQhaX3OtQmtUrznKx0FtpOzi/MlgNwYhPID7oKk2amim" crossorigin="anonymous"></script>
 <script src="folder-memory.js?v=html-final-workspace-20261220-r1" integrity="sha384-NJoqZY0j9jI/l5FoyNWHT336yZu4+I9GGvLGT+WTWOudoxjGPOKar5WVRhEleN/W" crossorigin="anonymous"></script>
 <script src="diagnostics.js?v=html-attribute-space-20261203-r1" data-editor-required integrity="sha384-4YFGOKp5gOARHY6gaE+AjQh8UtdNc6VnwzX+OqB4fjZxmL4+7cBhvT/iASaCwaut" crossorigin="anonymous"></script>
 <script src="hint-usage.js?v=html-editor-error-hints-20261005" integrity="sha384-IshffaAoBNtrVXRzCv6fdav0aNzXw/vCGhz5nr4rpbuEs8A7Ug/z2NY/0JyjOMm1" crossorigin="anonymous"></script>
-<script src="preview.js?v=html-final-layout-20261220-r1" data-editor-required integrity="sha384-j4oowQ5t8jRKKsSx7IoWhH7RvRkTaA2g9rzM+LKrPut/sLD92Lo0LLP7iAyUoalB" crossorigin="anonymous"></script>
+<script src="preview.js?v=html-final-tabs-20261220-r1" data-editor-required integrity="sha384-Tl5x6y7q0wfU+MxLSr0T3Npv2tjtP2489RBtFGx6wo3dptopovZayXgsR94wUV/W" crossorigin="anonymous"></script>
 <script src="project-preview.js?v=html-editor-project-preview-finder-r1" integrity="sha384-nAp28xLxylf4rIJbSqZ66g04SIbfa0rhIDrY0Rb99kZoiLl9DCTNV1h+z3jQxjmZ" crossorigin="anonymous"></script>
 <script src="onboarding.js?v=html-editor-onboarding-guide-20261016" data-editor-required integrity="sha384-1wpU/42emmfLcuGx2FSev2ERHgOXKd0MahTbNGDssi+Hx1UPSveOptJMhxwuzu+5" crossorigin="anonymous"></script>
 <script src="clipboard.js?v=html-editor-copy-status-20261008" data-editor-required integrity="sha384-pIZWyXvpzypp+4Phg7thVMcAANiPEi74SXZCQAP8w8XspUx+5xaNfKsA3/IThSAc" crossorigin="anonymous"></script>
@@ -331,6 +335,7 @@
 <script src="../../js/display_settings_ui.js?v=display-settings-20261026-r1" integrity="sha384-029272WHNXJuqSrj5agqjjZseUCfJCU6a3fm4BZjN5XxnTN6yYLGL6c8oVNWZsOc" crossorigin="anonymous"></script>
 <script src="final-config.js?v=html-final-template-20261120-r1" integrity="sha384-FQSd2zfmvSsWkA0dzHXlcxTNr4YQGBSJmPce2bEiTRk5w8hJ7OBfd/RbpITFP9LN" crossorigin="anonymous"></script>
 <script src="modes.js?v=html-project-header-20261117-r1" data-editor-required integrity="sha384-EXPlyvXq0deOazn/cRtcvaL0/ilQk3k04LvpKd8rP71jNXILUuZWk96ar6+Me73h" crossorigin="anonymous"></script>
-<script src="editor.js?v=html-final-layout-20261220-r1" data-editor-required integrity="sha384-HovwpgqDLh8z9EtQslY8K+UKneb407K1jk9ORMg4JvkvrF89TerogwIzB/Vb3zlg" crossorigin="anonymous"></script>
+<script src="project-tabs.js?v=html-final-tabs-20261220-r1" integrity="sha384-Y8bNKnbLDOyC1ofnxNiE9l6megvqKsxFoZshpNHCH7yGcRDEixzE65s/AXBkacAl" crossorigin="anonymous"></script>
+<script src="editor.js?v=html-final-tabs-20261220-r1" data-editor-required integrity="sha384-jYTy5R0IHQ4bejyL7jM+diN4L9g5YD62XTUY7fEMR/AMIaH/yNMcUgAjNq7VRzXw" crossorigin="anonymous"></script>
 </body>
 </html>

@@ -353,7 +353,7 @@ const classroomReceipt = check('課題に「提出済み」と表示されてい
   });
 
 const publishedProfiles = {
-  htmleditor: { 2: standalone, 3: practice, 4: final, 5: final, 6: final },
+  htmleditor: { 2: standalone, 3: practice, 4: final, 5: final, 6: final, 7: final },
   pythoneditor: { 2: {
     'op-run': { steps: [
       check('実行ボタンを押すと、実行が始まりましたか？', '始まった', '反応しない',
@@ -436,7 +436,7 @@ const finalEntries = {
 
 export function documentedEntry(guide, flow) {
   if (guide?.app_id !== 'htmleditor') return null;
-  const entries = { 2: practiceEntries, 3: practiceEntries, 4: finalEntries, 5: finalEntries, 6: finalEntries }[guide.guide_revision];
+  const entries = { 2: practiceEntries, 3: practiceEntries, 4: finalEntries, 5: finalEntries, 6: finalEntries, 7: finalEntries }[guide.guide_revision];
   const answer = flow?.history.at(-1);
   return entries?.[answer?.item_id]?.[answer?.choice_id];
 }

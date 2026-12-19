@@ -27,7 +27,7 @@
       return 'url("data:,")';
     });
   }
-  function resolveLocalLink(href, base, files) {
+  function resolveLocalLink(href, base, files, drafts) {
     if (typeof href !== 'string' || /^[a-z][a-z0-9+.-]*:|^\/|\\|[\u0000-\u001f\u007f]|%(?:2f|5c|00)/i.test(href)) return null;
     try {
       const separator = href.indexOf('#');
@@ -41,7 +41,7 @@
         else parts.push(part);
       }
       const path = parts.join('/');
-      return /\.html?$/i.test(path) && files?.has(path) ? {path, fragment} : null;
+      return /\.html?$/i.test(path) && (files?.has(path) || drafts?.has(path)) ? {path, fragment} : null;
     } catch { return null; }
   }
   // DOMParserは省略したhtml/bodyを補うため、入力中の開始タグを先に確認する。
@@ -153,16 +153,16 @@
     async navigate(href, {restoreOnFailure = false} = {}) {
       const revision = this.revision, fs = this.fs;
       const entries = fs?.fileEntries, directory = fs?.dirHandle;
-      const link = resolveLocalLink(href, this.basePath, entries);
+      const link = resolveLocalLink(href, this.basePath, entries, this.drafts);
       const current = () => revision === this.revision && fs === this.fs && entries === fs?.fileEntries && directory === fs?.dirHandle;
       try {
         if (!link) throw Error('リンク先を読み込んだフォルダ内で見つけられません。パスを確認してください。');
         // 作品内のリンクで元のHTMLに戻る場合も、未保存の編集内容を反映する。
         const returning = Boolean(this.onLinkedPage) && link.path === this.entryPath;
-        const draft = returning ? this.readEditorPage?.(link.path) : null;
+        const draft = (returning ? this.readEditorPage?.(link.path) : null) ?? this.drafts?.get(link.path);
         const source = draft ?? await fs.readFile(link.path, {activate:false});
         // 更新・別ファイルの選択・フォルダ変更後に古い読取りを表示しない。
-        if (!current() || !fs.fileEntries.has(link.path)) return;
+        if (!current() || (!fs.fileEntries.has(link.path) && !this.drafts?.has(link.path))) return;
         this.update(source, link.path, link.fragment, !returning, this.cssPreview);
       } catch (error) {
         if (!current()) return;
@@ -212,7 +212,7 @@
       doc.querySelectorAll('link').forEach(node => {
         const href = node.getAttribute('href') || '';
         const stylesheet = node.rel.toLowerCase() === 'stylesheet';
-        const file = stylesheet && !external(href) && this.fs?.resolveStylesheet(href, this.basePath);
+        const file = stylesheet && !external(href) && this.fs?.resolveStylesheet(href, this.basePath, this.drafts);
         if (!file) { if (stylesheet) missing.add(href || 'CSS'); node.remove(); return; }
         // 編集中のCSSは、そのパスを参照しているページだけに適用する。
         const editing = this.cssPreview && this.cssPreview.path === file.path;

@@ -19,6 +19,9 @@
   const finalTemplate = window.HTML_FINAL_PROJECT_CONFIG?.templateSource;
   let editorMode = 'free', treeState = {};
   let cssTarget = '', imagePath = '', previewRequest = 0;
+  let tabs = null;
+  const tabValue = entry => entry === doc ? content() : entry.model.getValue();
+  const modifiedTabs = () => [...tabs.files.values()].filter(entry => entry.modified);
   const editable = path => /\.(html?|css)$/i.test(path);
   const isHtml = path => /\.html?$/i.test(path);
   const isImage = path => /\.(?:jpe?g|png|gif|svg|webp|ico)$/i.test(path);
@@ -44,7 +47,7 @@
         return;
       }
     }
-    const headers = [...document.querySelectorAll('#editingPanes .pane-header, #previewTarget, #previewNavigation, #imageDetails')].filter(node => node.getClientRects().length);
+    const headers = [...document.querySelectorAll('#editingPanes .pane-header, #fileTabsBar, #previewTarget, #previewNavigation, #imageDetails')].filter(node => node.getClientRects().length);
     const top = headers.length ? Math.max(...headers.map(node => node.getBoundingClientRect().bottom)) : panes.top || area.top;
     toast.style.top = Math.max(8, top + 8) + 'px';
     toast.style.left = (left + width / 2) + 'px';
@@ -97,7 +100,12 @@
     document.body.classList.toggle('has-document', Boolean(doc));
     $('emptyState').hidden = Boolean(doc);
     $('currentFileLabel').textContent = doc?.fileName || '';
-    $('dirtyMark').hidden = !dirty();
+    const modified = Boolean(dirty());
+    $('dirtyMark').hidden = !modified;
+    if (tabs) {
+      if (doc) doc.modified = modified;
+      tabs.render(doc, busy);
+    }
     for (const id of ['saveBtn','folderSaveBtn','downloadBtn','submitBtn','runBtn','openPreviewTabBtn']) $(id).disabled = !doc || busy;
     $('findErrorsBtn').hidden = !diagnostics?.result.errors.length;
     $('findErrorsBtn').disabled = !doc || busy;
@@ -160,7 +168,7 @@
       $('previewPage').disabled = busy;
       $('returnToEditorPageBtn').disabled = busy;
       $('closeImageBtn').disabled = busy;
-      $('openPreviewTabBtn').disabled ||= finalCss() && (!$('previewPage').value || dirty());
+      $('openPreviewTabBtn').disabled ||= finalCss() && !$('previewPage').value;
     }
     if (project) {
       $('projectPanelTitle').textContent = final ? '作品フォルダ' : 'ファイル';
@@ -169,7 +177,8 @@
       $('finalFolderLabel').hidden = final;
       $('finalFolderLabel').textContent = fs.getDirectoryName() || 'フォルダ未接続';
       if (!rememberedFolder) $('folderAlertMessage').textContent = final ? 'Finderで作成した「HTML最終課題」を接続します。' : '上書き保存や画像の表示には、作業するフォルダを接続します。';
-      $('saveBtn').dataset.tip = '開いているHTML・CSSに上書き保存し、プレビューを更新します（⌘S）。';
+      $('saveBtn').dataset.tip = final ? '選択中のタブだけを保存し、プレビューを更新します（⌘S）。' :
+        '開いているHTML・CSSに上書き保存し、プレビューを更新します（⌘S）。';
       $('findErrorsBtn').dataset.tip = '自分で見直しても見つからないときに、該当する行番号からヒントを確認できます。';
       if (final && fs.readOnly) {
         $('folderAlertMessage').textContent = '読み取り専用です。編集したファイルはコピーをダウンロードして保存してください。';
@@ -220,11 +229,12 @@
     $('submitLabel').textContent = '提出';
     $('submitBtn').dataset.tip = state.ready ? '保存済みの実習ファイルを提出します。フォームで「提出する」を押すまで送信は完了しません。' : '提出の準備状況：' + state.message;
   }
-  function snapshot(kind, destination = 'browser') {
-    return {docId:doc.docId, fileName:doc.fileName, lessonId:doc.lessonId,
-      mode:editorMode, kind, destination, content:content()};
+  function snapshot(kind, destination = 'browser', target = doc) {
+    return {docId:target.docId, fileName:target.fileName, lessonId:target.lessonId,
+      mode:editorMode, kind, destination, content:tabValue(target)};
   }
   function recoverySaved(message) {
+    if (tabs && [...tabs.files.values()].some(entry => entry.backupFailed)) return;
     $('recoveryState').textContent = message;
     if (!$('recoveryWarning').hidden && $('toast').textContent === $('recoveryWarning').textContent) {
       clearTimeout(toastTimer); $('toast').style.display = 'none';
@@ -250,8 +260,10 @@
         item.mode === copy.mode && item.lessonId === copy.lessonId && item.fileName === copy.fileName && item.content === copy.content);
       if (!existing) recovery.save(copy);
       doc.lastAutoContent = copy.content;
+      doc.backupFailed = false;
       recoverySaved('復旧用の控え：' + new Date(existing ? existing.savedAt : Date.now()).toLocaleTimeString('ja-JP'));
     } catch (error) {
+      doc.backupFailed = true;
       recoveryFailed('復旧用の自動保存に失敗しました。編集内容は残っています。Macのファイルへ保存してください。', error);
     }
   }
@@ -266,8 +278,15 @@
       saveMessage:options.message || 'ファイルを開きました。'};
     // 読取専用でも別の取込先にある同名ファイルを編集中として表示しない。
     if (editorMode === 'final' && fs.readOnly && !options.restored) doc.importedSource = fs;
-    cm.setOption('mode', /\.css$/i.test(fileName) ? 'css' : 'htmlmixed');
-    cm.setValue(text);
+    const mode = /\.css$/i.test(fileName) ? 'css' : 'htmlmixed';
+    if (tabs) {
+      doc.model = new CodeMirror.Doc(text, mode);
+      tabs.files.set(fileName, doc);
+      cm.swapDoc(doc.model);
+    } else {
+      cm.setOption('mode', mode);
+      cm.setValue(text);
+    }
     try {
       const proof = Practice.inspect(content());
       if (proof) {
@@ -283,6 +302,7 @@
       }
     } catch { /* 不正な配付情報でも本文は保持。提出時に案内する。 */ }
     cm.clearHistory();
+    if (tabs) doc.marker = issuedMarker;
     if (!options.restored) doc.savedContent = content();
     replacing = false; displayState(); runPreview(options.fragment);
     if (!options.restored) rememberFinalFile();
@@ -500,7 +520,7 @@
     paneLayout?.refresh();
   }
   function selectCssPage() {
-    const pages = inCurrentFolder() ? fs.getFileList().filter(isHtml) : [];
+    const pages = [...new Set([...fs.getFileList(), ...tabs.files.keys()])].filter(isHtml);
     if (!pages.includes(cssTarget)) cssTarget = pages.find(path => /^index\.html?$/i.test(path)) || pages[0] || '';
     const select = $('previewPage');
     if (select.options.length !== pages.length || pages.some((path,i) => select.options[i].value !== path)) {
@@ -522,7 +542,7 @@
       return;
     }
     try {
-      const source = await fs.readFile(path,{activate:false});
+      const source = preview.drafts.get(path) ?? await fs.readFile(path,{activate:false});
       if (current()) preview.update(source,path,'',false,css);
     } catch (error) {
       if (!current()) return;
@@ -532,6 +552,8 @@
   }
   function runPreview(fragment = '') {
     const request = ++previewRequest;
+    // 更新時点の未保存内容だけを重ねる。保存済みの素材は再読込の対象に残す。
+    if (tabs) preview.drafts = new Map(modifiedTabs().map(entry => [entry.fileName, tabValue(entry)]));
     clearImage();
     $('previewTarget').hidden = true;
     if (!doc) return;
@@ -551,7 +573,7 @@
       $('previewNotice').textContent = result.valid ? 'CSSは保存してから、参照しているHTMLを開いて確認します。' : 'コードに問題があります。修正してから更新してください。';
       $('previewNotice').hidden = false; receiveDiagnostics(result); return;
     }
-    if (editorMode === 'final' && inCurrentFolder()) cssTarget = doc.fileName;
+    if (tabs) cssTarget = doc.fileName;
     preview.update(content(), doc.fileName, fragment);
   }
   function refreshPreview() {
@@ -573,11 +595,13 @@
     }
     window.HtmlProjectPreview.open(() => exclusive(async () => {
       if (fs.isConnected()) await fs.scanDirectory();
-      if (finalCss()) {
+      if (tabs) {
         await runPreview();
-        if (!cssTarget || dirty()) throw Error('HTMLを選び、CSSを保存してから別タブで開いてください。');
-        return {path:cssTarget, source:await fs.readFile(cssTarget,{activate:false}), unsaved:false,
-          folderName:fs.getDirectoryName(), files:await fs.copyPreviewFiles(cssTarget)};
+        const path = cssTarget, drafts = preview.drafts;
+        if (!path) throw Error('表示するHTMLを選んでください。');
+        const source = finalCss() ? drafts.get(path) ?? await fs.readFile(path,{activate:false}) : content();
+        return {path, source, unsaved:drafts.size > 0,
+          folderName:fs.getDirectoryName(), files:await fs.copyPreviewFiles(path, drafts)};
       }
       runPreview();
       const folderName = doc.binding && doc.binding === fs.dirHandle ? fs.getDirectoryName() : '';
@@ -664,10 +688,108 @@
       notify('黄色い枠の行番号からヒントを確認できます。編集すると通常の行番号に戻ります。');
     });
   }
+  function activateTab(path, fragment = '') {
+    const next = tabs.files.get(path);
+    if (!next) return;
+    if (next !== doc) {
+      autoSave();
+      clearDiagnostics();
+      // 同じエディタに文書を付け替え、選択範囲・スクロール・取り消し履歴を保つ。
+      replacing = true;
+      try {
+        cm.swapDoc(next.model);
+        doc = next;
+        issuedMarker = next.marker;
+      } finally { replacing = false; }
+      rememberFinalFile();
+    }
+    displayState();
+    runPreview(fragment);
+    setPane('center');
+    pendingDialogFocus = tabs.activeButton();
+  }
+  async function allowCloseTab(entry, restoring = false) {
+    if (!entry?.modified) return true;
+    autoSave();
+    const choice = await modal(restoring ? '同じファイルの控えを開きますか？' : '変更を保存しますか？', (body, button) => {
+      textNode(body, entry.fileName + ' に未保存の変更があります。');
+      if (fs.isConnected()) button(restoring ? '保存して復旧する' : '保存して閉じる', 'save');
+      else button('コピーをダウンロード', 'download', () => download(tabValue(entry), entry.fileName));
+      button(restoring ? '保存せずに復旧する' : '保存せずに閉じる', 'discard');
+      button('キャンセル', 'cancel');
+    });
+    if (choice === 'save') return saveToFile(entry.binding !== fs.dirHandle, entry);
+    // コピーのダウンロードは完了を検証できないため、タブを残す。
+    return choice === 'discard';
+  }
+  function clearProjectTabs() {
+    if (!tabs) return;
+    clearTimeout(autoTimer);
+    clearDiagnostics();
+    tabs.files.clear();
+    doc = null; issuedMarker = null; cssTarget = '';
+    cm.swapDoc(new CodeMirror.Doc('', 'htmlmixed'));
+    preview.clear();
+    runPreview();
+    displayState();
+  }
+  async function closeTab(path) {
+    const entry = tabs.files.get(path);
+    if (!entry || !await allowCloseTab(entry)) return;
+    const paths = [...tabs.files.keys()], index = paths.indexOf(path);
+    if (paths.length === 1) {
+      clearProjectTabs();
+      pendingDialogFocus = $('practiceOpenBtn');
+      return;
+    }
+    tabs.files.delete(path);
+    if (entry === doc) activateTab(paths[index+1] || paths[index-1]);
+    else {
+      displayState();
+      if (entry.modified || path === cssTarget) runPreview();
+      pendingDialogFocus = tabs.activeButton();
+    }
+  }
+  async function saveModifiedTabs() {
+    const targets = modifiedTabs();
+    if (!targets.length) return true;
+    if (!fs.isConnected()) throw Error('すべて保存するには書き込み可能な作品フォルダを接続してください。読み取り専用の場合は、各タブの「保存」でコピーをダウンロードしてください。');
+    let count = 0;
+    for (const entry of targets) {
+      try {
+        if (!await saveToFile(entry.binding !== fs.dirHandle, entry, true)) {
+          notify(count + '件保存しました。' + entry.fileName + ' 以降の変更はタブに残っています。','warning');
+          return false;
+        }
+        count++;
+      } catch (error) {
+        throw Error((count ? count + '件保存後、' : '') + entry.fileName + ' で保存を停止しました。' + errorMessage(error));
+      }
+    }
+    notify('Macに ' + count + ' 件のファイルを保存しました。','success');
+    return true;
+  }
+  async function allowProjectChange(disconnecting = false) {
+    if (!tabs) return true;
+    autoSave();
+    const pending = modifiedTabs();
+    if (!pending.length) return true;
+    const choice = await modal(disconnecting ? 'フォルダの接続を解除しますか？' : '作品フォルダを切り替えますか？', (body, button) => {
+      textNode(body, '続けるとすべてのタブが閉じます。未保存のファイルは次のとおりです。');
+      const list = document.createElement('ul'); body.append(list);
+      for (const entry of pending) textNode(list, entry.fileName, 'li');
+      if (fs.isConnected()) button('すべて保存して続ける', 'save');
+      else textNode(body, '変更を残すには、キャンセルして各タブの「保存」でコピーをダウンロードしてください。');
+      button('保存せずに続ける', 'discard');
+      button('キャンセル', 'cancel');
+    });
+    return choice === 'discard' || (choice === 'save' && await saveModifiedTabs());
+  }
   async function loadFile(path, fragment = '') {
+    if (tabs?.files.has(path)) return activateTab(path, fragment);
     let value = await fs.readFile(path); // 読取失敗は現在の文書に触れない。
-    const hadChanges = dirty();
-    if (!await allowReplace()) return;
+    const hadChanges = !tabs && dirty();
+    if (!tabs && !await allowReplace()) return;
     // 同じファイルを「保存して開く」場合、確認前に読んだ旧内容で戻さない。
     // 再読取に失敗しても、保存した現在の文書をそのまま保持する。
     if (hadChanges) value = await fs.readFile(path);
@@ -843,6 +965,10 @@
     event.currentTarget.focus();
     if (editorMode !== 'final' || !finalTemplate || busy || $('actionDialog').open) return;
     const name = 'index.html';
+    if (tabs?.files.has(name) && !fs.fileEntries.has(name)) {
+      notify('index.html がタブで開いています。開いている内容を確認してください。','warning');
+      return;
+    }
     if (!fs.isSupported()) {
       download(finalTemplate, name, 'ダウンロードを開始しました。Finderで index.html を「書類／HTML最終課題」へ移動し、フォルダを読み込み直してください。同名ファイルがある場合は、すでにあるファイルを使ってください。');
       return;
@@ -876,17 +1002,17 @@
       let name;
       const choice = await modal('新しいHTML・CSSを作成', (body,button) => {
         const label = textNode(body,'ファイル名','label'), input = document.createElement('input');
-        input.id = 'newFileName'; input.type = 'text'; input.value = fs.getFileList().includes('index.html') ? '' : 'index.html';
+        input.id = 'newFileName'; input.type = 'text'; input.value = fs.getFileList().includes('index.html') || tabs?.files.has('index.html') ? '' : 'index.html';
         input.autocomplete = 'off'; input.spellcheck = false; label.htmlFor = input.id; body.append(input);
         textNode(body,'.html または .css の名前を付けます。新しいフォルダはFinderで作成してください。作成後に「保存」でMacへ保存します。');
         button('作成する','create', async () => {
           name = Modes.fileName(input.value);
           if (!name) throw Error('HTML・CSSの相対ファイル名を確認してください。');
-          if (fs.getFileList().includes(name)) throw Error('同名のファイルがあります。一覧から開いてください。');
+          if (fs.getFileList().includes(name) || tabs?.files.has(name)) throw Error('同名のファイルがあります。一覧またはタブから開いてください。');
         });
         button('キャンセル','cancel');
       });
-      if (choice !== 'create' || !await allowReplace()) return;
+      if (choice !== 'create' || (!tabs && !await allowReplace())) return;
       autoSave();
       replaceDocument(Modes.initialSource(name),name,{restored:true,hasWork:true,message:'新しいファイルを作成しました。「保存」でMacへ保存してください。'});
       setPane('center');
@@ -896,11 +1022,13 @@
     if (editorMode !== 'final') return;
     return exclusive(async () => {
       if (!fs.isSupported()) throw Error('この操作にはフォルダ接続に対応したChromeを使ってください。');
-      if (!await allowReplace()) return;
+      const changing = fs.isConnected() || fs.readOnly;
+      if (changing && !await allowProjectChange()) return;
       const memory = window.HtmlEditorFolderMemory.create(indexedDB,{mode:'lesson'});
       const parent = await memory.load();
       if (!parent) throw Error('実習フォルダの接続先が記憶されていません。「フォルダを接続」から作品フォルダを選んでください。');
       if (!await fs.reconnectDirectory(parent,{requestPermission:true,childName:'HTML最終課題'})) throw Error('作品フォルダの利用許可を確認してください。');
+      if (changing) clearProjectTabs();
       rememberedFolder = fs.dirHandle;
       try { await folderMemory?.save(rememberedFolder); folderMemoryIssue = ''; }
       catch { folderMemoryIssue = '今回は接続できましたが、記憶できませんでした。'; }
@@ -909,8 +1037,10 @@
     });
   }
   async function connectDirectory() {
-      if (editorMode === 'final' && !await allowReplace()) return;
+      const changing = tabs && (fs.isConnected() || fs.readOnly);
+      if (changing && !await allowProjectChange()) return false;
       await fs.openDirectory();
+      if (changing) clearProjectTabs();
       rememberedFolder = fs.dirHandle;
       try {
         if (!folderMemory) throw Error('ブラウザの記憶領域を利用できません。');
@@ -926,8 +1056,7 @@
   async function openFolder() {
     if (!fs.isSupported()) { $('directoryInput').click(); return; }
     await exclusive(async () => {
-      await connectDirectory();
-      await fileList();
+      if (await connectDirectory() !== false) await fileList();
     });
   }
   function openSavedFile() {
@@ -959,9 +1088,12 @@
   function reconnectFolder(openList = false) {
     return exclusive(async () => {
       if (!rememberedFolder) return;
+      const changing = tabs && (fs.isConnected() || fs.readOnly);
+      if (changing && !await allowProjectChange()) return;
       if (!await fs.reconnectDirectory(rememberedFolder, {requestPermission:true})) {
         notify('フォルダの利用が許可されませんでした。内容は保持しています。「設定」から選び直すこともできます。', 'warning'); return;
       }
+      if (changing) clearProjectTabs();
       if (doc) { doc.binding = null; doc.openedFrom = null; doc.verifiedSave = null; }
       displayState(); runPreview();
       notify('前回のフォルダへ再接続しました。', 'success');
@@ -990,12 +1122,13 @@
       const staged = new window.HtmlFileSystem({includeHidden:editorMode === 'final'});
       try {
         await staged.importFiles(files, {directory});
+        if (tabs && !await allowProjectChange()) { staged.disconnect(); return; }
         const editingFiles = staged.getFileList().filter(editable);
         if (!directory && editingFiles.length === 1) {
           const path = editingFiles[0], value = await staged.readFile(path);
           const mayBeSame = dirty() && fs.isConnected() && (value === doc.diskContent ||
             path.split('/').pop().normalize().toLowerCase() === doc.fileName.split('/').pop().normalize().toLowerCase());
-          if (!await allowReplace()) { staged.disconnect(); return; }
+          if (!tabs && !await allowReplace()) { staged.disconnect(); return; }
           // Fileは保存前の内容で、ハンドルから同一性や最新の内容を確認できない。
           if (mayBeSame && !dirty()) {
             staged.disconnect();
@@ -1003,11 +1136,12 @@
             notify('Macに保存した最新版を表示しています。別のファイルを開く場合はもう一度選んでください。');
             return;
           }
-          autoSave(); fs.disconnect(); fs = staged; preview.fs = fs;
+          autoSave(); clearProjectTabs(); fs.disconnect(); fs = staged; preview.fs = fs;
           replaceDocument(value, path, {hasWork:true, message:'読み取り専用で開きました。Macへの保存はダウンロードを使います。'});
           if (editorMode === 'lesson' && Practice.taskForFile(path)) setLesson(doc.lessonId, Practice.taskForFile(path));
           setPane('center');
         } else {
+          clearProjectTabs();
           fs.disconnect(); fs = staged; preview.fs = fs;
           if (doc) { doc.binding = null; doc.openedFrom = null; doc.verifiedSave = null; }
           displayState(); runPreview(); await fileList();
@@ -1015,14 +1149,14 @@
       } catch (error) { if (fs !== staged) staged.disconnect(); throw error; }
     });
   }
-  async function saveToFile(explicit = false) {
-    if (!doc) return false;
-    doc.verifiedSave = null; // 取消・権限喪失・書込失敗を以前の成功で隠さない。
+  async function saveToFile(explicit = false, target = doc, batch = false) {
+    if (!target) return false;
+    target.verifiedSave = null; // 取消・権限喪失・書込失敗を以前の成功で隠さない。
     if (!fs.isConnected()) throw Error('書き込み可能なフォルダを接続してください。このブラウザではダウンロードで保存することもできます。');
-    if (doc.binding !== fs.dirHandle && !explicit) throw Error('保存先を確認できません。「開く」から開き直すか、保存先フォルダを確認してください。');
-    const saved = {docId:doc.docId, fileName:doc.fileName, content:content(), binding:fs.dirHandle,
-      diskContent:doc.diskContent, bound:doc.binding === fs.dirHandle};
-    if (doc.issuedPrefix && !saved.content.startsWith(doc.issuedPrefix)) {
+    if (target.binding !== fs.dirHandle && !explicit) throw Error('保存先を確認できません。「開く」から開き直すか、保存先フォルダを確認してください。');
+    const saved = {docId:target.docId, fileName:target.fileName, content:tabValue(target), binding:fs.dirHandle,
+      diskContent:target.diskContent, bound:target.binding === fs.dirHandle};
+    if (target.issuedPrefix && !saved.content.startsWith(target.issuedPrefix)) {
       throw Error('配付情報が変わったため、上書き保存を中止しました。「設定」から編集中のファイルのコピーをダウンロードし、授業担当者に相談してください。');
     }
     const exists = fs.fileEntries.has(saved.fileName);
@@ -1038,7 +1172,8 @@
       if (yes !== 'save') return false;
     }
     await fs.withWriteLock(async () => {
-      const current = () => doc?.docId === saved.docId && content() === saved.content && fs.dirHandle === saved.binding;
+      const current = () => (target === doc || tabs?.files.get(saved.fileName) === target) &&
+        target.docId === saved.docId && tabValue(target) === saved.content && fs.dirHandle === saved.binding;
       if (!current()) throw Error('内容または保存先が変わりました。もう一度保存してください。');
       if (saved.bound || exists) {
         if (await fs.readFile(saved.fileName, {activate:false}) !== saved.diskContent) {
@@ -1051,18 +1186,21 @@
       if (!saved.bound && !exists) await fs.writeNewFile(saved.fileName,saved.content,saved.binding,{nested:editorMode !== 'lesson',locked:true});
       else await fs.writeFile(saved.fileName, saved.content, {createParents:editorMode === 'lesson'});
       if (!current()) throw Error('内容または保存先が変わりました。保存内容を確認してください。');
-      doc.binding = saved.binding; doc.diskContent = saved.content; doc.savedContent = saved.content; doc.hasWork = true;
-      doc.verifiedSave = {directory:saved.binding, content:saved.content}; // close後の読戻しまでロック内で確認済み。
+      target.binding = saved.binding; target.diskContent = saved.content; target.savedContent = saved.content; target.hasWork = true;
+      target.verifiedSave = {directory:saved.binding, content:saved.content}; // close後の読戻しまでロック内で確認済み。
     });
-    doc.saveMessage = 'Macのファイルに保存しました：' + saved.fileName;
-    rememberFinalFile();
-    displayState(); notify(doc.saveMessage, 'success');
+    target.saveMessage = 'Macのファイルに保存しました：' + saved.fileName;
+    target.modified = false;
+    if (target === doc) rememberFinalFile();
+    displayState();
+    if (!batch) notify(target.saveMessage, 'success');
     try {
       if (!recovery) throw Error('保存領域を利用できません。');
-      recovery.save({...snapshot('manual', 'file'), content:saved.content});
+      recovery.save({...snapshot('manual', 'file', target), content:saved.content});
+      target.backupFailed = false;
       recoverySaved('ファイル保存時の控え：' + new Date().toLocaleTimeString('ja-JP'));
-    } catch (error) { recoveryFailed('Macへ保存できましたが、復旧用の控えは保存できませんでした。Macのファイルは保持されています。', error); }
-    return content() === saved.content;
+    } catch (error) { target.backupFailed = true; recoveryFailed('Macへ保存できましたが、復旧用の控えは保存できませんでした。Macのファイルは保持されています。', error); }
+    return tabValue(target) === saved.content;
   }
   function save() {
     return exclusive(async () => {
@@ -1086,6 +1224,7 @@
     notify(message);
   }
   async function restore() {
+    if (tabs) autoSave();
     let result;
     try {
       if (!recovery) throw Error('ブラウザの保存領域を利用できません。');
@@ -1108,7 +1247,7 @@
       button('キャンセル', 'cancel');
     });
     if (!choice || choice === 'cancel') return;
-    if (!await allowReplace()) return;
+    if (tabs ? !await allowCloseTab(tabs.files.get(choice.fileName), true) : !await allowReplace()) return;
     autoSave();
     replaceDocument(choice.content, choice.fileName, {lessonId:choice.lessonId, restored:true, hasWork:true,
       message:'控えから復旧しました。Macの保存先は再確認してください。'});
@@ -1224,12 +1363,14 @@
   }
   function disconnectFolder() {
     return exclusive(async () => {
+      if (tabs && !await allowProjectChange(true)) return;
       if (folderMemory) await folderMemory.forget(); // 記憶の解除に失敗したら成功扱いせず、現状を保持。
+      clearProjectTabs();
       rememberedFolder = null;
       folderMemoryIssue = folderMemory ? '' : 'この環境では記憶領域を使えません。今回の接続だけを解除しました。以前の記憶がある場合は削除できていません。';
       autoSave(); fs.disconnect(); if (doc) { doc.binding = null; doc.openedFrom = null; doc.verifiedSave = null; }
       displayState(); runPreview();
-      notify(folderMemoryIssue || 'フォルダの接続と記憶を解除しました。編集中の内容は保持しています。', folderMemoryIssue ? 'warning' : 'info');
+      notify(folderMemoryIssue || (tabs ? 'フォルダの接続と記憶を解除しました。' : 'フォルダの接続と記憶を解除しました。編集中の内容は保持しています。'), folderMemoryIssue ? 'warning' : 'info');
     });
   }
   function setupHelp() {
@@ -1245,7 +1386,7 @@
       const about = root.querySelector('[data-help-topic="about"]');
       try {
         window.JohoToolHelpDesk.create({...helpOptions, appId:'htmleditor', mode:helpMode,
-          appVersion:'0.11.4', guideRevision:helpMode === 'final' ? 6 : 3,
+          appVersion:'0.11.4', guideRevision:helpMode === 'final' ? 7 : 3,
           storageKey:'joho.htmleditor.help.' + helpMode + '.v1',
           about, fallback:root.querySelector('[data-help-topic="' + (helpMode === 'final' ? 'intro' : 'save') + '"]'),
           createConsultation:window.HtmlEditorHelpConsultation?.create,
@@ -1391,6 +1532,15 @@
         'Cmd-Enter':refreshPreview, 'Ctrl-Enter':refreshPreview}
     });
     window.HtmlEditorClipboard.install(cm, () => issuedMarker, notify);
+    if (editorMode === 'final') {
+      tabs = window.HtmlProjectTabs.create({
+        activate:path => exclusive(() => activateTab(path)),
+        close:path => exclusive(() => closeTab(path)),
+        saveAll:() => exclusive(async () => {
+          try { await saveModifiedTabs(); } finally { runPreview(); }
+        })
+      });
+    }
     setupPaneHeaders();
     $('finalModeLink').href = Modes.link(location.href,'final');
     $('freeModeLink').href = Modes.link(location.href,'free');
@@ -1443,7 +1593,8 @@
         if (editorMode === 'final') {
           textNode(body,'2列のときは「ファイル」で一覧を開きます。幅の狭い画面では「ファイル」「コード」「プレビュー」を切り替えます。フォルダ名で開閉し、ファイル名でHTML・CSSを開きます。画像を選ぶと大きさを確認できます。新しいファイルは「＋」、Finderで変更した後はその横の「一覧を読み直す」を使います。');
           textNode(body,'リンク先のファイル名はプレビューの青い帯に表示されます。「編集中のページに戻る」で、編集を続けたまま元のページを確認できます。');
-          textNode(body,'CSSを編集するときは、プレビューの「表示するHTML」で確認するページを選びます。そのHTMLから読み込んでいるCSSを保存すると、表示も更新されます。');
+          textNode(body,'HTMLとCSSは編集欄のタブで切り替えます。●は未保存の印です。「保存」（⌘S）は選択中のファイルだけを、「すべて保存」は●が付いたタブをまとめて保存します。');
+          textNode(body,'CSSを編集するときは「表示するHTML」でページを選びます。⌘Enterで、保存前のHTMLとCSSを組み合わせて確認できます。');
         } else textNode(body,'作品フォルダを接続し、階層一覧からHTML・CSSを開いて編集・保存します。Finderで素材を変更したら、一覧やプレビューを更新します。');
         textNode(body,'保存は⌘S、プレビュー更新は⌘Enterです。ページやリンク、写真の見え方は自分でも確認します。');
         if (editorMode === 'final') textNode(body,'要項は「課題を確認」、実習の参照は「表示」→「実習を開く…」から行えます。画面が狭いときは「設定」から開けます。作品の提出機能は準備中です。');
@@ -1504,6 +1655,13 @@
     document.querySelectorAll('#paneNav button').forEach(button => button.addEventListener('click', () => setPane(button.dataset.pane)));
     document.addEventListener('click', event => { if (!event.target.closest('.menu-wrap')) closeMenus(); });
     document.addEventListener('keydown', event => {
+      // タブや一覧を選択した直後も、ブラウザの「ページを保存」に移らない。
+      if (tabs && doc && !event.defaultPrevented && !event.isComposing && !$('actionDialog').open &&
+          (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        if (!event.repeat) save();
+        return;
+      }
       if (event.key === 'Escape' && !$('actionDialog').open) {
         const open = document.querySelector('.menu-wrap[open]');
         if (open) { closeMenus(); open.querySelector('summary').focus(); }
@@ -1631,7 +1789,7 @@
     // 先に列を切り替え、その後のツールバーを基準に開いている設定の位置を測る。
     window.addEventListener('resize', positionMenus);
     if (window.ResizeObserver) new ResizeObserver(positionMenus).observe($('toolbar'));
-    window.addEventListener('beforeunload', event => { autoSave(); if (dirty() || submissionPanel?.needsAttention()) { event.preventDefault(); event.returnValue = ''; } });
+    window.addEventListener('beforeunload', event => { autoSave(); if (dirty() || (tabs && modifiedTabs().length) || submissionPanel?.needsAttention()) { event.preventDefault(); event.returnValue = ''; } });
     window.addEventListener('pagehide', autoSave);
     if (!window.HtmlEditorStartup.ready()) return;
     requestAnimationFrame(() => { paneLayout.refresh(); cm.refresh(); });

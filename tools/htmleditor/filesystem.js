@@ -255,17 +255,22 @@
       withFragment.hash = reference.slice(hash);
       return withFragment.href;
     }
-    resolveStylesheet(reference, base = '') {
+    resolveStylesheet(reference, base = '', drafts) {
       const path = resourcePath(reference, base);
-      const text = this.fileEntries.get(path)?.cssText;
+      const text = drafts?.get(path) ?? this.fileEntries.get(path)?.cssText;
       return typeof text === 'string' ? {path, text} : null;
     }
-    async copyPreviewFiles(currentPath) {
+    async copyPreviewFiles(currentPath, drafts) {
       const files = [];
       for (const [path, {file}] of this.fileEntries) {
-        if (path === currentPath || !file || (!TEXT_RE.test(path) && !IMAGE_RE.test(path))) continue;
+        if (path === currentPath || drafts?.has(path) || !file || (!TEXT_RE.test(path) && !IMAGE_RE.test(path))) continue;
         // 別タブで読める固定データを作る。ディスクのハンドルは渡さない。
         files.push({path, file:new File([await file.arrayBuffer()], file.name, {type:file.type})});
+      }
+      for (const [path, text] of drafts || []) {
+        if (path === currentPath || !TEXT_RE.test(path)) continue;
+        const type = /\.css$/i.test(path) ? 'text/css' : 'text/html';
+        files.push({path, file:new File([text], path.split('/').pop(), {type})});
       }
       return files;
     }

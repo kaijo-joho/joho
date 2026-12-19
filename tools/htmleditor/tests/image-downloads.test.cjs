@@ -25,9 +25,9 @@ test('エディタと作品プレビューのSRIが資産の実内容と一致�
   assert.match(html,/<script src="\.\.\/\.\.\/js\/display_settings_ui\.js[^>]+integrity="sha384-[^"]+"/);
   assert.match(html,/<link[^>]+href="\.\.\/\.\.\/css\/display-settings\.css[^>]+integrity="sha384-[^"]+"/);
   for(const file of ['download.js','local-downloads.js','download-availability.js'])assert(html.includes(file+'?v=html-school-login-20261120-r1'));
-  for(const file of ['editor.js','editor.css','layout.js','preview.js'])assert(html.includes(file+'?v=html-final-layout-20261220-r1'));
+  for(const file of ['editor.js','editor.css','project-tabs.js','preview.js','filesystem.js'])assert(html.includes(file+'?v=html-final-tabs-20261220-r1'));
+  assert(html.includes('layout.js?v=html-final-layout-20261220-r1'));
   assert(html.includes('folder-memory.js?v=html-final-workspace-20261220-r1'));
-  assert(html.includes('filesystem.js?v=html-editor-tree-20261219-r1'));
   assert(html.includes('../shared/help-panel-resizable.js?v=html-help-height-20261210-r1'));
   assert(html.includes('../shared/help-panel-embed.css?v=help-desk-entry-20261210-r1'));
   for(const file of ['../shared/help-panel-embed.js','help-consultation.js'])assert(html.includes(file+'?v=desk-inline-choices-20261210-r1'));
@@ -35,7 +35,7 @@ test('エディタと作品プレビューのSRIが資産の実内容と一致�
   for(const file of ['local-grading.js','submission.js'])assert(html.includes(file+'?v=html-grading-guide-20261207-r1'));
   assert(html.includes('navigation.js?v=html-editor-layout-20261026-r1'));
   const viewer=fs.readFileSync(path.join(root,'tools/htmleditor/project-preview.html'),'utf8');
-  for(const [shell,expected] of [[html,55],[viewer,4]]) {
+  for(const [shell,expected] of [[html,56],[viewer,4]]) {
     let count=0;
     for(const tag of shell.matchAll(/<(?:script|link)\b[^>]+>/g)){
       const integrity=/integrity="([^"]+)"/.exec(tag[0]),source=/(?:src|href)="([^"?]+)(?:\?[^"]*)?"/.exec(tag[0]);

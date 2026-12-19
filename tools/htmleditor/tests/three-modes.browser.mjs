@@ -151,8 +151,14 @@ try{
   await final.locator('#projectRefreshBtn').click();
   await idle(final);
   await indexEntry.click();
+  await idle(final);
+  assert.equal(await final.locator('#fileTabs [role=tab]').count(),1);
+  assert.match(await current(final),/編集中の作品/);
+  await final.locator('#fileTabs .close-file-tab').click();
   await final.locator('[data-choice="discard"]').click();
   await idle(final);
+  assert.equal(await final.locator('#fileTabsBar').isVisible(),false);
+  await indexEntry.click();await idle(final);
   ok('最終課題のテンプレートを接続先に保存し、作業中の内容と同名ファイルを保護');
  } else {
   const [downloaded] = await Promise.all([final.waitForEvent('download'),templateButton.click()]);
@@ -205,14 +211,32 @@ try{
  assert.equal(await activePath(),'pages/archive/about.html');
  assert.equal(await current(final),about.replaceAll('紹介','過去の紹介'));
  await setCode(final,about+'<!-- 未保存 -->');
+ const fileTab=path=>final.locator('#fileTabs [role=tab]').filter({has:final.getByText(path,{exact:true})});
+ const closeFile=path=>final.locator('#fileTabs').getByRole('button',{name:path+' を閉じる',exact:true});
+ await final.evaluate(()=>document.querySelector('.CodeMirror').CodeMirror.setCursor({line:0,ch:4}));
  await tree.locator('[data-path="pages/about.html"]').click();
+ await idle(final);
+ assert.equal(await activePath(),'pages/about.html');
+ assert(await fileTab('pages/about.html').isVisible());
+ assert(await fileTab('pages/archive/about.html').locator('.tab-modified').isVisible());
+ await closeFile('pages/archive/about.html').click();
  await final.locator('[data-choice="cancel"]').click();await idle(final);
+ assert.equal(await activePath(),'pages/about.html');
+ await fileTab('pages/archive/about.html').click();await idle(final);
  assert.equal(await activePath(),'pages/archive/about.html');
  assert.equal(await current(final),about+'<!-- 未保存 -->');
+ assert.equal(await final.evaluate(()=>document.querySelector('.CodeMirror').CodeMirror.getCursor().ch),4);
+ await final.evaluate(()=>document.querySelector('.CodeMirror').CodeMirror.undo());
+ assert.equal(await current(final),about.replaceAll('紹介','過去の紹介'));
+ await final.evaluate(()=>document.querySelector('.CodeMirror').CodeMirror.redo());
+ assert.equal(await current(final),about+'<!-- 未保存 -->');
  await tree.locator('[data-path="index.html"]').click();
+ await idle(final);
+ await closeFile('pages/archive/about.html').click();
  await final.locator('[data-choice="discard"]').click();await idle(final);
  assert.equal(await activePath(),'index.html');
- ok('作品ツリーの開閉・再走査・階層別の同名ファイル・キャンセル時の編集中表示を確認');
+ await closeFile('pages/about.html').click();await idle(final);
+ ok('同名タブの識別・カーソルと履歴の独立・非選択タブのキャンセルと破棄');
  const paneTops=await final.evaluate(()=>['leftPane','centerPane','rightPane'].map(id=>document.getElementById(id).getBoundingClientRect().top));
  assert(paneTops.every(top=>Math.abs(top-paneTops[0])<1),'ヘッダーの下に3列を揃える');
  await final.screenshot({path:join(evidence,'header-final-desktop.png'),fullPage:true});
@@ -303,7 +327,10 @@ try{
  assert.equal(await drawer.getAttribute('aria-expanded'),'false');
  assert.equal(await activePath(),'style.css');
  await layoutAt(1440,'wide');
- for(let i=0;i<4;i++){await cssEntry.click();await idle(final);}
+ for(let i=0;i<4;i++){
+  await closeFile('style.css').click();await idle(final);
+  await cssEntry.click();await idle(final);
+ }
  const pageSelect=final.locator('#previewPage');
  assert.equal(await pageSelect.inputValue(),'index.html');
  const pickerClear=async()=>{
@@ -360,12 +387,30 @@ try{
  }
  ok('CSS編集中に対象HTMLを切替、更新で下書きを確認し、直接保存時は保存したCSSを反映');
  await final.locator('#finalFileTree button').filter({hasText:/^index\.html$/}).click();
- await final.locator('[data-choice="discard"]').click();await idle(final);
+ await idle(final);
+ await checkColor('rgb(0, 0, 255)');
+ assert(await fileTab('style.css').locator('.tab-modified').isVisible());
  const afterEdit=await cssCopies();
  assert.equal(afterEdit.length,2);assert(afterEdit.some(item=>item.content==='body { color: blue; }'));
  assert(afterEdit.some(item=>item.docId===copies[0].docId&&item.content===copies[0].content));
  ok('CSSを5回開いても未編集の控えは1件で、再読込後の未保存編集は別に保持');
  const edited=home.replace('</body>','<p>未保存の編集</p></body>');await setCode(final,edited);await final.waitForTimeout(650);
+ await fileTab('index.html').press('ArrowRight');await idle(final);
+ assert.equal(await current(final),'body { color: blue; }');
+ await previewFrame.getByText('未保存の編集').waitFor({timeout:5000});
+ await checkColor('rgb(0, 0, 255)');
+ assert.equal(await final.locator('#fileTabs .tab-modified:visible').count(),2);
+ const [project]=await Promise.all([context.waitForEvent('page'),final.locator('#openPreviewTabBtn').click()]);
+ await project.frameLocator('#projectPreviewFrame').getByText('未保存の編集').waitFor({timeout:8000});
+ assert(await project.locator('#projectPreviewUnsaved').isVisible());
+ await project.waitForFunction(()=>{
+  const frame=document.querySelector('#projectPreviewFrame').contentDocument;
+  return frame?.body && getComputedStyle(frame.body).color==='rgb(0, 0, 255)';
+ },null,{timeout:5000});
+ await project.close();await idle(final);
+ await fileTab('style.css').press('Home');await idle(final);
+ assert.equal(await current(final),edited);
+ ok('矢印とHomeでタブを切り替え、未保存のHTMLとCSSをプレビューと別タブの両方に反映');
  await final.locator('#viewMenu > summary').click();
  await final.locator('#lessonPickerBtn').click();
  const [lesson]=await Promise.all([context.waitForEvent('page'),final.locator('#actionBody a').filter({hasText:'1-6.'}).click()]);pages.push(lesson);await idle(lesson);
@@ -393,13 +438,100 @@ try{
  ok('実習から最終課題も別タブで開き、ファイルは自動で開かない');
  async function createFinalFile(name){
   await final.locator('#newProjectFileBtn').click();await final.locator('#newFileName').fill(name);await final.locator('[data-choice="create"]').click();
-  await final.waitForFunction(name=>document.querySelector('#currentFileLabel').textContent===name || document.querySelector('[data-choice="discard"]'),name);
-  if(await final.locator('[data-choice="discard"]').isVisible())await final.locator('[data-choice="discard"]').click();
+  await final.waitForFunction(name=>document.querySelector('#currentFileLabel').textContent===name,name);
   await idle(final);
  }
+ async function discardTab(path){
+  await closeFile(path).click();await final.locator('[data-choice="discard"]').click();await idle(final);
+ }
+ await createFinalFile('draft.css');
+ await setCode(final,'body {color:purple}');
+ await createFinalFile('draft.html');
+ const unsavedPage=home.replace('style.css','draft.css').replace('紹介</a>','紹介</a>\n'+'<p>段落</p>\n'.repeat(130));
+ await setCode(final,unsavedPage);
+ await final.locator('#runBtn').click();await idle(final);
+ await checkColor('rgb(128, 0, 128)');
+ const scroll=()=>final.evaluate(()=>document.querySelector('.CodeMirror').CodeMirror.getScrollInfo().top);
+ await final.evaluate(()=>document.querySelector('.CodeMirror').CodeMirror.scrollTo(null,600));
+ const top=await scroll();assert(top>100);
+ await fileTab('draft.css').click();await idle(final);
+ assert.equal(await pageSelect.inputValue(),'draft.html');
+ await checkColor('rgb(128, 0, 128)');
+ assert.equal(await scroll(),0);
+ await fileTab('draft.html').click();await idle(final);
+ assert(Math.abs(await scroll()-top)<3);
+ await layoutAt(390,'tabs');
+ await final.locator('#paneNav button[data-pane="center"]').click();
+ await final.waitForFunction(()=>{
+  const list=document.querySelector('#fileTabs'), rect=list.getBoundingClientRect();
+  const tab=list.querySelector('.active').getBoundingClientRect();
+  return tab.left>=rect.left-1 && tab.right<=rect.right+1;
+ },null,{timeout:4000});
+ assert(await final.locator('#saveAllBtn').isVisible());
+ await final.screenshot({path:join(evidence,'file-tabs-390.png')});
+ await layoutAt(1440,'wide');
+ await fileTab('index.html').click();await idle(final);
+ await setCode(final,edited.replace('pages/about.html','draft.html'));
+ await final.locator('#runBtn').click();await idle(final);
+ await previewFrame.getByRole('link',{name:'紹介'}).click();
+ await back.waitFor({timeout:5000});await checkColor('rgb(128, 0, 128)');
+ assert.equal(await final.locator('#linkedFileName').innerText(),'draft.html');
+ await back.click();await checkColor('rgb(0, 0, 255)');
+ await setCode(final,edited);
+ await discardTab('draft.css');await discardTab('draft.html');
+ ok('作成直後のHTMLとCSS、リンク、スクロール位置と390px幅でのタブ表示を確認');
  if(engine==='chromium'){
-  await final.locator('#saveBtn').click();await idle(final);assert.match(await final.locator('#toast').innerText(),/Macのファイルに保存しました/);
+  const readDisk=name=>final.evaluate(async name=>(await(await(await window.showDirectoryPicker()).getFileHandle(name)).getFile()).text(),name);
+  await final.locator('.CodeMirror').click();await final.keyboard.press('Meta+s');await idle(final);
+  assert.match(await final.locator('#toast').innerText(),/Macのファイルに保存しました/);
   const disk=await final.evaluate(async()=>await(await(await window.showDirectoryPicker()).getFileHandle('index.html')).getFile().then(f=>f.text()));assert.equal(disk,edited);
+  assert.equal(await readDisk('style.css'),'body { color: green; }');
+  await final.evaluate(()=>{
+   window.previousPicker=window.showDirectoryPicker;
+   window.showDirectoryPicker=async()=>{throw new DOMException('cancelled','AbortError');};
+  });
+  await final.locator('#displayMenuWrap > summary').click();await final.locator('#settingsFolderBtn').click();
+  await final.locator('[data-choice="discard"]').click();await idle(final);
+  await final.evaluate(()=>{window.showDirectoryPicker=window.previousPicker;});
+  assert.equal(await current(final),edited);
+  assert(await fileTab('style.css').locator('.tab-modified').isVisible());
+  assert.equal(await final.evaluate(()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true}))),true);
+  await final.locator('#displayMenuWrap > summary').click();await final.locator('#disconnectBtn').click();
+  await final.locator('[data-choice="cancel"]').waitFor();
+  assert.match(await final.locator('#actionBody').innerText(),/style\.css/);
+  await final.keyboard.press('Escape');await idle(final);
+  assert.equal(await current(final),edited);
+  await setCode(final,home);
+  await final.locator('#saveAllBtn').click();await idle(final);
+  assert.equal(await readDisk('index.html'),home);
+  assert.equal(await readDisk('style.css'),'body { color: blue; }');
+  assert(await final.locator('#saveAllBtn').isDisabled());
+  assert.equal(await final.evaluate(()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true}))),false);
+  ok('⌘Sは選択中だけ保存。非選択の未保存タブも離脱警告・接続解除の確認・一括保存の対象');
+  await fileTab('style.css').click();await idle(final);
+  const cssDraft='body{color:teal}';
+  await setCode(final,cssDraft);
+  await fileTab('index.html').click();await idle(final);await setCode(final,edited);
+  await final.evaluate(async()=>{
+   const dir=await window.showDirectoryPicker();
+   const writer=await(await dir.getFileHandle('style.css')).createWritable();
+   await writer.write('body{color:orange}');await writer.close();
+  });
+  await final.locator('#saveAllBtn').click();await idle(final);
+  assert.match(await final.locator('#toast').innerText(),/1件.*style\.css.*別の操作/);
+  assert.equal(await readDisk('index.html'),edited);
+  assert.equal(await readDisk('style.css'),'body{color:orange}');
+  assert(await fileTab('style.css').locator('.tab-modified').isVisible());
+  await fileTab('style.css').click();await idle(final);assert.equal(await current(final),cssDraft);
+  await discardTab('style.css');
+  await final.locator('#displayMenuWrap > summary').click();await final.locator('#restoreBtn').click();
+  await final.locator('.recovery-list button').filter({hasText:/自動保存.*style\.css/}).first().click();await idle(final);
+  assert.equal(await current(final),cssDraft);
+  assert.equal(await readDisk('style.css'),'body{color:orange}');
+  assert.equal(await final.locator('#fileTabs [role=tab]').count(),2);
+  await discardTab('style.css');
+  assert.equal(await current(final),edited);
+  ok('一括保存の途中で外部変更を検出し、競合したタブは上書きせず残し、控えも個別に復旧');
   await createFinalFile('race.html');const raceSource=await current(final);
   await final.evaluate(()=>{const original=FileSystemDirectoryHandle.prototype.getFileHandle;FileSystemDirectoryHandle.prototype.getFileHandle=async function(name,options){
    if(name==='race.html'&&options?.create){FileSystemDirectoryHandle.prototype.getFileHandle=original;const handle=await original.call(this,name,options),w=await handle.createWritable();await w.write('別の操作で保存した内容');await w.close();return handle;}return original.call(this,name,options);
@@ -441,6 +573,7 @@ try{
  ok('実習名ファイルを自由編集で開いてもモード固定、復旧候補はモード別');
  await free.locator('#newProjectFileBtn').click();await free.locator('#newFileName').fill('../bad.html');await free.locator('[data-choice="create"]').click();assert(await free.locator('#actionError').isVisible());
  await free.locator('#newFileName').fill('new.html');await free.locator('[data-choice="create"]').click();await free.locator('[data-choice="discard"]').click();await idle(free);assert.equal(await free.locator('#currentFileLabel').innerText(),'new.html');assert(await free.locator('#dirtyMark').isVisible());
+ for(const page of [free,lesson])assert(!await page.locator('#fileTabsBar').isVisible());
  assert.equal(await free.locator('.identity-toolbar').count(),0);ok('新規HTML作成は危険なパスを拒否し、保存前を未保存として表示');
  for(const page of [free,final,lesson]){
   for(const theme of ['light','dark']){
@@ -508,10 +641,11 @@ try{
  }
  ok('最終課題・自由編集の行番号ヒントとヘルプに記録送信の誤案内がない');
  await context.route('**/final-config.js*',route=>route.abort());
+ await context.route('**/project-tabs.js*',route=>route.abort());
  for(const suffix of ['', '?lesson=html16']){
   const page=await context.newPage();pages.push(page);await page.goto(base+suffix);await idle(page);
  }
- ok('最終課題設定を取得できない場合も自由編集と既存実習を起動できる');
+ ok('最終課題設定とタブ用スクリプトを取得できない場合も自由編集と既存実習を起動できる');
  assert.equal(report.gasRequests.length,0);assert.deepEqual(report.errors,[]);
  ok('実GAS接続・提出・Mac mini通信なし、ブラウザ例外なし');
 }finally{
