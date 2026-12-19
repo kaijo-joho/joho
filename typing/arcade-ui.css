@@ -96,7 +96,7 @@ body:is([data-screen-state="result"],[data-screen-state="saving"]) #resultPanel{
 .arcadeResultActions .retryLarge{min-width:0;font-size:.98rem;padding:10px 20px}
 .arcadeResultActions .modeSelectBtn{border-color:var(--line);color:var(--fg)}
 body[data-screen-state="countdown"] #kanaText{font-weight:800}
-body[data-screen-state="countdown"] #romajiText{font-family:inherit;font-size:.85rem;color:var(--muted)}
+body[data-screen-state="countdown"] #romajiText{width:100%;text-align:center;font-family:inherit;font-size:.85rem;color:var(--muted)}
 
 @media(max-width:900px){
   .arcadeSelectionColumns{grid-template-columns:140px minmax(155px,200px) minmax(0,1fr);gap:10px}

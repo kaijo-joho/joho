@@ -3333,6 +3333,7 @@
     url
   }));
   const HISTORY_KEY = 'typingQuestMvpHistory';
+  const LEGACY_RESULT_DETAILS_KEY = 'typingQuest.staticSubmittedResults';
   const LAST_GAME_ID_KEY = 'typingQuest.lastGameId';
   const PLAYER_STATE_KEY = 'typingQuest.playerState';
   const PENDING_RESULTS_KEY = 'typingQuest.pendingResults';
@@ -3706,8 +3707,6 @@
       },
       async submitResult(result){
         if (!gasRuntime || !runtimeConfig.submitResult) {
-          console.info('submitResult skipped in static runtime', result);
-          saveStaticSubmittedResult(result);
           return { skipped: true };
         }
         const response = await gasRun('submitTypingQuestResult', result);
@@ -5009,12 +5008,24 @@
   }
 
   function clearCustomCsvDataset(){
-    state.customCsv = null;
     try {
+      // 旧版の入力詳細に残るCSVの語句だけを除き、スコア履歴は残す。
+      const raw = localStorage.getItem(LEGACY_RESULT_DETAILS_KEY);
+      if (raw !== null) {
+        const details = JSON.parse(raw);
+        if (!Array.isArray(details)) throw new Error('Invalid legacy result details');
+        const keep = details.filter(item => item?.gameId !== CUSTOM_CSV_MODE_ID);
+        if (keep.length !== details.length) {
+          if (keep.length) localStorage.setItem(LEGACY_RESULT_DETAILS_KEY, JSON.stringify(keep));
+          else localStorage.removeItem(LEGACY_RESULT_DETAILS_KEY);
+        }
+      }
       localStorage.removeItem(CUSTOM_CSV_STORAGE_KEY);
     } catch (error) {
-      console.warn('Failed to clear custom CSV dataset', error);
+      window.alert('CSVと以前の入力詳細を削除できませんでした。ブラウザの保存設定を確認してください。');
+      return;
     }
+    state.customCsv = null;
     MODES = upsertCustomCsvMode(MODES);
     selectNavSub('custom', { focusItem: false });
   }
@@ -10680,7 +10691,6 @@
     if (!payload) return;
     if (!options.auto) cancelScheduledSaveRetry();
     if (!shouldSubmitResultPayload(payload)) {
-      saveStaticSubmittedResult(payload);
       resetSaveRetryState();
       setSaveState('saved');
       if (isSessionResultPayload(payload)) await refreshSessionResultSummary({ startAutoRefresh: true });
@@ -11254,19 +11264,6 @@
       localStorage.setItem(PENDING_RESULTS_KEY, JSON.stringify(next));
     } catch (err) {
       console.warn('Pending result remove failed:', err);
-    }
-  }
-
-  function saveStaticSubmittedResult(result){
-    if (!result || !result.resultId) return;
-    try {
-      const key = 'typingQuest.staticSubmittedResults';
-      const records = JSON.parse(localStorage.getItem(key) || '[]');
-      const next = Array.isArray(records) ? records.filter(item => item && item.resultId !== result.resultId) : [];
-      next.unshift(result);
-      localStorage.setItem(key, JSON.stringify(next.slice(0, 20)));
-    } catch (err) {
-      console.warn('Static result save failed:', err);
     }
   }
 
@@ -12276,8 +12273,10 @@
       completed: result.completed,
       score: result.score
     });
-    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(arr.slice(0, 10))); }
-    catch (error) { console.warn('Device history could not be saved.'); }
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(arr.slice(0, 10)));
+      PLAYER_STATE.bestResults = loadStaticPlayerState().bestResults;
+    } catch (error) { console.warn('Device history could not be saved.'); }
   }
 
   function renderHistory(){
@@ -12318,10 +12317,34 @@
     return String(value || '').replace(/^\d{4}\//, '').replace(/:\d{2}$/, '');
   }
 
+  function clearLegacyArcadeBests(){
+    const stored = JSON.parse(localStorage.getItem(PLAYER_STATE_KEY) || '{}');
+    const bests = stored?.bestResults;
+    if (!bests || typeof bests !== 'object' || Array.isArray(bests)) return;
+    const arcadeIds = Object.keys(bests).filter(id => id.startsWith('AR-') || id === CUSTOM_CSV_MODE_ID);
+    if (!arcadeIds.length) return;
+    arcadeIds.forEach(id => delete bests[id]);
+    localStorage.setItem(PLAYER_STATE_KEY, JSON.stringify(stored));
+  }
+
   function clearHistory(){
     if (!window.confirm('この端末のリザルト履歴をすべて消しますか？')) return;
-    try { localStorage.removeItem(HISTORY_KEY); }
-    catch (error) { return; }
+    try {
+      localStorage.removeItem(LEGACY_RESULT_DETAILS_KEY);
+      localStorage.removeItem(HISTORY_KEY);
+    } catch (error) {
+      window.alert('履歴をすべて削除できませんでした。ブラウザの保存設定を確認し、もう一度お試しください。');
+      return;
+    }
+    try {
+      clearLegacyArcadeBests();
+    } catch (error) {
+      window.alert('履歴は削除しましたが、以前のベスト記録を削除できませんでした。');
+    }
+    PLAYER_STATE.bestResults = loadStaticPlayerState().bestResults;
+    els.rScoreDelta.textContent = '';
+    els.rAchievement.textContent = '';
+    renderNavigation();
     renderHistory();
   }
 
