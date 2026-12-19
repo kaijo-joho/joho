@@ -6,7 +6,11 @@
     const panel = document.getElementById('editorContainer'), save = document.getElementById('saveAllBtn');
     const files = new Map(), nodes = new Map();
     let selected = null, serial = 0, lastModified = false, wasBusy = false;
-    panel.setAttribute('role', 'tabpanel');
+    const fileLabel = document.getElementById('currentFileLabel');
+    const heading = document.createElement('span');
+    heading.className = 'current-project-file';
+    fileLabel.before(heading);
+    heading.append(fileLabel, document.getElementById('dirtyMark'));
     save.addEventListener('click', saveAll);
     function add(path) {
       const row = document.createElement('div'), tab = document.createElement('button');
@@ -52,9 +56,13 @@
       if (!busy && !wasBusy && selected === active?.fileName && lastModified === active?.modified && nodes.size === files.size) return;
       wasBusy = busy;
       lastModified = active?.modified;
-      bar.hidden = !files.size;
-      for (const [path, {row}] of nodes) {
-        if (!files.has(path)) { row.remove(); nodes.delete(path); }
+      bar.hidden = files.size < 2;
+      if (bar.hidden) {
+        panel.removeAttribute('role');
+        panel.removeAttribute('aria-labelledby');
+      } else panel.setAttribute('role', 'tabpanel');
+      for (const [path, {row, remove}] of nodes) {
+        if (!files.has(path)) { remove.remove(); row.remove(); nodes.delete(path); }
       }
       const names = new Set(), duplicates = new Set();
       for (const path of files.keys()) {
@@ -73,9 +81,11 @@
         tab.setAttribute('aria-selected', String(current));
         tab.dataset.tip = path + (entry.modified ? '（未保存）' : '');
         tab.setAttribute('aria-label', tab.dataset.tip);
-        if (current) panel.setAttribute('aria-labelledby', tab.id);
+        // 1ファイルでも閉じられるよう、同じボタンをファイル名の横へ移す。
+        const parent = bar.hidden ? heading : row;
+        if (remove.parentNode !== parent) parent.append(remove);
+        if (current && !bar.hidden) panel.setAttribute('aria-labelledby', tab.id);
       }
-      if (!active) panel.removeAttribute('aria-labelledby');
       save.disabled = busy || ![...files.values()].some(entry => entry.modified);
       if (selected !== active?.fileName) {
         selected = active?.fileName;
@@ -83,7 +93,7 @@
       }
     }
     if (window.ResizeObserver) new ResizeObserver(reveal).observe(list);
-    return {files, render, activeButton:() => nodes.get(selected)?.tab};
+    return {files, render, activeButton:() => bar.hidden ? null : nodes.get(selected)?.tab};
   }
   window.HtmlProjectTabs = {create};
 })();

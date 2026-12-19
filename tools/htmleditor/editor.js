@@ -706,7 +706,7 @@
     displayState();
     runPreview(fragment);
     setPane('center');
-    pendingDialogFocus = tabs.activeButton();
+    pendingDialogFocus = tabs.activeButton() || cm.getInputField();
   }
   async function allowCloseTab(entry, restoring = false) {
     if (!entry?.modified) return true;
@@ -747,7 +747,7 @@
     else {
       displayState();
       if (entry.modified || path === cssTarget) runPreview();
-      pendingDialogFocus = tabs.activeButton();
+      pendingDialogFocus = tabs.activeButton() || cm.getInputField();
     }
   }
   async function saveModifiedTabs() {
@@ -1386,7 +1386,7 @@
       const about = root.querySelector('[data-help-topic="about"]');
       try {
         window.JohoToolHelpDesk.create({...helpOptions, appId:'htmleditor', mode:helpMode,
-          appVersion:'0.11.4', guideRevision:helpMode === 'final' ? 7 : 3,
+          appVersion:'0.11.4', guideRevision:helpMode === 'final' ? 8 : 3,
           storageKey:'joho.htmleditor.help.' + helpMode + '.v1',
           about, fallback:root.querySelector('[data-help-topic="' + (helpMode === 'final' ? 'intro' : 'save') + '"]'),
           createConsultation:window.HtmlEditorHelpConsultation?.create,
@@ -1593,7 +1593,7 @@
         if (editorMode === 'final') {
           textNode(body,'2列のときは「ファイル」で一覧を開きます。幅の狭い画面では「ファイル」「コード」「プレビュー」を切り替えます。フォルダ名で開閉し、ファイル名でHTML・CSSを開きます。画像を選ぶと大きさを確認できます。新しいファイルは「＋」、Finderで変更した後はその横の「一覧を読み直す」を使います。');
           textNode(body,'リンク先のファイル名はプレビューの青い帯に表示されます。「編集中のページに戻る」で、編集を続けたまま元のページを確認できます。');
-          textNode(body,'HTMLとCSSは編集欄のタブで切り替えます。●は未保存の印です。「保存」（⌘S）は選択中のファイルだけを、「すべて保存」は●が付いたタブをまとめて保存します。');
+          textNode(body,'「保存」（⌘S）で編集中のファイルを保存します。2つ以上開くとタブが表示されます。「すべて保存」で、未保存の印（●）が付いたタブをまとめて保存できます。');
           textNode(body,'CSSを編集するときは「表示するHTML」でページを選びます。⌘Enterで、保存前のHTMLとCSSを組み合わせて確認できます。');
         } else textNode(body,'作品フォルダを接続し、階層一覧からHTML・CSSを開いて編集・保存します。Finderで素材を変更したら、一覧やプレビューを更新します。');
         textNode(body,'保存は⌘S、プレビュー更新は⌘Enterです。ページやリンク、写真の見え方は自分でも確認します。');

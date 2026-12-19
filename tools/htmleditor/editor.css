@@ -711,7 +711,14 @@ body.left-collapsed #leftPane, body.right-collapsed #rightPane {
   box-shadow: inset 0 -3px var(--accent);
   font-weight: 700;
 }
-.file-tab button {
+.current-project-file {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  gap: 4px;
+}
+.file-tab [role="tab"], .close-file-tab {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -725,16 +732,17 @@ body.left-collapsed #leftPane, body.right-collapsed #rightPane {
   font-size: .86rem;
   cursor: pointer;
 }
-.file-tab button:hover { background: var(--accent-soft); color: var(--accent); }
-.file-tab button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.file-tab button:hover, .close-file-tab:hover { background: var(--accent-soft); color: var(--accent); }
+.file-tab button:focus-visible, .close-file-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 .file-tab button span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .file-tab .tab-modified { color: var(--accent); font-size: .7rem; }
-.file-tab .close-file-tab { flex: none; justify-content: center; width: 32px; padding: 0; }
+.close-file-tab { flex: none; justify-content: center; width: 32px; padding: 0; }
+.current-project-file .close-file-tab { min-height: 28px; width: 28px; border-radius: 5px; }
 #saveAllBtn { flex: none; padding: 4px 6px; min-height: 32px; font-size: .8rem; }
 #saveAllBtn svg { width: 16px; height: 16px; }
 @media (pointer: coarse) {
-  .file-tab button, #saveAllBtn { min-height: 44px; }
-  .file-tab .close-file-tab { width: 44px; }
+  .file-tab button, .current-project-file .close-file-tab, #saveAllBtn { min-height: 44px; }
+  .file-tab .close-file-tab, .current-project-file .close-file-tab { width: 44px; }
 }
 @container (max-width: 280px) {
   #saveAllBtn svg { display: none; }

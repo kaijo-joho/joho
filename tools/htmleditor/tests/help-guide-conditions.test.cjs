@@ -63,11 +63,11 @@ test('the final guide is generated from the current source and contains only fin
   const { validateGuide } = await import('../../../help-desk/preview/core.mjs');
   validateGuide(htmlFinalGuide);
   assert.equal(htmlFinalGuide.source_sha256, createHash('sha256').update(readFileSync(guidePath)).digest('hex'));
-  assert.equal(htmlFinalGuide.guide_revision, 7);
+  assert.equal(htmlFinalGuide.guide_revision, 8);
   assert.match(htmlFinalGuide.operations['op-final-display'].steps.join(''), /2列.*［ファイル］.*Esc/);
   assert.match(htmlFinalGuide.operations['op-final-preview'].steps.join(''), /青い帯.*編集中のページに戻る/);
   assert.match(htmlFinalGuide.operations['op-final-edit'].steps.join(''), /表示するHTML/);
-  assert.match(htmlFinalGuide.operations['op-final-edit'].steps.join(''), /タブ.*未保存/);
+  assert.match(htmlFinalGuide.operations['op-final-edit'].steps.join(''), /2つ以上.*タブ.*未保存/);
   assert.match(htmlFinalGuide.operations['op-final-save'].steps.join(''), /⌘S.*すべて保存/);
   assert.match(htmlFinalGuide.operations['op-final-preview'].steps.join(''), /画像を閉じる/);
   assert.match(htmlFinalGuide.operations['op-final-save'].steps.join(''), /前回のファイルを開く/);
@@ -84,7 +84,7 @@ test('the help frame keeps guide revisions scoped to the requested mode', async 
   const { embedGuide, readEmbedRequest } = await import('../../../help-desk/preview/embed-bridge.mjs');
   const request = { appId: 'htmleditor', appVersion: '0.11.4' };
   const practice = { ...request, mode: 'practice', guideRevision: 3 };
-  const final = { ...request, mode: 'final', guideRevision: 7 };
+  const final = { ...request, mode: 'final', guideRevision: 8 };
   assert.equal(htmlPracticeGuide.guide_revision, 3);
   assert.equal(embedGuide(practice, htmlPracticeGuide).modeLabel, '実習モード');
   assert.equal(embedGuide(final, htmlFinalGuide).modeLabel, '最終課題モード');
@@ -93,7 +93,7 @@ test('the help frame keeps guide revisions scoped to the requested mode', async 
   assert.equal(draftGuides.htmleditor.guide_revision, 2);
   assert.equal(embedGuide(practice, draftGuides.htmleditor), null);
   const url = new URL('https://joho.kaijo.ed.jp/help-desk/preview/embed.html');
-  url.search = new URLSearchParams({ app: 'htmleditor', mode: 'final', appVersion: '0.11.4', guideRevision: '7' });
+  url.search = new URLSearchParams({ app: 'htmleditor', mode: 'final', appVersion: '0.11.4', guideRevision: '8' });
   url.hash = 'f'.repeat(32);
   assert.equal(readEmbedRequest(url).mode, 'final');
   url.searchParams.set('mode', 'free');

@@ -154,10 +154,17 @@ try{
   await idle(final);
   assert.equal(await final.locator('#fileTabs [role=tab]').count(),1);
   assert.match(await current(final),/編集中の作品/);
-  await final.locator('#fileTabs .close-file-tab').click();
+  assert(!await final.locator('#fileTabsBar').isVisible());
+  assert(await final.locator('#dirtyMark').isVisible());
+  assert(await final.locator('#saveBtn').isEnabled());
+  await final.locator('.current-project-file .close-file-tab').click();
+  await final.locator('[data-choice="cancel"]').click();await idle(final);
+  assert.match(await current(final),/編集中の作品/);
+  await final.locator('.current-project-file .close-file-tab').click();
   await final.locator('[data-choice="discard"]').click();
   await idle(final);
   assert.equal(await final.locator('#fileTabsBar').isVisible(),false);
+  assert.equal(await final.locator('.current-project-file .close-file-tab').count(),0);
   await indexEntry.click();await idle(final);
   ok('最終課題のテンプレートを接続先に保存し、作業中の内容と同名ファイルを保護');
  } else {
@@ -171,6 +178,12 @@ try{
   ok('直接保存に未対応のブラウザでは index.html をダウンロード');
  }
  assert.equal(await current(final),home);await final.frameLocator('#previewIframe').locator('h1').waitFor();
+ const tabBar=final.locator('#fileTabsBar'), editorPanel=final.locator('#editorContainer');
+ const singleClose=final.locator('.current-project-file').getByRole('button',{name:'index.html を閉じる',exact:true});
+ assert(!await tabBar.isVisible());
+ assert(await singleClose.isVisible());
+ assert.equal(await editorPanel.getAttribute('role'),null);
+ const singleHeight=(await editorPanel.boundingBox()).height;
  const tree=final.locator('#finalFileTree');
  const branch=path=>tree.locator('details[data-folder="'+path+'"]');
  const activePath=()=>tree.locator('[aria-current="true"]').getAttribute('data-path');
@@ -208,6 +221,12 @@ try{
  if(engine==='chromium')assert(await branch('styles').getByText('空のフォルダ').isVisible());
  await pagesToggle.click();
  await nested.click();await idle(final);
+ assert(await tabBar.isVisible());
+ assert.equal(await final.locator('#fileTabs [role=tab]:visible').count(),2);
+ assert(!await singleClose.isVisible());
+ assert(await final.locator('#saveAllBtn').isVisible());
+ assert.equal(await editorPanel.getAttribute('role'),'tabpanel');
+ assert((await editorPanel.boundingBox()).height<singleHeight);
  assert.equal(await activePath(),'pages/archive/about.html');
  assert.equal(await current(final),about.replaceAll('紹介','過去の紹介'));
  await setCode(final,about+'<!-- 未保存 -->');
@@ -236,6 +255,12 @@ try{
  await final.locator('[data-choice="discard"]').click();await idle(final);
  assert.equal(await activePath(),'index.html');
  await closeFile('pages/about.html').click();await idle(final);
+ assert(!await tabBar.isVisible());
+ assert(await singleClose.isVisible());
+ assert.equal(await editorPanel.getAttribute('aria-labelledby'),null);
+ assert.equal(await current(final),home);
+ assert.equal((await editorPanel.boundingBox()).height,singleHeight);
+ ok('1ファイルでは閉じるボタンを残し、2ファイル目でタブバーを表示。1つに戻ると編集領域も復元');
  ok('同名タブの識別・カーソルと履歴の独立・非選択タブのキャンセルと破棄');
  const paneTops=await final.evaluate(()=>['leftPane','centerPane','rightPane'].map(id=>document.getElementById(id).getBoundingClientRect().top));
  assert(paneTops.every(top=>Math.abs(top-paneTops[0])<1),'ヘッダーの下に3列を揃える');
