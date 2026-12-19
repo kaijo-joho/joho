@@ -1,10 +1,10 @@
 import { questionKey } from './core.mjs';
 import { CloudError, GoogleBridge, bridgeURL, codeHash, submissionText, confirmationSubmission } from './cloud.mjs?v=20261215-py21-live1';
 import { ToolsDraftPanel, verifyDraftConnection } from './tools-store-ui.mjs?v=20261218-validation-work-status1';
-import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession, TRIAL_PROTOCOL, TRIAL_KIND } from './trial.mjs?v=20261219-py31-reviewed1';
+import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession, TRIAL_PROTOCOL, TRIAL_KIND } from './trial.mjs?v=20261219-py32-reviewed1';
 import { authErrors, retryErrors } from './tools-store.mjs?v=20261218-validation-fixes1';
 import { trialConfig } from './trial-config.mjs?v=20261017-school-trial1';
-import { validateAssessmentPolicy, evaluateAssessment, studyResults } from './local-assessment.mjs?v=20261219-py25-reviewed1';
+import { validateAssessmentPolicy, evaluateAssessment, studyResults } from './local-assessment.mjs?v=20261219-py32-reviewed1';
 import { py21TrialVersion } from './confirmation-store.mjs?v=20261215-py21-live1';
 import { PY21_ENGINE, evaluatePy21, py21Evidence } from './py21-assessment.mjs?v=20261215-py21-live1';
 

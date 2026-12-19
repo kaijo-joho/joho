@@ -201,3 +201,31 @@ test('採点用入力の照合では、同じ出力でも別の入力を受理�
     assert.deepEqual(plain(ctx.PythonEditorLocalAssessment.evaluate(policy,data)),local);
   }
 });
+
+test('2つの入力を順に照合し、小数点のある異なる出力を区別する',()=>{
+  const body=snapshot(['exact-output: r = 20'],{target:'output'}), policy=compileAssessment(body);
+  const code='pass';
+  const expected={id:'two-inputs',values:[6,3],label:'2つの値',preservePunctuation:true,
+    lines:[[studyOutputHash('r = 20',{preservePunctuation:true})]]};
+  policy.study={cases:[expected],credit:[{id:policy.checks[1].id,mode:'any-output',cases:[expected.id]}]};
+  delete policy.policyHash;
+  policy.policyHash=assessmentCodeHash(assessmentCanonical(policy));
+  assert.doesNotThrow(()=>validateAssessmentPolicy(policy));
+  const trial=(values,stdout,source=code)=>({code:source,outcome:'success',truncated:false,
+    inputs:values.map(value=>({value:String(value)})),stdout});
+  for(const [sample,attempted,passed] of [
+    [trial([6,3],'r = 20'),true,true],
+    [trial([6,3],'r = 2.0'),true,false],
+    [trial([3,6],'r = 20'),false,false],
+    [trial([6],'r = 20'),false,false],
+    [trial([6,3,1],'r = 20'),false,false],
+    [trial([6,3],'r = 20',code+'\n'),false,false]
+  ]){
+    const {cases,evidence}=studyResults(policy.study,[sample],code);
+    assert.deepEqual(cases.map(item=>[item.attempted,item.passed]),[[attempted,passed]]);
+    const request=input(code,sample.stdout,{evidence});
+    const result=evaluateAssessment(policy,request);
+    assert.equal(result.checks[1].passed,passed);
+    assert.deepEqual(plain(ctx.PythonEditorLocalAssessment.evaluate(policy,request)),result);
+  }
+});

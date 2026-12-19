@@ -314,12 +314,69 @@ const reviseUnit = {
       '各回で要素を1つ足し、すべての要素を処理し終えたところで合計を表示します。');
   },
   py32(step) {
+    const definition = step('9af055f4');
+    blockMatching(definition, 'p')?.replaceChildren(
+      inline('def 関数名(仮引数1, 仮引数2):'), ' のように関数を定義します。',
+      '行末に半角コロンを付け、関数の中の処理を半角スペース4つ分だけ字下げします。',
+      '括弧の中に書く、値を受け取るための変数を仮引数と呼びます。');
+    blockMatching(definition, 'p', node => text(node).startsWith('def文の最後'))?.replaceChildren(
+      inline('return'), ' が実行されると、その時点で関数の処理が終わり、指定した値が呼び出し元へ返ります。',
+      inline('print()'), ' は画面に表示します。計算した値を呼び出し元で使うには、',
+      inline('return'), ' で返します。値を指定せずに関数の実行が終わると ', inline('None'), ' が返ります。');
+    const calling = step('4682cb2c');
+    blockMatching(calling, 'p')?.replaceChildren(
+      '関数を呼び出すときに渡す値を実引数と呼びます。この単元では、書いた位置の順に実引数が仮引数へ渡ります。',
+      '戻り値は、代入してから利用できます。');
+    const structure = step('b5f1ac7c');
+    blockMatching(structure, 'p')?.replaceChildren('関数は、呼び出される前に定義しておきます。',
+      '字下げが戻ったところからが関数の外側の処理です。関数の定義の後に空行を2行置くと、呼び出す箇所を見つけやすくなります。');
+    for (const [entry,source] of [
+      [definition, 'def 関数名(仮引数1, 仮引数2):\n    # 関数で行う処理\n    return 戻り値'],
+      [calling, '変数 = 関数名(実引数1, 実引数2)'],
+      [structure, 'def 関数名(仮引数1, 仮引数2):\n    # 呼び出されたときに行う処理\n    return 戻り値\n\n\n変数 = 関数名(実引数1, 実引数2)']
+    ]) {
+      const syntax = blockMatching(entry, 'pre.python.example')?.querySelector('code');
+      if (syntax) syntax.textContent = source;
+    }
+    const triangle = step('66735364');
+    blockMatching(triangle, 'p')?.replaceChildren(
+      inline('triangle_area(3, 4)'), ' を呼ぶと、底辺3は ', inline('base'), '、高さ4は ', inline('height'),
+      ' に渡ります。関数の中の ', inline('area'), ' は関数内で使う変数です。',
+      '呼び出し元では、返ってきた値を別の変数 ', inline('area'), ' に代入して表示します。');
+
+    const temperature = step('3f3f124a');
+    blockMatching(temperature, 'p', node => text(node).startsWith('日本では'))?.replaceChildren(
+      'セルシウス温度（セ氏）は ℃、ファーレンハイト温度（華氏）は °F で表します。',
+      '華氏は米国などで使われます。セ氏の値に9を掛けて5で割り、32を足すと華氏の値になります。');
+    blockMatching(temperature, 'p', node => text(node).startsWith('※変数'))?.replaceChildren(
+      '入力した値は実引数 ', inline('celsius'), ' として、仮引数 ', inline('x'), ' に渡ります。',
+      '換算した値が返るので、呼び出し元で ', inline('fahrenheit'), ' に代入して表示します。');
+    const temperatureOutput = blockMatching(temperature, 'pre.result')?.querySelector('code');
+    if (temperatureOutput) temperatureOutput.textContent = temperatureOutput.textContent.replace(/[ \t]+# 36\.4と入力/g, '');
+    if (temperature) temperature.question.prompt =
+      '見本を入力して実行します。出力欄に「セ氏温度 = 」が表示されたら、半角で 36.4 を入力して Enter を押しましょう。';
+
     const quadratic = step('39e2bbfa');
     if (!quadratic) return;
+    blockMatching(quadratic, 'p')?.replaceChildren(
+      '係数 ', inline('a, b, c'), ' を受け取り、二次方程式の実数解を求めます。', inline('a'),
+      ' には0以外を入力します。実数解がなければ ', inline('False'), '、重解なら小数1つ、異なる2つの解があれば ',
+      inline('[x1, x2]'), ' を返します。呼び出し元で戻り値の型に応じて表示を変えます。');
     const index = quadratic.blocks.indexOf(quadratic.sample);
-    quadratic.blocks.splice(index, 0, element('p', '小数の計算では丸め誤差が生じます。', inline('b ** 2'), ' と ',
-      inline('4 * a * c'), ' がごく近いときは、', inline('math.isclose()'), ' を使って重解と判定します。',
-      '係数を 0.1、0.6、0.9 に変えて実行すると、約 −3 の重解を確認できます。'));
+    quadratic.blocks.splice(index, 0, element('p', inline('math.isclose()'), ' で、引き算する前の ',
+      inline('b ** 2'), ' と ', inline('4 * a * c'), ' を比較します。',
+      '小数の丸め誤差を考慮して、2つの値がごく近ければ見本では重解として扱います。',
+      '重解が0の場合は ', inline('0.0'), ' を返すので、', inline('-0.0'), ' と表示されることを避けられます。'));
+    const quadraticOutput = blockMatching(quadratic, 'pre.result')?.querySelector('code');
+    if (quadraticOutput) quadraticOutput.textContent = quadraticOutput.textContent.replace(/[ \t]+# (?:1|-5|6)と入力/g, '');
+    quadratic.blocks.push(element('ul',
+      element('li', inline('a = 1, b = 2, c = 1'), ' → ', inline('x = -1.0 （重解）')),
+      element('li', inline('a = 1, b = 0, c = 1'), ' → ', inline('解なし')),
+      element('li', inline('a = 1, b = 0, c = 0'), ' → ', inline('x = 0.0 （重解）')),
+      element('li', inline('a = 0.1, b = 0.6, c = 0.9'), ' → 約 −3 の重解')
+    ));
+    quadratic.question.prompt =
+      '見本を入力して実行し、出力欄で a に 1、b に -5、c に 6 を順に入力しましょう。符号と小数点には半角の - と . を使い、1つずつ Enter で確定します。';
   },
   py34(_step, entries) {
     for (const entry of entries) {
