@@ -87,6 +87,9 @@
       this.iframe = options.iframe; this.fs = options.fs;
       this.onNavigate = options.onNavigate;
       this.onNotice = options.onNotice || (() => {});
+      this.onLinkedPage = options.onLinkedPage;
+      this.readEditorPage = options.readEditorPage;
+      this.entryPath = '';
       this.onTitle = options.onTitle || (() => {});
       this.onDiagnostics = typeof options.onDiagnostics === 'function' ? options.onDiagnostics : null;
       this.projectView = options.projectView === true;
@@ -120,6 +123,8 @@
       this.localLinks.clear();
       this.renderedHtml = this.fragment = this.basePath = '';
       this.linked = false; this.cssPreview = null;
+      this.entryPath = '';
+      this.onLinkedPage?.('');
       this.onTitle(null); this.onNotice('');
       // WebKit では空の srcdoc と直後の HTML の読み込みが競合する。
       // 読み込み待ちの間は旧表示を隠し、次の内容が決まってから一度だけ遷移する。
@@ -132,8 +137,10 @@
     }
     update(source, basePath = '', fragment = '', linked = false, cssPreview = null) {
       this.revision++; this.linked = linked;
+      if (!linked) this.entryPath = basePath;
       this.cssPreview = cssPreview;
       this.basePath = basePath;
+      this.onLinkedPage?.(linked && basePath !== this.entryPath ? basePath : '');
       this.fragment = typeof fragment === 'string' && fragment.startsWith('#') ? fragment : '';
       this.releaseStylesheets();
       this.renderedHtml = this.transform(source);
@@ -150,10 +157,13 @@
       const current = () => revision === this.revision && fs === this.fs && entries === fs?.fileEntries && directory === fs?.dirHandle;
       try {
         if (!link) throw Error('リンク先を読み込んだフォルダ内で見つけられません。パスを確認してください。');
-        const source = await fs.readFile(link.path, {activate:false});
+        // 作品内のリンクで元のHTMLに戻る場合も、未保存の編集内容を反映する。
+        const returning = Boolean(this.onLinkedPage) && link.path === this.entryPath;
+        const draft = returning ? this.readEditorPage?.(link.path) : null;
+        const source = draft ?? await fs.readFile(link.path, {activate:false});
         // 更新・別ファイルの選択・フォルダ変更後に古い読取りを表示しない。
         if (!current() || !fs.fileEntries.has(link.path)) return;
-        this.update(source, link.path, link.fragment, true, this.cssPreview);
+        this.update(source, link.path, link.fragment, !returning, this.cssPreview);
       } catch (error) {
         if (!current()) return;
         if (restoreOnFailure && this.iframe) this.iframe.srcdoc = this.renderedHtml;
@@ -234,7 +244,7 @@
           localLinks.set(destination, href);
         } else node.removeAttribute('href');
       });
-      const linkedNotice = !this.projectView && this.linked ? 'リンク先をプレビューしています：' + this.basePath + '。編集中のファイルは変わりません。更新すると元の表示へ戻ります。' : '';
+      const linkedNotice = !this.projectView && !this.onLinkedPage && this.linked ? 'リンク先をプレビューしています：' + this.basePath + '。編集中のファイルは変わりません。更新すると元の表示へ戻ります。' : '';
       const cssNotice = this.cssPreview && !applied ? 'このページは ' + this.cssPreview.path + ' を読み込んでいません。表示するHTMLやlinkタグを確認してください。' : '';
       this.onNotice([linkedNotice, cssNotice, missing.size ? '表示できない参照：' + [...missing].slice(0,8).join('、') +
         '。画像やCSSを含むフォルダを読み込み、相対パスを確認してください。外部素材の自動読込は行いません。' : ''].filter(Boolean).join(' '));

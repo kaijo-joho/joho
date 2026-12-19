@@ -632,7 +632,16 @@ body.pane-resizing::after {
 }
 #previewPage:focus-visible { outline: 2px solid var(--accent); }
 @media (any-pointer: coarse) { #previewPage { min-height: 44px; } }
-.previewing-image :is(#previewTitle,#previewTarget,#previewNotice,#previewContainer,#runBtn,#openPreviewTabBtn) { display: none; }
+#previewNavigation {
+  display: flex; flex: none; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 4px 12px; padding: 6px 10px; color: var(--accent); background: var(--accent-soft);
+  border-bottom: 1px solid var(--line); font-size: .85rem;
+}
+#previewNavigation span { min-width: 0; overflow-wrap: anywhere; max-height: min(7em, 18dvh); overflow: auto; }
+#linkedFileName { font-weight: 700; }
+#returnToEditorPageBtn { min-height: 44px; color: inherit; border-color: currentColor; background: var(--panel); white-space: normal; }
+#returnToEditorPageBtn:hover { color: var(--panel); background: var(--accent); }
+.previewing-image :is(#previewTitle,#previewTarget,#previewNavigation,#previewNotice,#previewContainer,#runBtn,#openPreviewTabBtn) { display: none; }
 #imagePreview {
   display: flex; flex-direction: column; flex: 1; min-height: 0; margin: 0;
   padding: 12px; background: var(--bg); gap: 12px; overflow: auto;
@@ -954,18 +963,27 @@ select { font: inherit; color: var(--text); background: var(--panel); border: 1p
 .confirm-download input { width: 20px; height: 20px; flex-shrink: 0; }
 .error { color: var(--danger); }
 #toast { max-width: min(650px, calc(100vw - 24px)); width: max-content; border-radius: 8px; overflow-wrap: anywhere; }
-@media (max-width: 1050px) {
-  #paneNav { display: flex; padding: 4px 8px; gap: 4px; }
-  #paneNav .btn { flex: 1; min-height: 44px; justify-content: center; }
-  #paneNav [aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 700; }
-  #mainContainer .splitter { display: none; }
-  body[data-pane="left"] #workspace { display: none; }
-  body.previewing-image[data-pane="right"] #emptyState { display: none; }
-  #workspace { width: 100%; }
-  #mainContainer .pane { display: none !important; width: 100% !important; min-width: 0; flex: 1 !important; }
-  body[data-pane="left"] #leftPane, body[data-pane="center"] #centerPane, body[data-pane="right"] #rightPane { display: flex !important; }
-  #toggleLessonBtn, #togglePreviewBtn { display: none; }
+/* 画面幅による一時的な配置。列の保存値とドラッグ用のインライン幅は保持する。 */
+#fileDrawerBtn, #closeFileDrawerBtn { display: none; }
+[data-layout="split"] :is(#fileDrawerBtn,#closeFileDrawerBtn) { display: inline-flex; }
+#fileDrawerBtn[aria-expanded="true"] { color: var(--accent); border-color: currentColor; background: var(--accent-soft); }
+[data-layout="split"] :is(#leftPane,#splitLeft,#toggleLessonBtn) { display: none; }
+#fileDrawerBackdrop { position: absolute; inset: 0; z-index: 14; background: rgb(15 23 42 / .28); }
+[data-layout="split"] #fileDrawerBackdrop:not([hidden]) + #leftPane {
+  display: flex !important; position: absolute; inset: 0 auto 0 0; z-index: 15;
+  width: clamp(280px, 40vw, 360px) !important; box-shadow: var(--shadow);
 }
+[data-layout="tabs"] #paneNav { display: flex; padding: 4px 8px; gap: 4px; }
+#paneNav .btn { flex: 1; min-height: 44px; justify-content: center; }
+#paneNav [aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 700; }
+[data-layout="tabs"] :is(.splitter,#toggleLessonBtn,#togglePreviewBtn) { display: none; }
+[data-layout="tabs"][data-pane="left"] #workspace { display: none; }
+[data-layout="tabs"].previewing-image[data-pane="right"] #emptyState { display: none; }
+[data-layout="tabs"] #workspace { width: 100%; }
+[data-layout="tabs"] #mainContainer .pane { display: none !important; width: 100% !important; min-width: 0; flex: 1 !important; }
+[data-layout="tabs"][data-pane="left"] #leftPane,
+[data-layout="tabs"][data-pane="center"] #centerPane,
+[data-layout="tabs"][data-pane="right"] #rightPane { display: flex !important; }
 /* アイコンと操作名は省略しない。アプリ名を先に縮める。 */
 #workspace { container-type: inline-size; }
 @container (max-width: 1120px) {
@@ -1050,6 +1068,14 @@ body.lesson-example-expanded #toast { display: none !important; }
 
 /* 小さな作業領域では補助操作を設定へまとめ、編集の高さを確保する。 */
 .compact-project-actions { display: none; }
+/* 2列ではファイル一覧の入口を常に残し、文字を大きくした場合も設定から補助操作を使えるようにする。 */
+@container (max-width: 900px) or (max-width: 62rem) {
+  [data-layout="split"] #submitBtn:disabled { display: none; }
+}
+@container (max-width: 52rem) {
+  [data-layout="split"] :is(#assignmentDocBtn,#practiceStepsBtn) { display: none; }
+  [data-layout="split"] .compact-project-actions { display: block; }
+}
 @container (max-width: 800px) {
   :is(.mode-final,.mode-free) #toolbar { flex-wrap: nowrap; align-items: center; }
   :is(.mode-final,.mode-free) #toolbar .brand,

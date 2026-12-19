@@ -19,11 +19,15 @@
       return Object.fromEntries(Object.keys(DEFAULTS).map(key => [key, data[key]]));
     } catch { return {...defaults}; }
   }
-  function mount({document:doc, window:win, storage = null, initialLeftWidth = 0, leftLabel = '解説', onChange = () => {}, onStorageError = () => {}}) {
+  function mount({document:doc, window:win, storage = null, initialLeftWidth = 0, leftLabel = '解説', onChange = () => {}, onLayoutChange = () => {}, onStorageError = () => {}}) {
     const defaults = initialLeftWidth ? {...DEFAULTS, leftRatio:null} : DEFAULTS;
     const get = id => doc.getElementById(id);
     const body = doc.body, main = get('mainContainer'), editing = get('editingPanes');
-    const compact = () => win.matchMedia('(max-width: 1050px)').matches;
+    const final = body.classList.contains('mode-final');
+    function layout() {
+      if (!win.matchMedia('(max-width: 1050px)').matches) return 'wide';
+      return final && win.matchMedia('(min-width: 680px)').matches ? 'split' : 'tabs';
+    }
     const controls = {
       left:{pane:get('leftPane'), bar:get('splitLeft'), menu:get('toggleLessonBtn'), label:leftLabel, sign:1},
       right:{pane:get('rightPane'), bar:get('splitRight'), menu:get('togglePreviewBtn'), label:'プレビュー', sign:-1}
@@ -77,6 +81,11 @@
     }
     function render() {
       if (disposed) return;
+      const mode = layout();
+      if (body.dataset.layout !== mode) {
+        body.dataset.layout = mode;
+        onLayoutChange(mode);
+      }
       for (const [side, control] of Object.entries(controls)) {
         const collapsed = state[side + 'Collapsed'];
         const className = side + '-collapsed';
@@ -86,7 +95,7 @@
           if (!collapsed) restoreReading(side, control);
         }
         const size = bounds(side);
-        if (!compact() && size.extent > 0 && !collapsed) {
+        if ((mode === 'wide' || mode === 'split' && side === 'right') && size.extent > 0 && !collapsed) {
           const ratio = state[side + 'Ratio'];
           const width = clamp(ratio === null ? initialLeftWidth : size.extent * ratio, size.minimum, size.maximum);
           if (Math.abs(control.pane.getBoundingClientRect().width - width) > .5) control.pane.style.width = width + 'px';
@@ -138,7 +147,7 @@
     }
     for (const [side, control] of Object.entries(controls)) {
       listen(control.bar, 'pointerdown', event => {
-        if (gesture || compact() || event.button !== 0 || event.isPrimary === false) return;
+        if (gesture || layout() === 'tabs' || event.button !== 0 || event.isPrimary === false) return;
         event.preventDefault(); control.bar.focus({preventScroll:true});
         gesture = {side, bar:control.bar, pointerId:event.pointerId, startX:event.clientX, startY:event.clientY || 0,
           width:state[side + 'Collapsed'] ? 0 : control.pane.getBoundingClientRect().width, before:{...state}, dragged:false, horizontal:false};

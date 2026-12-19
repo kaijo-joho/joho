@@ -29,8 +29,10 @@
   function positionNotice() {
     const workspace = $('workspace').getBoundingClientRect(), panes = $('editingPanes').getBoundingClientRect();
     const area = workspace.width ? workspace : $('mainContainer').getBoundingClientRect();
+    const left = editorMode === 'final' && !$('fileDrawerBackdrop').hidden ? $('leftPane').getBoundingClientRect().right : area.left;
+    const width = area.width - (left - area.left);
     const toast = $('toast');
-    toast.style.maxWidth = Math.min(650, Math.max(240, area.width - 24)) + 'px';
+    toast.style.maxWidth = Math.min(650, Math.max(240, width - 24)) + 'px';
     // 最終課題の短い通知は、ツールバーの空きに収まれば作品に重ねない。
     if (editorMode === 'final' && toast.offsetWidth) {
       const start = $('viewMenu').getBoundingClientRect(), end = $('displayMenuWrap').getBoundingClientRect();
@@ -42,10 +44,10 @@
         return;
       }
     }
-    const headers = [...document.querySelectorAll('#editingPanes .pane-header, #previewTarget, #imageDetails')].filter(node => node.getClientRects().length);
+    const headers = [...document.querySelectorAll('#editingPanes .pane-header, #previewTarget, #previewNavigation, #imageDetails')].filter(node => node.getClientRects().length);
     const top = headers.length ? Math.max(...headers.map(node => node.getBoundingClientRect().bottom)) : panes.top || area.top;
     toast.style.top = Math.max(8, top + 8) + 'px';
-    toast.style.left = (area.left + area.width / 2) + 'px';
+    toast.style.left = (left + width / 2) + 'px';
   }
   function notify(message, kind = 'info') {
     $('toast').textContent = message; $('toast').dataset.kind = kind; $('toast').style.display = 'block';
@@ -64,6 +66,7 @@
       const observer = new ResizeObserver(sync);
       contents.forEach(node => observer.observe(node));
       observer.observe($('workspace'));
+      if (editorMode === 'final') observer.observe($('previewNavigation'));
     }
     window.addEventListener('resize', sync);
     requestAnimationFrame(sync);
@@ -155,6 +158,7 @@
     $('emptyStateMessage').hidden = !project;
     if (final) {
       $('previewPage').disabled = busy;
+      $('returnToEditorPageBtn').disabled = busy;
       $('closeImageBtn').disabled = busy;
       $('openPreviewTabBtn').disabled ||= finalCss() && (!$('previewPage').value || dirty());
     }
@@ -1176,21 +1180,40 @@
     // exclusive中は提出ボタンがdisabledなので、解除後にフォーカスを戻す。
     if (!$('actionDialog').open) $('submitBtn').focus();
   }
+  function setFileDrawer(open) {
+    const backdrop = $('fileDrawerBackdrop');
+    if (open === !backdrop.hidden) return;
+    backdrop.hidden = !open;
+    $('fileDrawerBtn').setAttribute('aria-expanded', String(open));
+    $('workspace').inert = open;
+    positionNotice();
+    if (open) $('projectPanelTitle').focus({preventScroll:true});
+    else if (document.body.dataset.layout === 'split') $('fileDrawerBtn').focus({preventScroll:true});
+  }
   function setPane(name) {
+    const layout = document.body.dataset.layout;
+    if (layout === 'split') {
+      setFileDrawer(name === 'left');
+      if (name === 'left') return;
+    }
     document.body.dataset.pane = name;
     document.querySelectorAll('[data-pane]').forEach(node => { if (node.tagName === 'BUTTON') node.setAttribute('aria-pressed', String(node.dataset.pane === name)); });
-    if (name === 'left') {
-      paneLayout?.setCollapsed('left', false);
-    }
-    if (name === 'right') paneLayout?.setCollapsed('right', false);
+    // 狭い最終課題画面のタブ選択では、列に戻ったときの開閉状態を変更しない。
+    if (name !== 'center' && !(editorMode === 'final' && layout === 'tabs')) paneLayout?.setCollapsed(name, false);
     requestAnimationFrame(() => cm.refresh());
   }
   function initSplitters() {
     let storage = null;
+    if (editorMode === 'final') {
+      $('fileDrawerBtn').addEventListener('click', () => setFileDrawer($('fileDrawerBackdrop').hidden));
+      $('closeFileDrawerBtn').addEventListener('click', () => setFileDrawer(false));
+      $('fileDrawerBackdrop').addEventListener('click', () => setFileDrawer(false));
+    }
     try { storage = window.localStorage; } catch { /* 記憶できなくても列の操作は利用できる。 */ }
     const layoutStorage = storage && editorMode !== 'lesson' ? {getItem:key=>storage.getItem(key+'.'+editorMode),setItem:(key,value)=>storage.setItem(key+'.'+editorMode,value),removeItem:key=>storage.removeItem(key+'.'+editorMode)} : storage;
     paneLayout = window.HtmlEditorLayout.mount({document, window, storage:layoutStorage,
       initialLeftWidth:editorMode === 'final' ? 250 : 0, leftLabel:editorMode === 'lesson' ? '解説' : 'ファイル一覧',
+      onLayoutChange:() => setFileDrawer(false),
       onChange:() => { cm.refresh(); positionNotice(); },
       onStorageError:() => notify('列配置を記憶できませんでした。今回の表示・編集・保存は続けられます。', 'warning')});
   }
@@ -1222,7 +1245,7 @@
       const about = root.querySelector('[data-help-topic="about"]');
       try {
         window.JohoToolHelpDesk.create({...helpOptions, appId:'htmleditor', mode:helpMode,
-          appVersion:'0.11.4', guideRevision:helpMode === 'final' ? 5 : 3,
+          appVersion:'0.11.4', guideRevision:helpMode === 'final' ? 6 : 3,
           storageKey:'joho.htmleditor.help.' + helpMode + '.v1',
           about, fallback:root.querySelector('[data-help-topic="' + (helpMode === 'final' ? 'intro' : 'save') + '"]'),
           createConsultation:window.HtmlEditorHelpConsultation?.create,
@@ -1347,6 +1370,11 @@
     try { recovery = window.HtmlEditorRecovery.create(localStorage); } catch { recovery = null; }
     try { folderMemory = window.HtmlEditorFolderMemory.create(indexedDB,{mode:editorMode}); } catch { folderMemoryIssue = 'この環境ではフォルダを記憶できません。接続は今回のみ有効です。'; }
     preview = new window.HtmlPreview({iframe:$('previewIframe'), fs, onDiagnostics:receiveDiagnostics,
+      readEditorPage:path => doc?.fileName === path ? content() : null,
+      onLinkedPage:editorMode === 'final' ? path => {
+        $('linkedFileName').textContent = path;
+        $('previewNavigation').hidden = !path;
+      } : null,
       onTitle:title => {
         const label = $('previewTitle');
         label.hidden = title === null || (!finalCss() && /\.css$/i.test(doc?.fileName || ''));
@@ -1413,7 +1441,8 @@
       exclusive(() => modal(editorMode === 'final' ? '最終課題の手順' : '編集の手順', (body,button) => {
         textNode(body,editorMode === 'final' ? 'Finderで「書類／HTML最終課題」を作って接続します。中央の「テンプレートを取得」または上部の「テンプレート」で index.html を用意し、一覧から開きます。写真は自分で images へ移動します。' : 'HTML・CSSを開くか、左のファイル一覧で新しいファイルを作成します。フォルダを接続するとMacへ上書き保存できます。');
         if (editorMode === 'final') {
-          textNode(body,'左のフォルダ名で開閉し、ファイル名でHTML・CSSを開きます。画像を選ぶと右側で画像と大きさを確認できます。新しいファイルは「＋」、Finderで変更した後はその横の「一覧を読み直す」を使います。');
+          textNode(body,'2列のときは「ファイル」で一覧を開きます。幅の狭い画面では「ファイル」「コード」「プレビュー」を切り替えます。フォルダ名で開閉し、ファイル名でHTML・CSSを開きます。画像を選ぶと大きさを確認できます。新しいファイルは「＋」、Finderで変更した後はその横の「一覧を読み直す」を使います。');
+          textNode(body,'リンク先のファイル名はプレビューの青い帯に表示されます。「編集中のページに戻る」で、編集を続けたまま元のページを確認できます。');
           textNode(body,'CSSを編集するときは、プレビューの「表示するHTML」で確認するページを選びます。そのHTMLから読み込んでいるCSSを保存すると、表示も更新されます。');
         } else textNode(body,'作品フォルダを接続し、階層一覧からHTML・CSSを開いて編集・保存します。Finderで素材を変更したら、一覧やプレビューを更新します。');
         textNode(body,'保存は⌘S、プレビュー更新は⌘Enterです。ページやリンク、写真の見え方は自分でも確認します。');
@@ -1446,6 +1475,10 @@
     $('restoreBtn').addEventListener('click', event => { closeMenus(event.currentTarget); exclusive(() => restore()); });
     $('submitBtn').addEventListener('click', event => { event.currentTarget.focus(); submit(); });
     $('runBtn').addEventListener('click', refreshPreview);
+    $('returnToEditorPageBtn').addEventListener('click', () => {
+      $('runBtn').focus({preventScroll:true});
+      runPreview();
+    });
     $('previewPage').addEventListener('change', () => {
       if (!finalCss() || busy) return;
       cssTarget = $('previewPage').value;
@@ -1454,7 +1487,7 @@
     $('closeImageBtn').addEventListener('click', () => {
       const entry = $('finalFileTree').querySelector('[aria-pressed="true"]');
       clearImage();
-      if (window.matchMedia('(max-width: 1050px)').matches || !doc) setPane('left');
+      if (document.body.dataset.layout === 'tabs' || !doc) setPane('left');
       if (entry?.getClientRects().length) entry.focus();
       else if (doc) cm.focus();
       else $('practiceOpenBtn').focus();
@@ -1474,6 +1507,7 @@
       if (event.key === 'Escape' && !$('actionDialog').open) {
         const open = document.querySelector('.menu-wrap[open]');
         if (open) { closeMenus(); open.querySelector('summary').focus(); }
+        else if (!$('fileDrawerBackdrop').hidden && !event.defaultPrevented) setFileDrawer(false);
       }
     });
     function positionMenus() {
@@ -1481,7 +1515,6 @@
         details.style.setProperty('--menu-top', (details.querySelector('summary').getBoundingClientRect().bottom + 6) + 'px');
       });
     }
-    window.addEventListener('resize', positionMenus);
     try {
       setupDisplay();
     } catch {
@@ -1496,8 +1529,14 @@
       const hintHelp = document.querySelector('[data-hint-help]');
       if (hintHelp) hintHelp.textContent = 'まずは自分で見直してください。必要なときだけ「エラーを探す」を使い、黄色い枠の行番号からヒントを確認できます。編集すると通常の行番号に戻ります。';
       const panel = document.querySelector('[data-help-topic="intro"]');
+      if (editorMode === 'final') {
+        const layoutHelp = document.querySelector('[data-help-topic="layout"]');
+        const previewHelp = document.querySelector('[data-help-topic="preview"]');
+        if (layoutHelp) textNode(layoutHelp,'3列のときは左右の境界でファイル一覧とプレビューを開閉できます。2列のときは「ファイル」で一覧を開き、×またはEscで閉じます。狭い画面では「ファイル」「コード」「プレビュー」を切り替えます。');
+        if (previewHelp) textNode(previewHelp,'作品内のリンクを開くと青い帯にファイル名が出ます。「編集中のページに戻る」で元のページに戻ります。CSSを編集中は「表示するHTML」で選んだページに戻ります。');
+      }
       const note = document.createElement('p');
-      note.textContent = editorMode === 'final' ? '作品フォルダを接続し、中央の「テンプレートを取得」または上部の「テンプレート」で index.html を保存します。中央のボタンか左の一覧から開きます。フォルダ名で開閉し、画像を選ぶと大きさを確認できます。CSSを編集するときは「表示するHTML」でページを選びます。実習の参照は「表示」→「実習を開く…」から行えます。提出機能は準備中です。' : '自由編集では授業の解説・課題取得・提出を使いません。ファイル一覧の「新しいファイル」からHTML・CSSを作成できます。';
+      note.textContent = editorMode === 'final' ? '作品フォルダを接続し、中央の「テンプレートを取得」または上部の「テンプレート」で index.html を保存します。中央のボタンかファイル一覧から開きます。フォルダ名で開閉し、画像を選ぶと大きさを確認できます。CSSを編集するときは「表示するHTML」でページを選びます。実習の参照は「表示」→「実習を開く…」から行えます。提出機能は準備中です。' : '自由編集では授業の解説・課題取得・提出を使いません。ファイル一覧の「新しいファイル」からHTML・CSSを作成できます。';
       panel?.append(note);
     }
     setupHelp();
@@ -1589,6 +1628,9 @@
     // iframe の title は読み上げ用に残し、直上のHTML選択欄にツールチップを重ねない。
     try { window.JohoUI?.tooltip({keyboard:true, skip:node => editorMode === 'final' && node.id === 'previewIframe'}); } catch { /* 説明が使えなくても編集は継続。 */ }
     initSplitters();
+    // 先に列を切り替え、その後のツールバーを基準に開いている設定の位置を測る。
+    window.addEventListener('resize', positionMenus);
+    if (window.ResizeObserver) new ResizeObserver(positionMenus).observe($('toolbar'));
     window.addEventListener('beforeunload', event => { autoSave(); if (dirty() || submissionPanel?.needsAttention()) { event.preventDefault(); event.returnValue = ''; } });
     window.addEventListener('pagehide', autoSave);
     if (!window.HtmlEditorStartup.ready()) return;

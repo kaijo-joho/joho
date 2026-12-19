@@ -219,6 +219,18 @@ try {
   assert.equal(await pre.getAttribute('data-code-example-wrap'),'true');
   assert.equal((await content()).source,source);
   check('shared controls synchronize exact scales both ways; expansion uses the editor viewport and reset affects display only');
+  await page.setViewportSize({width:1100,height:950});
+  await page.locator('#displayMenuWrap').evaluate(node => node.open = true);
+  await page.waitForFunction(()=>document.body.dataset.layout==='wide' && document.querySelector('#displayMenuWrap').style.getPropertyValue('--menu-top'));
+  await page.setViewportSize({width:390,height:950});
+  await page.waitForFunction(()=>{
+    const menu=document.getElementById('displayMenuWrap');
+    const trigger=menu.querySelector('summary').getBoundingClientRect();
+    const panel=menu.querySelector('.menu-dropdown').getBoundingClientRect();
+    return document.body.dataset.layout==='tabs' && Math.abs(panel.top-trigger.bottom-6)<1 && panel.bottom<=innerHeight;
+  },null,{timeout:5000});
+  await page.locator('#displayMenuWrap').evaluate(node => node.open = false);
+  check('open settings stay under the toolbar when switching from columns to tabs');
   for (const width of [1440,1100,390]) for (const theme of ['auto','light','dark']) for (const size of ['standard','large','largest']) {
     await page.setViewportSize({width,height:950});
     await setDisplay(theme,size);

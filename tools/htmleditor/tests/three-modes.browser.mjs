@@ -219,10 +219,91 @@ try{
  await final.frameLocator('#previewIframe').getByRole('link',{name:'紹介',exact:true}).click();await final.frameLocator('#previewIframe').getByRole('heading',{name:'紹介',exact:true}).waitFor();
  assert.equal(await current(final),home);assert.equal(new URL(final.url()).search,'?mode=final');
  ok('作品の階層HTMLを開き、リンクはプレビュー内だけ移動');
+ const previewFrame=final.frameLocator('#previewIframe');
+ const back=final.getByRole('button',{name:'編集中のページに戻る',exact:true});
+ const linked=final.locator('#previewNavigation');
+ const drawer=final.locator('#fileDrawerBtn');
+ const layoutAt=async(width,mode)=>{
+  await final.setViewportSize({width,height:950});
+  await final.locator('body[data-layout="'+mode+'"]').waitFor();
+  await final.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth+1);
+ };
+ const storedLayout=()=>final.evaluate(()=>localStorage.getItem('joho.htmleditor.layout.v1.final'));
+ assert.equal(await linked.locator('#linkedFileName').innerText(),'pages/about.html');
+ assert(!await final.locator('#previewNotice').isVisible());
+ const draft=home.replace('<h1>作品','<h1>未保存の作品');
+ await setCode(final,draft);
+ await final.locator('#splitLeft').press('ArrowRight');
+ const leftWidth=(await final.locator('#leftPane').boundingBox()).width;
+ await final.locator('#splitLeft').press('Enter');
+ const wideState=await storedLayout();
+ for(const width of [1050,850,720,680]){
+  await layoutAt(width,'split');
+  assert(await drawer.isVisible() && await back.isVisible());
+  assert(!await final.locator('#paneNav').isVisible() && !await final.locator('#leftPane').isVisible());
+  const editorBox=await final.locator('#centerPane').boundingBox(),previewBox=await final.locator('#rightPane').boundingBox();
+  assert(editorBox.width>=280 && previewBox.width>=240 && previewBox.x>editorBox.width);
+ }
+ await final.screenshot({path:join(evidence,'final-split-link.png')});
+ await drawer.click();
+ assert.equal(await drawer.getAttribute('aria-expanded'),'true');
+ assert(await final.locator('#workspace').evaluate(node=>node.inert));
+ const notice=await final.locator('#toast').boundingBox(),panelBox=await final.locator('#leftPane').boundingBox();
+ if(notice)assert(notice.x>=panelBox.x+panelBox.width,'開いたファイル一覧に通知を重ねない');
+ await final.screenshot({path:join(evidence,'final-drawer.png')});
+ await final.keyboard.press('Escape');
+ assert(await drawer.evaluate(node=>node===document.activeElement));
+ await drawer.click();
+ await final.locator('#fileDrawerBackdrop').click({position:{x:640,y:200}});
+ assert.equal(await storedLayout(),wideState);
+ const separator=await final.locator('#splitRight').boundingBox();
+ const grip=separator.x+separator.width/2;
+ await final.mouse.move(grip,300);
+ await final.mouse.down();
+ await final.mouse.move(grip+25,300,{steps:5});
+ await final.mouse.up();
+ assert((await final.locator('#splitRight').boundingBox()).x>separator.x+15);
+ await final.locator('#splitRight').press('ArrowRight');
+ assert(JSON.parse(await storedLayout()).rightRatio<.5);
+ await final.locator('#splitRight').press('Enter');
+ const collapsed=await storedLayout();
+ assert(!await final.locator('#rightPane').isVisible());
+ await drawer.click();
+ await layoutAt(679,'tabs');
+ assert(!await final.locator('#workspace').evaluate(node=>node.inert));
+ await final.locator('#paneNav [data-pane="left"]').click();
+ assert(await tree.isVisible());
+ await layoutAt(390,'tabs');
+ await final.locator('#paneNav [data-pane="right"]').click();
+ assert.equal(await linked.locator('#linkedFileName').innerText(),'pages/about.html');
+ await back.click();
+ await previewFrame.getByRole('heading',{name:'未保存の作品'}).waitFor();
+ assert(!await linked.isVisible());
+ await final.locator('#paneNav [data-pane="center"]').click();
+ assert.equal(await current(final),draft);
+ assert.equal(await storedLayout(),collapsed);
+ await layoutAt(1440,'wide');
+ assert(!await final.locator('#leftPane').isVisible() && !await final.locator('#rightPane').isVisible());
+ await final.locator('#splitLeft').press('Enter');
+ await final.locator('#splitRight').press('Enter');
+ assert.equal((await final.locator('#leftPane').boundingBox()).width,leftWidth);
+ assert(await final.locator('#dirtyMark').isVisible());
+ await previewFrame.getByRole('link',{name:'紹介'}).click();
+ await previewFrame.getByRole('link',{name:'戻る'}).click();
+ await previewFrame.getByRole('heading',{name:'未保存の作品'}).waitFor();
+ assert(!await linked.isVisible());
+ await setCode(final,home);
+ await layoutAt(900,'split');
+ await drawer.click();
+ ok('最終課題の3列・2列・タブを移動しても列設定と未保存内容を保持し、ボタンと作品内リンクで元のページへ戻る');
  const cssEntry=final.locator('#finalFileTree button').filter({hasText:/^style\.css$/});
  const cssCopies=()=>final.evaluate(()=>HtmlEditorRecovery.create(localStorage).list().items
   .filter(item=>item.mode==='final'&&item.fileName==='style.css'&&item.kind==='auto'));
- for(let i=0;i<5;i++){await cssEntry.click();await idle(final);}
+ await cssEntry.click();await idle(final);
+ assert.equal(await drawer.getAttribute('aria-expanded'),'false');
+ assert.equal(await activePath(),'style.css');
+ await layoutAt(1440,'wide');
+ for(let i=0;i<4;i++){await cssEntry.click();await idle(final);}
  const pageSelect=final.locator('#previewPage');
  assert.equal(await pageSelect.inputValue(),'index.html');
  const pickerClear=async()=>{
@@ -257,6 +338,15 @@ try{
  await final.locator('#runBtn').click();await idle(final);
  await checkColor('rgb(0, 0, 255)');
  assert(await final.locator('#dirtyMark').isVisible());
+ await previewFrame.getByRole('link',{name:'紹介'}).click();
+ await back.waitFor();
+ assert.match(await final.locator('#previewNotice').innerText(),/style\.css を読み込んでいません/);
+ await back.click();
+ await checkColor('rgb(0, 0, 255)');
+ assert.equal(await activePath(),'style.css');
+ assert.equal(await pageSelect.inputValue(),'index.html');
+ assert(!await linked.isVisible());
+ ok('CSS編集中もリンク先の案内と警告を分け、選択中のHTMLと未保存CSSに戻る');
  if(engine==='chromium') {
   const diskCss=()=>final.evaluate(async()=> (await (await (await window.showDirectoryPicker()).getFileHandle('style.css')).getFile()).text());
   assert.equal(await diskCss(),'body{color:navy}');
@@ -355,8 +445,19 @@ try{
  for(const page of [free,final,lesson]){
   for(const theme of ['light','dark']){
    await page.evaluate(theme=>window.siteDisplaySettings?.setPreferences({theme,textScale:120}),theme);
-   for(const width of [1440,390]){
+   for(const width of [1440,1050,720,390]){
     await page.setViewportSize({width,height:950});await page.waitForTimeout(90);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    const split=page===final && width>=680 && width<=1050;
+    assert.equal(await page.locator('#paneNav').isVisible(),!split && width<=1050);
+    assert.equal(await page.locator('#fileDrawerBtn').isVisible(),split);
+    if(page!==final) assert(!await page.locator('#previewNavigation').isVisible());
+    if(split){
+     await drawer.click();
+     assert(await final.locator('#leftPane').isVisible());
+     await final.locator('#closeFileDrawerBtn').click();
+     assert(!await final.locator('#leftPane').isVisible());
+     assert(await final.locator('#toolbar').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+    }
     if(page!==lesson){
      await projectHeader(page);
      if(width===390){
@@ -379,7 +480,7 @@ try{
   }
   await page.screenshot({path:join(evidence,(await currentMode(page))+'.png'),fullPage:true});
  }
- ok('3モードのライト・ダーク・拡大文字と390pxで横はみ出しなし');
+ ok('3モードのライト・ダーク・拡大文字を390～1440pxで確認。中幅の2列は最終課題だけに適用');
  const invalid=await context.newPage();pages.push(invalid);await invalid.goto(base+'?mode=final&lesson=html16');
  await invalid.locator('#startupMessage').filter({hasText:'起動できませんでした'}).waitFor();assert.equal(await invalid.locator('#app').isVisible(),false);
  ok('混在したモードURLは別の課題へ推測して開かない');

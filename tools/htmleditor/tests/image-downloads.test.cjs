@@ -25,8 +25,8 @@ test('エディタと作品プレビューのSRIが資産の実内容と一致�
   assert.match(html,/<script src="\.\.\/\.\.\/js\/display_settings_ui\.js[^>]+integrity="sha384-[^"]+"/);
   assert.match(html,/<link[^>]+href="\.\.\/\.\.\/css\/display-settings\.css[^>]+integrity="sha384-[^"]+"/);
   for(const file of ['download.js','local-downloads.js','download-availability.js'])assert(html.includes(file+'?v=html-school-login-20261120-r1'));
-  assert(html.includes('editor.js?v=html-final-workspace-20261220-r2'));
-  for(const file of ['editor.css','layout.js','folder-memory.js','preview.js'])assert(html.includes(file+'?v=html-final-workspace-20261220-r1'));
+  for(const file of ['editor.js','editor.css','layout.js','preview.js'])assert(html.includes(file+'?v=html-final-layout-20261220-r1'));
+  assert(html.includes('folder-memory.js?v=html-final-workspace-20261220-r1'));
   assert(html.includes('filesystem.js?v=html-editor-tree-20261219-r1'));
   assert(html.includes('../shared/help-panel-resizable.js?v=html-help-height-20261210-r1'));
   assert(html.includes('../shared/help-panel-embed.css?v=help-desk-entry-20261210-r1'));
