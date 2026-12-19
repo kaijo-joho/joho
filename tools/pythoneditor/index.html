@@ -24,7 +24,7 @@
   <script defer src="vendor/purify.min.js"></script>
   <script defer src="vendor/katex.min.js"></script>
   <script defer src="vendor/auto-render.min.js"></script>
-  <script type="module" src="editor.mjs?v=20261220-retry-inline"></script>
+  <script type="module" src="editor.mjs?v=20261220-colab-cohorts"></script>
 </head>
 <body>
   <div id="editor-header">
@@ -158,9 +158,7 @@
         <div class="py21-actions"><button id="course-connect" class="primary" type="button" hidden>学校アカウントに接続</button></div>
         <div id="course-legacy-colab" class="notice" data-tone="info" hidden>
           <strong>旧版 Colab</strong>
-          <nav id="course-legacy-links" aria-label="旧版 Colab のリンク">
-            <a href="https://drive.google.com/drive/" target="_blank" rel="noopener noreferrer">Google ドライブ</a>
-          </nav>
+          <nav id="course-legacy-links" aria-label="旧版 Colab のリンク"></nav>
           <p id="course-legacy-status">配付先を確認しています。</p>
         </div>
       </section>
@@ -394,7 +392,7 @@
       </ol>
       <p>学校アカウントへ接続してから60分以内は、同じタブで単元を切り替えたり再読み込みしたりしても、接続を自動で確認します。上部に「学校アカウントに接続済み」と表示されたら、クラウド保存や提出を使えます。</p>
       <p>例文のコードと出力例は同じ枠で確認できます。コード欄の上の手順に沿って実行し、出力欄の下に「練習の結果」があるときは手順ごとの☆・★を確かめます。</p>
-      <p>以前の Colab 教材は「演習問題」タブの案内から開けます。</p>
+      <p>旧版 Colab を使っていた学年の生徒は、学校アカウントに接続すると「演習問題」タブの案内から以前の教材を開けます。</p>
       <p>「コード入力へ」で入力欄に移動します。Tabで見本と同じ半角スペース4個分の字下げができます。実行は出力欄の左にある▶か⌘Enterです。</p>
       <p>「もう一度練習する」を押すと、同じコード欄で初期状態から復習できます。「元の作業に戻る」で以前の下書きを開きます。復習で入力したコードと実行結果はこのタブ限りです。</p>
       <p>「ブラウザ保存」はこのブラウザで作業を再開するための控えです。「クラウド保存」まで済むと、同じ学校アカウントで別の端末から再開できます。「提出」では受付状況を確認できます。演習と確認テストには、それぞれ提出ボタンがあります。</p>

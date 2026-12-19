@@ -16,7 +16,7 @@ import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no
 import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=20261218-validation-work-status1';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261017-confirmation-sync1';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
-import { productionTestCatalog, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261220-retry-inline';
+import { productionTestCatalog, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261220-colab-cohorts';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
 import { loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=20261220-stage2';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus } from './course-work-status.mjs?v=20261218-validation-work-status1';
@@ -1662,7 +1662,7 @@ async function init() {
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
       import('./production-test-ui.mjs?v=20261220-stage4'),
-      import('./production-test-connection.mjs?v=20261219-py21-reviewed1')
+      import('./production-test-connection.mjs?v=20261220-colab-cohorts')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
     bridge.legacyExercises = !!productionTestExerciseRevision(productionTest.id) && params.get('legacy') === '1';
@@ -1726,7 +1726,11 @@ async function init() {
   }
   const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261220-retry-inline')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
-    renderCourseWork: () => { renderCourseQuestionWork(); productionPanel?.renderQuizWork(); },
+    renderCourseWork: () => {
+      renderCourseQuestionWork();
+      productionPanel?.renderQuizWork();
+      productionCourse?.renderLegacyColab();
+    },
     question:()=>productionCourse && (!productionCourse.canEdit || activeCodeRetry()) ? null : question,entry:q=>({...currentEntry(q)}),run:q=>outputs.get(questionKey(q)),running:()=>!!runner.active,
     reviewingCode: () => !!activeCodeRetry(),
     notice:(message,level,reveal=true)=>showNotice(message,level,reveal),closeMenus:()=>closeMenus(true),addCatalog:addCloudCatalog,importDraft:importCloudDraft,pendingRecords,
@@ -1899,7 +1903,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry] = await Promise.all([
-        import('./production-course.mjs?v=20261220-retry-inline'), import('./course-retry.mjs?v=20261220-retry-inline')
+        import('./production-course.mjs?v=20261220-colab-cohorts'), import('./course-retry.mjs?v=20261220-retry-inline')
       ]);
       setupCourseRetry(retry);
       const { py21ValidationLessonSet } = productionTest.id === 'py21'
@@ -1915,6 +1919,11 @@ async function init() {
         sets: () => catalog?.sets ?? [],
         quizzes: () => productionPanel?.quizzesWithProgress() ?? [],
         practice: () => !trialSuspended && cloudPanel.connected ? productionPanel?.practice ?? [] : [],
+        schoolStudentGrade: () => {
+          if (trialSuspended || !cloudPanel.connected || !cloudPanel.drafts?.connected ||
+              cloudPanel.activeSession?.viewerRole !== 'demo') return undefined;
+          return productionOptions?.bridge.confirmedGrade;
+        },
         needsConnection: () => productionTestSchool && !cloudPanel.connected,
         schoolPending: () => !productionTestSchool,
         openQuestion: selectSet,

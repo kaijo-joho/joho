@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { unitPractice } from '../course-activities.mjs';
-import { legacyLinks } from '../production-course.mjs';
+import { isLegacyColabGrade, legacyLinks } from '../production-course.mjs';
 import { exampleActivities } from '../course-activities-data.mjs';
 import { productionTestUnits } from '../production-test.mjs';
 
@@ -15,6 +15,19 @@ test('旧版は公開中の同一単元の配付先だけを使う', () => {
   assert.deepEqual(legacyLinks({...page,release:false}, 'py21'),[]);
   assert.deepEqual(legacyLinks(page,'py22'),[]);
   assert.equal(legacyLinks({...page,practiceFile:false,questionFile:false},'py21').length,1);
+});
+
+test('旧Colabを使った2026年度の高校生を進級後も同じ範囲で案内する', () => {
+  const grades = [0, 1, 2, 3, 4, 5, 6];
+  const eligible = date => grades.filter(grade => isLegacyColabGrade(grade, Date.parse(date)));
+  assert.deepEqual(eligible('2026-12-20T12:00:00+09:00'), [4, 5, 6]);
+  assert.deepEqual(eligible('2027-03-31T14:59:59Z'), [4, 5, 6]);
+  assert.deepEqual(eligible('2027-03-31T15:00:00Z'), [5, 6]);
+  assert.deepEqual(eligible('2028-04-01T00:00:00+09:00'), [6]);
+  assert.deepEqual(eligible('2029-04-01T00:00:00+09:00'), []);
+  for (const grade of [undefined, null, '4', 4.5, 7]) {
+    assert.equal(isLegacyColabGrade(grade, Date.parse('2026-12-20T12:00:00+09:00')), false);
+  }
 });
 
 test('追加例文は提出セットから分け、活動ごとに予想と比較と振り返りを備える', () => {

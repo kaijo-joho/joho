@@ -22,6 +22,10 @@ export class ProductionTestBridge {
     this.store = makeBridge({ enabled:config.enabled, bridgeURL:config.storeURL }, { ...options, kind: storeKind });
     this.generation = 0;
   }
+  get confirmedGrade() {
+    // 配付先と保存先で本人確認が完了した接続の学年だけを参照する。
+    return Date.now() < this.expiresAt ? this.authorization?.grade : undefined;
+  }
   readResume() {
     try {
       const value = JSON.parse(sessionStorage.getItem(resumeKey));

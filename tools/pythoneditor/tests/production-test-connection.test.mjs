@@ -85,7 +85,9 @@ test('a new unit rechecks authorization and keeps the original one-hour expiry',
   const { data, setTime } = clockAndStorage(t);
   const startedAt = Date.now();
   const initial = network('py21');
+  assert.equal(initial.bridge.confirmedGrade, undefined);
   initial.bridge.remember(await initial.bridge.connect());
+  assert.equal(initial.bridge.confirmedGrade, 4);
   assert.deepEqual(JSON.parse([...data.values()][0]), { actorKey:actorA, scopeId:scope, expiresAt:startedAt + hour });
 
   setTime(startedAt + 45 * 60 * 1000);
@@ -95,10 +97,12 @@ test('a new unit rechecks authorization and keeps the original one-hour expiry',
   assert.equal(destination.calls[0].input.subject, 'py22');
   assert.equal(destination.calls[1].input.authorization.subject, 'py22');
   assert.equal(destination.bridge.readResume().expiresAt, startedAt + hour);
+  assert.equal(destination.bridge.confirmedGrade, 4);
 
   setTime(startedAt + hour - 1);
   assert.equal(await destination.bridge.call('getStatus', {}, actorA), 'getStatus');
   setTime(startedAt + hour);
+  assert.equal(destination.bridge.confirmedGrade, undefined);
   await assert.rejects(destination.bridge.call('getStatus', {}, actorA), { code:'binding_expired' });
   assert.equal(destination.bridge.readResume(), null);
   assert.equal(data.size, 0);
@@ -111,6 +115,7 @@ test('an automatic connection rejects a different account or scope before reques
   for (const other of [network('py22', 'b'.repeat(64)), network('py22', actorA, 'e'.repeat(32))]) {
     await assert.rejects(other.bridge.connect({ resume:other.bridge.readResume() }), { code:'account_mismatch' });
     assert.deepEqual(other.calls.map(call => call.kind), ['python-test-dist']);
+    assert.equal(other.bridge.confirmedGrade, undefined);
     await assert.rejects(other.bridge.call('getStatus', {}, actorA), { code:'disconnected' });
   }
 });
