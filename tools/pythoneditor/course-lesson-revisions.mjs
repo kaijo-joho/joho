@@ -60,7 +60,24 @@ function selectionExchangeRows(initial) {
   return rows;
 }
 
-function randomExchangeRows(length, trace, fallbackItem, attempts) {
+function insertionRows(initial) {
+  const values = initial.slice();
+  const rows = [initial];
+  for (let start = 1; start < values.length; start++) {
+    const value = values[start];
+    let position = start;
+    while (position > 0 && values[position - 1] > value) {
+      values[position] = values[position - 1];
+      position--;
+    }
+    if (position === start) continue;
+    values[position] = value;
+    rows.push(values.slice());
+  }
+  return rows;
+}
+
+function randomSortRows(length, trace, fallbackItem, attempts) {
   const values = Array.from({ length }, (_, index) => index);
   for (let attempt = 0; attempt < attempts; attempt++) {
     for (let index = length - 1; index > 0; index--) {
@@ -73,25 +90,28 @@ function randomExchangeRows(length, trace, fallbackItem, attempts) {
   return trace(Array.from({ length }, (_, index) => fallbackItem(index, length)));
 }
 
-function fillExchangePractice(step, { first, lengths, trace, fallbackItem, attempts = 30 }) {
+function fillSortPractice(step, {
+  fixed, lengths, trace, fallbackItem, attempts = 30, rowName = '交換',
+  instruction = ' を昇順に並べ替えます。交換するたびに配列がどう変わるかを予想し、「？」を開いて答え合わせをしましょう。'
+}) {
+  if (!step) return;
+  const practices = [...fixed.map(trace), ...lengths.map(length => randomSortRows(length, trace, fallbackItem, attempts))];
   const rowHeading = (label, scope) => {
     const heading = element('th', label);
     heading.scope = scope;
     return heading;
   };
-  for (const [index, length] of [first.length, ...lengths].entries()) {
+  for (const [index, rows] of practices.entries()) {
     const question = index + 1;
     const sentence = blockMatching(step, '#question-sentence-q' + question);
     const table = blockMatching(step, '#sort-table-q' + question);
     if (!sentence || !table) continue;
-    const rows = index === 0 ? trace(first) : randomExchangeRows(length, trace, fallbackItem, attempts);
-    sentence.replaceChildren(inline('arr = [' + rows[0].join(', ') + ']'),
-      ' を昇順に並べ替えます。交換するたびに配列がどう変わるかを予想し、「？」を開いて答え合わせをしましょう。');
+    sentence.replaceChildren(inline('arr = [' + rows[0].join(', ') + ']'), instruction);
     const headings = [rowHeading('配列の状態', 'col'),
       ...rows[0].map((_, column) => rowHeading(String(column), 'col'))];
     const body = rows.map((values, row) => {
       const last = row === rows.length - 1;
-      const label = row === 0 ? '初期値' : last ? '交換' + row + '回目（整列後）' : '交換' + row + '回目';
+      const label = row === 0 ? '初期値' : rowName + row + '回目' + (last ? '（整列後）' : '');
       const cells = values.map((value, column) => {
         if (row === 0 || last) return element('td', String(value));
         const name = element('span', label + '、添字' + column + 'の値を確認');
@@ -850,8 +870,8 @@ const reviseUnit = {
         ' 回です。要素が0個か1個なら比較は0回です。'),
       element('p', '交換回数は並び方によって変わります。すべて異なる値が逆順に並ぶと、どの比較でも交換するため、比較回数と交換回数は同じです。')
     ];
-    fillExchangePractice(step('1c48f8cb'), {
-      first: [8, 2, 4, 1], lengths: [5, 6, 10], trace: bubbleExchangeRows,
+    fillSortPractice(step('1c48f8cb'), {
+      fixed: [[8, 2, 4, 1]], lengths: [5, 6, 10], trace: bubbleExchangeRows,
       fallbackItem: (index, length) => length - index - 1
     });
   },
@@ -895,16 +915,76 @@ const reviseUnit = {
     const practice = step('c27b190e');
     if (practice) practice.blocks.unshift(element('p',
       '練習の表では、交換で配列が変化した直後だけを示します。確認テストも同じ数え方です。'));
-    fillExchangePractice(practice, {
-      first: [3, 7, 9, 5, 1], lengths: [6, 7, 10], trace: selectionExchangeRows, attempts: 500,
+    fillSortPractice(practice, {
+      fixed: [[3, 7, 9, 5, 1]], lengths: [6, 7, 10], trace: selectionExchangeRows, attempts: 500,
       fallbackItem: (index, length) => (index + 1) % length
     });
   },
   py45(step) {
+    blockMatching(step('923a37b8'), 'p')?.replaceChildren(
+      '挿入ソート（単純挿入法）は、未整列部分の先頭の値を取り出し、整列済み部分の適切な位置へ挿入する方法です。');
+
+    blockMatching(step('dac508a2'), 'ol')?.replaceChildren(
+      element('li', '先頭の1要素を整列済みとし、2番目の要素から順に処理します。'),
+      element('li', '未整列部分の先頭の値を ', inline('tmp'), ' に保存します。'),
+      element('li', '整列済み部分を右から調べ、', inline('tmp'), ' より大きい値を1つずつ右へずらします。'),
+      element('li', inline('tmp'), ' 以下の値が見つかるか、先頭まで調べたところで止めます。',
+        '同じ値はずらさないので、等しい値どうしは元の順序を保ちます。'),
+      element('li', '空いた位置へ ', inline('tmp'), ' を書き戻し、そこまでを整列済みとします。'),
+      element('li', '未整列の要素がなくなるまで繰り返します。'));
+
     const forLoop = step('ee8191a2'), whileLoop = step('2a7fb17f');
     moveIntroduction(forLoop, whileLoop, 'while文を使った挿入ソートのプログラム');
     if (forLoop) forLoop.question.title = '挿入ソート（for文）';
     if (whileLoop) whileLoop.question.title = '挿入ソート（while文）';
+    blockMatching(forLoop, 'p', node => text(node).startsWith('整列済みのうち'))?.replaceChildren(
+      inline('ins'), ' は挿入先の添字です。', inline('arr[j] <= tmp'), ' なら ', inline('ins = j + 1'), ' として止めます。',
+      '先頭までの値をすべてずらすと ', inline('j'), ' は0で最後の処理を終え、', inline('ins'),
+      ' は初期値の0のままです。いずれも最後に ', inline('arr[ins]'), ' に ', inline('tmp'), ' を入れます。');
+    blockMatching(whileLoop, 'p', node => text(node).startsWith('整列済みのうち'))?.replaceChildren(
+      'while文では、値を右へずらすたびに ', inline('j'), ' を1減らします。',
+      '先頭までずらした場合は ', inline('j = -1'), ' で止まります。その場合も、途中で止まった場合も、挿入先は ',
+      inline('j + 1'), ' です。');
+    if (whileLoop?.sample) whileLoop.blocks.splice(whileLoop.blocks.indexOf(whileLoop.sample), 0, element('p',
+      inline('j >= 0'), ' を先に判定するので、整列済み部分の左端を過ぎたら値の比較に進みません。',
+      inline('arr[-1]'), ' はリストの末尾を指します。左端の先を調べる際に、その末尾の値は比較しません。'));
+    for (const example of [forLoop, whileLoop]) {
+      if (!example?.sample) continue;
+      example.blocks.splice(example.blocks.indexOf(example.sample), 0, element('p',
+        '見本は、挿入が終わるたびに配列を1行表示します。右へずらさなかった周を含めて7行です。',
+        'この配列では値の比較が18回、右への移動が14回です。'));
+    }
+
+    const counts = step('effd8840');
+    if (counts) counts.blocks = [
+      element('h4', '最大比較回数・最大移動回数'),
+      element('p', '異なる値が逆順なら、2番目の値では1回、3番目では2回と、毎回整列済みの値をすべて右へずらします。',
+        '要素数を ', inline('n'), ' とすると、値を比べる回数と右へずらす回数はともに ',
+        inline('1 + 2 + … + (n − 1) = n(n − 1) ÷ 2'), ' 回です。'),
+      element('h4', '最小比較回数・最小移動回数'),
+      element('p', '要素数が0個か1個なら、比較・移動はいずれも0回です。2個以上で初めから昇順なら、各周の最初の比較で止まります。',
+        '比較は ', inline('n − 1'), ' 回、移動は0回です。'),
+      element('h4', '平均移動回数と平均比較回数'),
+      element('p', '異なる値のすべての並び方が同じ確率で現れるとします。整列済みの値が ',
+        inline('i'), ' 個ある周では、右へずらす回数は0回から ', inline('i'), ' 回まで等確率なので平均は ',
+        inline('i ÷ 2'), ' 回です。全体の平均移動回数は ', inline('(1 + 2 + … + (n − 1)) ÷ 2 = n(n − 1) ÷ 4'), ' 回です。'),
+      element('p', '比較回数には、右へずらす比較に加え、挿入先を確定させるために止まったときの値の比較も含みます。',
+        'たとえば異なる値が2個なら、平均移動は0.5回、平均比較は1回です。'),
+      element('h4', 'バブルソートとの比較'),
+      element('p', '同じ並びから始めると、挿入ソートで値を右へ1つずらす総回数と、バブルソートで隣り合う逆順の値を交換する総回数は同じです。',
+        'ほぼ整列済みの場合、挿入ソートでは挿入先が見つかった時点で、その周の比較を打ち切れます。'),
+      element('p', '整列済みの配列に値が加わったときは、その値だけを正しい位置へ挿入できます。',
+        '値の数が増えると平均移動回数は要素数の2乗の規模で増えます。間隔を空けた部分列で挿入ソートを行う考え方は、シェルソートにつながります。')
+    ];
+
+    const practice = step('b2e6d832');
+    if (practice) practice.blocks.unshift(element('p',
+      '練習と確認テストでは、右への移動があった周について、挿入し終わって配列が変化した直後の行を示します。'));
+    fillSortPractice(practice, {
+      fixed: [[9, 7, 3, 5, 1], [5, 3, 0, 1, 4, 2]], lengths: [7, 10],
+      trace: insertionRows, attempts: 500, fallbackItem: (index, length) => length - index - 1,
+      rowName: '変化', instruction: ' を昇順に並べ替えます。配列が変化する周の挿入直後の並びを予想し、「？」を開いて答え合わせをしましょう。'
+    });
   },
   py46(step) {
     const example = step('0e6bf431');
