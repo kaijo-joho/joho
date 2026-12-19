@@ -1266,6 +1266,71 @@ const reviseUnit = {
     sirGraph?.querySelector('img')?.setAttribute('alt', '時間とともに変わる未感染者・感染者・回復者の割合。感染者の割合は途中で最大になり、その後0に近づく。');
     if (sirGraph) sir.blocks.splice(sir.blocks.indexOf(sirGraph) + 1, sir.blocks.length,
       element('p', '掲載図の「感受性保持者」は未感染者、「除去者」はこの架空例での回復者を指します。感染者の割合は途中で最大になり、その後0に近づきます。'));
+  },
+  py53(step) {
+    const dice = step('a73aad20');
+    blockMatching(dice, 'p', node => text(node).startsWith('サイコロを$n$回'))?.replaceChildren(
+      '公平なサイコロを ', inline('n'), ' 回振り、1〜6の各目が出た回数を棒グラフで表します。');
+    blockMatching(dice, 'p', node => text(node).startsWith('試行回数を'))?.replaceChildren(
+      '試行回数を60、600、6,000と変えて比べてみましょう。さらに回数を増やした結果は下の図で確認できます。');
+    blockMatching(dice, 'p', node => text(node).startsWith('このように、試行回数が'))?.replaceChildren(
+      '図ごとに縦軸の回数の尺度が違います。各目の回数を総回数で割った割合 ',
+      inline('counts[i] / n'), ' を、理論上の確率 ', inline('1/6'), ' と比べましょう。',
+      '試行回数が多いほど、1/6に近い割合が得られやすくなります。');
+
+    const average = step('a02499ba');
+    blockMatching(average, 'p')?.replaceChildren(
+      'サイコロを6,000回振り、1回目からn回目までの平均を順に記録します。見本では前回までの合計 ',
+      inline('total'), ' に今回の出目を1回だけ足し、', inline('total / n'), ' をリストに追加します。',
+      '横軸は回数、縦軸はその時点の累積平均です。',
+      element('br'),
+      '公平なサイコロの出目の平均の理論値は3.5です。試行回数が多いほど3.5に近い平均が得られやすくなります（大数の法則）。',
+      'たとえば3、4の平均は3.5ですが、次に6が出ると平均は約4.33になります。');
+    const meanGraph = blockMatching(average, 'div.result');
+    const meanImage = meanGraph?.querySelector('img');
+    meanImage?.setAttribute('src', './img/py53_121_cumulative.png');
+    meanImage?.setAttribute('alt', 'サイコロを6,000回振った1回の実行例。横軸は試行回数、青線は累積平均、赤の破線は理論値3.5。');
+    meanImage?.classList.add('course-dice-mean-figure');
+
+    const weather = step('bbcc25b6');
+    const transitionFigure = blockMatching(weather, 'figure.concept-figure');
+    for (const label of transitionFigure?.querySelectorAll('text[dominant-baseline="middle"]') ?? []) {
+      label.classList.add('course-weather-loop-label');
+    }
+    blockMatching(weather, 'p', node => text(node).startsWith('0日後の天気が'))?.replaceChildren(
+      '遷移確率行列 ', inline('prob_matrix'), ' の行は今日の天気、列は翌日の天気です。行・列の順はどちらも晴れ、曇り、雨で、各行の確率の合計は1です。',
+      '今日が晴れなら、', inline('r'), ' が0以上0.5未満なら晴れ、0.5以上0.8未満なら曇り、0.8以上1未満なら雨を選びます。',
+      '区間の長さが図の矢印の確率に対応します。');
+    blockMatching(weather, 'p.small-text')?.replaceChildren(
+      '見本では0日後を晴れとして記録し、そこから30回、翌日の天気を決めます。ステッププロットは0日後から30日後までを表し、棒グラフの日数の合計は31日です。');
+
+    blockMatching(step('4fe4fce2'), 'p')?.replaceChildren(
+      element('strong', 'モンテカルロ法'), 'では、乱数で多くの試行を行い、その結果から面積や体積などを近似します。');
+    const pi = step('23470b8c');
+    blockMatching(pi, 'p', node => text(node).startsWith('平面の第１象限'))?.replaceChildren(
+      '第1象限の一辺1の正方形の中に、点 ', inline('(x, y)'), ' を一様な乱数で打ちます。原点からの距離が1以下、つまり ',
+      inline('x² + y² ≤ 1'), ' なら四分円の範囲に入ります。正方形の面積は1、四分円の面積は ', inline('π/4'), ' です。',
+      'したがって、四分円に入った点の割合 ', inline('cnt / n'), ' を4倍すると円周率を近似できます。');
+    blockMatching(pi, 'p', node => text(node).startsWith('プログラムを何度か'))?.replaceChildren(
+      '同じ回数でも、実行ごとに推定値は変わります。試行回数ごとに何度か実行し、推定値の散らばりや3.14付近への近づき方を比べましょう。');
+
+    blockMatching(step('6a43328e'), 'p')?.replaceChildren(
+      element('strong', 'ランダムウォーク'), 'は、各ステップの移動量を確率で決め、現在の位置に加えて次の位置を求めるモデルです。',
+      '移動の向きや大きさが毎回変わる例もあります。株価の変動やブラウン運動を単純化して考えるときに使われます。');
+    blockMatching(step('dd59fc46'), 'p', node => text(node).startsWith('初期株価を'))?.replaceChildren(
+      '初期値を100とした架空の株価を、50日間シミュレーションします。毎日、−3%〜+3%の範囲から変動率 ',
+      inline('change_rate'), ' を選び、前日の値に ', inline('1 + change_rate'), ' を掛けます。グラフは開始時点を含む51点です。');
+    const stock = step('279d9290');
+    blockMatching(stock, 'dl')?.replaceChildren(
+      element('dt', 'トレンド'), element('dd', inline('trend'), ' は株価が増減する割合の傾向を表します。'),
+      element('dt', 'ボラティリティ'), element('dd', inline('daily_volatility'), ' はその日の乱数の標準偏差です。',
+        inline('random.uniform(0.01, 0.05)'), ' で日ごとに決め、大きいほど値の振れ幅が大きくなりやすくなります。'),
+      element('dt', 'その日の変化'), element('dd', '平均0、標準偏差 ', inline('daily_volatility'), ' の正規分布から ',
+        inline('random.gauss(0, daily_volatility)'), ' で値を取り出します。そこに ', inline('trend'),
+        ' を足した変動率を使って、前日の値を更新します。'));
+    blockMatching(step('bab208f0'), 'p', node => text(node).startsWith('液体や気体中'))?.replaceChildren(
+      '液体や気体の中に浮かぶ微小な粒子が不規則に動く現象をブラウン運動といいます。',
+      '見本は、その動きを離散的なステップで近似します。原点から出発し、横と縦の移動量を毎回それぞれ乱数で決めます。');
   }
 };
 

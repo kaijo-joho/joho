@@ -371,6 +371,36 @@
 #py21-lesson-material .concept-diagram--swap :is(.concept-diagram__transfer-arrow, .concept-diagram__accent-text) { fill: var(--accent); }
 #py21-lesson-material .concept-diagram--swap .concept-diagram__text--small { font-size: 19px; }
 #py21-lesson-material .concept-diagram--swap .concept-diagram__code { font-family: ui-monospace, Menlo, monospace; }
+
+#py21-lesson-material .concept-diagram--state {
+  width: min(100%, 620px);
+  min-width: 480px;
+}
+#py21-lesson-material .concept-diagram--state .concept-diagram__path {
+  fill: none;
+  stroke: var(--success-text);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#py21-lesson-material .concept-diagram--state .concept-diagram__arrow { fill: var(--success-text); }
+#py21-lesson-material .concept-diagram--state .concept-diagram__state { stroke: var(--text); stroke-width: 4; }
+#py21-lesson-material .concept-diagram--state .concept-diagram__state--sun { fill: #ffc247; }
+#py21-lesson-material .concept-diagram--state .concept-diagram__state--cloud { fill: #d6d9de; }
+#py21-lesson-material .concept-diagram--state .concept-diagram__state--rain { fill: #43a5ea; }
+#py21-lesson-material .concept-diagram--state .concept-diagram__state-label {
+  fill: #17191d;
+  font-size: 30px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+#py21-lesson-material .concept-diagram--state .concept-diagram__code {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 24px;
+}
+#py21-lesson-material .concept-diagram--state .course-weather-loop-label { dominant-baseline: middle; }
+#py21-lesson-material img.course-dice-mean-figure { width: min(640px, 100%); }
+
 #py21-lesson-material .course-sort-practice :is(th, td) { white-space: nowrap; }
 #py21-lesson-material .course-sort-practice :is(th:not(:first-child), td) { min-width: 44px; text-align: center; }
 #py21-lesson-material .course-sort-practice td.course-sort-empty-cell { padding: 0; }
