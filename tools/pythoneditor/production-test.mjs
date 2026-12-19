@@ -20,7 +20,8 @@ const reviewedExerciseVersions = new Map([
   ['py32', '20261219-py32-reviewed1'],
   ['py41', '20261219-py41-reviewed1'],
   ['py42', '20261219-py42-reviewed1'],
-  ['py43', '20261219-py43-reviewed1']
+  ['py43', '20261219-py43-reviewed1'],
+  ['py44', '20261219-py44-reviewed1']
 ]);
 
 export function productionTestExerciseRevision(unitId) {
@@ -45,7 +46,7 @@ export function productionTestEditorURL(entryURL) {
   const revision = productionTestExerciseRevision(unit.id);
   if (revision) {
     editor.searchParams.set('v', revision);
-    const importedExercise = ['py22', 'py23', 'py24', 'py25', 'py31', 'py32', 'py41', 'py42', 'py43'].includes(unit.id) && unit.exercises.includes(editor.searchParams.get('set')) &&
+    const importedExercise = ['py22', 'py23', 'py24', 'py25', 'py31', 'py32', 'py41', 'py42', 'py43', 'py44'].includes(unit.id) && unit.exercises.includes(editor.searchParams.get('set')) &&
       editor.searchParams.get('version') === 'colab-import-20261014-v1';
     if (entry.searchParams.get('legacy') === '1' || importedExercise) editor.searchParams.set('legacy', '1');
   }

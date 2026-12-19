@@ -371,11 +371,11 @@
 #py21-lesson-material .concept-diagram--swap :is(.concept-diagram__transfer-arrow, .concept-diagram__accent-text) { fill: var(--accent); }
 #py21-lesson-material .concept-diagram--swap .concept-diagram__text--small { font-size: 19px; }
 #py21-lesson-material .concept-diagram--swap .concept-diagram__code { font-family: ui-monospace, Menlo, monospace; }
-#py21-lesson-material .course-bubble-practice :is(th, td) { white-space: nowrap; }
-#py21-lesson-material .course-bubble-practice :is(th:not(:first-child), td) { min-width: 44px; text-align: center; }
-#py21-lesson-material .course-bubble-practice td.course-bubble-empty-cell { padding: 0; }
-#py21-lesson-material details.course-bubble-answer { position: relative; margin: 0; }
-#py21-lesson-material .course-bubble-answer summary {
+#py21-lesson-material .course-sort-practice :is(th, td) { white-space: nowrap; }
+#py21-lesson-material .course-sort-practice :is(th:not(:first-child), td) { min-width: 44px; text-align: center; }
+#py21-lesson-material .course-sort-practice td.course-sort-empty-cell { padding: 0; }
+#py21-lesson-material details.course-sort-answer { position: relative; margin: 0; }
+#py21-lesson-material .course-sort-answer summary {
   display: grid;
   min-height: 44px;
   place-items: center;
@@ -383,10 +383,10 @@
   list-style: none;
   color: var(--muted);
 }
-#py21-lesson-material .course-bubble-answer summary::-webkit-details-marker { display: none; }
-#py21-lesson-material .course-bubble-answer summary:focus-visible { outline-offset: -3px; }
-#py21-lesson-material .course-bubble-answer[open] summary > [aria-hidden] { visibility: hidden; }
-#py21-lesson-material .course-bubble-value {
+#py21-lesson-material .course-sort-answer summary::-webkit-details-marker { display: none; }
+#py21-lesson-material .course-sort-answer summary:focus-visible { outline-offset: -3px; }
+#py21-lesson-material .course-sort-answer[open] summary > [aria-hidden] { visibility: hidden; }
+#py21-lesson-material .course-sort-value {
   position: absolute;
   inset: 0;
   display: grid;

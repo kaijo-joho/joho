@@ -1,4 +1,4 @@
-import { courseExampleSources } from './course-example-sources.mjs?v=20261219-content-review1';
+import { courseExampleSources } from './course-example-sources.mjs?v=20261219-py44-reviewed1';
 
 function element(tag, ...contents) {
   const node = document.createElement(tag);
@@ -45,31 +45,46 @@ function bubbleExchangeRows(initial) {
   return rows;
 }
 
-function randomBubbleRows(length) {
+function selectionExchangeRows(initial) {
+  const values = initial.slice();
+  const rows = [initial];
+  for (let start = 0; start < values.length - 1; start++) {
+    let smallest = start;
+    for (let index = start + 1; index < values.length; index++) {
+      if (values[index] < values[smallest]) smallest = index;
+    }
+    if (smallest === start) continue;
+    [values[start], values[smallest]] = [values[smallest], values[start]];
+    rows.push(values.slice());
+  }
+  return rows;
+}
+
+function randomExchangeRows(length, trace, fallbackItem, attempts) {
   const values = Array.from({ length }, (_, index) => index);
-  for (let attempt = 0; attempt < 30; attempt++) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     for (let index = length - 1; index > 0; index--) {
       const pick = Math.floor(Math.random() * (index + 1));
       [values[index], values[pick]] = [values[pick], values[index]];
     }
-    const rows = bubbleExchangeRows(values.slice());
+    const rows = trace(values.slice());
     if (rows.length >= length) return rows;
   }
-  return bubbleExchangeRows(Array.from({ length }, (_, index) => length - index - 1));
+  return trace(Array.from({ length }, (_, index) => fallbackItem(index, length)));
 }
 
-function fillBubblePractice(step) {
+function fillExchangePractice(step, { first, lengths, trace, fallbackItem, attempts = 30 }) {
   const rowHeading = (label, scope) => {
     const heading = element('th', label);
     heading.scope = scope;
     return heading;
   };
-  for (const [index, length] of [4, 5, 6, 10].entries()) {
+  for (const [index, length] of [first.length, ...lengths].entries()) {
     const question = index + 1;
     const sentence = blockMatching(step, '#question-sentence-q' + question);
     const table = blockMatching(step, '#sort-table-q' + question);
     if (!sentence || !table) continue;
-    const rows = index === 0 ? bubbleExchangeRows([8, 2, 4, 1]) : randomBubbleRows(length);
+    const rows = index === 0 ? trace(first) : randomExchangeRows(length, trace, fallbackItem, attempts);
     sentence.replaceChildren(inline('arr = [' + rows[0].join(', ') + ']'),
       ' を昇順に並べ替えます。交換するたびに配列がどう変わるかを予想し、「？」を開いて答え合わせをしましょう。');
     const headings = [rowHeading('配列の状態', 'col'),
@@ -84,16 +99,16 @@ function fillBubblePractice(step) {
         const mark = element('span', '？');
         mark.setAttribute('aria-hidden', 'true');
         const answer = element('span', String(value));
-        answer.className = 'course-bubble-value';
+        answer.className = 'course-sort-value';
         const disclosure = element('details', element('summary', name, mark), answer);
-        disclosure.className = 'course-bubble-answer';
+        disclosure.className = 'course-sort-answer';
         const cell = element('td', disclosure);
-        cell.className = 'course-bubble-empty-cell';
+        cell.className = 'course-sort-empty-cell';
         return cell;
       });
       return element('tr', rowHeading(label, 'row'), ...cells);
     });
-    table.classList.add('course-bubble-practice');
+    table.classList.add('course-sort-practice');
     table.replaceChildren(element('thead', element('tr', ...headings)), element('tbody', ...body));
   }
 }
@@ -835,7 +850,55 @@ const reviseUnit = {
         ' 回です。要素が0個か1個なら比較は0回です。'),
       element('p', '交換回数は並び方によって変わります。すべて異なる値が逆順に並ぶと、どの比較でも交換するため、比較回数と交換回数は同じです。')
     ];
-    fillBubblePractice(step('1c48f8cb'));
+    fillExchangePractice(step('1c48f8cb'), {
+      first: [8, 2, 4, 1], lengths: [5, 6, 10], trace: bubbleExchangeRows,
+      fallbackItem: (index, length) => length - index - 1
+    });
+  },
+  py44(step) {
+    blockMatching(step('79f76620'), 'p')?.replaceChildren(
+      '選択ソート（単純選択法）は、未整列部分の最小値を探し、その部分の先頭の要素と交換することを繰り返します。',
+      '未整列部分の先頭の位置を確定し、次の要素から先を未整列部分として扱います。');
+
+    blockMatching(step('d5593bfe'), 'ol')?.replaceChildren(
+      element('li', '未整列部分の先頭の添字を ', inline('i'), ' とします。最初は ', inline('i = 0'), ' です。'),
+      element('li', 'その先頭の値を暫定の最小値とし、位置を ', inline('min_index = i'), ' として記録します。'),
+      element('li', '添字 ', inline('j = i + 1'), ' から末尾までを順に調べます。暫定の最小値より小さい値を見つけたときだけ ',
+        inline('min_index'), ' を更新します。同じ値であれば候補を維持します。'),
+      element('li', '末尾まで調べると最小値の位置が決まります。', inline('min_index'), ' と ', inline('i'),
+        ' が異なる場合にその2つの要素を交換し、添字 ', inline('i'), ' の要素を確定します。'),
+      element('li', inline('i'), ' を1ずつ増やします。未整列部分が最後の1要素になったら、その要素の位置も確定します。'));
+
+    const example = step('cf89bd88');
+    if (example?.sample) {
+      example.blocks.splice(example.blocks.indexOf(example.sample), 0, element('p',
+        '見本は、外側のループが1周終わるたびに配列を1行表示します。8個の例では比較が28回、異なる位置を入れ替える交換が6回で、',
+        '区切り線の間には7行表示されます。交換のない周も表示するので、同じ配列が続くことがあります。'));
+    }
+
+    const counts = step('b3d7e4ac');
+    if (counts) counts.blocks = [
+      element('h4', '比較回数'),
+      element('p', '並び順に関係なく、最初の周では ', inline('n − 1'), ' 回、次の周では ', inline('n − 2'),
+        ' 回と、比較が1回ずつ減ります。要素数が ', inline('n'), ' 個のとき、全体の比較回数は ',
+        inline('(n − 1) + (n − 2) + … + 1 = n(n − 1) ÷ 2'), ' 回です。空リストの比較回数は0回です。'),
+      element('h4', '交換回数'),
+      element('p', '位置が異なるときだけ、1周につき最大1回交換します。', inline('n ≥ 1'),
+        ' のとき最大 ', inline('n − 1'), ' 回で、要素が0個なら交換も0回です。'),
+      element('p', '要素が8個なら、昇順のリストで交換0回、逆順の ', inline('[7, 6, 5, 4, 3, 2, 1, 0]'),
+        ' で4回、', inline('[1, 2, 3, 4, 5, 6, 7, 0]'), ' で最大の7回です。いずれも比較は28回です。'),
+      element('h4', 'バブルソートとの比較'),
+      element('p', '4-3の、途中で打ち切らず最後まで調べるバブルソートの見本と比べると、比較回数は同じです。',
+        '交換回数は並び方で変わり、実際の処理時間は比較や交換の実装にも左右されます。')
+    ];
+
+    const practice = step('c27b190e');
+    if (practice) practice.blocks.unshift(element('p',
+      '練習の表では、交換で配列が変化した直後だけを示します。確認テストも同じ数え方です。'));
+    fillExchangePractice(practice, {
+      first: [3, 7, 9, 5, 1], lengths: [6, 7, 10], trace: selectionExchangeRows, attempts: 500,
+      fallbackItem: (index, length) => (index + 1) % length
+    });
   },
   py45(step) {
     const forLoop = step('ee8191a2'), whileLoop = step('2a7fb17f');

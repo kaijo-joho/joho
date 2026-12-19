@@ -414,12 +414,12 @@ for i in range(n - 1):                # 未整列の左端を1つずつ後にず
     for j in range(i + 1, n):         # 未整列部分の2番目(i+1)から末尾まで繰り返す（繰り返しインデックスの変数をjとする）
         if arr[min_index] > arr[j]:   # 暫定最小値よりもインデックス番号jの値が小さければ、
             min_index = j             # 暫定最小値の位置をインデックス番号jとする
-                                        # この時点で、未整列の最小値がarr[min_index]と決まる
+    # 内側のループを終えると、未整列部分の最小値が arr[min_index] に決まる
     if min_index != i:                # インデックス番号iの要素と未整列の最小値を交換する
         tmp = arr[min_index]
         arr[min_index] = arr[i]
         arr[i] = tmp
-    print(arr)                        # 途中経過を出力
+    print(arr)                        # 外側のループが1周終わるごとに表示
 
 print("------------------------")
 print(arr)    # ソート後を出力`],
