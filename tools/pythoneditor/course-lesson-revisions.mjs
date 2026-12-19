@@ -624,6 +624,96 @@ const reviseUnit = {
       '要素が ', inline('n'), ' 個なら比較回数は ', inline('n − 1'), ' 回です。要素が1個なら比較は0回で、先頭の値が答えです。',
       '位置も保存する場合、同じ値では更新せずにおくと最初の位置が残ります。');
   },
+  py42(step) {
+    blockMatching(step('fcfbccd1'), 'p')?.replaceChildren(
+      'バイナリサーチ（二分探索法）は、整列したリストの中央を調べ、次に調べる範囲を半分ずつに絞ります。',
+      'この単元の手順と見本では、小さい値から大きい値への昇順を使います。降順のリストを調べる場合は、大小で進む側を逆にします。');
+
+    const procedure = step('4d3d427d');
+    blockMatching(procedure, 'p')?.replaceChildren('昇順のリストについて、次の手順で探します。添字は0から始まります。');
+    blockMatching(procedure, 'ol')?.replaceChildren(
+      element('li', inline('left = 0'), ' と ', inline('right = n - 1'), ' で、両端を含む最初の探索範囲を決めます。'),
+      element('li', inline('mid = (left + right) // 2'), ' で中央の添字を求めます。要素数が偶数の範囲では、中央2つの左側を選びます。'),
+      element('li', '中央の値 ', inline('arr[mid]'), ' が探索値 ', inline('target'), ' と同じなら、添字 ', inline('mid'), ' を記録して終わります。'),
+      element('li', '中央の値が探索値より小さければ、中央とそれより左を調べ終えます。', inline('left = mid + 1'), ' で右側に絞ります。'),
+      element('li', '中央の値が探索値より大きければ、中央とそれより右を調べ終えます。', inline('right = mid - 1'), ' で左側に絞ります。'),
+      element('li', inline('left <= right'), ' の間は2〜5を繰り返します。', inline('left > right'), ' になったら範囲が空になり、未発見です。'));
+
+    const flow = step('1a3d3073');
+    if (flow) {
+      flow.url.hash = 'binary-flow-target';
+      flow.blocks.unshift(element('p',
+        '図の「x 番目」とデモの「インデックス番号」は、どちらも0始まりの添字を指します。',
+        '探索値6で始めると中央の値5、8、6の順に調べ、添字6を見つけます。12では最後に範囲が空になり、未発見のまま終わります。',
+        '2つの探索値を入れ替えて、「次へ」で範囲がどう狭まるかを比べましょう。'));
+    }
+    step('a83b0d6b')?.blocks.unshift(element('p',
+      '操作デモでは整列済みの配列を作り直し、0始まりのインデックス番号と比較回数を確かめられます。',
+      '6と12を同じ配列で比べる場合は、前のステップのフローチャートを使います。'));
+
+    const basic = step('bebfc663');
+    blockMatching(basic, 'p')?.replaceChildren(
+      'この見本は昇順のリストを探索します。同じ値が複数あるときは、最初に調べて一致した位置が返ります。',
+      '空リストでは初めから ', inline('right = -1'), ' なので、中央を一度も調べずに未発見で終わります。');
+    if (basic?.sample) {
+      basic.blocks.splice(basic.blocks.indexOf(basic.sample), 0, element('p', '下は探索値に5を入力したときの例です。'));
+      basic.question.prompt = '見本を入力して実行し、探索値に5を入れましょう。続けて、1、19、12でも結果を確かめましょう。';
+      const output = blockMatching(basic, 'pre.result')?.querySelector('code');
+      if (output) output.textContent = output.textContent.replace(/ +# 5と入力した場合/g, '');
+    }
+
+    const count = step('98273c27');
+    if (count) {
+      const tables = count.blocks.filter(node => isElement(node) && node.matches('table'));
+      count.blocks = [
+        element('p', '探索回数は、調べた要素の個数です。バイナリサーチでは中央の要素を調べるたびに1回、',
+          'リニアサーチでは次の要素を調べるたびに1回と数えます。表の各列は探索値で、印はその値が見つかった回を表します。'),
+        ...tables.flatMap((table,index)=>[element('h4', '要素数 ' + [8, 15, 16][index] + ' の例'),table]),
+        element('h4', '最大探索回数'),
+        element('p', '候補が ', inline('m'), ' 個なら、中央の1個を調べた後に残す片側は、最大で ', inline('⌊m/2⌋'), ' 個です。',
+          '末尾を探す場合は、大きい側の候補が毎回残ります。最初の中央で一致した場合の探索回数は1回です。'),
+        element('p', '要素数 ', inline('n = 0'), ' の探索回数は0回です。', inline('n ≥ 1'), ' では最大で ',
+          inline('⌊log₂ n⌋ + 1'), ' 回です。', inline('⌊ ⌋'), ' は小数部分を切り捨てる記号です。',
+          'たとえば ', inline('2³ = 8'), ' なので ', inline('log₂ 8 = 3'), ' となり、8個の最大は4回です。'),
+        element('h4', '平均探索回数'),
+        element('p', '重複のないリストに探索値があり、どの値を探す確率も等しいとします。',
+          '表の探索回数に、その回で見つかる値の数を掛け、合計を要素数で割ります。'),
+        element('p', '15個の表では1回で見つかる値は1個、2回は2個、3回は4個、4回は8個です。',
+          '平均は ', inline('(1×1 + 2×2 + 3×4 + 4×8) ÷ 15 = 49/15'), ' 回です。')
+      ];
+    }
+    const graph = step('32407be7');
+    blockMatching(graph, 'p', node=>text(node).startsWith('データ数が'))?.replaceChildren(
+      '橙色の点は、要素数ごとのバイナリサーチの最大探索回数です。点を結ぶ線は増え方の目安です。',
+      '要素数が1個以上なら、2倍になってもバイナリサーチの最大探索回数は1回増えるだけです。');
+    blockMatching(step('a01cda1e'), 'p')?.replaceChildren(
+      'それぞれの探索値について、リニアサーチとバイナリサーチで何回調べるかを紙に予想しましょう。',
+      'その後に見本を入力して探索回数を表示し、「答え合わせ」で表を見比べます。');
+
+    for (const [id,size] of [['70d66c0c',16],['4c2f620e',256]]) {
+      const exercise = step(id);
+      const table = blockMatching(exercise,'table');
+      if (!table || !exercise.sample) continue;
+      const targets = Array.from(table.rows[0].cells).slice(1).map(cell=>Number(text(cell)));
+      const answers = Array.from(table.rows[2].cells).slice(1).map(cell=>Number(text(cell)));
+      blockMatching(exercise,'p')?.replaceChildren(
+        '0から', String(size - 1), 'までの整数を昇順に並べた', String(size), '個のリストです。',
+        '探索値 ', inline(targets.join('、')), ' について、リニアサーチとバイナリサーチの回数を予想しましょう。');
+      exercise.question.prompt = '予想したら、見本をコード欄に入力して実行しましょう。出力されたバイナリサーチの探索回数を確かめます。';
+      const listing = exercise.sample.querySelector('code');
+      exercise.modelCode = [
+        `arr = list(range(${size}))`, '', `for target in [${targets.join(', ')}]:`, '    left = 0', '    right = len(arr) - 1', '    cnt = 0',
+        '    while left <= right:', '        mid = (left + right) // 2', '        cnt += 1', '        if arr[mid] == target:', '            break',
+        '        elif arr[mid] < target:', '            left = mid + 1', '        else:', '            right = mid - 1',
+        '    print(target, "の探索回数は", cnt, "回")'
+      ].join('\n');
+      exercise.expectedStdout = targets.map((target,index)=>`${target} の探索回数は ${answers[index]} 回`).join('\n');
+      listing.textContent = exercise.modelCode;
+      exercise.blocks.splice(exercise.blocks.indexOf(table),1);
+      const details = element('details',element('summary','答え合わせ'),table);
+      exercise.blocks.push(details);
+    }
+  },
   py43(step) {
     const trace = step('b5634390');
     const history = step('71513605');

@@ -19,6 +19,40 @@ function compare(body,data){const legacy=ctx.PythonEditorGraderV1.grade(plain(bo
   assert.equal(local.score,legacy.score,'legacy/new score mismatch');
   assert.deepEqual(local.checks.map(c=>[c.passed,c.points,c.eligible]),plain(legacy.checks).map(c=>[c.passed,c.points,true]),'legacy/new checks mismatch');return local;}
 
+test('指定した2変数を直接比較する分岐を見分け、配列の値と比較する書き方を保持する', () => {
+  const body=snapshot(['arr[left:right+1] & exclude-comparison: mid target']);
+  const policy=compileAssessment(body);
+  const shown='print(arr[left:right+1])\n';
+  for (const [branch,passed] of [
+    ['if arr[mid] == target:\n    break',true],
+    ['value = arr[mid]\nif target < value:\n    right = mid - 1',true],
+    ['if (mid == target):\n    break',false],
+    ['elif target > mid:\n    left = mid + 1',false],
+    ['# if mid == target:\nif arr[mid] == target:\n    break',true]
+  ]) {
+    const sample=input(shown+branch);
+    const result=evaluateAssessment(policy,sample);
+    assert.equal(result.checks[1].passed,passed,branch);
+    assert.deepEqual(plain(ctx.PythonEditorLocalAssessment.evaluate(policy,sample)),result);
+  }
+  assert.equal(evaluateAssessment(policy,input('if arr[mid] == target:\n    break')).checks[1].passed,false);
+});
+
+test('決まった入力の確認で末尾2行の両方を照合できる', () => {
+  const code='print("結果")';
+  const policy=compileAssessment(snapshot(['結果'],{target:'output'}));
+  const lines=['位置は3','探索は2回'];
+  policy.study={cases:[{id:'check-position-count',value:6,label:'6を探す',lines:lines.map(line=>[studyOutputHash(line)])}],credit:[]};
+  delete policy.policyHash;
+  policy.policyHash=assessmentCodeHash(assessmentCanonical(policy));
+  validateAssessmentPolicy(policy);
+  ctx.PythonEditorLocalAssessment.validatePolicy(policy);
+  const trial=stdout=>({code,outcome:'success',truncated:false,inputs:[{value:'6'}],stdout});
+  for (const [output,passed] of [['表示\n位置は3\n探索は2回',true],['位置は9\n探索は2回',false],['位置は3\n探索は7回',false]]) {
+    assert.equal(studyResults(policy.study,[trial(output)],code).cases[0].passed,passed);
+  }
+});
+
 test('同じコードの試行だけを使って別解を認め、配点を保つ', () => {
   const code = 'print("実行例")';
   const policy = compileAssessment(snapshot(['使われていない条件'], {points:2, minLines:3}));

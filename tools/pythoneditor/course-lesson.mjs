@@ -1,6 +1,6 @@
 import { questionKey } from './core.mjs';
 import { lessonCode, renderLessonBlocks } from './py21-lesson.mjs?v=20261219-content-review1';
-import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=20261219-py41-reviewed1';
+import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=20261219-py42-reviewed1';
 
 const py22Examples = new Map([
   ['while文の例（ループ変数）', 'loop-counter'],
@@ -47,7 +47,8 @@ export function matchesCourseExample(step, code) {
 export function matchesCourseExampleRun(step, code, result) {
   if (result.truncated || !matchesCourseExample(step, code)) return false;
   const expected = step.expectedException;
-  if (!expected) return result.outcome === 'success';
+  if (!expected) return result.outcome === 'success' &&
+    (step.expectedStdout === undefined || result.programStdout?.trimEnd() === step.expectedStdout);
   return result.outcome === 'error' && result.diagnostics?.name === expected.name &&
     result.diagnostics?.message === expected.message;
 }

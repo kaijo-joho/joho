@@ -4,7 +4,7 @@ import { PY21_DEMO_SET, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks } 
 import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261219-py21-reviewed1';
 import { DraftStore, exportDraft } from './storage.mjs?v=20261218-course1';
 import { PythonRunner } from './runner.mjs?v=20261219-py21-reviewed1';
-import { studyResults } from './local-assessment.mjs?v=20261219-py32-reviewed1';
+import { studyResults } from './local-assessment.mjs?v=20261219-py42-reviewed1';
 import { classifyPythonError, errorHints } from './diagnostics.mjs?v=20261218-error-history1';
 import { ErrorHistoryStore } from './error-history.mjs?v=20261218-error-history1';
 import { renderPrompt } from './prompt.mjs?v=20261218-lesson-flow1';
@@ -16,9 +16,9 @@ import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no
 import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=20261218-validation-work-status1';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261017-confirmation-sync1';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
-import { productionTestCatalog, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261219-py41-reviewed1';
+import { productionTestCatalog, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261219-py42-reviewed1';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=20261219-py41-reviewed1';
+import { loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=20261219-py42-reviewed1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus } from './course-work-status.mjs?v=20261218-validation-work-status1';
 const $ = id => document.getElementById(id);
 // Only decoration is shared; the existing handlers retain their actions and labels.
@@ -1595,7 +1595,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261219-py32-reviewed1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261219-py42-reviewed1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     renderCourseWork: () => { renderCourseQuestionWork(); productionPanel?.renderQuizWork(); },
     question:()=>productionCourse && !productionCourse.canEdit ? null : question,entry:q=>({...currentEntry(q)}),run:q=>outputs.get(questionKey(q)),running:()=>!!runner.active,
@@ -1771,7 +1771,7 @@ async function init() {
   const initialGeneration=catalogGeneration;
   try {
     if (productionTestMode) {
-      const { ProductionCourse } = await import('./production-course.mjs?v=20261219-py41-reviewed1');
+      const { ProductionCourse } = await import('./production-course.mjs?v=20261219-py42-reviewed1');
       const { py21ValidationLessonSet } = productionTest.id === 'py21'
         ? await import('./py21-lesson.mjs?v=20261219-py21-reviewed1') : {};
       if (!py21ValidationLessonSet) sourceLesson = await loadCourseLesson(productionTest);

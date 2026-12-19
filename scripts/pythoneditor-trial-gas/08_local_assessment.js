@@ -2837,7 +2837,7 @@ const H = legacyAssessmentHelpers;
 const LOCAL_ASSESSMENT_ENGINE = 'python-local-rules-hash-20261017-v1';
 const HASH = /^[a-f0-9]{64}$/, ID = /^[A-Za-z][A-Za-z0-9_.-]{0,119}$/;
 const SUBSTRINGS = ['text', 'compact', 'quoted'];
-const FEATURES = [...SUBSTRINGS, 'assignmentExact', 'assignmentCommutative', 'assignmentExpanded', 'comparison', 'boolean', 'printAny', 'printEnd', 'function', 'numericOutput', 'forRange', 'outputTokens', 'outputShape', 'printEndSpace', 'fibonacciUpdate'];
+const FEATURES = [...SUBSTRINGS, 'assignmentExact', 'assignmentCommutative', 'assignmentExpanded', 'comparison', 'excludedComparison', 'boolean', 'printAny', 'printEnd', 'function', 'numericOutput', 'forRange', 'outputTokens', 'outputShape', 'printEndSpace', 'fibonacciUpdate'];
 const OUTPUT_SHAPES = {
   'output-rows': 'rows', 'output-tabs': 'tabs', 'output-coordinates': 'coordinates',
   'output-after-input': 'after-input'
@@ -3066,6 +3066,11 @@ function compileAtom(raw, target) {
   }
   if (target === 'code' && word === 'print-end-space') return [fingerprint('printEndSpace',true)];
   if (target === 'code' && word === 'fibonacci-update') return [fingerprint('fibonacciUpdate',true)];
+  if (target === 'code' && word.startsWith('exclude-comparison:')) {
+    const operands = word.slice('exclude-comparison:'.length).trim().split(/\s+/);
+    need(operands.length === 2 && operands.every(name => /^[A-Za-z_]\w*$/.test(name)), '比較から除く2つの変数名を確認してください。');
+    return [fingerprint('excludedComparison',operands.sort())];
+  }
   if (target === 'output' && word.startsWith('exact-output:')) {
     const expected = outputTokens(word.slice('exact-output:'.length));
     need(expected.length > 0, '出力の照合条件を確認してください。');
@@ -3159,7 +3164,8 @@ function validateStudy(study, checks) {
       (item.preservePunctuation === undefined || item.preservePunctuation === true) &&
       (item.stdoutLine === undefined || item.seed === undefined && Number.isInteger(item.stdoutLine) &&
         item.stdoutLine >= 1 && item.stdoutLine <= 100) &&
-      Array.isArray(item.lines) && item.lines.length === (item.seed === undefined ? 1 : 2) &&
+      Array.isArray(item.lines) && (item.lines.length === 2 || item.seed === undefined && item.lines.length === 1) &&
+      (item.stdoutLine === undefined || item.lines.length === 1) &&
       item.lines.every(line => Array.isArray(line) && line.length > 0 && line.length <= 40 && line.every(hash => typeof hash === 'string' && HASH.test(hash))),
       '動作確認の入力と出力の設定を確認してください。');
     ids.add(item.id);
@@ -3269,6 +3275,12 @@ function featureCandidates(kind,source,run) {
   else if(kind==='assignmentCommutative')for(const a of assignments(source).filter(a=>a.op==='='))for(const form of expressionForms(a.rhs))out.push([a.lhs,form]);
   else if(kind==='assignmentExpanded')for(const a of assignments(source).filter(a=>a.op==='='))for(const candidate of H.buildExpandedRhsForms_(a.rhs))for(const form of expandedForms(candidate.value))out.push([a.lhs,form]);
   else if(kind==='comparison')for(const candidate of H.extractConditionExpressionCandidates_(source)){const c=H.parseComparisonForOperandEquivalence_(candidate);if(c)out.push(...comparisonForms(c));}
+  else if (kind === 'excludedComparison') {
+    for (const candidate of H.extractConditionExpressionCandidates_(source)) {
+      const comparison = H.parseComparisonForOperandEquivalence_(H.stripOuterParens_(candidate));
+      if (comparison) out.push([comparison.left,comparison.right].map(H.stripOuterParens_).sort());
+    }
+  }
   else if(kind==='boolean')for(const candidate of H.extractConditionExpressionCandidates_(source)){const c=H.canonicalLimitedBooleanCondition_(candidate);if(c)out.push(c);}
   else if(kind==='printAny'||kind==='printEnd')for(const call of H.extractPrintCallSignatures_(source))for(const form of printForms(call)){if(kind==='printAny')out.push(form);else if(call.hasEnd)out.push([form,endValue(call)]);}
   else if(kind==='printEndSpace'&&H.extractPrintCallSignatures_(source).some(call=>call.hasEnd&&call.endValue===' '))out.push(true);
@@ -3302,7 +3314,8 @@ function matcher(source,features,run = {}) {
     }
     if(!cache.has(feature.kind))cache.set(feature.kind,new Set(featureCandidates(feature.kind,
       ['outputTokens','outputShape'].includes(feature.kind)?run.stdout ?? '':source,run).map(value=>fingerprint(feature.kind,value).digest)));
-    return cache.get(feature.kind).has(feature.digest);
+    const found = cache.get(feature.kind).has(feature.digest);
+    return feature.kind === 'excludedComparison' ? !found : found;
   };
 }
 function expressionPass(expression,hit){return expression.some(andBlocks=>andBlocks.every(orBlock=>orBlock.some(features=>features.some(hit))));}

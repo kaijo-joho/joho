@@ -35,3 +35,12 @@ test('通常の例文は見本と互換用の見本を正常に実行すると�
   assert.equal(matchesCourseExampleRun(regular, regular.modelCode, { ...success, truncated: true }), false);
   assert.equal(matchesCourseExampleRun(regular, 'print("変更")', success), false);
 });
+
+test('指定された標準出力がある練習では、同じ見本が結果を表示した場合に合格する', () => {
+  const expectedStdout = '7 の探索回数は 1 回\n15 の探索回数は 5 回';
+  const reviewed = { modelCode:'print("確認")', expectedStdout };
+  assert.ok(matchesCourseExampleRun(reviewed,reviewed.modelCode,{...success,programStdout:expectedStdout+'\n'}));
+  assert.equal(matchesCourseExampleRun(reviewed,reviewed.modelCode,{...success,programStdout:''}),false);
+  assert.equal(matchesCourseExampleRun(reviewed,reviewed.modelCode,{...success,programStdout:'7 の探索回数は 1 回'}),false);
+  assert.equal(matchesCourseExampleRun(reviewed,'print("別の入力")',{...success,programStdout:expectedStdout}),false);
+});
