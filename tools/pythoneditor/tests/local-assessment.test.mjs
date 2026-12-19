@@ -263,3 +263,50 @@ test('2つの入力を順に照合し、小数点のある異なる出力を区�
     assert.deepEqual(plain(ctx.PythonEditorLocalAssessment.evaluate(policy,request)),result);
   }
 });
+
+test('交換の処理を一時変数の保存方向やPythonの同時代入にかかわらず照合する', () => {
+  const cases = [
+    ['swap: left right', [
+      ['left, right = right, left', true],
+      ['(right, left) = (left, right)', true],
+      ['temp = left\nleft = right\nright = temp', true],
+      ['temp = right; right = left; left = temp', true],
+      ['left = 7\nright = 5', false],
+      ['left = right\ntemp = left\nright = temp', false],
+      ['# left, right = right, left\npass', false],
+      ['s = """\nleft, right = right, left\n"""', false]
+    ]],
+    ['swap: arr[j] arr[j+1] saved', [
+      ['saved = arr[j + 1]  # 一時保存\narr[j + 1] = arr[j]\narr[j] = saved', true],
+      ['saved = arr[j]\narr[j] = arr[j + 1]\narr[j + 1] = saved', true],
+      ['saved = arr[j]\narr[j] = arr[j + 2]\narr[j + 1] = saved', false],
+      ['arr[j], arr[j + 1] = arr[j + 1], arr[j]', false]
+    ]]
+  ];
+  for (const [keyword, programs] of cases) {
+    const body = snapshot([keyword]), policy = compileAssessment(body);
+    assert.deepEqual(plain(ctx.PythonEditorLocalAssessment.compile(body)), policy);
+    for (const [source, wanted] of programs) {
+      const sample = input(source), result = evaluateAssessment(policy, sample);
+      assert.equal(result.checks[1].passed, wanted, source);
+      assert.deepEqual(plain(ctx.PythonEditorLocalAssessment.evaluate(policy, sample)), result);
+    }
+  }
+});
+
+test('配列の途中経過は行順と回数を照合し、配列内の空白や別行の見出しを許容する', () => {
+  const body = snapshot(['output-list-rows: [3, 2, 1]⏎[3, 1, 2]⏎[1, 3, 2]⏎[1, 2, 3]'], {target:'output'});
+  const policy = compileAssessment(body);
+  for (const [stdout, wanted] of [
+    ['[3,2,1]\n----\n[3, 1, 2]\n[1,3,2]\n [1, 2, 3] \n交換回数: 3', true],
+    ['[3,2,1]\n[1,3,2]\n[3,1,2]\n[1,2,3]', false],
+    ['[3,2,1]\n[1,3,2]\n[1,2,3]', false],
+    ['[3,2,1]\n[3,1,2]\n[3,1,2]\n[1,3,2]\n[1,2,3]', false]
+  ]) {
+    const sample = input('pass', stdout);
+    sample.run.stdout = stdout;
+    const result = evaluateAssessment(policy, sample);
+    assert.equal(result.checks[1].passed, wanted, stdout);
+    assert.deepEqual(plain(ctx.PythonEditorLocalAssessment.evaluate(policy, sample)), result);
+  }
+});

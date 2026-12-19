@@ -395,7 +395,11 @@ export class Py21QuizPanel {
           radio.value = String(index);
           radio.checked = mark ? mark.selected === index : this.draft?.answers[item.id] === index;
           radio.addEventListener('change', () => this.change(item.id, index));
-          label.append(radio, element(item.type === 'SELECT_STR' ? 'span' : 'code', choice));
+          const choiceText = element(item.type === 'SELECT_STR' ? 'span' : 'code', choice);
+          if (choiceText.tagName === 'CODE' && choice.includes('\n')) {
+            label.classList.add('py21-quiz-option--multiline');
+          }
+          label.append(radio, choiceText);
           if (mark?.correct.includes(index)) {
             label.dataset.correct = 'true';
             label.append(element('span', '正解', 'py21-quiz-correct'));

@@ -2837,9 +2837,9 @@ const H = legacyAssessmentHelpers;
 const LOCAL_ASSESSMENT_ENGINE = 'python-local-rules-hash-20261017-v1';
 const HASH = /^[a-f0-9]{64}$/, ID = /^[A-Za-z][A-Za-z0-9_.-]{0,119}$/;
 const SUBSTRINGS = ['text', 'compact', 'quoted'];
-const FEATURES = [...SUBSTRINGS, 'assignmentExact', 'assignmentCommutative', 'assignmentExpanded', 'comparison', 'excludedComparison', 'boolean', 'printAny', 'printEnd', 'function', 'numericOutput', 'forRange', 'outputTokens', 'outputShape', 'printEndSpace', 'fibonacciUpdate'];
+const FEATURES = [...SUBSTRINGS, 'assignmentExact', 'assignmentCommutative', 'assignmentExpanded', 'comparison', 'excludedComparison', 'boolean', 'printAny', 'printEnd', 'function', 'numericOutput', 'forRange', 'swap', 'outputTokens', 'outputShape', 'printEndSpace', 'fibonacciUpdate'];
 const OUTPUT_SHAPES = {
-  'output-rows': 'rows', 'output-tabs': 'tabs', 'output-coordinates': 'coordinates',
+  'output-rows': 'rows', 'output-list-rows': 'list-rows', 'output-tabs': 'tabs', 'output-coordinates': 'coordinates',
   'output-after-input': 'after-input'
 };
 const plain = x => x && Object.prototype.toString.call(x) === '[object Object]';
@@ -2962,9 +2962,13 @@ function rangeInteger(argument, bindings, depth = 0) {
   return value;
 }
 
-function forRangeSignatures(source) {
-  const code = source.replace(/"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'|#[^\r\n]*/g,
+function maskPythonStringsAndComments(source) {
+  return source.replace(/"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'|#[^\r\n]*/g,
     token => token.replace(/[^\r\n]/g, ' '));
+}
+
+function forRangeSignatures(source) {
+  const code = maskPythonStringsAndComments(source);
   const statements = /^[ \t]*(?:for[ \t]+[_\p{ID_Start}][_\p{ID_Continue}]*[ \t]+in[ \t]+range[ \t]*\(|([_\p{ID_Start}][_\p{ID_Continue}]*(?:[ \t]*,[ \t]*[_\p{ID_Start}][_\p{ID_Continue}]*)*)[ \t]*=(?!=)[ \t]*([^;\r\n]*))/gmu;
   const bindings = new Map(), signatures = [];
   for (const statement of code.matchAll(statements)) {
@@ -3003,6 +3007,41 @@ function forRangeSignatures(source) {
   return signatures;
 }
 
+const SWAP_TARGET = /^[A-Za-z_]\w*(?:\[(?:[+-]?\d+|[A-Za-z_]\w*(?:[+-]\d+)?)\])?$/;
+
+function swapSignatures(source) {
+  const statements = maskPythonStringsAndComments(source).split(/\r?\n/)
+    .flatMap(line => H.splitTopLevel_(line, ';')).map(line => line.trim()).filter(Boolean);
+  const assignments = statements.map(statement => {
+    const parts = H.splitTopLevel_(statement, '=');
+    if (parts.length !== 2) return null;
+    const [targets, values] = parts.map(part => H.splitTopLevel_(H.stripOuterParens_(part), ',').map(H.stripOuterParens_));
+    if (targets.length !== values.length || targets.length < 1 || targets.length > 2 ||
+        ![...targets, ...values].every(operand => SWAP_TARGET.test(operand))) return null;
+    return { targets, values };
+  });
+  const signatures = [];
+  for (const [index, first] of assignments.entries()) {
+    if (!first) continue;
+    const [left, secondTarget] = first.targets;
+    const [right, secondValue] = first.values;
+    if (left === right) continue;
+    if (first.targets.length === 2) {
+      if (secondTarget === right && secondValue === left) signatures.push([left, right].sort());
+      continue;
+    }
+    const second = assignments[index + 1];
+    const third = assignments[index + 2];
+    if (!/^[A-Za-z_]\w*$/.test(left) || second?.targets.length !== 1 || third?.targets.length !== 1) continue;
+    const [other] = second.values;
+    if (right === other || left === other || second.targets[0] !== right ||
+        third.targets[0] !== other || third.values[0] !== left) continue;
+    const pair = [right, other].sort();
+    signatures.push(pair, [...pair, left]);
+  }
+  return signatures;
+}
+
 function updatesFibonacci(source) {
   const rows = source.split(/\r?\n/).map(line=>H.stripPythonCommentChunk_(line).trim()).filter(Boolean);
   const isSum = value => ['a+b','b+a'].includes(H.stripOuterParens_(value));
@@ -3033,6 +3072,10 @@ function outputShape(mode, value, inputEcho) {
   if (!text.trim()) return null;
   const rows = text.split('\n');
   if (mode === 'rows') return [mode, rows.map(outputTokens)];
+  if (mode === 'list-rows') {
+    const lists = rows.map(row => row.trim()).filter(row => /^\[.*\]$/.test(row));
+    return lists.length ? [mode, lists.map(row => row.replace(/\s/g, ''))] : null;
+  }
   if (mode === 'tabs') return [mode, rows.map(row => row.trimEnd().split('\t').map(outputTokens))];
   if (mode === 'after-input') {
     const [prompt, ...output] = rows;
@@ -3066,6 +3109,13 @@ function compileAtom(raw, target) {
   }
   if (target === 'code' && word === 'print-end-space') return [fingerprint('printEndSpace',true)];
   if (target === 'code' && word === 'fibonacci-update') return [fingerprint('fibonacciUpdate',true)];
+  if (target === 'code' && word.startsWith('swap:')) {
+    const [left, right, ...temporary] = word.slice('swap:'.length).trim().split(/\s+/);
+    need(SWAP_TARGET.test(left ?? '') && SWAP_TARGET.test(right ?? '') && left !== right &&
+      temporary.length <= 1 && temporary.every(name => /^[A-Za-z_]\w*$/.test(name) && name !== left && name !== right),
+    '交換する2つの値と一時変数を確認してください。');
+    return [fingerprint('swap', [...[left, right].sort(), ...temporary])];
+  }
   if (target === 'code' && word.startsWith('exclude-comparison:')) {
     const operands = word.slice('exclude-comparison:'.length).trim().split(/\s+/);
     need(operands.length === 2 && operands.every(name => /^[A-Za-z_]\w*$/.test(name)), '比較から除く2つの変数名を確認してください。');
@@ -3281,6 +3331,7 @@ function featureCandidates(kind,source,run) {
       if (comparison) out.push([comparison.left,comparison.right].map(H.stripOuterParens_).sort());
     }
   }
+  else if(kind==='swap')out.push(...swapSignatures(source));
   else if(kind==='boolean')for(const candidate of H.extractConditionExpressionCandidates_(source)){const c=H.canonicalLimitedBooleanCondition_(candidate);if(c)out.push(c);}
   else if(kind==='printAny'||kind==='printEnd')for(const call of H.extractPrintCallSignatures_(source))for(const form of printForms(call)){if(kind==='printAny')out.push(form);else if(call.hasEnd)out.push([form,endValue(call)]);}
   else if(kind==='printEndSpace'&&H.extractPrintCallSignatures_(source).some(call=>call.hasEnd&&call.endValue===' '))out.push(true);

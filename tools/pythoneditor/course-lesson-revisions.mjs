@@ -32,6 +32,72 @@ function amendText(step, before, after) {
   }
 }
 
+function bubbleExchangeRows(initial) {
+  const values = initial.slice();
+  const rows = [initial];
+  for (let start = 0; start < values.length - 1; start++) {
+    for (let index = values.length - 2; index >= start; index--) {
+      if (values[index] <= values[index + 1]) continue;
+      [values[index], values[index + 1]] = [values[index + 1], values[index]];
+      rows.push(values.slice());
+    }
+  }
+  return rows;
+}
+
+function randomBubbleRows(length) {
+  const values = Array.from({ length }, (_, index) => index);
+  for (let attempt = 0; attempt < 30; attempt++) {
+    for (let index = length - 1; index > 0; index--) {
+      const pick = Math.floor(Math.random() * (index + 1));
+      [values[index], values[pick]] = [values[pick], values[index]];
+    }
+    const rows = bubbleExchangeRows(values.slice());
+    if (rows.length >= length) return rows;
+  }
+  return bubbleExchangeRows(Array.from({ length }, (_, index) => length - index - 1));
+}
+
+function fillBubblePractice(step) {
+  const rowHeading = (label, scope) => {
+    const heading = element('th', label);
+    heading.scope = scope;
+    return heading;
+  };
+  for (const [index, length] of [4, 5, 6, 10].entries()) {
+    const question = index + 1;
+    const sentence = blockMatching(step, '#question-sentence-q' + question);
+    const table = blockMatching(step, '#sort-table-q' + question);
+    if (!sentence || !table) continue;
+    const rows = index === 0 ? bubbleExchangeRows([8, 2, 4, 1]) : randomBubbleRows(length);
+    sentence.replaceChildren(inline('arr = [' + rows[0].join(', ') + ']'),
+      ' を昇順に並べ替えます。交換するたびに配列がどう変わるかを予想し、「？」を開いて答え合わせをしましょう。');
+    const headings = [rowHeading('配列の状態', 'col'),
+      ...rows[0].map((_, column) => rowHeading(String(column), 'col'))];
+    const body = rows.map((values, row) => {
+      const last = row === rows.length - 1;
+      const label = row === 0 ? '初期値' : last ? '交換' + row + '回目（整列後）' : '交換' + row + '回目';
+      const cells = values.map((value, column) => {
+        if (row === 0 || last) return element('td', String(value));
+        const name = element('span', label + '、添字' + column + 'の値を確認');
+        name.className = 'sr-only';
+        const mark = element('span', '？');
+        mark.setAttribute('aria-hidden', 'true');
+        const answer = element('span', String(value));
+        answer.className = 'course-bubble-value';
+        const disclosure = element('details', element('summary', name, mark), answer);
+        disclosure.className = 'course-bubble-answer';
+        const cell = element('td', disclosure);
+        cell.className = 'course-bubble-empty-cell';
+        return cell;
+      });
+      return element('tr', rowHeading(label, 'row'), ...cells);
+    });
+    table.classList.add('course-bubble-practice');
+    table.replaceChildren(element('thead', element('tr', ...headings)), element('tbody', ...body));
+  }
+}
+
 const reviseUnit = {
   py11(step) {
     const subtraction = step('e3ca52df');
@@ -715,13 +781,61 @@ const reviseUnit = {
     }
   },
   py43(step) {
+    const swap = step('1b68124c');
+    blockMatching(swap, 'p')?.replaceChildren(
+      inline('a = b'), ' を先に実行すると、元の ', inline('a'), ' の値が失われます。',
+      '先に ', inline('tmp'), ' に保存すると、上書き後も元の値を使えます。');
+    amendText(swap, 'tmpは空', 'まだ代入していない');
+    blockMatching(swap, 'p', node => text(node).startsWith('Pythonでは、変数'))?.replaceChildren(
+      'Pythonでは同時代入でも交換できます。右辺の ', inline('b, a'),
+      ' の値を両方取り出してから、左辺の ', inline('a, b'), ' へ順に代入します。');
+    blockMatching(swap, 'p', node => text(node).startsWith('ただし、共通テスト'))?.replaceChildren(
+      '共通テスト用プログラム表記でも追えるように、この例文では一時変数 ', inline('tmp'), ' を使う手順を練習します。');
+
+    blockMatching(step('d8b433e9'), 'p')?.replaceChildren(
+      'バブルソート（単純交換法）は、隣り合う値を比較して並び順が逆なら交換する方法です。',
+      'この単元では未整列部分の右側から比較し、小さい値を左へ送ります。1周ごとに未整列部分の最小値の位置が確定します。');
+
+    const procedure = step('d0a07263');
+    blockMatching(procedure, 'ol')?.replaceChildren(
+      element('li', '未整列のリストを用意します。', inline('i'), ' は整列済みの範囲のすぐ後ろの添字で、初めは0です。'),
+      element('li', '外側の1周ごとに、未整列部分の右端から左へ隣り合う2要素を比較します。'),
+      element('li', '右の値が左の値より小さいときだけ交換します。同じ値は交換しません。'),
+      element('li', inline('i'), ' まで比較すると、未整列部分の最小値が添字 ', inline('i'), ' に確定します。'),
+      element('li', inline('i'), ' を1増やし、確定済みの部分を除いて繰り返します。残りが1要素になったら終了です。'));
+
+    const basic = step('c996dee4');
     const trace = step('b5634390');
     const history = step('71513605');
-    moveIntroduction(step('c996dee4'), trace, '手順');
+    moveIntroduction(basic, trace, '手順');
     moveIntroduction(trace, history, 'バブルソートの途中経過');
-    const directions = blockMatching(history, 'p', node => text(node).startsWith('さきほどのプログラムを'));
-    directions?.replaceChildren('基本のバブルソートに ', inline('print(arr)'),
-      ' を加え、外側の繰り返しが1回終わるごとにリスト全体を出力します。');
+    blockMatching(basic, 'p', node => text(node).startsWith('for j in range'))?.replaceChildren(
+      inline('j'), ' は比較する2要素のうち左側の添字です。最初に調べる組は末尾の2要素なので、',
+      inline('j'), ' は ', inline('n - 2'), ' から始めます。',
+      inline('range(n - 2, i - 1, -1)'), ' は1ずつ減り、終了値 ', inline('i - 1'),
+      ' を含まないため、最後に調べる左側の添字は ', inline('i'), ' です。');
+    blockMatching(trace, 'p', node => text(node).startsWith('つまり、'))?.replaceChildren(
+      inline('i'), ' の値が ', inline('k'), ' のときは、外側の ', inline('k + 1'),
+      ' 周目です。その周が終わると、添字 ', inline('k'), ' の要素が確定します。');
+    blockMatching(trace, 'p', node => text(node).startsWith('このときjの値は'))?.replaceChildren(
+      '左側の添字 ', inline('j'), ' が ', inline('i'), ' になったら、その周の比較は終わりです。',
+      inline('i'), ' より前は、すでに位置が確定しています。');
+    blockMatching(history, 'p', node => text(node).startsWith('さきほどのプログラムを'))?.replaceChildren(
+      '基本のバブルソートに ', inline('print(arr)'), ' を加え、2つの値を交換した直後にリスト全体を出力します。',
+      'この配列では比較が28回、交換が14回です。区切り線の間には、交換後の配列が14行表示されます。');
+
+    const counts = step('6388aec5');
+    if (counts) counts.blocks = [
+      element('h4', '交換が0回のとき'),
+      element('p', '最初から昇順に並んでいるときは、比較しても交換は0回です。同じ値は交換しません。'),
+      element('h4', '比較回数と交換回数'),
+      element('p', '見本では交換のない周も最後まで続けます。要素数を ', inline('n'),
+        ' とすると、最初の周は ', inline('n − 1'), ' 回、次は ', inline('n − 2'),
+        ' 回と、比較回数が1ずつ減ります。全体の比較回数は ', inline('n(n − 1) ÷ 2'),
+        ' 回です。要素が0個か1個なら比較は0回です。'),
+      element('p', '交換回数は並び方によって変わります。すべて異なる値が逆順に並ぶと、どの比較でも交換するため、比較回数と交換回数は同じです。')
+    ];
+    fillBubblePractice(step('1c48f8cb'));
   },
   py45(step) {
     const forLoop = step('ee8191a2'), whileLoop = step('2a7fb17f');

@@ -152,7 +152,17 @@ export function lessonCode(code) {
 export function renderLessonBlocks(blocks, pageURL) {
   const template = document.createElement('template');
   template.content.append(...blocks.map(node => node.cloneNode(true)));
-  const fragment = DOMPurify.sanitize(template.innerHTML, markup);
+  // 2値交換の図はグループごとの移動と変数枠内の区切り線で配置されている。
+  const swapDiagram = template.content.querySelector('figure.concept-figure--swap > svg');
+  if (swapDiagram) {
+    for (const group of swapDiagram.querySelectorAll('g[transform]')) {
+      if (!/^translate\(-?\d+ -?\d+\)$/.test(group.getAttribute('transform'))) group.removeAttribute('transform');
+    }
+  }
+  const fragment = DOMPurify.sanitize(template.innerHTML, swapDiagram ? {
+    ...markup, ADD_TAGS: ['g', 'line'],
+    ADD_ATTR: ['transform', 'x1', 'x2', 'y1', 'y2', 'markerWidth', 'markerHeight', 'markerUnits']
+  } : markup);
   adjustLinks(fragment, pageURL);
   for (const pre of fragment.querySelectorAll('pre')) {
     const code = pre.querySelector('code');
