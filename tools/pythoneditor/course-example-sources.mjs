@@ -1,5 +1,11 @@
 // Python講座の検証ページで使う見本原稿。ブロックのインデントは半角スペース4個です。
 // 従来の教材と練習のIDを照合し、該当ステップの表示と★判定の両方に使います。
+export const py33Matrix = `data = [
+    [11, 12, 13, 14],
+    [21, 22, 23, 24],
+    [31, 32, 33, 34]
+]`;
+
 export const courseExampleSources = new Map([
 
   // 2-3. 繰り返し処理（while文）②
@@ -219,12 +225,26 @@ else:
     print("x =", x[0], ",", x[1])`],
 
   // 3-3. 2次元リスト
+  ["demo-py33-step-1e2a8f9b", `${py33Matrix}
+num = data[1][2]
+print(num)`],
+
+  ["demo-py33-step-e30e81df", `${py33Matrix}
+row = data[1]
+print(row)`],
+
+  ["demo-py33-step-464958f4", `${py33Matrix}
+data[1][2] = 99   # インデックス番号1の行、インデックス番号2の列の値を99にする。
+print(data)`],
+
+  ["demo-py33-step-783a00a3", `${py33Matrix}
+print(len(data))`],
+
+  ["demo-py33-step-7078c6a7", `${py33Matrix}
+print(len(data[2]))`],
+
   // インデックス番号を用いて順番に取得する 1
-  ["demo-py33-step-2181de84", `data = [
-  [11, 12, 13, 14],
-  [21, 22, 23, 24],
-  [31, 32, 33, 34]
-]
+  ["demo-py33-step-2181de84", `${py33Matrix}
 
 for i in range(len(data)):           # iを0からlen(data)-1までループする
     for j in range(len(data[i])):    # jを0からlen(data[i])-1までループする
@@ -232,21 +252,13 @@ for i in range(len(data)):           # iを0からlen(data)-1までループす�
     print()                          # 内側のループが終わったら改行を入れる`],
 
   // インデックス番号を用いて順番に取得する 2
-  ["demo-py33-step-4c08e9dc", `data = [
-      [11, 12, 13, 14],
-      [21, 22, 23, 24],
-      [31, 32, 33, 34]
-    ]
+  ["demo-py33-step-4c08e9dc", `${py33Matrix}
 
 for i in range(len(data)):
     print(data[i])`],
 
   // リスト内の要素を順番に取得する 1
-  ["demo-py33-step-7436b7d4", `data = [
-      [11, 12, 13, 14],
-      [21, 22, 23, 24],
-      [31, 32, 33, 34]
-    ]
+  ["demo-py33-step-7436b7d4", `${py33Matrix}
 
 for row in data:           # data内のリストを順番にrowに入れる
     for x in row:
@@ -254,11 +266,7 @@ for row in data:           # data内のリストを順番にrowに入れる
     print()                # 内側のループが終わったら改行を入れる`],
 
   // リスト内の要素を順番に取得する 2
-  ["demo-py33-step-debe27ec", `data = [
-      [11, 12, 13, 14],
-      [21, 22, 23, 24],
-      [31, 32, 33, 34]
-    ]
+  ["demo-py33-step-debe27ec", `${py33Matrix}
 
 for row in data:  # data内のリストを順番にrowに入れる
     print(row)    # rowを表示`],

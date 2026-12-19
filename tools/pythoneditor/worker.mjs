@@ -1,5 +1,5 @@
 import { LIMITS, PYODIDE_URL } from './core.mjs';
-import { adaptColab, PYTHON_BRIDGE } from './runtime.mjs?v=20261016-confirmation1';
+import { adaptColab, PYTHON_BRIDGE } from './runtime.mjs?v=20261220-stage2';
 import { PYTHON_DIAGNOSTICS } from './diagnostics.mjs?v=20261217-quote-input1';
 let pyodide, generation, count, figures, current;
 let inputSequence = 0, pendingInput, inputPrompt = '', inputPromptActive = false;

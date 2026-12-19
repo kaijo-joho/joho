@@ -82,14 +82,30 @@ _google.colab = _colab
 _colab.files = _files
 def _editor_plot_setup():
     import matplotlib
+    import warnings
     matplotlib.use('agg', force=True)
     import matplotlib.pyplot as plt
     plt.close('all')
+    # Pyodide の Agg が目盛りや数式を描く際の、ピクセル座標の既知の警告だけを除く。
+    agg_pixel_warnings = {
+        f"The {name} parameter as float was deprecated in Matplotlib 3.10 and will be removed in 3.12. Use int({name}) instead."
+        for name in ("x", "y", "width", "height")
+    }
+    def save_png(fig, target):
+        with warnings.catch_warnings():
+            original = warnings.showwarning
+            def report(message, category, filename, *args, **kwargs):
+                if (filename == '<エディタ内部>' and category is matplotlib.MatplotlibDeprecationWarning
+                        and str(message) in agg_pixel_warnings):
+                    return
+                original(message, category, filename, *args, **kwargs)
+            warnings.showwarning = report
+            fig.savefig(target, format='png', dpi=110, bbox_inches='tight')
     def show(*args, **kwargs):
         for num in list(plt.get_fignums()):
             fig = plt.figure(num)
             target = _io.BytesIO()
-            fig.savefig(target, format='png', dpi=110, bbox_inches='tight')
+            save_png(fig, target)
             _pythonEditorFigure(_b64.b64encode(target.getvalue()).decode('ascii'))
             plt.close(fig)
     plt.show = show

@@ -328,10 +328,13 @@
 #py21-lesson-material figure { margin: 0; }
 #py21-lesson-material svg { display: block; height: auto; margin-inline: auto; }
 #py21-lesson-material .flowchart { width: min(100%, 34rem); min-width: 360px; }
+#py21-lesson-material .flowchart--while { width: min(100%, 46rem); min-width: 40rem; }
+#py21-lesson-material .flowchart--while .flowchart__text--small { font-size: 17px; }
 #py21-lesson-material .concept-diagram--venn { width: min(100%, 250px); }
-#py21-lesson-material .flowchart :is(.flowchart__terminal, .flowchart__decision, .flowchart__process) {
+#py21-lesson-material .flowchart :is(.flowchart__terminal, .flowchart__decision, .flowchart__process, .flowchart__loop) {
   fill: var(--accent-soft); stroke: var(--accent); stroke-width: 5; stroke-linejoin: round;
 }
+#py21-lesson-material .flowchart--while .flowchart__loop { stroke-width: 3; }
 #py21-lesson-material .flowchart .flowchart__terminal { fill: var(--bg); stroke: var(--muted); }
 #py21-lesson-material .flowchart__path { fill: none; stroke: var(--muted); stroke-width: 5; }
 #py21-lesson-material .flowchart__arrow { fill: var(--muted); }
@@ -350,6 +353,13 @@
 .with-icon>.tool-icon{margin-inline-end:.5em}
 #file-menu>summary,.setting-label{display:inline-flex;align-items:center;gap:5px}
 
+#py21-lesson-material .concept-diagram--range { width: min(100%, 40rem); min-width: 32rem; }
+#py21-lesson-material .concept-diagram--list { width: min(100%, 50rem); min-width: 38rem; }
+#py21-lesson-material :is(.concept-diagram--range, .concept-diagram--list) :is(.concept-diagram__surface, .concept-diagram__divider) {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+#py21-lesson-material .concept-diagram .concept-diagram__text--start { text-anchor: start; }
 #py21-lesson-material .concept-diagram--swap {
   width: 100%;
   min-width: 52rem;
@@ -360,17 +370,17 @@
   stroke-width: 3;
 }
 #py21-lesson-material .concept-diagram--swap .concept-diagram__surface--strong { fill: var(--panel); }
-#py21-lesson-material .concept-diagram--swap .concept-diagram__surface--accent {
+#py21-lesson-material .concept-diagram .concept-diagram__surface--accent {
   fill: var(--accent-soft);
   stroke: var(--accent);
 }
 #py21-lesson-material .concept-diagram--swap .concept-diagram__divider { stroke: var(--line); stroke-width: 3; }
-#py21-lesson-material .concept-diagram--swap .concept-diagram__path { fill: none; stroke: var(--muted); stroke-width: 4; }
-#py21-lesson-material .concept-diagram--swap .concept-diagram__arrow { fill: var(--muted); }
+#py21-lesson-material .concept-diagram .concept-diagram__path { fill: none; stroke: var(--muted); stroke-width: 4; }
+#py21-lesson-material .concept-diagram .concept-diagram__arrow { fill: var(--muted); }
 #py21-lesson-material .concept-diagram--swap .concept-diagram__path.concept-diagram__transfer { stroke: var(--accent); }
-#py21-lesson-material .concept-diagram--swap :is(.concept-diagram__transfer-arrow, .concept-diagram__accent-text) { fill: var(--accent); }
-#py21-lesson-material .concept-diagram--swap .concept-diagram__text--small { font-size: 19px; }
-#py21-lesson-material .concept-diagram--swap .concept-diagram__code { font-family: ui-monospace, Menlo, monospace; }
+#py21-lesson-material .concept-diagram :is(.concept-diagram__transfer-arrow, .concept-diagram__accent-text) { fill: var(--accent); }
+#py21-lesson-material .concept-diagram .concept-diagram__text--small { font-size: 19px; }
+#py21-lesson-material .concept-diagram .concept-diagram__code { font-family: ui-monospace, Menlo, monospace; }
 
 #py21-lesson-material .concept-diagram--state {
   width: min(100%, 620px);

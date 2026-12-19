@@ -104,12 +104,13 @@ const markup = {
     'h3', 'h4', 'p', 'strong', 'b', 'em', 'tt', 'code', 'pre', 'a', 'br',
     'div', 'span', 'ul', 'ol', 'li', 'dl', 'dt', 'dd', 'sup', 'sub', 'details', 'summary',
     'figure', 'figcaption', 'img', 'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
-    'svg', 'title', 'desc', 'defs', 'marker', 'path', 'rect', 'circle', 'text', 'clippath'
+    'svg', 'title', 'desc', 'defs', 'marker', 'path', 'rect', 'circle', 'line', 'text', 'tspan', 'clippath'
   ],
   ALLOWED_ATTR: [
     'class', 'id', 'src', 'href', 'alt', 'width', 'height', 'scope', 'colspan', 'rowspan',
     'role', 'aria-labelledby', 'aria-describedby', 'viewBox', 'x', 'y', 'rx', 'cx', 'cy', 'r', 'd',
-    'marker-end', 'markerWidth', 'markerHeight', 'markerUnits', 'refX', 'refY', 'orient', 'clip-path', 'data-no-wrap'
+    'x1', 'y1', 'x2', 'y2', 'dy', 'marker-end', 'markerWidth', 'markerHeight', 'markerUnits', 'refX', 'refY',
+    'orient', 'clip-path', 'data-no-wrap'
   ],
   ALLOW_DATA_ATTR: false,
   FORBID_CONTENTS: ['script', 'style', 'iframe', 'form', 'button', 'select']
@@ -118,7 +119,9 @@ const markup = {
 function adjustLinks(fragment, pageURL) {
   for (const link of fragment.querySelectorAll('a[href]')) {
     const url = new URL(link.getAttribute('href'), pageURL);
-    if (url.origin !== pageURL.origin || !url.pathname.endsWith('.html')) {
+    const plotTypes = pageURL.pathname.endsWith('/py51.html') &&
+      url.href === 'https://matplotlib.org/stable/plot_types/index.html';
+    if (!plotTypes && (url.origin !== pageURL.origin || !url.pathname.endsWith('.html'))) {
       link.removeAttribute('href');
       continue;
     }
@@ -152,7 +155,7 @@ export function lessonCode(code) {
 export function renderLessonBlocks(blocks, pageURL) {
   const template = document.createElement('template');
   template.content.append(...blocks.map(node => node.cloneNode(true)));
-  // 2値交換の図はグループごとの移動と変数枠内の区切り線で配置されている。
+  // グループの移動は2値交換の図だけで使用する。
   const swapDiagram = template.content.querySelector('figure.concept-figure--swap > svg');
   if (swapDiagram) {
     for (const group of swapDiagram.querySelectorAll('g[transform]')) {
@@ -160,8 +163,7 @@ export function renderLessonBlocks(blocks, pageURL) {
     }
   }
   const fragment = DOMPurify.sanitize(template.innerHTML, swapDiagram ? {
-    ...markup, ADD_TAGS: ['g', 'line'],
-    ADD_ATTR: ['transform', 'x1', 'x2', 'y1', 'y2', 'markerWidth', 'markerHeight', 'markerUnits']
+    ...markup, ADD_TAGS: ['g'], ADD_ATTR: ['transform']
   } : markup);
   adjustLinks(fragment, pageURL);
   for (const pre of fragment.querySelectorAll('pre')) {

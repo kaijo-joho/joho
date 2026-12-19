@@ -1,6 +1,6 @@
 import { questionKey } from './core.mjs';
-import { lessonCode, renderLessonBlocks } from './py21-lesson.mjs?v=20261219-py43-reviewed1';
-import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=20261220-py11-13-reviewed1';
+import { lessonCode, renderLessonBlocks } from './py21-lesson.mjs?v=20261220-stage2';
+import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=20261220-stage2';
 
 const py22Examples = new Map([
   ['while文の例（ループ変数）', 'loop-counter'],
@@ -40,8 +40,8 @@ function normalizeExample(code) {
 export function matchesCourseExample(step, code) {
   if (!step?.modelCode) return false;
   const normalized = normalizeExample(code);
-  return normalized === normalizeExample(step.modelCode) ||
-    !!step.legacyModelCode && normalized === normalizeExample(step.legacyModelCode);
+  return [step.modelCode, step.legacyModelCode, step.previousModelCode]
+    .some(example => example && normalized === normalizeExample(example));
 }
 
 export function matchesCourseExampleRun(step, code, result) {

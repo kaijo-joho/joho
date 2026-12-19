@@ -1,4 +1,4 @@
-import { productionTestExerciseRevision, productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261219-py53-reviewed1';
+import { productionTestExerciseRevision, productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261220-stage2';
 import { questionKey } from './core.mjs';
 
 const $ = id => document.getElementById(id);
@@ -170,6 +170,11 @@ export class ProductionCourse {
     else if (quiz) initial = 'quiz';
     else if (linksToExercise) initial = 'exercises';
     else if (!linked && productionTestTabs.includes(remembered)) initial = remembered;
+    // py33の未移行の演習セットを指定した旧URLでは、前回の解説・例文練習に戻す。
+    if (this.unit.id === 'py33' && !this.unit.exercises.length && request.set === 'py33a' && initial !== 'quiz') {
+      this.open('lesson');
+      return;
+    }
     this.open(initial, { ...request, quiz });
   }
 

@@ -1,4 +1,4 @@
-import { courseExampleSources } from './course-example-sources.mjs?v=20261219-py44-reviewed1';
+import { courseExampleSources, py33Matrix } from './course-example-sources.mjs?v=20261220-stage2';
 
 function element(tag, ...contents) {
   const node = document.createElement(tag);
@@ -468,6 +468,8 @@ const reviseUnit = {
       inline('not (n % 4 == 0 and n % 5 == 0)'), ' に書き換え、表示が同じになるか確かめましょう。');
 
     const collatz = step('babcb4a1');
+    blockMatching(collatz, 'p', node => text(node).startsWith('コラッツ予想'))?.replaceChildren(
+      element('strong', 'コラッツ予想'), '（3n + 1 問題）は、1937年にロタール・コラッツが提案した、整数に関する未解決問題です。');
     blockMatching(collatz, 'p', node => text(node).startsWith('任意の正の整数'))?.replaceChildren(
       '正の整数から始めます。偶数なら ', inline('n // 2'), ' で2で割った整数の商を求め、',
       '奇数なら ', inline('3 * n + 1'), ' で3倍して1を足します。',
@@ -521,6 +523,9 @@ const reviseUnit = {
     blockMatching(rangeBasics, 'p', node => text(node).startsWith('range関数は、range(n)と書くと'))?.replaceChildren(
       inline('range(5)'), ' を for 文に渡すと、0、1、2、3、4がループ変数 ', inline('i'),
       ' に順に入り、処理を5回繰り返します。');
+    if (rangeBasics?.sample) rangeBasics.blocks.splice(rangeBasics.blocks.indexOf(rangeBasics.sample), 0,
+      element('p', '次の見本では、図の ', inline('range(5)'), ' を ', inline('range(11)'),
+        ' に変えます。0 から 10 までの数を順に取り出すので、繰り返しは11回です。'));
     blockMatching(step('47014e3a'), 'p')?.replaceChildren(inline('range()'),
       ' は整数の並びを表す range 型の値を作ります。for 文では整数を順に取り出せます。',
       ' リストとして表示するには ', inline('print(list(range(5)))'), ' と書きます。',
@@ -751,6 +756,8 @@ const reviseUnit = {
     if (notation) basics.blocks.splice(basics.blocks.indexOf(notation), 0,
       element('p', '下は書式です。次の「2次元リストの定義」で、実行できる例を示します。'));
     const definition = step('081b54c4');
+    const multiLine = blockMatching(definition, 'pre.python', node => text(node).startsWith('data = [\n'));
+    if (multiLine) multiLine.querySelector('code').textContent = py33Matrix;
     blockMatching(definition, 'p')?.replaceChildren(
       inline('data'), ' に3つの行リストを入れます。この例では各行に4つの値があります。',
       'Pythonでは行によってリストの長さが異なっていても構いません。');
@@ -759,6 +766,13 @@ const reviseUnit = {
     const rowCount = step('783a00a3'), rowLength = step('7078c6a7');
     const indexedValues = step('2181de84'), indexedRows = step('4c08e9dc');
     const directValues = step('7436b7d4'), directRows = step('debe27ec');
+    // 従来の教材に加え、for文の字下げだけを変更済みだった旧検証版4件にも対応する。
+    for (const entry of [indexedValues, indexedRows, directValues, directRows]) {
+      if (!entry?.modelCode.startsWith(py33Matrix)) continue;
+      const oldMatrix = py33Matrix.replace(/^    /gm, entry === indexedValues ? '  ' : '      ')
+        .replace(/^\]$/m, entry === indexedValues ? ']' : '    ]');
+      entry.previousModelCode = entry.modelCode.replace(py33Matrix, oldMatrix);
+    }
     for (const [entry, title] of [
       [value, '行と列を指定して値を取得'], [row, '行リストを取得'],
       [rowCount, '行数を取得'], [rowLength, '指定した行の要素数を取得'],
@@ -1408,6 +1422,7 @@ const reviseUnit = {
       sorting.sample.querySelector('code').textContent = sorting.modelCode;
       const graph = blockMatching(sorting, '.result');
       if (graph) {
+        graph.querySelector('img')?.setAttribute('src', './img/pythoneditor/py51-sort-comparison.png');
         graph.querySelector('img')?.setAttribute('alt', '式から求めた処理量の目安。青は挿入ソートの平均移動回数、赤はクイックソートの増え方。');
         graph.append(element('p', '式から求めた処理量の目安。青は挿入ソートの平均移動回数、赤はクイックソートの増え方です。交点は2つの式の値が一致する位置です。'));
       }
@@ -1471,6 +1486,7 @@ const reviseUnit = {
         ' が初めて成立した年だけを表示します。見本では11年後です。グラフの横軸は年、縦軸は人口（万人）です。'));
     reviseExampleCode(population, code => code.replace('plt.ylabel("人口")', 'plt.ylabel("人口（万人）")'));
     const populationGraph = blockMatching(population, 'div.result');
+    populationGraph?.querySelector('img')?.setAttribute('src', './img/pythoneditor/py52-population.png');
     populationGraph?.querySelector('img')?.setAttribute('alt', '0〜20年の両市の人口。縦軸の単位は万人。A市がB市を初めて上回るのは11年後。');
     populationGraph?.append(element('p', '横軸は0〜20年、縦軸の人口は万人単位です。'));
 
@@ -1526,9 +1542,10 @@ const reviseUnit = {
       .replace('感染者 (Infected)', '感染者')
       .replace('除去者 (Removed)', '回復者'));
     const sirGraph = blockMatching(sir, 'div.result');
+    sirGraph?.querySelector('img')?.setAttribute('src', './img/pythoneditor/py52-sir.png');
     sirGraph?.querySelector('img')?.setAttribute('alt', '時間とともに変わる未感染者・感染者・回復者の割合。感染者の割合は途中で最大になり、その後0に近づく。');
     if (sirGraph) sir.blocks.splice(sir.blocks.indexOf(sirGraph) + 1, sir.blocks.length,
-      element('p', '掲載図の「感受性保持者」は未感染者、「除去者」はこの架空例での回復者を指します。感染者の割合は途中で最大になり、その後0に近づきます。'));
+      element('p', '凡例の S は未感染者、I は感染者、R は回復者を表します。感染者の割合は途中で最大になり、その後0に近づきます。'));
   },
   py53(step) {
     const dice = step('a73aad20');
