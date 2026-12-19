@@ -463,7 +463,7 @@ const reviseUnit = {
         '字下げが1段浅い ', inline('print()'), ' は、内側のループを終えるたびに1回だけ改行します。'));
     }
   },
-  py34(_step, entries) {
+  py34(step, entries) {
     for (const entry of entries) {
       for (const result of entry.blocks.filter(node => isElement(node) && node.matches('pre.result'))) {
         const code = result.querySelector('code');
@@ -471,6 +471,99 @@ const reviseUnit = {
           code.textContent = code.textContent.replace(/"([^"\r\n]+)"(?=\s*:)/g, "'$1'");
         }
       }
+    }
+    blockMatching(step('8f26949a'), 'p')?.replaceChildren(
+      '辞書（ディクショナリー、', inline('dict'), '）は、キーと値の組をまとめて持ちます。',
+      'この単元では文字列をキーに使います。整数などもキーにできます。',
+      '辞書はキーを追加した順序を保ち、値を取り出すときには対応するキーを指定します。');
+    blockMatching(step('2959ade6'), 'p')?.replaceChildren(
+      '波括弧 ', inline('{ }'), ' の中に、キーと値の組をカンマで区切って並べます。',
+      'それぞれの組はキー、半角コロン、値の順に書きます。',
+      '下は書式です。実行できるコードは「ディクショナリーの定義と値の取得の例」で確認します。');
+    blockMatching(step('ac692180'), 'p')?.replaceChildren(
+      '下の書式のように、角括弧の中にキーを書いて値を取り出します。',
+      'リストの添字 ', inline('0'), ' は先頭の位置を表します。辞書 ', inline('d'), ' の ', inline('d[0]'),
+      ' は、整数の ', inline('0'), ' をキーにして値を取り出す操作です。');
+    amendText(step('80cbba7e'), '小人(小学生以下)', '小人（4歳から小学生まで）');
+    amendText(step('950709b0'), '小人(小学生以下)', '小人（4歳から小学生まで）');
+
+    const missingKey = step('38e5a16a');
+    if (missingKey?.sample) {
+      const expected = { name: 'KeyError', message: "'大学生'" };
+      missingKey.expectedException = expected;
+      missingKey.question.prompt = '見本をコード欄に入力して実行し、出力欄に表示されるエラーの最後の行を確認しましょう。';
+      blockMatching(missingKey, 'p')?.replaceChildren(inline('prices'), ' に ', inline('"大学生"'),
+        ' というキーは登録されていません。角括弧でこのキーを指定すると ', inline('KeyError'), ' が発生します。');
+      missingKey.sample.classList.add('error');
+      const output = blockMatching(missingKey, 'pre.result')?.querySelector('code');
+      if (output) output.textContent = `${expected.name}: ${expected.message}`;
+    }
+
+    blockMatching(step('5c1d401a'), 'p')?.replaceChildren(
+      '1行目で辞書を用意し、', inline('辞書[キー] = 値'), ' の形で代入します。',
+      '登録済みの ', inline('"幼児"'), ' を指定すると、値が0から1000に変わり、表示順では同じ位置に載ります。');
+    blockMatching(step('29cde252'), 'p')?.replaceChildren(
+      '1行目の辞書に、同じ ', inline('辞書[キー] = 値'), ' の形で代入します。',
+      '未登録の ', inline('"大学生"'), ' を指定したので、キーと値の組が辞書の末尾に加わります。');
+
+    const getRegistered = step('16af38ab'), getMissing = step('cb6f65af');
+    blockMatching(getRegistered, 'p')?.replaceChildren(
+      inline('prices.get("中人")'), ' は、登録済みのキー ', inline('"中人"'), ' に対応する値 ', inline('7000'), ' を返します。');
+    const none = blockMatching(getRegistered, 'p', node => text(node).includes('None'));
+    if (none && getMissing) {
+      getRegistered.blocks.splice(getRegistered.blocks.indexOf(none), 1);
+      none.replaceChildren(inline('prices.get("大学生")'), ' は、キーがないため ', inline('None'),
+        ' を返します。', inline('None'), ' は値がないことを表すPythonの特別な値です。',
+        inline('prices.get("大学生", 7400)'), ' のように第2引数を書くと、キーが見つからないときに返す値を指定できます。',
+        inline('get()'), ' は辞書の中身を保ったまま、値を読み取ります。');
+      getMissing.blocks.unshift(none);
+    }
+    const setMissing = step('7a5c0a53');
+    const comparison = blockMatching(setMissing, 'p');
+    if (comparison) {
+      comparison.replaceChildren(inline('prices.setdefault("大学生", 7400)'),
+        ' は、未登録のキーと料金の組を追加して ', inline('7400'), ' を返します。');
+      const table = element('table', element('thead', element('tr', ...['操作', '登録済みのキー', '未登録のキー'].map(label => {
+        const header = element('th', label);
+        header.scope = 'col';
+        return header;
+      }))), element('tbody',
+        element('tr', element('td', inline('get(キー, 既定値)')), element('td', '元の値を返す'), element('td', '既定値を返す')),
+        element('tr', element('td', inline('setdefault(キー, 既定値)')), element('td', '元の値を返す'),
+          element('td', 'キーと既定値の組を追加し、既定値を返す'))));
+      setMissing.blocks.splice(setMissing.blocks.indexOf(comparison) + 1, 0, table);
+    }
+    step('b8edfd97')?.blocks.unshift(element('p', inline('"小人"'), ' は登録済みです。',
+      inline('prices.setdefault("小人", 7400)'), ' は現在の料金 ', inline('5000'), ' を返します。'));
+
+    blockMatching(step('39034da1'), 'p')?.replaceChildren(
+      inline('キー in prices'), ' は、辞書のキーを調べます。', inline('"中人"'), ' は登録済みなので ', inline('True'),
+      ' になります。値として ', inline('None'), ' を入れたキーの登録も、この方法で確認できます。');
+    step('0e7aaf49')?.blocks.unshift(element('p', inline('"大学生" in prices'), ' の結果は ', inline('False'),
+      ' です。最初に用意した辞書に「大学生」のキーがあるかを確かめましょう。'));
+    const deletion = step('f7db356c');
+    if (deletion) deletion.question.title = 'キーと値の組を削除する（del文）';
+    blockMatching(deletion, 'p')?.replaceChildren(
+      inline('del prices["中人"]'), ' で「中人」というキーと、その料金の組を削除します。未登録のキーを指定すると ',
+      inline('KeyError'), ' が発生します。');
+
+    const keys = step('03996988');
+    blockMatching(keys, 'p')?.replaceChildren(inline('prices.keys()'), ' は、辞書のキーを参照するビューを返します。',
+      'ビューには辞書の現在の内容が反映されます。', inline('for key in keys:'), ' でキーを登録順に取り出せます。',
+      'リストとして添字を使いたいときは ', inline('list(keys)'), ' で変換します。');
+    const keyOutput = blockMatching(keys, 'pre.result')?.querySelector('code');
+    if (keyOutput) keyOutput.textContent = keyOutput.textContent.replace(/"([^"\n]+)"/g, "'$1'");
+    blockMatching(step('acc617fa'), 'p')?.replaceChildren(inline('prices.values()'), ' は、辞書の値を参照するビューを返します。',
+      inline('for value in values:'), ' で、キーが登録された順に対応する値を取り出せます。');
+
+    const loop = step('b7bd1300');
+    blockMatching(loop, 'p')?.replaceChildren(
+      inline('for'), ' 文に辞書をそのまま渡すと、キーを登録順に取り出せます。',
+      '値が必要なときは、取り出したキーを角括弧に入れます。下はその書式です。');
+    const syntax = blockMatching(loop, 'pre.python')?.querySelector('code');
+    if (syntax) {
+      syntax.parentElement.classList.add('example');
+      syntax.textContent = 'for キー変数 in 辞書:\n    値 = 辞書[キー変数]';
     }
   },
   py43(step) {
