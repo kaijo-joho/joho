@@ -33,6 +33,18 @@
 }
 #finalProjectPanel { height: 100%; box-sizing: border-box; padding: 1rem; overflow: auto; font-size: var(--ui-size); }
 #finalProjectPanel h2 { font-size: 1.15em; }
+#finalFolderLabel {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 0 3px;
+  margin-block: 1em; overflow-wrap: anywhere;
+}
+#finalFolderLabel .tree-root { display: flex; align-items: center; gap: 4px; min-width: 0; }
+#finalFolderLabel svg { width: 18px; height: 18px; flex: none; color: var(--accent); }
+.mode-free #finalFolderLabel svg { display: none; }
+#folderFinderBtn {
+  padding: 4px 0; gap: .2em; font-size: .84em; max-width: 100%; white-space: normal;
+  color: var(--accent); border: 0;
+}
+#folderFinderBtn span { font-size: 1.15em; }
 #finalFileTree { overflow-wrap: anywhere; }
 .project-tree { list-style: none; padding-inline-start: 1rem; }
 .project-tree button { text-align: start; max-width: 100%; white-space: normal; overflow-wrap: anywhere; min-height: 44px; }
@@ -56,7 +68,8 @@
   --branch: clamp(10px, 6cqi, 22px);
   --branch-color: color-mix(in srgb, var(--muted) 28%, var(--line));
 }
-.mode-final #finalFileTree:not(:empty) { padding-top: 6px; }
+.mode-final #finalFolderLabel { margin: 6px 0 0; padding-inline-start: 5px; min-height: 36px; }
+.mode-final .tree-root { font-size: .95em; font-weight: 700; }
 .mode-final .project-tree { margin: 0; padding: 0; }
 .mode-final #finalFileTree > .project-tree { margin-inline-start: 14px; }
 .mode-final .project-tree li {
@@ -97,7 +110,6 @@
   font: inherit;
   text-align: start;
 }
-.mode-final #finalFileTree .tree-root { padding-inline-start: 5px; font-weight: 700; }
 .mode-final .tree-row svg { flex: none; color: var(--muted); }
 .mode-final .file-count { color: var(--muted); font-size: .9em; font-weight: 400; }
 .mode-final .tree-row .file-glyph { flex: none; width: 18px; font: 700 14px/1 var(--font-code); text-align: center; white-space: nowrap; }
@@ -115,7 +127,7 @@
 .mode-final #finalFileTree button[aria-pressed="true"] { background: var(--bg); outline: 1px solid var(--line); }
 .mode-final .tree-row span { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .mode-final #finalFileTree summary.tree-row { font-weight: 600; list-style: none; }
-.mode-final .tree-row:is(.tree-root,summary) svg { color: var(--accent); }
+.mode-final summary.tree-row svg { color: var(--accent); }
 .mode-final .tree-row::-webkit-details-marker { display: none; }
 .mode-final summary.tree-row::before {
   content: "";
@@ -140,6 +152,7 @@
 .mode-final #finalFileTree :is(span.tree-row,.tree-empty) { color: var(--muted); }
 .mode-final .project-tree .tree-empty { display: flex; align-items: center; font-size: .9em; }
 @media (any-pointer: coarse) {
+  #folderFinderBtn { min-height: 44px; }
   .mode-final #finalFileTree { --row-height: 44px; }
   .mode-final .project-actions .btn { width: 44px; min-height: 44px; }
 }
@@ -321,7 +334,7 @@ html, body {
   justify-content: center;
 }
 
-.btn svg {
+.btn svg, .tree-root svg {
   width: 22px;
   height: 22px;
   fill: none;

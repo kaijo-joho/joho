@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja" data-theme="auto" data-text-size="standard" data-html-editor-shell="1" data-html-editor-entry-version="1" data-html-editor-build="html-final-tabs-20261220-r2">
+<html lang="ja" data-theme="auto" data-text-size="standard" data-html-editor-shell="1" data-html-editor-entry-version="1" data-html-editor-build="html-folder-finder-r1">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="../shared/help-panel.css?v=html-editor-v3-20261002-enabled" integrity="sha384-OsGYmbRple2PdYGlQNWplPWAHxWva69GJs3d79q6F+7bdmK5hasuLodPO2YkA7VR" crossorigin="anonymous">
   <link id="helpDeskStyle" rel="stylesheet" href="../shared/help-panel-embed.css?v=help-desk-entry-20261210-r1" integrity="sha384-2nBn89/znRsXRIQ+Giax2MgiiXNo6MXmupcUtsLwuUCe/QnjYn9ktAMIKwwCRuUm" crossorigin="anonymous">
   <link rel="stylesheet" href="vendor/codemirror.min.css?v=html-editor-v3-20261002-enabled" data-editor-required integrity="sha384-zaeBlB/vwYsDRSlFajnDd7OydJ0cWk+c2OWybl3eSUf6hW2EbhlCsQPqKr3gkznT" crossorigin="anonymous">
-  <link rel="stylesheet" href="editor.css?v=html-final-tabs-20261220-r2" data-editor-required integrity="sha384-zyIlw1IicU/Q+U5EoKXoH9CeRvQpg5ryqSxdCrEJILIbHIZjhQ4GsLgpjf+famMF" crossorigin="anonymous">
+  <link rel="stylesheet" href="editor.css?v=html-folder-finder-r1" data-editor-required integrity="sha384-Xm3g5hddmwGX0VllEqvDPcu6PlvB1ZGEHwLw/ZM1yOqBYvkS+7vMOASR3DalKNJM" crossorigin="anonymous">
   <link rel="stylesheet" href="feedback.css?v=html-grading-review-20261130-r1" integrity="sha384-IAGPvbNIOT2ZRp/+DAOfjtYfPW+JBmUN0Rw8ZLmDh7dA7MpmeVKF+ApxONOnr97K" crossorigin="anonymous">
   <link rel="stylesheet" href="../../css/display-settings.css?v=display-settings-20261026-r1" integrity="sha384-IrW1qsVKYNqen4SeokdHLEIkHSyuGXASeEhOiQ7Ye5uMRD7celjRy4PTw15Prp2w" crossorigin="anonymous">
 </head>
@@ -63,7 +63,10 @@
           </div>
         </div>
         <p id="projectPanelIntro">作品のHTML・CSS・画像を同じフォルダにまとめて接続します。</p>
-        <p id="finalFolderLabel">フォルダ未接続</p>
+        <div id="finalFolderLabel">
+          <span class="tree-root"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-joho-icon="open"><use href="../shared/ui-icons.svg?v=20261113#open"/></svg><span id="projectFolderName">フォルダ未接続</span></span>
+          <button class="btn" id="folderFinderBtn" type="button" aria-haspopup="dialog" hidden><span aria-hidden="true">ⓘ</span> Finderで開く方法</button>
+        </div>
         <div id="finalFileTree"></div>
       </section>
     </section>
@@ -336,6 +339,6 @@
 <script src="final-config.js?v=html-final-template-20261120-r1" integrity="sha384-FQSd2zfmvSsWkA0dzHXlcxTNr4YQGBSJmPce2bEiTRk5w8hJ7OBfd/RbpITFP9LN" crossorigin="anonymous"></script>
 <script src="modes.js?v=html-project-header-20261117-r1" data-editor-required integrity="sha384-EXPlyvXq0deOazn/cRtcvaL0/ilQk3k04LvpKd8rP71jNXILUuZWk96ar6+Me73h" crossorigin="anonymous"></script>
 <script src="project-tabs.js?v=html-final-tabs-20261220-r2" integrity="sha384-OD0N2PLeMaOctvlvvpsWUNDhc79KzRhGHUZOgjlvS1/jUHMin+mEQ++ABLmx8Kss" crossorigin="anonymous"></script>
-<script src="editor.js?v=html-final-tabs-20261220-r2" data-editor-required integrity="sha384-vUm+YRyIFycR3XUfQcRXh2XZrynmGoj1PtX6R1G9/GC0NrlWpPcmWg25x9OxqR+K" crossorigin="anonymous"></script>
+<script src="editor.js?v=html-folder-finder-r1" data-editor-required integrity="sha384-6945HiZxygwTwC0UZ4D0YTqpWpg/LHyNiEVwE6z72HV9dTz5VpBkrz3I51Aw5Cwy" crossorigin="anonymous"></script>
 </body>
 </html>

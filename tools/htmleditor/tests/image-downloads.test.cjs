@@ -25,7 +25,8 @@ test('エディタと作品プレビューのSRIが資産の実内容と一致�
   assert.match(html,/<script src="\.\.\/\.\.\/js\/display_settings_ui\.js[^>]+integrity="sha384-[^"]+"/);
   assert.match(html,/<link[^>]+href="\.\.\/\.\.\/css\/display-settings\.css[^>]+integrity="sha384-[^"]+"/);
   for(const file of ['download.js','local-downloads.js','download-availability.js'])assert(html.includes(file+'?v=html-school-login-20261120-r1'));
-  for(const file of ['editor.js','editor.css','project-tabs.js'])assert(html.includes(file+'?v=html-final-tabs-20261220-r2'));
+  for(const file of ['editor.js','editor.css'])assert(html.includes(file+'?v=html-folder-finder-r1'));
+  assert(html.includes('project-tabs.js?v=html-final-tabs-20261220-r2'));
   for(const file of ['preview.js','filesystem.js'])assert(html.includes(file+'?v=html-final-tabs-20261220-r1'));
   assert(html.includes('layout.js?v=html-final-layout-20261220-r1'));
   assert(html.includes('folder-memory.js?v=html-final-workspace-20261220-r1'));

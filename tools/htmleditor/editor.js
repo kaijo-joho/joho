@@ -174,8 +174,13 @@
       $('projectPanelTitle').textContent = final ? '作品フォルダ' : 'ファイル';
       $('projectPanelIntro').hidden = final;
       if (!final) $('projectPanelIntro').textContent = 'HTML・CSS・画像をまとめたフォルダを接続すると、一覧やプレビューで使えます。';
-      $('finalFolderLabel').hidden = final;
-      $('finalFolderLabel').textContent = fs.getDirectoryName() || 'フォルダ未接続';
+      const folderName = fs.getDirectoryName();
+      $('finalFolderLabel').hidden = final && !folderName;
+      $('projectFolderName').textContent = folderName || 'フォルダ未接続';
+      // 読み取り専用では、フォルダを選んだ場合だけ相対パスがある。単体ファイルには案内を出さない。
+      const importedFolder = fs.readOnly && fs.fileEntries.values().next().value?.file?.webkitRelativePath;
+      $('folderFinderBtn').hidden = !fs.isConnected() && !importedFolder;
+      $('folderFinderBtn').disabled = busy;
       if (!rememberedFolder) $('folderAlertMessage').textContent = final ? 'Finderで作成した「HTML最終課題」を接続します。' : '上書き保存や画像の表示には、作業するフォルダを接続します。';
       $('saveBtn').dataset.tip = final ? '選択中のタブだけを保存し、プレビューを更新します（⌘S）。' :
         '開いているHTML・CSSに上書き保存し、プレビューを更新します（⌘S）。';
@@ -819,6 +824,26 @@
     });
     if (selected && selected !== 'cancel') await loadFile(selected);
   }
+  function folderFinderGuide(event) {
+    const name = fs.getDirectoryName();
+    if (!name || event.currentTarget.hidden) return;
+    event.currentTarget.focus({preventScroll:true});
+    return exclusive(() => modal('Finderで開く方法', (body,button) => {
+      const steps = textNode(body,'','ol');
+      textNode(steps,'DockのFinder（青と白の顔）をクリックします。','li');
+      textNode(steps,'「書類」に作った場合は、⇧⌘O（Shift＋Command＋O）で「書類」を開きます。別の場所に作った場合は、その場所を開きます。','li');
+      if (editorMode === 'final' && name === 'HTML最終課題') {
+        textNode(steps,'「HTML実習」の中に作った場合は、先に「HTML実習」を開きます。','li');
+      }
+      textNode(steps,'「' + name + '」フォルダをダブルクリックします。','li');
+      textNode(body,'サイドバーに登録する','h3');
+      const sidebar = textNode(body,'','ol');
+      textNode(sidebar,'フォルダを開いたら、⌘↑（Command＋上矢印）で1つ上のフォルダに戻ります。','li');
+      textNode(sidebar,'「' + name + '」のフォルダアイコンを、Finder左側のサイドバーの「よく使う項目」へドラッグします。項目の間に線が出たら離します。','li');
+      textNode(body,'次回からはサイドバーのフォルダ名をワンクリックで開けます。登録してもフォルダの保存場所は変わりません。');
+      button('閉じる','close');
+    }));
+  }
   function renderFinalTree() {
     const root = $('finalFileTree'), final = editorMode === 'final', source = fs.dirHandle || fs;
     const current = final && inCurrentFolder() ? doc.fileName : '';
@@ -871,7 +896,6 @@
     let top = root;
     if (final) {
       if (!fs.getDirectoryName()) return;
-      row(root,fs.getDirectoryName(),'div','open').classList.add('tree-root');
       top = childList(root);
     }
     const folders = new Map([['',top]]);
@@ -1386,7 +1410,7 @@
       const about = root.querySelector('[data-help-topic="about"]');
       try {
         window.JohoToolHelpDesk.create({...helpOptions, appId:'htmleditor', mode:helpMode,
-          appVersion:'0.11.4', guideRevision:helpMode === 'final' ? 8 : 3,
+          appVersion:'0.11.4', guideRevision:helpMode === 'final' ? 9 : 3,
           storageKey:'joho.htmleditor.help.' + helpMode + '.v1',
           about, fallback:root.querySelector('[data-help-topic="' + (helpMode === 'final' ? 'intro' : 'save') + '"]'),
           createConsultation:window.HtmlEditorHelpConsultation?.create,
@@ -1553,6 +1577,7 @@
     $('stepsModeLink').addEventListener('click',event=>{ closeMenus(event.currentTarget); $('practiceStepsBtn').click(); });
     $('newProjectFileBtn').addEventListener('click',newProjectFile);
     $('useFinalChildBtn').addEventListener('click',event=>{ closeMenus(event.currentTarget); useFinalChildFolder(); });
+    $('folderFinderBtn').addEventListener('click', folderFinderGuide);
     $('projectRefreshBtn').addEventListener('click', () => exclusive(async () => {
       if (editorMode === 'final' && fs.readOnly) { $('directoryInput').click(); return; }
       if (fs.isConnected()) await fs.scanDirectory();

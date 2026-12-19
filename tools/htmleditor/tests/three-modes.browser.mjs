@@ -62,6 +62,7 @@ try{
  assert.equal(await currentMode(free),'free');
  assert.equal(await free.locator('#submitBtn').isVisible(),false);assert.equal(await free.locator('#taskDownloadBtn').isVisible(),false);
  assert.equal(await free.locator('#finalTemplateBtn').isVisible(),false);
+ assert(!await free.locator('#folderFinderBtn').isVisible());
  assert.equal(await free.locator('.identity-alert:visible').count(),0);assert.equal(await free.locator('.identity-toolbar').count(),0);
  assert.equal(await free.locator('#lessonIframe').getAttribute('src'),null);assert.equal(await current(free),'');
  await projectHeader(free);
@@ -79,6 +80,7 @@ try{
  assert.equal(await currentMode(final),'final');assert(await final.locator('#submitBtn').isDisabled());
  assert.equal(await final.locator('.identity-toolbar').count(),0);assert.equal(await final.locator('#lessonIframe').getAttribute('src'),null);
  const headerBefore=await projectHeader(final);
+ assert(!await final.locator('#folderFinderBtn').isVisible());
  assert.equal(await final.locator('#leftPane').evaluate(el=>el.offsetWidth),250);
  assert.equal(await final.locator('#toolbar #finalModeStatus').innerText(),'最終課題');
  assert.equal(await final.locator('#openFilesBtn').isVisible(),false);
@@ -185,6 +187,10 @@ try{
  assert.equal(await editorPanel.getAttribute('role'),null);
  const singleHeight=(await editorPanel.boundingBox()).height;
  const tree=final.locator('#finalFileTree');
+ const finder=final.getByRole('button',{name:'Finderで開く方法',exact:true});
+ const folderName=engine==='chromium'?'HTML最終課題':fixture.split('/').pop();
+ assert.equal(await final.locator('#projectFolderName').innerText(),folderName);
+ assert(await finder.isVisible());
  const branch=path=>tree.locator('details[data-folder="'+path+'"]');
  const activePath=()=>tree.locator('[aria-current="true"]').getAttribute('data-path');
  const nested=branch('pages/archive').getByRole('button',{name:'about.html',exact:true});
@@ -195,6 +201,19 @@ try{
  await branch('images').locator('summary').click();
  const photoEntry=branch('images').getByRole('button',{name:'photo.png',exact:true});
  await setCode(final,home+'<!--写真を確認-->');
+ await finder.press('Enter');
+ const finderDialog=final.getByRole('dialog',{name:'Finderで開く方法'});
+ await finderDialog.waitFor({timeout:4000});
+ const guide=await finderDialog.innerText();
+ assert(guide.includes('「'+folderName+'」'));
+ assert.match(guide,/⇧⌘O[\s\S]*サイドバーに登録[\s\S]*よく使う項目.*ドラッグ/);
+ assert.equal(guide.includes('「HTML実習」'),engine==='chromium');
+ await final.screenshot({path:join(evidence,'folder-finder.png')});
+ await final.keyboard.press('Escape');await idle(final);
+ assert(await finder.evaluate(n=>n===document.activeElement));
+ assert(await branch('images').evaluate(n=>n.open));
+ assert.equal(await current(final),home+'<!--写真を確認-->');
+ ok('Finder案内は選択したフォルダ名とサイドバー登録手順を表示し、閉じた後もフォーカス、一覧、未保存の編集を保持');
  await photoEntry.click();
  await final.locator('#imageDetails').filter({hasText:/photo\.png\s+\d+ × \d+ px/}).waitFor({timeout:5000});
  assert.equal(await final.locator('#previewContainer').isVisible(),false);
@@ -300,6 +319,10 @@ try{
  const notice=await final.locator('#toast').boundingBox(),panelBox=await final.locator('#leftPane').boundingBox();
  if(notice)assert(notice.x>=panelBox.x+panelBox.width,'開いたファイル一覧に通知を重ねない');
  await final.screenshot({path:join(evidence,'final-drawer.png')});
+ await finder.click();await finderDialog.waitFor();
+ await final.keyboard.press('Escape');await idle(final);
+ assert.equal(await drawer.getAttribute('aria-expanded'),'true');
+ assert(await finder.evaluate(n=>n===document.activeElement));
  await final.keyboard.press('Escape');
  assert(await drawer.evaluate(node=>node===document.activeElement));
  await drawer.click();
@@ -323,6 +346,10 @@ try{
  await final.locator('#paneNav [data-pane="left"]').click();
  assert(await tree.isVisible());
  await layoutAt(390,'tabs');
+ await finder.click();await finderDialog.waitFor();
+ assert(await finderDialog.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+ await final.screenshot({path:join(evidence,'folder-finder-390.png')});
+ await finderDialog.getByRole('button',{name:'閉じる'}).click();await idle(final);
  await final.locator('#paneNav [data-pane="right"]').click();
  assert.equal(await linked.locator('#linkedFileName').innerText(),'pages/about.html');
  await back.click();
@@ -580,6 +607,9 @@ try{
   assert.equal(await final.evaluate(async()=>{try{await(await window.showDirectoryPicker()).getDirectoryHandle('missing',{create:false});return false;}catch(e){return e.name==='NotFoundError';}}),true);
   ok('既存子フォルダへ新規保存でき、未作成フォルダは自動作成せず未保存内容を保持');
   await free.locator('#connectFolderBtn').click();await idle(free);
+  await free.locator('#folderFinderBtn').click();
+  assert.match(await free.locator('#actionBody').innerText(),/「自由編集」/);
+  await free.locator('[data-choice="close"]').click();await idle(free);
   await lesson.locator('#connectFolderBtn').click();await lesson.locator('#actionDialog[open]').waitFor();await lesson.locator('[data-choice="cancel"]').click();await idle(lesson);
   const keys=await final.evaluate(()=>new Promise((done,reject)=>{const req=indexedDB.open('joho.htmleditor.folder-memory.v1');req.onerror=()=>reject(req.error);req.onsuccess=()=>{const db=req.result,r=db.transaction('handles').objectStore('handles').getAllKeys();r.onsuccess=()=>{done(r.result);db.close();};};}));
   assert.deepEqual(keys.sort(),['directory','final-directory','final-resume','free-directory']);
@@ -591,6 +621,8 @@ try{
  }
  // 同名の実習ファイルを自由編集で開いても教材・本人確認を勝手に起動しない。
  await free.locator('#fileInput').setInputFiles(join(fixture,'html16-01.html'));await idle(free);
+ assert(!await free.locator('#folderFinderBtn').isVisible());
+ assert(!await lesson.locator('#folderFinderBtn').isVisible());
  assert.equal(await currentMode(free),'free');assert.equal(await free.locator('#lessonIframe').getAttribute('src'),null);assert.equal(await free.locator('.identity-toolbar').count(),0);
  await setCode(free,home+'<!-- free recovery -->');await free.waitForTimeout(650);
  await final.locator('#displayMenuWrap > summary').click();await final.locator('#restoreBtn').click();await final.locator('#actionTitle').filter({hasText:'復旧候補'}).waitFor();
@@ -604,8 +636,11 @@ try{
   for(const theme of ['light','dark']){
    await page.evaluate(theme=>window.siteDisplaySettings?.setPreferences({theme,textScale:120}),theme);
    for(const width of [1440,1050,720,390]){
-    await page.setViewportSize({width,height:950});await page.waitForTimeout(90);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     const split=page===final && width>=680 && width<=1050;
+    const layout=split?'split':width<=1050?'tabs':'wide';
+    await page.setViewportSize({width,height:950});
+    await page.locator('body[data-layout="'+layout+'"]').waitFor({timeout:4000});
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     assert.equal(await page.locator('#paneNav').isVisible(),!split && width<=1050);
     assert.equal(await page.locator('#fileDrawerBtn').isVisible(),split);
     if(page!==final) assert(!await page.locator('#previewNavigation').isVisible());
