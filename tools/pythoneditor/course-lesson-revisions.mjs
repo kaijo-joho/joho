@@ -1171,6 +1171,101 @@ const reviseUnit = {
         '動きの違いを確かめるときは、', inline('a'), '、', inline('b'), '、', inline('delta'),
         ' のうち一つだけを変えて、見本の形と比べましょう。');
     }
+  },
+  py52(step) {
+    function explainExample(example, ...blocks) {
+      if (example?.sample) example.blocks.splice(0, example.blocks.indexOf(example.sample), ...blocks);
+    }
+
+    function reviseExampleCode(example, update) {
+      if (!example?.sample) return;
+      example.legacyModelCode = example.modelCode;
+      example.modelCode = update(example.modelCode);
+      example.sample.querySelector('code').textContent = example.modelCode;
+    }
+
+    const modelling = step('07e97e55');
+    blockMatching(modelling, 'p', node => text(node).startsWith('モデルは、'))?.replaceChildren(
+      element('strong', '静的モデル'), 'は時間による変化を扱わず、', element('strong', '動的モデル'),
+      'は時間とともに変化する様子を扱います。模型や建築図面は静的モデル、人口の推移などは動的モデルの例です。');
+    modelling?.blocks.push(element('p', '計算に確率的な要素を含むかどうかでも分類できます。',
+      element('strong', '確定モデル'), 'では、同じ初期条件・入力・規則から同じ結果が得られます。サイコロのような偶然の要素を取り入れるものは',
+      element('strong', '確率モデル'), 'です。'));
+
+    explainExample(step('eaf6d0a1'),
+      element('p', '複利法では、残高に利息を足し、翌年は利息を含めた残高から次の利息を計算します。'),
+      element('ol',
+        element('li', inline('利息 = 前年の残高 × 年利'), ' で求め、毎年1円未満を切り捨てます。'),
+        element('li', inline('新しい残高 = 前年の残高 + 利息'), ' でその年の残高を求めます。')),
+      element('p', '見本では ', inline('x'), ' に開始時の0年、', inline('y'), ' に初期残高10,000円を入れます。',
+        '毎年、', inline('int(amount * rate)'), ' で利息を求め、', inline('append()'),
+        ' で年数と新しい残高を記録します。', inline('\\t'), ' は出力にタブを入れます。'));
+
+    const population = step('9ff2906c');
+    explainExample(population,
+      element('p', 'A市は16万人で年5%、B市は24万人で年1%ずつ人口が増えると仮定します。開始時を0年とし、人口増加率を一定にして20年後まで計算します。'),
+      element('p', 'A市がB市と等しくなる年を除き、', inline('nA > nB'),
+        ' が初めて成立した年だけを表示します。見本では11年後です。グラフの横軸は年、縦軸は人口（万人）です。'));
+    reviseExampleCode(population, code => code.replace('plt.ylabel("人口")', 'plt.ylabel("人口（万人）")'));
+    const populationGraph = blockMatching(population, 'div.result');
+    populationGraph?.querySelector('img')?.setAttribute('alt', '0〜20年の両市の人口。縦軸の単位は万人。A市がB市を初めて上回るのは11年後。');
+    populationGraph?.append(element('p', '横軸は0〜20年、縦軸の人口は万人単位です。'));
+
+    const reaction = step('ff99b3ee');
+    if (reaction) {
+      reaction.blocks = [
+        element('p', 'AがBへ変わる一次反応では、Aが減る速さは、その時点のAの量に比例します。Aが多いほど速く減り、Aが少なくなると減り方も緩やかになります。'),
+        element('p', 'ここではAから減った分と同じ量がBに増えると仮定します。そのため、AとBの合計は一定です。'),
+        element('p', '冷める物体と周囲の温度差のように、現在の値に比例する速さで減る身近な例にも、同じ形の式が現れます。')
+      ];
+    }
+    const reactionExample = step('2c4a816e');
+    explainExample(reactionExample,
+      element('p', '単位時間あたりのAの減少割合を ', inline('k'), '、1ステップの時間幅を ', inline('Δt（dt）'),
+        ' とします。更新前のAの量から、この間の変化を近似します。'),
+      element('ul', element('li', inline('ΔA ≈ −k × A × Δt'), '（Aの符号付き変化量）'),
+        element('li', inline('ΔB ≈ −ΔA'), '（Bの増加量）')),
+      element('p', 'コードの ', inline('dA = k * nA * dt'), ' はAから引く量を正の値で求めます。',
+        '見本では ', inline('k = 0.40'), '、', inline('dt = 0.2'), ' なので、最初にAから8を引き、Bに8を足します。'));
+
+    reviseExampleCode(reactionExample, code => code.replace('Aの変化率（単位時間あたりに変化する割合）', 'Aの単位時間あたりの減少割合'));
+
+    const growth = step('a82be713');
+    explainExample(growth,
+      element('p', '人口予測の例では、個体数に対する増加の割合を一定としました。ロジスティック成長では、資源に限りがある環境を表すため、個体数 ',
+        inline('N'), ' が増えるにつれ、1個体あたりの増加率 ', inline('r × (1 − N/K)'), ' を下げます。'),
+      element('p', inline('r'), ' は個体数が少ないときの増加率の目安です。', inline('K'), ' は環境収容力で、このモデルで増加が止まる個体数です。'),
+      element('p', '1ステップの増加量 ', inline('ΔN ≈ r × N × (1 − N/K) × Δt'), ' を、コードでは ',
+        inline('dN'), ' として計算します。個体数が少ないときやKに近いときは増加量が小さく、同じ時間幅ではKの半分で最大になります。'),
+      element('p', '見本ではKは1,000です。更新前の時刻460.5で個体数が約500になり、次の1ステップでの増加量は約1.25で最大になります。'));
+
+    reviseExampleCode(growth, code => code.replace('増加率（1単位時間あたりの個体数の増加割合）', '個体数が少ないときの1単位時間あたりの増加率の目安'));
+
+    const sir = step('02d515da');
+    explainExample(sir,
+      element('p', 'SIRモデルは、集団を三つに分けて、それぞれの人数の割合の変化を表します。この架空の例では、'),
+      element('ul', element('li', inline('S'), ' は未感染者の割合です。'),
+        element('li', inline('I'), ' は現在の感染者の割合です。'),
+        element('li', inline('R'), ' は回復して免疫を持つ人の割合です。')),
+      element('p', '最初は ', inline('S = 0.999'), '、', inline('I = 0.001'), '、', inline('R = 0'),
+        ' とします。モデル内で人が同じ集団の中を移るため、', inline('S + I + R = 1'), ' です。'),
+      element('p', '時間幅 ', inline('Δt'), ' ごとの変化を、', inline('β'), '（感染率の係数）と ', inline('γ'),
+        '（回復率の係数）を使って次のように近似します。'),
+      element('ul', element('li', inline('ΔS ≈ −β × S × I × Δt')),
+        element('li', inline('ΔI ≈ (β × S × I − γ × I) × Δt')),
+        element('li', inline('ΔR ≈ γ × I × Δt'))),
+      element('p', 'コードは ', inline('dS'), '、', inline('dI'), '、', inline('dR'),
+        ' をすべて更新前の割合から求めてから、それぞれの値に足します。グラフの縦軸は人口に占める割合です。'));
+    reviseExampleCode(sir, code => code.replace('除去率（回復率）', '回復率')
+      .replaceAll('感受性保持者の割合', '未感染者の割合')
+      .replaceAll('除去者の割合', '回復者の割合')
+      .replace('感受性保持者 (Susceptible) ', '未感染者')
+      .replace('感染者 (Infected)', '感染者')
+      .replace('除去者 (Removed)', '回復者'));
+    const sirGraph = blockMatching(sir, 'div.result');
+    sirGraph?.querySelector('img')?.setAttribute('alt', '時間とともに変わる未感染者・感染者・回復者の割合。感染者の割合は途中で最大になり、その後0に近づく。');
+    if (sirGraph) sir.blocks.splice(sir.blocks.indexOf(sirGraph) + 1, sir.blocks.length,
+      element('p', '掲載図の「感受性保持者」は未感染者、「除去者」はこの架空例での回復者を指します。感染者の割合は途中で最大になり、その後0に近づきます。'));
   }
 };
 
