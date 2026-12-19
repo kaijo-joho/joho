@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { LOCAL_ASSESSMENT_ENGINE, compileAssessment, validateAssessmentPolicy, evaluateAssessment, assessmentCodeHash, assessmentEvidenceHash } from '../local-assessment.mjs';
+import { LOCAL_ASSESSMENT_ENGINE, compileAssessment, validateAssessmentPolicy, evaluateAssessment, assessmentCodeHash, assessmentEvidenceHash,
+  assessmentCanonical, studyOutputHash, studyResults } from '../local-assessment.mjs';
 const plain=value=>JSON.parse(JSON.stringify(value));
 const ctx=vm.createContext({console});
 for(const file of ['06_python_editor_contract.js','13_python_editor_grader.js'])vm.runInContext(readFileSync(new URL('../../../scripts/pythoneditor-gas/'+file,import.meta.url),'utf8'),ctx);
@@ -17,6 +18,26 @@ function input(code,outputText='',extra={}){return {code,stdin:'',run:{codeHash:
 function compare(body,data){const legacy=ctx.PythonEditorGraderV1.grade(plain(body),plain(data)),policy=compileAssessment(body),local=evaluateAssessment(policy,data);
   assert.equal(local.score,legacy.score,'legacy/new score mismatch');
   assert.deepEqual(local.checks.map(c=>[c.passed,c.points,c.eligible]),plain(legacy.checks).map(c=>[c.passed,c.points,true]),'legacy/new checks mismatch');return local;}
+
+test('同じコードの試行だけを使って別解を認め、配点を保つ', () => {
+  const code = 'print("実行例")';
+  const policy = compileAssessment(snapshot(['使われていない条件'], {points:2, minLines:3}));
+  const cases = [1,2].map(value => ({id:'case-' + value,value,label:String(value),lines:[[studyOutputHash('結果' + value)]]}));
+  policy.study = {cases,credit:policy.checks.map(check=>({id:check.id,mode:'all-alternative',cases:cases.map(item=>item.id)}))};
+  delete policy.policyHash;
+  policy.policyHash = assessmentCodeHash(assessmentCanonical(policy));
+  const trial = (value, stdout, source = code) =>
+    ({code:source,outcome:'success',truncated:false,inputs:[{value:String(value)}],stdout});
+  const wrong = studyResults(policy.study,[trial(1,'結果1'),trial(2,'結果1'),trial(2,'結果2',code+'\n')],code);
+  assert.deepEqual(wrong.cases.map(item=>[item.attempted,item.passed]),[[true,true],[true,false]]);
+  assert.equal(evaluateAssessment(policy,input(code,'',{evidence:wrong.evidence})).earned,0);
+  const correct = studyResults(policy.study,[trial(1,'結果1'),trial(2,'結果２。')],code);
+  const submitted = input(code,'',{evidence:correct.evidence});
+  const evaluated = evaluateAssessment(policy,submitted);
+  assert.equal(evaluated.earned,3);
+  assert.equal(evaluated.total,3);
+  assert.deepEqual(plain(ctx.PythonEditorLocalAssessment.evaluate(policy,submitted)),evaluated);
+});
 
 test('SHA256はUTF-8とUnicode・単独surrogateを含めNode/WebCrypto相当と一致する',()=>{
   for(const value of ['', 'abc', '日本語🙂', '\ud800', 'a'.repeat(200000)])assert.equal(assessmentCodeHash(value),createHash('sha256').update(value).digest('hex'));

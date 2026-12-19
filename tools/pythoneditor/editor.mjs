@@ -1,9 +1,10 @@
 import { LIMITS, APP, FORMAT, questionKey, validId, validateCatalog, validateDraft, stdinLines } from './core.mjs?v=20261214-py21-lesson1';
 import { demoCatalog } from './demo.mjs?v=20261218-lesson-code1';
 import { PY21_DEMO_SET, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks } from './demo-py21.mjs?v=20261214-py21-substeps1';
-import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261219-content-review1';
+import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261219-py21-reviewed1';
 import { DraftStore, exportDraft } from './storage.mjs?v=20261218-course1';
-import { PythonRunner } from './runner.mjs?v=20261217-quote-input1';
+import { PythonRunner } from './runner.mjs?v=20261219-py21-reviewed1';
+import { studyResults } from './local-assessment.mjs?v=20261219-py21-reviewed1';
 import { classifyPythonError, errorHints } from './diagnostics.mjs?v=20261218-error-history1';
 import { ErrorHistoryStore } from './error-history.mjs?v=20261218-error-history1';
 import { renderPrompt } from './prompt.mjs?v=20261218-lesson-flow1';
@@ -46,6 +47,7 @@ let editGeneration=0;
 let runGeneration=0;
 let catalogGeneration=0;
 let showDemoRatings=false;
+let exerciseCheckKey = '';
 const params = new URLSearchParams(location.search);
 const productionTestMode = params.get('mode') === 'production-test';
 const productionTest = productionTestMode ? productionTestUnit(params.get('unit')) : undefined;
@@ -272,6 +274,53 @@ function renderCourseSectionStars() {
     score.setAttribute('aria-label', `獲得した星は${stars.length}個中${earned}個`);
   }
 }
+function exerciseStudy(q) {
+  if (productionTest?.id !== 'py21' || !q) return;
+  return (cloudPanel?.client?.policy(q) ??
+    cloudPanel?.activeSession?.assessments.find(policy => questionKey(policy) === questionKey(q)))?.study;
+}
+function renderExerciseChecks() {
+  if (productionTest?.id !== 'py21') return;
+  const stage = cloudPanel?.activeSession?.stage;
+  const edition = $('course-exercise-edition');
+  edition.hidden = !stage?.exerciseArchive || !['py21a', 'py21b'].includes(question.setId);
+  if (!edition.hidden) {
+    const url = new URL(location.href);
+    url.searchParams.delete('version');
+    if (stage.legacyExercises) url.searchParams.delete('legacy');
+    else url.searchParams.set('legacy', '1');
+    const link = $('course-exercise-edition-link');
+    link.href = url.href;
+    link.textContent = stage.legacyExercises ? '新版の演習を開く' : '旧版の下書き・提出を開く';
+  }
+  const study = exerciseStudy(question);
+  const panel = $('course-exercise-check'), list = $('course-exercise-cases');
+  panel.hidden = !study;
+  if (!study) { exerciseCheckKey = ''; list.replaceChildren(); return; }
+  const key = questionKey(question);
+  if (exerciseCheckKey !== key) {
+    exerciseCheckKey = key;
+    list.replaceChildren(...study.cases.map(item => {
+      const row = document.createElement('li'), button = document.createElement('button'), state = document.createElement('span');
+      button.type = 'button';
+      button.textContent = item.label;
+      button.addEventListener('click', () => { if (questionKey(question) === key) run(item); });
+      state.className = 'status-text';
+      row.append(button, ' ', state);
+      return row;
+    }));
+  }
+  for (const button of list.querySelectorAll('button')) button.disabled = runner.active || trialSuspended;
+  if (runner.active) return;
+  const { cases } = studyResults(study, currentJournalStore(question).trials([question]), effectiveCode(question));
+  const passed = cases.filter(item => item.passed).length;
+  setStatusText($('course-exercise-check-count'), `${passed} / ${cases.length} 確認済み`, passed === cases.length ? 'success' : 'info');
+  for (const [index, item] of cases.entries()) {
+    const state = list.children[index].lastElementChild;
+    const label = item.passed ? '確認済み' : item.attempted ? '出力を確認' : '未確認';
+    setStatusText(state, label, item.passed ? 'success' : item.attempted ? 'warning' : 'info');
+  }
+}
 function renderExampleChecks(next, isLast) {
   const panel = $('py21-demo-check');
   panel.hidden = !isExampleStep(question);
@@ -443,6 +492,7 @@ function updateProgress() {
   $('previous').disabled = !adjacentQuestion(-1);
   $('next').disabled = !next;
   renderExampleChecks(next, isLast);
+  renderExerciseChecks();
   renderExplanationAction(next);
   renderPracticeReminder();
   $('py21-lesson-links').hidden = !lesson || !isLast;
@@ -984,7 +1034,7 @@ const runner = new PythonRunner(event => {
     if (event.type === 'input') { $('input-line').focus(); $('input-line').scrollIntoView({block:'nearest'}); }
   }
 });
-function run() {
+function run(studyCase) {
   if (trialSuspended || !question || question.kind === 'explanation' || runner.active ||
       productionCourse && !productionCourse.canEdit) return;
   const e = currentEntry(), code = effectiveCode(question);
@@ -994,7 +1044,7 @@ function run() {
   const setupCode = effectiveSetupCode(question) || '', runId = crypto.randomUUID();
   runGeneration++;
   const example = isExampleStep(source);
-  const record = example || referencedByConfirmation(source) || py21Mode && cloudPanel.hasSchoolQuestion(source);
+  const record = example || referencedByConfirmation(source) || py21Mode && cloudPanel.hasSchoolQuestion(source) || !!exerciseStudy(source);
   const errorContext = { workspace: errorHistoryWorkspace(),
     school: !!(productionPanel && trialStoragePrefix &&
       (cloudPanel.hasSchoolQuestion(question) || productionPanel.recordsExample(question) ||
@@ -1005,7 +1055,9 @@ function run() {
     journal: currentJournalStore(source), lessonQuestion: example && !py21Mode ? source : null,
     lessonExample: sourceLesson?.step(source), errorContext };
   outputs.set(runSnapshot.key, { code, setupCode, runId, stdin: e.stdin, text: '', stdout:'',programStdout:'',inputs:[],inputEcho:'',stderr: '', error: '', outcome:'not_run',truncated:false,status: '準備中', files: [] });
-  runner.run({ code, setupCode, stdin: stdinLines(e.stdin) });
+  runner.run({ code, setupCode, stdin: studyCase ? [String(studyCase.value)] : stdinLines(e.stdin),
+    ...(studyCase?.seed === undefined ? {} : { seed: studyCase.seed }) });
+  renderExerciseChecks();
   renderOutput();
   cloudPanel?.render();
 }
@@ -1482,9 +1534,10 @@ async function init() {
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
       import('./production-test-ui.mjs?v=20261219-validation-ui-review1'),
-      import('./production-test-connection.mjs?v=20261218-connection-resume1')
+      import('./production-test-connection.mjs?v=20261219-py21-reviewed1')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
+    bridge.legacyExercises = productionTest.id === 'py21' && params.get('legacy') === '1';
     productionOptions = { stageUnit:productionTest, bridge, config:productionTestConfig,
       loginLinks:productionTestLoginLinks(productionTestConfig, location.origin) };
     productionPanel = new ProductionTestPanel({
@@ -1542,7 +1595,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261219-validation-ui-review1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261219-py21-reviewed1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     renderCourseWork: () => { renderCourseQuestionWork(); productionPanel?.renderQuizWork(); },
     question:()=>productionCourse && !productionCourse.canEdit ? null : question,entry:q=>({...currentEntry(q)}),run:q=>outputs.get(questionKey(q)),running:()=>!!runner.active,
@@ -1568,6 +1621,7 @@ async function init() {
       }
       if (productionPanel) productionPanel.connect(session, offline ? null : cloudPanel.client, offline, errorHistoryWorkspace());
       productionCourse?.resume();
+      if (question) renderExerciseChecks();
       cm?.refresh();
       advicePanel.useTrialWorkspace(trialStoragePrefix);
       renderErrorSearchRecord();
@@ -1717,11 +1771,11 @@ async function init() {
   const initialGeneration=catalogGeneration;
   try {
     if (productionTestMode) {
-      const { ProductionCourse } = await import('./production-course.mjs?v=20261219-validation-ui-review1');
-      const { py21LessonSet } = productionTest.id === 'py21'
-        ? await import('./py21-lesson.mjs?v=20261219-content-review1') : {};
-      if (!py21LessonSet) sourceLesson = await loadCourseLesson(productionTest);
-      const publicCatalog = productionTestCatalog(productionTest, py21LessonSet ?? sourceLesson.set);
+      const { ProductionCourse } = await import('./production-course.mjs?v=20261219-py21-reviewed1');
+      const { py21ValidationLessonSet } = productionTest.id === 'py21'
+        ? await import('./py21-lesson.mjs?v=20261219-py21-reviewed1') : {};
+      if (!py21ValidationLessonSet) sourceLesson = await loadCourseLesson(productionTest);
+      const publicCatalog = productionTestCatalog(productionTest, py21ValidationLessonSet ?? sourceLesson.set);
       if (initialGeneration !== catalogGeneration) return;
       catalog = publicCatalog;
       if (productionTestSchool) productionPublicCatalog = structuredClone(publicCatalog);

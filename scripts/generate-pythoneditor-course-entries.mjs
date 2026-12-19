@@ -5,6 +5,7 @@ import { productionTestUnits } from '../tools/pythoneditor/course-units.mjs';
 const check = process.argv.includes('--check');
 for (const unit of productionTestUnits) {
   const page = new URL('../tools/pythoneditor/production-test-' + unit.id + '.html', import.meta.url);
+  const entryVersion = unit.id === 'py21' ? '20261219-py21-reviewed1' : '20261219-course-rollout1';
   const html = `<!doctype html>
 <html lang="ja">
 <head>
@@ -14,7 +15,7 @@ for (const unit of productionTestUnits) {
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="editor.css?v=20261215-py21-course1">
   <title>Python講座の本番前検証</title>
-  <script type="module" src="production-test-entry.mjs?v=20261219-course-rollout1"></script>
+  <script type="module" src="production-test-entry.mjs?v=${entryVersion}"></script>
 </head>
 <body>
   <main class="cell" aria-labelledby="production-test-entry-title">

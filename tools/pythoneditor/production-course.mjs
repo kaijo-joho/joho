@@ -340,6 +340,7 @@ export class ProductionCourse {
   updateURL(target) {
     const url = new URL(productionTestPage(this.unit), location.href);
     if (this.tab !== 'lesson') url.searchParams.set('tab', this.tab);
+    if (this.unit.id === 'py21' && new URLSearchParams(location.search).get('legacy') === '1') url.searchParams.set('legacy', '1');
     for (const name of ['set', 'question', 'version', 'quiz']) if (target[name]) url.searchParams.set(name, target[name]);
     history.replaceState(history.state, '', url);
   }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ProductionTestBridge } from '../production-test-connection.mjs';
+import { productionTestEditorURL } from '../production-test.mjs';
 
 const hour = 60 * 60 * 1000;
 const config = {
@@ -45,6 +46,18 @@ function network(id, actorKey = actorA, scopeId = scope) {
   });
   return { calls, bridge: new ProductionTestBridge(config, { id }, makeBridge) };
 }
+
+test('the earlier exercise edition is an explicit py21 link and reuses the authorized store route', async t => {
+  clockAndStorage(t);
+  const start = 'https://example.test/tools/pythoneditor/production-test-';
+  assert.equal(productionTestEditorURL(start + 'py21.html?legacy=1&set=py21b').searchParams.get('legacy'), '1');
+  assert.equal(productionTestEditorURL(start + 'py22.html?legacy=1&set=py22b').searchParams.has('legacy'), false);
+  const earlier = network('py21');
+  earlier.bridge.legacyExercises = true;
+  await earlier.bridge.connect();
+  assert.deepEqual(earlier.calls[0].input, {subject:'py21'});
+  assert.deepEqual(earlier.calls[1].input.body, {legacyExercises:true});
+});
 
 test('a new unit rechecks authorization and keeps the original one-hour expiry', async t => {
   const { data, setTime } = clockAndStorage(t);

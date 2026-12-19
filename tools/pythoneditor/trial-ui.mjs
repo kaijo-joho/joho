@@ -1,10 +1,10 @@
 import { questionKey } from './core.mjs';
 import { CloudError, GoogleBridge, bridgeURL, codeHash, submissionText, confirmationSubmission } from './cloud.mjs?v=20261215-py21-live1';
 import { ToolsDraftPanel, verifyDraftConnection } from './tools-store-ui.mjs?v=20261218-validation-work-status1';
-import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession, TRIAL_PROTOCOL, TRIAL_KIND } from './trial.mjs?v=20261219-course-rollout1';
+import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession, TRIAL_PROTOCOL, TRIAL_KIND } from './trial.mjs?v=20261219-py21-reviewed1';
 import { authErrors, retryErrors } from './tools-store.mjs?v=20261218-validation-fixes1';
 import { trialConfig } from './trial-config.mjs?v=20261017-school-trial1';
-import { validateAssessmentPolicy, evaluateAssessment } from './local-assessment.mjs?v=20261017-local-assessment1';
+import { validateAssessmentPolicy, evaluateAssessment, studyResults } from './local-assessment.mjs?v=20261219-py21-reviewed1';
 import { py21TrialVersion } from './confirmation-store.mjs?v=20261215-py21-live1';
 import { PY21_ENGINE, evaluatePy21, py21Evidence } from './py21-assessment.mjs?v=20261215-py21-live1';
 
@@ -322,6 +322,8 @@ export class TrialPanel {
         if (policy.engineVersion === PY21_ENGINE) {
           input.evidence = py21Evidence(q, this.host.confirmationStore.snapshot(), normalized.code, policy.rule);
           input.assessment = evaluatePy21(policy, input);
+        } else if (policy.study) {
+          input.evidence = studyResults(policy.study, this.host.confirmationStore.trials([q]), normalized.code).evidence;
         } else if (q.kind === 'confirmation') {
           const sources = q.codeRefs.map(ref => { const source = this.host.findQuestion(ref); if (!source) throw new Error('参照元の問題・版を読み込んでください。'); return this.host.entry(source); });
           const evidence = await confirmationSubmission(q, { assignmentId: 'trial' }, sources, this.host.confirmationStore.snapshot());
@@ -334,7 +336,8 @@ export class TrialPanel {
       }
       if (client !== this.client) return;
       this.submission = { q, input, client };
-      $('submit-description').textContent = `${q.title}（${q.version}）を試用提出します。コード・実行記録${input.evidence ? '・確認の試行と回答' : ''}・端末で判定した取組結果を送信します。${pending ? '前回と同じ番号・同じ内容で再送します。' : ''}本番成績へ反映しません。`;
+      const evidenceLabel = policy.study ? '・動作確認に使った入力と出力' : input.evidence ? '・確認の試行と回答' : '';
+      $('submit-description').textContent = `${q.title}（${q.version}）を試用提出します。コード・実行記録${evidenceLabel}・端末で判定した取組結果を送信します。${pending ? '前回と同じ番号・同じ内容で再送します。' : ''}本番成績へ反映しません。`;
       $('submit-run-note').textContent = policy.engineVersion === PY21_ENGINE
         ? '確認できた条件を★で記録します。提出先で試行記録と評価の対応を照合し、受付時刻と署名を付けます。'
         : this.stageUnit ? '提出先でコード・実行記録と取組判定を照合し、受付時刻と署名を付けて保存します。'

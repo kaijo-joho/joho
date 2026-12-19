@@ -25,6 +25,10 @@ export function productionTestEditorURL(entryURL) {
   }
   const tab = entry.searchParams.get('tab');
   if (productionTestTabs.includes(tab)) editor.searchParams.set('tab', tab);
+  if (unit.id === 'py21') {
+    editor.searchParams.set('v', '20261219-py21-reviewed1');
+    if (entry.searchParams.get('legacy') === '1') editor.searchParams.set('legacy', '1');
+  }
   return editor;
 }
 export function productionTestStoragePrefix(unit) {

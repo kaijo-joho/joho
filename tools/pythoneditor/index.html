@@ -7,7 +7,7 @@
   <title>Pythonエディタ｜海城情報科</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="editor.css?v=20261218-lesson-flow1">
-  <link rel="stylesheet" href="py21.css?v=20261218-set-tabs1">
+  <link rel="stylesheet" href="py21.css?v=20261219-py21-reviewed1">
   <link rel="stylesheet" href="production-course.css?v=20261219-validation-ui-review1">
   <link rel="stylesheet" href="advice.css?v=20261217-error-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
@@ -23,7 +23,7 @@
   <script defer src="vendor/purify.min.js"></script>
   <script defer src="vendor/katex.min.js"></script>
   <script defer src="vendor/auto-render.min.js"></script>
-  <script type="module" src="editor.mjs?v=20261219-content-review1"></script>
+  <script type="module" src="editor.mjs?v=20261219-py21-reviewed1"></script>
 </head>
 <body>
   <div id="editor-header">
@@ -209,6 +209,7 @@
           </div>
         </div>
         <div id="prompt" class="prompt"></div>
+        <p id="course-exercise-edition" hidden><a id="course-exercise-edition-link"></a></p>
         <p id="py21-receipt" class="muted" hidden></p>
         <div id="py21-explanation-actions" class="py21-actions" hidden>
           <button id="py21-mark-read" class="primary" type="button">確認して次へ</button>
@@ -246,6 +247,14 @@
         </section>
         <div class="code-tools"><span id="result-note" class="muted status-text" data-tone="warning" hidden></span><button id="find-errors" type="button" hidden>エラーを探す</button><button id="error-line-hint" type="button" aria-haspopup="dialog" aria-controls="error-hint-dialog" hidden></button><span id="save-status" role="status" class="muted status-text"></span><span id="cloud-inline-status" class="muted status-text" hidden></span></div>
       </div>
+      <section id="course-exercise-check" class="cell" aria-labelledby="course-exercise-check-title" hidden>
+        <div class="cell-heading">
+          <h3 id="course-exercise-check-title">動作確認</h3>
+          <span id="course-exercise-check-count" class="status-text" role="status"></span>
+        </div>
+        <p class="muted">ボタンを押すと、表示された値で今のコードを実行します。コードや入力設定は変わりません。</p>
+        <ul id="course-exercise-cases"></ul>
+      </section>
       <section class="cell" id="py21-check-panel" aria-labelledby="py21-check-title" hidden>
         <div class="cell-heading"><h3 id="py21-check-title">このコードでの確認</h3><span id="py21-check-count" aria-live="polite"></span></div>
         <ul id="py21-checks"></ul>

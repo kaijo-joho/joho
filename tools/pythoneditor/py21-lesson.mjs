@@ -51,6 +51,29 @@ export const py21LessonSet = {
   })
 };
 
+const validationPrompts = {
+  lottery: [
+    '見本どおり乱数を使って実行しましょう。どちらが表示されるかは実行ごとに変わることがあります。',
+    '2行目を丸ごと `n = 5` に書き換え、何が表示されるか予想して実行しましょう。',
+    '`n = 6` に変えて実行し、`n = 5` の出力と比べましょう。'
+  ],
+  and: [
+    '式を読んで、両方の条件を満たす年齢の範囲を予想しましょう。見本を入力し、`age = 15` で実行します。',
+    '`age = 12` に変えて実行しましょう。',
+    '`age = 20` に変えて実行し、3回の結果が予想と合っているか確かめましょう。'
+  ],
+  nested: [
+    '見本を入力して実行し、1歳で膝の上に座る場合の運賃を確かめましょう。',
+    '`is_on_lap = False` に変えて実行し、1歳で座席を使う場合の運賃を確かめましょう。',
+    '`age = 3` に変えて実行しましょう。膝の上に座るかどうかの指定はそのままで構いません。',
+    '`age = 12` に変えて実行し、どの運賃になるか確かめましょう。'
+  ]
+};
+export const py21ValidationLessonSet = { ...py21LessonSet, questions: py21LessonSet.questions.map(question => {
+  const instructions = validationPrompts[steps.get(question.questionId).id];
+  return instructions ? { ...question, prompt:instructions.map((text, index) => `${index + 1}. ${text}`).join('\n') } : question;
+}) };
+
 export function py21LessonStep(q) {
   return q?.version === PY21_DEMO_VERSION ? steps.get(q.questionId) : undefined;
 }
@@ -155,6 +178,59 @@ export function renderLessonBlocks(blocks, pageURL) {
   return fragment;
 }
 
+function reviewedExplanation(fragment, id) {
+  const paragraph = text => {
+    const node = document.createElement('p');
+    node.textContent = text;
+    return node;
+  };
+  const revise = (prefix, text) => {
+    const node = [...fragment.querySelectorAll('p')].find(p => p.textContent.trim().startsWith(prefix));
+    if (node) node.textContent = text;
+  };
+  if (['syntax', 'forms', 'elif-form', 'nested-form'].includes(id)) {
+    for (const block of fragment.querySelectorAll('pre.python.example')) {
+      if (block.textContent.includes('条件式')) block.before(paragraph('書式（条件式と処理を書き入れて使います）'));
+    }
+  }
+  if (id === 'operators') {
+    revise('比較式をprint関数', '次のステップで比較式の結果を print() で表示します。');
+    revise('比較式は条件が', '比較式の結果は True または False です。どちらも bool 型の値です。');
+  }
+  if (id === 'forms')
+    fragment.append(paragraph('else がない場合に条件が偽なら、if の中を飛ばし、字下げが戻った次の行へ進みます。'));
+  if (id === 'elif-form')
+    fragment.append(paragraph('条件は上から順に調べます。最初に真になった分岐だけを実行し、残りの条件は調べません。すべて偽なら else を実行します。'));
+  if (id === 'multiple')
+    fragment.prepend(paragraph('% で割り算の余りを求めます。余りが 0 なら、その数で割り切れます。'));
+  if (id === 'logic') {
+    const rows = fragment.querySelectorAll('table tr');
+    for (const row of rows) if (row.cells.length === 3) row.append(row.cells[1]);
+    revise('論理式をprint関数', '次のステップから、論理式の結果を実行して確かめます。');
+  }
+  if (id === 'and')
+    revise('つまり', 'and を使うと、両方の条件を満たす場合に処理を実行できます。');
+  if (id === 'not') {
+    const code = fragment.querySelector('pre.python code');
+    if (code) {
+      code.textContent = code.textContent.replace(/\bnot\(/g, 'not (');
+      highlightPythonExample(code);
+    }
+  }
+  if (id === 'nested')
+    revise('ある航空会社の', 'ある航空会社では、12歳以上は通常運賃、3歳以上12歳未満は小児運賃です。0〜2歳は大人の膝の上に座る場合は無料、座席を使う場合は小児運賃です。子どもの年齢と、膝の上に座るかどうかを変数に代入し、運賃の区分を表示します。');
+  if (id === 'elif') {
+    const output = fragment.querySelector('pre.result code');
+    if (output && /#\s*-3と入力/.test(output.textContent)) {
+      output.textContent = output.textContent.replace(/[ \t]+#\s*-3と入力/g, '');
+      output.closest('.lesson-example-output').prepend(paragraph('入力値に -3 を指定した場合'));
+    }
+  }
+  if (id === 'errors')
+    fragment.append(paragraph('ファイル名、行番号、メッセージは表示例です。エラー名と、矢印が指す周辺のコードを確認しましょう。'));
+  if (id === 'lottery')
+    fragment.append(paragraph('出力例は実行結果の一例です。乱数によって「あたり」または「はずれ」が表示されます。'));
+}
 function materialForStep(blocks, step, heading, validation) {
   const fragment = renderLessonBlocks(step.blocks.map(index => blocks[index]), sourceURL);
   if (fragment.firstElementChild?.tagName === 'H3' && fragment.firstElementChild.textContent.trim() === heading)
@@ -169,11 +245,7 @@ function materialForStep(blocks, step, heading, validation) {
     guide.textContent = 'Pythonエディタでは、Tabで半角スペース4個分のインデントを入力できます。';
     fragment.append(guide, colab);
   }
-  if (validation && step.id === 'lottery') {
-    const note = document.createElement('p');
-    note.textContent = '出力例は実行結果の一例です。乱数によって「あたり」または「はずれ」が表示されます。';
-    fragment.append(note);
-  }
+  if (validation) reviewedExplanation(fragment, step.id);
   return fragment;
 }
 

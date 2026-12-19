@@ -3003,8 +3003,87 @@ function validateExpression(raw) {
   need(Array.isArray(raw)&&raw.length<=100,'照合式を確認してください。');
   return raw.map(block=>{need(Array.isArray(block)&&block.length<=100,'照合式を確認してください。');return block.map(or=>{need(Array.isArray(or)&&or.length<=100,'照合式を確認してください。');return or.map(validateFeatures);});});
 }
+function validateStudy(study, checks) {
+  only(study, ['cases', 'credit']);
+  need(Array.isArray(study.cases) && study.cases.length > 0 && study.cases.length <= 16 &&
+    Array.isArray(study.credit) && study.credit.length <= checks.length, '動作確認の設定を確認してください。');
+  const ids = new Set();
+  for (const item of study.cases) {
+    only(item, ['id', 'value', 'label', 'seed', 'lines']);
+    safeId(item.id);
+    need(!ids.has(item.id) && Number.isSafeInteger(item.value) && boundedText(item.label, 180).length &&
+      (item.seed === undefined || Number.isInteger(item.seed) && item.seed >= 0 && item.seed <= 10000) &&
+      Array.isArray(item.lines) && item.lines.length === (item.seed === undefined ? 1 : 2) &&
+      item.lines.every(line => Array.isArray(line) && line.length > 0 && line.length <= 40 && line.every(hash => typeof hash === 'string' && HASH.test(hash))),
+      '動作確認の入力と出力の設定を確認してください。');
+    ids.add(item.id);
+  }
+  const credited = new Set();
+  for (const rule of study.credit) {
+    only(rule, ['id', 'mode', 'cases']);
+    const check = checks.find(check => check.id === rule.id);
+    need(check && !credited.has(rule.id) && ['any-output', 'all-alternative'].includes(rule.mode) &&
+      (rule.mode === 'any-output' ? check.kind === 'output' : ['code','line'].includes(check.kind)) &&
+      Array.isArray(rule.cases) && rule.cases.length > 0 && new Set(rule.cases).size === rule.cases.length &&
+      rule.cases.every(id => ids.has(id)), '動作確認と配点の対応を確認してください。');
+    credited.add(rule.id);
+  }
+  return clone(study);
+}
+
+function studyLine(value) {
+  return value.normalize('NFKC').replace(/[\s,、。．.!！]/gu, '');
+}
+
+function studyOutputHash(value) {
+  return assessmentCodeHash(studyLine(value));
+}
+
+function studyMatches(item, run) {
+  const tail = run.lines.slice(-item.lines.length);
+  return run.value === item.value && tail.length === item.lines.length &&
+    item.lines.every((expected, index) => expected.includes(studyOutputHash(tail[index])));
+}
+
+// 保存済みの試行から、同じコードで得た必要な実行結果だけを提出に含める。
+function studyResults(study, trials, code) {
+  const cases = study.cases.map(({id, value, label, seed}) => ({id, value, label, seed, attempted:false, passed:false}));
+  const runs = [];
+  for (const trial of trials) {
+    if (trial.code !== code || trial.outcome !== 'success' || trial.truncated || trial.inputs.length !== 1) continue;
+    const input = trial.inputs[0];
+    const entered = input.value?.normalize('NFKC').trim();
+    if (input.eof || !/^[+-]?\d+$/.test(entered ?? '') || !Number.isSafeInteger(Number(entered))) continue;
+    const lines = trial.stdout.split(/\r?\n/).filter(line => line.trim()).slice(-2);
+    if (lines.some(line => line.length > 500)) continue;
+    const run = {value:Number(entered), lines};
+    let added = false;
+    for (const [index, item] of study.cases.entries()) {
+      if (item.value !== run.value || cases[index].passed) continue;
+      if (item.seed === undefined || lines.length === 2 && item.lines[0].includes(studyOutputHash(lines[0]))) cases[index].attempted = true;
+      if (studyMatches(item, run)) {
+        cases[index].passed = true;
+        added = true;
+      }
+    }
+    if (added) runs.push(run);
+  }
+  return { cases, evidence:{runs} };
+}
+
+function passedStudyCases(study, evidence) {
+  only(evidence, ['runs']);
+  need(Array.isArray(evidence.runs) && evidence.runs.length <= study.cases.length, '提出する動作確認の件数を確認してください。');
+  for (const run of evidence.runs) {
+    only(run, ['value', 'lines']);
+    need(Number.isSafeInteger(run.value) && Array.isArray(run.lines) && run.lines.length <= 2 &&
+      run.lines.every(line => typeof line === 'string' && line.length <= 500), '提出する動作確認の内容を確認してください。');
+  }
+  return new Set(study.cases.filter(item => evidence.runs.some(run => studyMatches(item, run))).map(item => item.id));
+}
+
 function validateAssessmentPolicy(raw) {
-  only(raw,['schema','engineVersion','rubricVersion','policyHash','questionId','version','kind','checks','ranges']);
+  only(raw,['schema','engineVersion','rubricVersion','policyHash','questionId','version','kind','checks','ranges','study']);
   need(raw.schema===1&&raw.engineVersion===LOCAL_ASSESSMENT_ENGINE&&raw.kind==='code'&&HASH.test(raw.policyHash),'判定版を確認してください。');
   safeId(raw.questionId);safeId(raw.version);safeId(raw.rubricVersion);
   need(Array.isArray(raw.checks)&&raw.checks.length>0&&raw.checks.length<=2000&&Array.isArray(raw.ranges)&&raw.ranges.length>0&&raw.ranges.length<=30,'評価項目を確認してください。');
@@ -3021,6 +3100,7 @@ function validateAssessmentPolicy(raw) {
   });
   need(used.size===checks.length&&checks.reduce((sum,check)=>sum+check.points,0)<=100000,'評価項目の対応を確認してください。');
   const policy={schema:1,engineVersion:raw.engineVersion,rubricVersion:raw.rubricVersion,policyHash:raw.policyHash,questionId:raw.questionId,version:raw.version,kind:'code',checks,ranges};
+  if (raw.study !== undefined) policy.study = validateStudy(raw.study, checks);
   need(policyDigest(policy)===raw.policyHash,'判定設定のhashが一致しません。');return policy;
 }
 function allFeatures(conditions) { return conditions.flatMap(c=>c.steps.flatMap(s=>s.expressions.flatMap(e=>e.flatMap(a=>a.flatMap(o=>o.flatMap(f=>f)))))); }
@@ -3080,6 +3160,15 @@ function evaluateAssessment(rawPolicy,input) {
     const codeConditions=range.conditions.filter(c=>c.target==='code'),outputConditions=range.conditions.filter(c=>c.target==='output');
     const codeHit=matcher(source,allFeatures(codeConditions)),outputHit=matcher(H.normalizeKeywordWhitespace_(output),allFeatures(outputConditions));
     for(const condition of range.conditions){const eligible=!(condition.target==='output'&&random);statuses.set(condition.id,{passed:eligible?!!parts&&conditionPass(condition,condition.target==='output'?outputHit:codeHit):null,eligible});}
+  }
+  if (policy.study) {
+    const passed = passedStudyCases(policy.study, input.evidence ?? {runs:[]});
+    for (const rule of policy.study.credit) {
+      const previous = statuses.get(rule.id);
+      const replaceOutput = rule.mode === 'any-output';
+      const matched = replaceOutput ? rule.cases.some(id => passed.has(id)) : rule.cases.every(id => passed.has(id));
+      statuses.set(rule.id, {passed: !!parts && (matched || !replaceOutput && previous.passed), eligible:true});
+    }
   }
   const checks=policy.checks.map(check=>({id:check.id,passed:statuses.get(check.id).passed,points:check.points,eligible:statuses.get(check.id).eligible}));
   const total=checks.reduce((sum,check)=>sum+(check.eligible?check.points:0),0),earned=checks.reduce((sum,check)=>sum+(check.eligible&&check.passed?check.points:0),0);

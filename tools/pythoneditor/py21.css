@@ -8,6 +8,9 @@ body[data-trial-locked] :is(.layout, .question-actions, #file-menu, #list-toggle
 body[data-py21]:not([data-py21-ready]) :is(.layout, .question-actions, #file-menu, #list-toggle) { display: none; }
 body[data-py21] #question-nav :is(#set-label, .set-picker) { display: none; }
 #py21-course-title { font-size: 1em; }
+#course-exercise-cases { display: grid; gap: .4rem; padding: 0; list-style: none; }
+#course-exercise-cases li { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+#course-exercise-cases button { min-height: 44px; text-align: start; }
 #py21-course-nav { margin-block-start: 10px; }
 .py21-course-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-block-end: 6px; }
 .py21-course-actions button { font-size: .85em; padding-inline: 8px; }

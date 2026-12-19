@@ -121,14 +121,19 @@ self.onmessage = async ({ data }) => {
     pyodide.globals.set('_editor_namespace', globals);
     pyodide.globals.set('_editor_setup', setup);
     pyodide.globals.set('_editor_code', code);
-    if (Number.isInteger(data.seed)) pyodide.runPython(`import random; random.seed(${data.seed})`);
     send('status', { text: '実行中' });
     // Catch in Python before the JS bridge logs an uncaught exception to stderr.
     const errorJSON = await pyodide.runPythonAsync(`
 from pyodide.code import eval_code_async as _editor_eval
 from pyodide.ffi import can_run_sync as _editor_can_run_sync
 _editor_error_json = None
+_editor_random_state = None
 try:
+    if ${Number.isSafeInteger(data.seed) ? 'True' : 'False'}:
+        import random as _editor_random
+        _editor_random_state = _editor_random.getstate()
+        _editor_restore_random = _editor_random.setstate
+        _editor_random.seed(${Number.isSafeInteger(data.seed) ? data.seed : 0})
     _editor_cache_source('<コード>', _editor_code)
     _editor_cache_source('<準備コード>', _editor_setup)
     if _editor_can_run_sync():
@@ -142,6 +147,9 @@ try:
         _plt.show()
 except BaseException as _editor_exception:
     _editor_error_json = _editor_exception_json(_editor_exception)
+finally:
+    if _editor_random_state is not None:
+        _editor_restore_random(_editor_random_state)
 _editor_error_json
 `, { filename: '<エディタ実行>' });
     flush();
@@ -161,7 +169,8 @@ _editor_error_json
   finally {
     globals?.destroy();
     if (pyodide) {
-      for (const name of ['_editor_namespace', '_editor_setup', '_editor_code', '_editor_result', '_editor_error_json']) if (pyodide.globals.has(name)) pyodide.globals.delete(name);
+      for (const name of ['_editor_namespace', '_editor_setup', '_editor_code', '_editor_result', '_editor_error_json',
+        '_editor_random', '_editor_random_state', '_editor_restore_random']) if (pyodide.globals.has(name)) pyodide.globals.delete(name);
       pyodide.runPython('import sys; sys.last_exc = None');
     }
     pendingInput = null;

@@ -1,7 +1,7 @@
 import { LIMITS, questionKey, validId, validateCatalog } from './core.mjs';
 import { CloudError, codeHash, canonicalEvidence } from './cloud.mjs?v=20261215-py21-live1';
 import { validateConnection, TOOLS_CONNECTION_CACHE } from './tools-store.mjs?v=20261215-py21-live1';
-import { validateAssessmentPolicy } from './local-assessment.mjs?v=20261017-local-assessment1';
+import { validateAssessmentPolicy } from './local-assessment.mjs?v=20261219-py21-reviewed1';
 import { PY21_ENGINE, PY21_VERSION, PY21_SET_IDS, validatePy21Policy } from './py21-assessment.mjs?v=20261215-py21-live1';
 
 export const TRIAL_SCOPE = 'pythoneditor-school-trial-v1';
@@ -88,7 +88,9 @@ export async function validateTrialSession(raw, { validatePolicy = validateAsses
         stage?.lessonDrafts !== undefined && typeof stage.lessonDrafts !== 'boolean' ||
         stage?.lessonProgress !== undefined && typeof stage.lessonProgress !== 'boolean' ||
         stage?.lessonProgress && (!stage.canCollect || stage.lessonDrafts !== true)) throw invalid();
-    if (raw.pilot !== undefined || stage?.subject !== stageUnit.id || typeof stage.canCollect !== 'boolean' ||
+    if (stage?.exerciseArchive !== undefined && (stageUnit.id !== 'py21' || stage.exerciseArchive !== true ||
+        typeof stage.legacyExercises !== 'boolean') ||
+        raw.pilot !== undefined || stage?.subject !== stageUnit.id || typeof stage.canCollect !== 'boolean' ||
         stage.canCollect && raw.viewerRole !== 'teacherTrial' || !Array.isArray(quizIds) || new Set(quizIds).size !== quizIds.length ||
         stage.quizzes.some(quiz => !stageUnit.quizzes.includes(quiz.id) || typeof quiz.title !== 'string' || !quiz.title || quiz.title.length > 300) ||
         catalog.sets.some(set => !stageUnit.exercises.includes(set.setId)) ||
@@ -183,7 +185,8 @@ export class TrialClient {
     if (record && await codeHash(canonicalEvidence(record.input)) !== record.payloadHash) throw fail('trial_journal', '試用提出の控えと本文が一致しません。元の内容は保持しています。');
     const result = { scopeId: raw.scopeId, questionId: q.questionId, version: q.version,
       receipt: raw.receipt ? this.receipt(raw.receipt, q, record) : null, rating: raw.rating ? rating(raw.rating, q.version) : null,
-      history: raw.history.map(item => this.receipt(item, q)), bestScore: raw.bestScore };
+      history: raw.history.map(item => this.receipt(item,
+        this.session.stage?.exerciseArchive && validId(item?.version) ? { ...q, version:item.version } : q)), bestScore: raw.bestScore };
     if (record && result.receipt) {
       if (result.receipt.codeHash && result.receipt.codeHash !== await codeHash(record.input.code)) throw invalid();
       const key = this.prefix + record.input.requestId, current = this.readRecord(key);
