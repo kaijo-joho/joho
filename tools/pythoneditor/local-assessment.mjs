@@ -149,7 +149,7 @@ function numpyGridValues(kind, argumentsText, bindings) {
     for (const [index, arg] of args.entries()) {
       const keyword = /^\s*([a-z]+)\s*=(?!=)\s*(.+)$/s.exec(arg);
       if (!keyword && named) return;
-      named ||= !!keyword;
+      if (keyword) named = true;
       const name = keyword?.[1] ?? names[index];
       if (![...names, 'dtype'].includes(name) || values.has(name)) return;
       values.set(name, keyword?.[2] ?? arg);
