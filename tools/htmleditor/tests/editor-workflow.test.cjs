@@ -158,7 +158,7 @@ function makeHarness({permission = 'granted', remembered = true, readOnly = fals
   context.HtmlEditorLocalDownloads=localDownloads;
   vm.runInNewContext(source, context, {filename:'editor.js'});
   for (const fn of windowEvents.get('DOMContentLoaded') || []) fn();
-  return {nodes, handle, calls, cm, tick, disk, windowEvents, picker};
+  return {nodes, handle, calls, cm, tick, disk, windowEvents, picker, context};
 }
 
 async function hintHarness() {
@@ -447,6 +447,47 @@ test('v3モジュール準備失敗でも実エディタと既存ファイルを
  assert.equal(h.nodes.emptyState.hidden,false);assert.equal(h.calls.writes,0);
 });
 async function chooseSample(app){app.nodes.openFilesBtn.dispatch('click');await app.tick();await app.tick();}
+test('読込済みのv3先頭行や区切り改行が欠けた場合はMacに上書きせず、本文修正は保存できる', async () => {
+  const marker='<!-- synthetic -->', original=marker+'\n原文';
+  const h=makeHarness({hintProof:{marker,protocolVersion:3}});
+  h.cm.setCursor=()=>{};
+  h.disk.set('sample.html',original);await h.tick();await chooseSample(h);
+  for (const damaged of ['前置き'+original, marker+'本文', '本文だけ']) {
+    h.cm.setValue(damaged);h.nodes.saveBtn.click();await h.tick();
+    assert.equal(h.calls.writes,0);assert.equal(h.disk.get('sample.html'),original);
+    assert.equal(h.cm.getValue(),damaged);assert.equal(h.nodes.dirtyMark.hidden,false);
+    assert.match(h.nodes.toast.textContent,/配付情報.*上書き保存を中止/);
+  }
+  h.cm.setValue(marker+'\n編集後');h.nodes.saveBtn.click();await h.tick();
+  assert.equal(h.disk.get('sample.html'),marker+'\n編集後');
+});
+
+test('子フォルダの実習HTMLは相対パスに保存し、提出・ヒントには照合済みファイル名だけを渡す', async () => {
+  const fileName='html12-01.html', path='work/'+fileName;
+  const proof={fileName,assignmentId:'html12-01',localFileId:'b'.repeat(32),marker:'<!-- synthetic -->'};
+  const h=makeHarness({hintProof:proof});
+  h.handle.resolve=async()=>path.split('/');
+  h.disk.set(path,proof.marker+'\n本文');
+  h.context.HtmlEditorOnboarding.assess=require('../onboarding.js').assess;
+  h.context.HtmlEditorWorkflow.submission=()=>({ready:true});
+  h.context.HtmlPracticeEditor.submission=()=>({proof,fileName,url:'https://example.invalid/'});
+  let form;
+  h.context.HtmlEditorSubmission={create:options=>{ form=options;return {canClose:()=>true,dispose(){}}; }};
+  await h.tick();await chooseSample(h);
+  h.calls.previewOptions.onDiagnostics({valid:false,errors:[{line:2,code:'tag-unknown',message:'例'}]});
+  h.nodes.findErrorsBtn.click();await h.tick();
+  h.nodes.actionButtons.children.find(n=>n.dataset.choice==='use').click();await h.tick();
+  h.nodes.submitBtn.click();await h.tick();
+  assert.equal(form.isCurrent(),true);assert.equal(h.nodes.currentFileLabel.textContent,path);
+  assert.equal(form.savedFile.fileName,fileName);assert.equal(form.savedFile.text,h.disk.get(path));
+  assert.equal(form.savedFile.hintUsage.fileName,fileName);assert.equal(form.savedFile.hintUsage.locationRequests,1);
+  assert.equal(h.disk.has(fileName),false);assert.equal(h.calls.writes,1);
+  form.requestClose();await h.tick();
+  h.handle.resolve=async()=>['work','html11-01.html'];h.disk.set('work/html11-01.html','導入課題');
+  await chooseSample(h);h.nodes.submitBtn.click();await h.tick();
+  assert.equal(h.calls.writes,1);assert.match(h.nodes.toast.textContent,/フォルダ直下/);
+});
+
 function triggerAutoSave(app, value) {
   app.cm.setValue(value); app.cm.listeners.change();
   const timer = app.calls.timers.filter(item => item.delay === 500).at(-1);
@@ -591,6 +632,28 @@ for(const mode of ['cancel','discard','writeFailure','readFailure'])test('同じ
  assert.equal(h.cm.getValue(),mode==='discard'?'old saved content':'edited content');
  assert.equal(h.disk.get('sample.html'),mode==='readFailure'?'edited content':'old saved content');
 });
+for (const mode of ['save','other','cancel','discard','failure']) test('別の場所から開く際の '+mode+' で保存前の同一ファイルに巻き戻さない', async () => {
+  const h=makeHarness({failWrite:mode==='failure'});await h.tick();await chooseSample(h);
+  const old=h.disk.get('sample.html'), name=mode==='other'?'other.html':'sample.html';
+  const open=async value=>{
+    h.nodes.openOtherFileBtn.click();
+    h.nodes.fileInput.files=[{name,async arrayBuffer(){return Buffer.from(value);}}];
+    h.nodes.fileInput.dispatch('change');await h.tick();
+  };
+  h.cm.setValue('編集後');await open(mode==='other'?'別ファイル':old);
+  const choice=['cancel','discard'].includes(mode)?mode:'save';
+  h.nodes.actionButtons.children.find(n=>n.dataset.choice===choice).click();await h.tick();
+  assert.equal(h.disk.get('sample.html'),mode==='save'||mode==='other'?'編集後':old);
+  assert.equal(h.cm.getValue(),mode==='discard'?old:mode==='other'?'別ファイル':'編集後');
+  assert.equal(h.nodes.dirtyMark.hidden,!['cancel','failure'].includes(mode));
+  if (mode==='save') {
+    assert.match(h.nodes.toast.textContent,/もう一度選んで/);
+    h.cm.setValue('再保存');h.nodes.saveBtn.click();await h.tick();
+    assert.equal(h.disk.get(name),'再保存');
+    await open('同名の別ファイル');assert.equal(h.cm.getValue(),'同名の別ファイル');
+  }
+});
+
 test('開く・保存・失敗を上部の一時通知へ表示し、固定の保存状況欄を置かない', async () => {
   assert.equal(htmlIds.has('documentStatus'), false); assert.equal(htmlIds.has('saveState'), false);
   const h = makeHarness(); await h.tick(); await chooseSample(h);

@@ -177,6 +177,29 @@ try{
   document.getElementById('previewIframe').srcdoc.includes('width="20"'));
  assert.equal(await page.locator('.error-hint-marker').count(),0);
  check('属性間の空白抜けを該当行で案内し、修正・プレビュー更新でヒントが消える');
+ // 配付情報の表示を1行目に残し、本文の行番号と編集範囲を両立させる。
+ await page.evaluate(()=>document.querySelector('.CodeMirror').CodeMirror.undo());
+ const original=fixture(0,'f').html, prefix=original.slice(0,original.indexOf('\n')+1);
+ await page.locator('#fileInput').setInputFiles({name:'html12-01.html',mimeType:'text/html',buffer:Buffer.from(original.replaceAll('\n','\r\n'))});
+ await page.waitForFunction(expected=>document.querySelector('.CodeMirror').CodeMirror.getValue()===expected &&
+  !document.getElementById('app').hasAttribute('aria-busy'),original);
+ const cursor=await page.evaluate(()=>{const cm=document.querySelector('.CodeMirror').CodeMirror;cm.focus();return cm.getCursor();});
+ assert.deepEqual([cursor.line,cursor.ch],[1,0]);
+ await page.keyboard.press('Backspace');assert.equal((await codeState()).source,original);
+ await page.keyboard.type('abc');assert.equal((await codeState()).source,prefix+'abc'+original.slice(prefix.length));
+ await page.keyboard.press('ControlOrMeta+a');
+ assert.equal(await page.evaluate(()=>document.querySelector('.CodeMirror').CodeMirror.getSelection()),'abc'+original.slice(prefix.length));
+ await page.keyboard.type('xyz');assert.equal((await codeState()).source,prefix+'xyz');
+ await page.keyboard.press('ControlOrMeta+z');assert.equal((await codeState()).source,prefix+'abc'+original.slice(prefix.length));
+ await page.keyboard.press('ControlOrMeta+a');
+ await page.evaluate(()=>{
+  const input=document.querySelector('.CodeMirror').CodeMirror.getInputField(), data=new DataTransfer();
+  data.setData('text/plain','<html>\n<body>貼付</body>\n</html>');
+  input.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
+ });
+ assert.equal((await codeState()).source,prefix+'<html>\n<body>貼付</body>\n</html>');
+ assert.equal(await page.locator('.issued-marker').count(),1);
+ check('CRLFの配付ファイルで本文先頭・Backspace・全選択置換・Undo・貼付を確認');
  assert.equal(report.errors.length,0);assert.equal(report.externalRequests.filter(url=>url.includes('script.google')).length,0);
  check('ページ例外とGAS通信は0件');
 }catch(error){

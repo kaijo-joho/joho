@@ -153,6 +153,20 @@ try{
  await final.frameLocator('#previewIframe').getByRole('link',{name:'紹介',exact:true}).click();await final.frameLocator('#previewIframe').getByRole('heading',{name:'紹介',exact:true}).waitFor();
  assert.equal(await current(final),home);assert.equal(new URL(final.url()).search,'?mode=final');
  ok('作品の階層HTMLを開き、リンクはプレビュー内だけ移動');
+ const cssEntry=final.locator('#finalFileTree button').filter({hasText:/^style\.css$/});
+ const cssCopies=()=>final.evaluate(()=>HtmlEditorRecovery.create(localStorage).list().items
+  .filter(item=>item.mode==='final'&&item.fileName==='style.css'&&item.kind==='auto'));
+ for(let i=0;i<5;i++){await cssEntry.click();await idle(final);}
+ const copies=await cssCopies();
+ assert.equal(copies.length,1);assert.equal(copies[0].content,await current(final));
+ assert.equal(await final.locator('#recoveryWarning').isVisible(),false);
+ await setCode(final,'body { color: blue; }');
+ await final.locator('#finalFileTree button').filter({hasText:/^index\.html$/}).click();
+ await final.locator('[data-choice="discard"]').click();await idle(final);
+ const afterEdit=await cssCopies();
+ assert.equal(afterEdit.length,2);assert(afterEdit.some(item=>item.content==='body { color: blue; }'));
+ assert(afterEdit.some(item=>item.docId===copies[0].docId&&item.content===copies[0].content));
+ ok('CSSを5回開いても未編集の控えは1件で、再読込後の未保存編集は別に保持');
  const edited=home.replace('</body>','<p>未保存の編集</p></body>');await setCode(final,edited);await final.waitForTimeout(650);
  await final.locator('#lessonPickerBtn').click();
  const [lesson]=await Promise.all([context.waitForEvent('page'),final.locator('#actionBody a').filter({hasText:'1-6.'}).click()]);pages.push(lesson);await idle(lesson);

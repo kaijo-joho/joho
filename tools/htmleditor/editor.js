@@ -180,14 +180,18 @@
     warning.textContent = message; warning.hidden = false;
     notify(message, 'warning');
   }
-  function autoSave() {
+  function autoSave({opened = false} = {}) {
     clearTimeout(autoTimer);
     if (!doc || !doc.hasWork || doc.lastAutoContent === content()) return;
     try {
       if (!recovery) throw Error('ブラウザの保存領域を利用できません。');
-      recovery.save(snapshot('auto'));
-      doc.lastAutoContent = content();
-      recoverySaved('復旧用の控え：' + new Date().toLocaleTimeString('ja-JP'));
+      const copy = snapshot('auto');
+      // 未編集の再読込だけ既存の控えを参照する。以後の編集は別タブの控えに上書きしない。
+      const existing = opened && recovery.list().items.find(item => item.kind === 'auto' && item.destination === 'browser' &&
+        item.mode === copy.mode && item.lessonId === copy.lessonId && item.fileName === copy.fileName && item.content === copy.content);
+      if (!existing) recovery.save(copy);
+      doc.lastAutoContent = copy.content;
+      recoverySaved('復旧用の控え：' + new Date(existing ? existing.savedAt : Date.now()).toLocaleTimeString('ja-JP'));
     } catch (error) {
       recoveryFailed('復旧用の自動保存に失敗しました。編集内容は残っています。Macのファイルへ保存してください。', error);
     }
@@ -213,7 +217,8 @@
             targetId:proof.assignmentId, fileName:proof.fileName, validatorVersion:Diagnostics.VERSION});
         } catch { /* 記録の失敗で編集・提出を止めない。 */ }
         }
-        protectIssuance(proof.marker, content().indexOf(proof.marker));
+        protectIssuance(proof);
+        if (proof.protocolVersion === 3) cm.setCursor({line:1, ch:0});
       }
     } catch { /* 不正な配付情報でも本文は保持。提出時に案内する。 */ }
     cm.clearHistory();
@@ -221,13 +226,21 @@
     replacing = false; displayState(); runPreview(options.fragment);
     notify(doc.saveMessage, options.restored || !options.binding ? 'warning' : 'success');
     requestAnimationFrame(() => cm.refresh());
-    if (doc.hasWork) autoSave();
+    if (doc.hasWork) autoSave({opened:!options.restored});
   }
-  function protectIssuance(marker, start) {
+  function protectIssuance(proof) {
+    const marker = proof.marker, start = content().indexOf(marker);
     const label = document.createElement('span');
     label.className = 'issued-marker'; label.textContent = '本人用の配付情報（編集しない）'; label.draggable = false;
-    issuedMarker = cm.markText(cm.posFromIndex(start), cm.posFromIndex(start + marker.length),
-      {replacedWith:label, atomic:true, readOnly:true});
+    const from = cm.posFromIndex(start), to = cm.posFromIndex(start + marker.length);
+    if (proof.protocolVersion === 3) {
+      // 表示を置き換えるのはコメントだけ。保護は区切り改行まで含め、本文を2行目に残す。
+      doc.issuedPrefix = marker + '\n';
+      cm.markText(from, to, {replacedWith:label, atomic:true});
+      issuedMarker = cm.markText(from, {line:1, ch:0}, {atomic:true, readOnly:true, inclusiveLeft:true});
+    } else {
+      issuedMarker = cm.markText(from, to, {replacedWith:label, atomic:true, readOnly:true});
+    }
   }
   async function exclusive(action) {
     if (busy || $('actionDialog').open) return;
@@ -749,7 +762,16 @@
         const editingFiles = staged.getFileList().filter(editable);
         if (!directory && editingFiles.length === 1) {
           const path = editingFiles[0], value = await staged.readFile(path);
+          const mayBeSame = dirty() && fs.isConnected() && (value === doc.diskContent ||
+            path.split('/').pop().normalize().toLowerCase() === doc.fileName.split('/').pop().normalize().toLowerCase());
           if (!await allowReplace()) { staged.disconnect(); return; }
+          // Fileは保存前の内容で、ハンドルから同一性や最新の内容を確認できない。
+          if (mayBeSame && !dirty()) {
+            staged.disconnect();
+            runPreview();
+            notify('Macに保存した最新版を表示しています。別のファイルを開く場合はもう一度選んでください。');
+            return;
+          }
           autoSave(); fs.disconnect(); fs = staged; preview.fs = fs;
           replaceDocument(value, path, {hasWork:true, message:'読み取り専用で開きました。Macへの保存はダウンロードを使います。'});
           if (editorMode === 'lesson' && Practice.taskForFile(path)) setLesson(doc.lessonId, Practice.taskForFile(path));
@@ -769,6 +791,9 @@
     if (doc.binding !== fs.dirHandle && !explicit) throw Error('保存先を確認できません。「開く」から開き直すか、保存先フォルダを確認してください。');
     const saved = {docId:doc.docId, fileName:doc.fileName, content:content(), binding:fs.dirHandle,
       diskContent:doc.diskContent, bound:doc.binding === fs.dirHandle};
+    if (doc.issuedPrefix && !saved.content.startsWith(doc.issuedPrefix)) {
+      throw Error('配付情報が変わったため、上書き保存を中止しました。「設定」から編集中のファイルのコピーをダウンロードし、授業担当者に相談してください。');
+    }
     const exists = fs.fileEntries.has(saved.fileName);
     // 利用者の確認待ちで他タブをロックしない。確認した内容が変わったら保存を止める。
     if (explicit && !saved.bound) {
@@ -884,7 +909,7 @@
         function openForm() {
           submissionPanel = window.HtmlEditorSubmission.create({container:body, dialog:$('actionDialog'),
             url:fixed.url, targetId:receipt.proof.assignmentId, proof:receipt.proof, isCurrent:unchanged, requestClose:() => finish('close'),
-            savedFile:savedToFile ? {fileName:fixed.fileName, text:fixed.source, hintUsage:hintSnapshot} : null});
+            savedFile:savedToFile ? {fileName:receipt.proof.fileName, text:fixed.source, hintUsage:hintSnapshot} : null});
         }
         button('閉じる', 'close');
         // 接続先へ書込・読戻し確認済み。ダウンロード用の自己確認は重ねない。
@@ -1288,7 +1313,7 @@
           cm.operation(()=>{
             cm.getAllMarks().forEach(mark=>{const at=mark.find();if(at?.from.line===0 && at?.from.ch===0)mark.clear();});
             cm.replaceRange(newProof.marker,{line:0,ch:0},{line:0,ch:proof.marker.length},'+identity-update');
-            protectIssuance(newProof.marker, 0);
+            protectIssuance(newProof);
           });
           displayState();await renderIdentity();notify('本文を保持して確認情報を更新しました。「保存」でMacの実習ファイルへ保存してください。');
           }catch(error){localDownloads.cache.cancelConfirmation();throw error;}
