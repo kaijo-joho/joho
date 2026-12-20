@@ -1,4 +1,4 @@
-import { questionKey, validId, LIMITS } from './core.mjs';
+import { questionKey, validId, validDraftVersion, LIMITS } from './core.mjs?v=20261220-work-versions';
 import { CloudError, codeHash, googleOrigin } from './cloud.mjs?v=20261215-py21-live1';
 
 const PROTOCOL = 'tools-store-rpc-v1';
@@ -79,7 +79,7 @@ export function validateConnection(value) {
   return { account: value.account, actorKey: value.actorKey, spreadsheetId: value.spreadsheetId, binding: value.binding, storeURL: value.storeURL, schemaVersion: 1 };
 }
 function checkEntry(entry) {
-  if (!validId(entry?.questionId) || !validId(entry.version) || typeof entry.code !== 'string' || entry.code.length > LIMITS.code ||
+  if (!validId(entry?.questionId) || !validDraftVersion(entry.version) || typeof entry.code !== 'string' || entry.code.length > LIMITS.code ||
       typeof entry.stdin !== 'string' || entry.stdin.length > LIMITS.code) throw fail('draft', '保存するコードの形式・長さを確認してください。');
 }
 // ブラウザの保存不能時も不変要求をメモリに保持し、クラウドへの保存は試みる。

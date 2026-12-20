@@ -1,52 +1,62 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reviewRun } from '../course-retry.mjs';
-import { py21ExampleQuestions } from '../demo-py21.mjs';
-import { compileAssessment } from '../local-assessment.mjs';
+import { APP, FORMAT, newWorkVersion, readWorkVersion, validateDraft } from '../core.mjs';
+import { DraftStore, exportDraft } from '../storage.mjs';
 
-test('復習も見本のコード・出力・指定された例外を確認する', () => {
-  const step = { modelCode: 'print(3)', expectedStdout: '3' };
-  const run = { code: step.modelCode, programStdout: '3\n', outcome: 'success' };
-  const passed = change => reviewRun({}, { step }, { ...run, ...change }, []).summary.includes('確認しました');
-  assert.equal(passed({}), true);
-  assert.equal(passed({ code: '3' }), false);
-  assert.equal(passed({ programStdout: '4' }), false);
-  assert.equal(passed({ truncated: true }), false);
-  step.modelCode = run.code = 'print({}["x"])';
-  step.expectedException = { name: 'KeyError', message: "'x'" };
-  assert.equal(passed({}), false);
-  assert.equal(passed({ outcome: 'error', diagnostics: step.expectedException }), true);
-  assert.equal(passed({ outcome: 'error', diagnostics: { name: 'KeyError', message: "'y'" } }), false);
+class MemoryStorage {
+  values = new Map();
+  get length() { return this.values.size; }
+  key(i) { return Array.from(this.values.keys())[i] ?? null; }
+  getItem(key) { return this.values.get(key) ?? null; }
+  setItem(key, value) { this.values.set(key, String(value)); }
+}
+const when = Date.parse('2026-12-20T10:00:00+09:00');
+const question = { questionId:'py21a_1-01', version:'colab-import-20261014-v1' };
+const base = { ...question, code:'print(1)', stdin:'24', practiced:true, updatedAt:new Date(when).toISOString() };
+const repeat = (n, q = question) => ({
+  ...q, version:newWorkVersion(q.version, when + n, String(n).repeat(32)), code:'', stdin:'', practiced:false, updatedAt:base.updatedAt
 });
 
-test('値を変えて試す例文の確認は今回の復習内に限定する', () => {
-  const question = py21ExampleQuestions.find(q => q.questionId === 'demo-py21-if');
-  const trials = [16, 14, 15].map(age => ({
-    source: question, outcome: 'success', inputs: [],
-    code: 'age = ' + age + '\nif age < 15:\n    print("15歳未満です")\nelse:\n    print("15歳以上です")',
-    stdout: age < 15 ? '15歳未満です' : '15歳以上です'
-  }));
-  const count = runs => reviewRun(question, {}, trials.at(-1), runs).checks.filter(check => check.passed).length;
-  assert.equal(count(trials), 3);
-  assert.equal(count(trials.slice(-1)), 1);
-  assert.equal(count([]), 0);
+test('教材版のIDと作業版のIDを別に扱い、長い教材版の名前も保持する', () => {
+  const version = 'v'.repeat(120);
+  const work = repeat(1, { ...question, version });
+  assert.deepEqual(readWorkVersion(work.version), { materialVersion:version, createdAt:when+1 });
+  assert.ok(work.version.length <= 180);
+  assert.throws(() => newWorkVersion(work.version, when, 'a'.repeat(32)));
+  assert.deepEqual(validateDraft({app:APP, version:FORMAT, entries:[work]}).entries,[work]);
+  assert.equal(readWorkVersion(question.version), null);
 });
 
-test('演習の復習は正常終了した実行の得点目安だけを返し、採点設定を保持する', () => {
-  const question = { kind: 'code', questionId: 'practice', version: 'v1' };
-  const policy = compileAssessment({
-    schema: 1, question, graded: true, gradingVersion: 'v1',
-    ranges: [{ regionId: 'body', scoringId: 'test', startMarker: null, endMarker: null }],
-    rules: { test: { schemaVersion: 2, minLines: 1, rules: [
-      { ruleId: 'print', target: 'output', ruleType: 'match', keyword: 'hello', stepNo: 1, stepMode: 'single', points: 1, enabled: true }
-    ] } }
-  });
-  const original = structuredClone(policy);
-  const run = { code: 'print("hello")', text: 'hello', stdout: 'hello', outcome: 'success' };
-  const review = changes => reviewRun(question, { policy }, { ...run, ...changes }, []);
-  assert.match(review({}).summary, /目安.*2 \/ 2/);
-  assert.match(review({ code: 'print("hey")', text: 'hey', stdout: 'hey' }).summary, /目安.*1 \/ 2/);
-  assert.deepEqual(review({ outcome: 'error' }), {});
-  assert.deepEqual(review({ truncated: true }), {});
-  assert.deepEqual(policy, original);
+test('最初のコードと復習2版は保存と再読込で分離し、他の本人の履歴を混ぜない', () => {
+  const storage = new MemoryStorage();
+  const first = new DraftStore(storage, {keyPrefix:'scope.a.'});
+  const next = { ...repeat(1), code:'print(2)', stdin:'18' };
+  const latest = { ...repeat(2), code:'print(3)', stdin:'20' };
+  for (const entry of [base, next, latest]) first.write(entry);
+  first.last({version:latest.version},'work.' + question.version + '/' + question.questionId);
+  const reloaded = new DraftStore(storage, {keyPrefix:'scope.a.'});
+  const another = new DraftStore(storage, {keyPrefix:'scope.b.'});
+  assert.deepEqual(reloaded.workReferences().map(x=>x.version),[next.version,latest.version]);
+  assert.deepEqual(reloaded.read(base),base);
+  assert.deepEqual(reloaded.read(next),next);
+  assert.deepEqual(reloaded.read(latest),latest);
+  assert.deepEqual(reloaded.last(undefined,'work.' + question.version + '/' + question.questionId),{version:latest.version});
+  assert.deepEqual(another.workReferences(),[]);
+  assert.equal(another.read(next),null);
+  assert.deepEqual(validateDraft(exportDraft([base,next,latest])).entries,[base,next,latest]);
+  assert.throws(() => validateDraft(exportDraft([base,next,next])));
+});
+
+test('作業版の保存失敗でも元の下書きが残る', () => {
+  const storage = new MemoryStorage();
+  const state = new DraftStore(storage);
+  state.write(base);
+  const write = storage.setItem.bind(storage);
+  storage.setItem = (key,value) => {
+    if (key.includes('work-')) throw new Error('容量不足');
+    write(key,value);
+  };
+  assert.throws(()=>state.write(repeat(1)),/容量不足/);
+  assert.deepEqual(state.read(question),base);
+  assert.deepEqual(state.workReferences(),[]);
 });

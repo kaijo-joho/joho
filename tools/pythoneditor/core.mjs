@@ -7,6 +7,19 @@ export const LIMITS = Object.freeze({ code: 200000, prompt: 200000, output: 1000
 export const PYODIDE_URL = 'https://cdn.jsdelivr.net/pyodide/v314.0.7/full/';
 const idPattern = /^[A-Za-z][A-Za-z0-9_.-]{0,119}$/;
 export function validId(value) { return typeof value === 'string' && idPattern.test(value); }
+const workVersionPattern = /^work-(\d{13})-([0-9a-f]{32})\.(.+)$/;
+
+export function readWorkVersion(value) {
+  const match = typeof value === 'string' && workVersionPattern.exec(value);
+  if (!match || !validId(match[3]) || workVersionPattern.test(match[3])) return null;
+  return { materialVersion: match[3], createdAt: Number(match[1]) };
+}
+export function newWorkVersion(materialVersion, now = Date.now(), id = crypto.randomUUID().replaceAll('-', '')) {
+  const version = 'work-' + now + '-' + id + '.' + materialVersion;
+  if (!readWorkVersion(version)) throw new Error('新しい作業版を作成できませんでした。');
+  return version;
+}
+export function validDraftVersion(value) { return validId(value) || !!readWorkVersion(value); }
 function text(value, max, name) {
   if (typeof value !== 'string' || value.length > max) throw new Error(`${name}の形式または長さを確認してください。`);
   return value;
@@ -57,7 +70,7 @@ export function validateDraft(raw) {
   if (raw?.app !== APP || raw.version !== FORMAT || !Array.isArray(raw.entries) || raw.entries.length > 2000) throw new Error('このエディタの保存ファイルではありません。');
   const seen = new Set();
   const entries = raw.entries.map(e => {
-    if (!validId(e.questionId) || !validId(e.version)) throw new Error('保存データの問題ID・版を確認してください。');
+    if (!validId(e.questionId) || !validDraftVersion(e.version)) throw new Error('保存データの問題ID・版を確認してください。');
     const key = questionKey(e);
     if (seen.has(key)) throw new Error('保存データの問題が重複しています。');
     seen.add(key);

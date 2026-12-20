@@ -1,6 +1,6 @@
-import { questionKey } from './core.mjs';
+import { readWorkVersion, questionKey } from './core.mjs?v=20261220-work-versions';
 import { toolsStoreConfig } from './tools-store-config.mjs?v=20261017-save-events1';
-import { ToolsBridge, ToolsStoreClient, DraftAutosave, validateConnection, gasURL, authErrors, TOOLS_CONNECTION_CACHE as CACHE } from './tools-store.mjs?v=20261218-validation-fixes1';
+import { ToolsBridge, ToolsStoreClient, DraftAutosave, validateConnection, gasURL, authErrors, TOOLS_CONNECTION_CACHE as CACHE } from './tools-store.mjs?v=20261220-work-versions';
 import { ConfirmationCloudClient, ConfirmationSync } from './confirmation-cloud.mjs?v=20261218-validation-work-status1';
 import { py21TrialVersion } from './confirmation-store.mjs?v=20261215-py21-live1';
 import { compareDraftLines } from './draft-line-diff.mjs?v=20261218-conflict-diff1';
@@ -335,7 +335,9 @@ export class ToolsDraftPanel {
     const { drafts } = await this.client.call('listDrafts', {}); $('cloud-options').replaceChildren();
     if (!drafts.length) { const p = document.createElement('p'); p.textContent = 'クラウドに下書きがありません。'; $('cloud-options').append(p); }
     for (const draft of drafts) {
-      const button = document.createElement('button'); button.type = 'button'; button.textContent = `${draft.folder ? draft.folder + ' ／ ' : ''}${draft.title || draft.questionId} ／ ${draft.version} ／ ${date(draft.updatedAt)}`;
+      const work = readWorkVersion(draft.version);
+      const title = work ? 'やり直し ' + date(work.createdAt) : draft.version;
+      const button = document.createElement('button'); button.type = 'button'; button.textContent = `${draft.folder ? draft.folder + ' ／ ' : ''}${draft.title || draft.questionId} ／ ${title} ／ ${date(draft.updatedAt)}`;
       button.addEventListener('click', () => this.choose(draft).catch(e => this.host.notice(e.message, true))); $('cloud-options').append(button);
     }
     $('cloud-import').disabled = true; $('cloud-revisions').replaceChildren(); $('cloud-revisions').disabled = true; $('cloud-preview').textContent = '';

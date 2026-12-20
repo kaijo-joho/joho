@@ -1,4 +1,4 @@
-import { APP, FORMAT, questionKey, validateDraft } from './core.mjs';
+import { APP, FORMAT, questionKey, readWorkVersion, validateDraft } from './core.mjs?v=20261220-work-versions';
 const PREFIX = 'joho.pythoneditor.v1.';
 export class DraftStore {
   constructor(storage = globalThis.localStorage, { keyPrefix = '' } = {}) {
@@ -71,6 +71,17 @@ export class DraftStore {
       }
     }
     return items.sort((a, b) => b.entry.updatedAt.localeCompare(a.entry.updatedAt));
+  }
+  workReferences() {
+    const prefix = this.prefix + 'auto.';
+    const refs = [];
+    for (let i = 0; i < this.storage.length; i++) {
+      const key = this.storage.key(i);
+      if (!key?.startsWith(prefix + 'work-')) continue;
+      const [version, questionId] = key.slice(prefix.length).split('/');
+      if (questionId && readWorkVersion(version)) refs.push({ questionId, version });
+    }
+    return refs;
   }
   recordErrorSearch(entry) {
     this.storage.setItem(this.key(entry, 'error-search'), new Date().toISOString());

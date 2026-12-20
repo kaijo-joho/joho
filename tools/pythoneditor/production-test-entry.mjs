@@ -1,4 +1,4 @@
-import { productionTestEditorURL } from './production-test.mjs?v=20261220-colab-cohorts';
+import { productionTestEditorURL } from './production-test.mjs?v=20261220-work-versions';
 
 try {
   location.replace(productionTestEditorURL(location.href));

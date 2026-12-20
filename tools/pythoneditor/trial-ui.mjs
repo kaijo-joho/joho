@@ -1,8 +1,8 @@
 import { questionKey } from './core.mjs';
 import { CloudError, GoogleBridge, bridgeURL, codeHash, submissionText, confirmationSubmission } from './cloud.mjs?v=20261215-py21-live1';
-import { ToolsDraftPanel, verifyDraftConnection } from './tools-store-ui.mjs?v=20261218-validation-work-status1';
+import { ToolsDraftPanel, verifyDraftConnection } from './tools-store-ui.mjs?v=20261220-work-versions';
 import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession, TRIAL_PROTOCOL, TRIAL_KIND } from './trial.mjs?v=20261220-stage3';
-import { authErrors, retryErrors } from './tools-store.mjs?v=20261218-validation-fixes1';
+import { authErrors, retryErrors } from './tools-store.mjs?v=20261220-work-versions';
 import { trialConfig } from './trial-config.mjs?v=20261017-school-trial1';
 import { validateAssessmentPolicy, evaluateAssessment, studyResults } from './local-assessment.mjs?v=20261220-stage3';
 import { py21TrialVersion } from './confirmation-store.mjs?v=20261215-py21-live1';
@@ -27,7 +27,8 @@ export class TrialPanel {
     $('cloud-connect').addEventListener('click', () => { host.closeMenus(); this.connect(); });
     $('save-cloud').addEventListener('click', () => {
       host.closeMenus();
-      this.withWork(() => this.flushDrafts(host.question(), host.question() ? host.entry(host.question()) : undefined));
+      const q = this.draftQuestion(host.question());
+      this.withWork(() => this.flushDrafts(q, q ? host.entry(q) : undefined));
     });
     $('open-cloud').addEventListener('click', () => {
       host.closeMenus();
@@ -155,7 +156,7 @@ export class TrialPanel {
     // 本人キーが付いた既存の送信控えと、以前の接続記録を元の場所に保持する。
     const receiptStorage = pilot || this.stageUnit ? workspace : new TrialStorage(storage, session.scopeId);
     const changesWorkspace = workspace.prefix !== this.workspacePrefix;
-    if (changesWorkspace && (this.client || this.host.question() || this.host.reviewingCode?.())) {
+    if (changesWorkspace && (this.client || this.host.question())) {
       await this.host.pendingRecords?.();
       if (generation !== this.generation) return false;
       if (this.drafts?.unsaved() || this.host.workspaceHasUnsaved()) {
@@ -187,7 +188,7 @@ export class TrialPanel {
     for (const item of session.ratings) this.ratings.set(questionKey(item), item.rating);
     if (!this.drafts) {
       const draftHost = this.stageUnit ? { ...this.host,
-        question: () => { const q = this.host.question(); return q && this.canSyncDraft(q) ? q : null; },
+        question: () => { const q = this.draftQuestion(this.host.question()); return q && this.canSyncDraft(q) ? q : null; },
         findQuestion: entry => this.canSyncDraft(this.host.findQuestion(entry)) ? this.host.findQuestion(entry) : null,
         draftEntries: () => this.host.draftEntries().filter(({ q }) => this.canSyncDraft(q))
       } : this.host;
@@ -209,7 +210,11 @@ export class TrialPanel {
     return { session, storage: storage.storage, available: canRecoverLegacyTrial(storage, session.store.connection) };
   }
   hasSchoolQuestion(q) { return !!q && this.keys.has(questionKey(q)); }
-  canSyncDraft(q) { return this.hasSchoolQuestion(q) || this.lessonDrafts && this.host.courseLesson?.(q); }
+  draftQuestion(q) { return q && (this.host.draftQuestion?.(q) || q); }
+  canSyncDraft(q) {
+    const source = this.host.materialQuestion?.(q) ?? q;
+    return this.hasSchoolQuestion(source) || this.lessonDrafts && this.host.courseLesson?.(source);
+  }
   rating(q) {
     if (!this.connected) return null;
     const known = this.ratings.get(questionKey(q)); if (known) return known;
@@ -220,7 +225,7 @@ export class TrialPanel {
   acceptState(q, result) { this.states.set(questionKey(q), result); if (result.rating) this.ratings.set(questionKey(q), result.rating); }
   compareCode(q, receipt) {
     if (q.kind !== 'code' || !receipt?.codeHash) return null;
-    const key = questionKey(q), code = this.host.entry(q).code, prior = this.comparisons.get(key);
+    const key = questionKey(q), code = this.host.entry(this.draftQuestion(q)).code, prior = this.comparisons.get(key);
     if (prior?.code === code && prior.hash === receipt.codeHash) return prior.changed;
     const item = { code, hash: receipt.codeHash, changed: null }; this.comparisons.set(key, item);
     codeHash(code).then(hash => { if (this.comparisons.get(key) !== item) return; item.changed = hash !== receipt.codeHash; this.render(); }).catch(() => {});
@@ -302,7 +307,8 @@ export class TrialPanel {
   }
   async refreshCurrent() {
     const q = this.host.question(), client = this.client, generation = this.generation;
-    if (q && (!this.stageUnit || this.canSyncDraft(q))) await this.drafts?.selected(q);
+    const draft = this.draftQuestion(q);
+    if (draft && (!this.stageUnit || this.canSyncDraft(draft))) await this.drafts?.selected(draft);
     if (client !== this.client || generation !== this.generation || !this.connected || !client?.policy(q)) return;
     const key = questionKey(q), epoch = (this.readEpochs.get(key) || 0) + 1; this.readEpochs.set(key, epoch);
     let result;
@@ -317,7 +323,8 @@ export class TrialPanel {
       if (q.kind === 'confirmation' && this.host.unrecordedConfirmation?.(q)) throw new Error('入力中の回答があります。「回答を記録」を押してから試用提出してください。');
       const pending = client.pending(q); let input = pending?.input;
       if (!input) {
-        const entry = this.host.entry(q), normalized = await submissionText(entry, { assignmentId: 'trial' }, this.host.run(q));
+        const entry = this.host.entry(this.draftQuestion(q));
+        const normalized = await submissionText({ ...entry, version: q.version }, { assignmentId: 'trial' }, this.host.run(q));
         input = { questionId: q.questionId, version: q.version, policyHash: policy.policyHash, code: normalized.code, stdin: normalized.stdin, run: normalized.run };
         if (policy.engineVersion === PY21_ENGINE) {
           input.evidence = py21Evidence(q, this.host.confirmationStore.snapshot(), normalized.code, policy.rule);
@@ -325,7 +332,7 @@ export class TrialPanel {
         } else if (policy.study) {
           input.evidence = studyResults(policy.study, this.host.confirmationStore.trials([q]), normalized.code).evidence;
         } else if (q.kind === 'confirmation') {
-          const sources = q.codeRefs.map(ref => { const source = this.host.findQuestion(ref); if (!source) throw new Error('参照元の問題・版を読み込んでください。'); return this.host.entry(source); });
+          const sources = q.codeRefs.map(ref => { const source = this.host.findQuestion(ref); if (!source) throw new Error('参照元の問題・版を読み込んでください。'); return { ...this.host.entry(this.draftQuestion(source)), version: source.version }; });
           const evidence = await confirmationSubmission(q, { assignmentId: 'trial' }, sources, this.host.confirmationStore.snapshot());
           input.evidence = { sources: evidence.sources, journal: evidence.journal };
         }
@@ -346,7 +353,8 @@ export class TrialPanel {
       if (client !== this.client) return;
       this.submission = { q, input, client };
       const evidenceLabel = policy.study ? '・動作確認に使った入力と出力' : input.evidence ? '・確認の試行と回答' : '';
-      $('submit-description').textContent = `${q.title}（${q.version}）を試用提出します。コード・実行記録${evidenceLabel}・端末で判定した取組結果を送信します。${pending ? '前回と同じ番号・同じ内容で再送します。' : ''}本番成績へ反映しません。`;
+      const draftLabel = pending ? '前回の送信控え' : this.host.draftLabel?.(this.draftQuestion(q)) || q.version;
+      $('submit-description').textContent = `${q.title}（${draftLabel}）を試用提出します。コード・実行記録${evidenceLabel}・端末で判定した取組結果を送信します。${pending ? '前回と同じ番号・同じ内容で再送します。' : ''}本番成績へ反映しません。`;
       $('submit-run-note').textContent = policy.engineVersion === PY21_ENGINE
         ? '確認できた条件を★で記録します。提出先で試行記録と評価の対応を照合し、受付時刻と署名を付けます。'
         : this.stageUnit ? '提出先でコード・実行記録と取組判定を照合し、受付時刻と署名を付けて保存します。'
@@ -368,6 +376,8 @@ export class TrialPanel {
       const sending = prepared.client.submit(prepared.input);
       if (this.stageUnit) this.host.renderCourseWork?.();
       const result = await sending; if (prepared.client !== this.client) return;
+      const key = questionKey(prepared.q);
+      this.readEpochs.set(key, (this.readEpochs.get(key) || 0) + 1);
       this.acceptState(prepared.q, result); this.host.notice('本人の試用保存先で、提出結果と履歴の保存を確認しました。本番成績へは反映しません。', 'success');
     });
   }
@@ -375,6 +385,8 @@ export class TrialPanel {
     const q = this.host.question(), client = this.client; if (!this.connected || !client?.policy(q)) return;
     return this.withWork(async () => {
       const result = await client.recover(q, { resend }); if (client !== this.client) return;
+      const key = questionKey(q);
+      this.readEpochs.set(key, (this.readEpochs.get(key) || 0) + 1);
       this.acceptState(q, result); this.host.notice(result.unreceived ? 'この番号の受付は見つかりません。控えを保持しています。「同じ試用提出を再送」で再試行できます。' : result.receipt ? '試用提出の結果を確認しました。' : 'この問題の試用提出はありません。',
         result.unreceived ? 'warning' : result.receipt?.state === 'submitted' ? 'success' : 'info');
     });
