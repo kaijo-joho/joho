@@ -389,8 +389,13 @@ body[data-production-course] #py21-progress-status:empty { display: none; }
 .course-history-heading h2 { margin: 0; }
 #course-history-choices { display: grid; gap: .45em; margin-block-start: .75em; }
 #course-history-dialog button { min-block-size: 44px; }
-#course-history-choices button { text-align: start; overflow-wrap: anywhere; }
+#course-history-choices button { display: grid; gap: .15em; text-align: start; overflow-wrap: anywhere; }
 #course-history-choices button[aria-current] { border-color: var(--accent); }
+.course-draft-places { display: flex; flex-wrap: wrap; gap: .15em .65em; font-size: .9em; font-weight: normal; }
+#course-example-work-count { margin-block: .25em .6em; }
+#py21-demo-cases .course-version-result { margin-inline-start: .6em; font-size: .9em; }
+:is(#draft-parts, #finish-draft-parts):not(:empty) { display: flex; flex-wrap: wrap; gap: .5em; margin-block: .7em; }
+:is(#draft-parts, #finish-draft-parts) button { min-block-size: 44px; }
 #course-retry-quiz { margin-inline-start: auto; }
 dialog.course-retry {
   width: min(920px, calc(100% - 24px));

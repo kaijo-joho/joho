@@ -1,4 +1,4 @@
-import { questionKey, validId, validDraftVersion, LIMITS } from './core.mjs?v=20261220-work-versions';
+import { questionKey, validId, validDraftVersion, LIMITS } from './core.mjs?v=20261220-work-history-fixes';
 import { CloudError, codeHash, googleOrigin } from './cloud.mjs?v=20261215-py21-live1';
 
 const PROTOCOL = 'tools-store-rpc-v1';

@@ -1,8 +1,8 @@
 import { questionKey } from './core.mjs';
 import { CloudError, GoogleBridge, bridgeURL, codeHash, submissionText, confirmationSubmission } from './cloud.mjs?v=20261215-py21-live1';
-import { ToolsDraftPanel, verifyDraftConnection } from './tools-store-ui.mjs?v=20261220-work-versions';
+import { ToolsDraftPanel, verifyDraftConnection } from './tools-store-ui.mjs?v=20261220-work-history-fixes';
 import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession, TRIAL_PROTOCOL, TRIAL_KIND } from './trial.mjs?v=20261220-stage3';
-import { authErrors, retryErrors } from './tools-store.mjs?v=20261220-work-versions';
+import { authErrors, retryErrors } from './tools-store.mjs?v=20261220-work-history-fixes';
 import { trialConfig } from './trial-config.mjs?v=20261017-school-trial1';
 import { validateAssessmentPolicy, evaluateAssessment, studyResults } from './local-assessment.mjs?v=20261220-stage3';
 import { py21TrialVersion } from './confirmation-store.mjs?v=20261215-py21-live1';
@@ -319,21 +319,41 @@ export class TrialPanel {
   async prepareSubmit() {
     const q = this.host.question(), policy = q && this.client?.policy(q); if (!this.connected || !policy || q.kind === 'observation') return;
     return this.withWork(async () => {
-      const client = this.client; await this.host.pendingRecords?.();
+      const client = this.client, ref = this.draftQuestion(q);
+      await this.host.pendingRecords?.();
+      if (client !== this.client || q !== this.host.question()) return;
       if (q.kind === 'confirmation' && this.host.unrecordedConfirmation?.(q)) throw new Error('入力中の回答があります。「回答を記録」を押してから試用提出してください。');
       const pending = client.pending(q); let input = pending?.input;
       if (!input) {
-        const entry = this.host.entry(this.draftQuestion(q));
+        const entry = this.host.entry(ref);
         const normalized = await submissionText({ ...entry, version: q.version }, { assignmentId: 'trial' }, this.host.run(q));
         input = { questionId: q.questionId, version: q.version, policyHash: policy.policyHash, code: normalized.code, stdin: normalized.stdin, run: normalized.run };
         if (policy.engineVersion === PY21_ENGINE) {
-          input.evidence = py21Evidence(q, this.host.confirmationStore.snapshot(), normalized.code, policy.rule);
+          const journal = this.host.confirmationStore.snapshot();
+          const trials = this.host.workTrials?.(q, ref) ?? journal.trials;
+          input.evidence = py21Evidence(q, { ...journal, trials }, normalized.code, policy.rule);
           input.assessment = evaluatePy21(policy, input);
         } else if (policy.study) {
-          input.evidence = studyResults(policy.study, this.host.confirmationStore.trials([q]), normalized.code).evidence;
+          const trials = this.host.workTrials?.(q, ref) ?? this.host.confirmationStore.trials([q]);
+          input.evidence = studyResults(policy.study, trials, normalized.code).evidence;
         } else if (q.kind === 'confirmation') {
-          const sources = q.codeRefs.map(ref => { const source = this.host.findQuestion(ref); if (!source) throw new Error('参照元の問題・版を読み込んでください。'); return { ...this.host.entry(this.draftQuestion(source)), version: source.version }; });
-          const evidence = await confirmationSubmission(q, { assignmentId: 'trial' }, sources, this.host.confirmationStore.snapshot());
+          const questions = q.codeRefs.map(ref => {
+            const source = this.host.findQuestion(ref);
+            if (!source) throw new Error('参照元の問題・版を読み込んでください。');
+            return source;
+          });
+          const sources = questions.map(source => ({ ...this.host.entry(this.draftQuestion(source)), version:source.version }));
+          const journal = this.host.confirmationStore.snapshot();
+          if (this.host.workTrials) {
+            const trials = questions.flatMap(source => this.host.workTrials(source));
+            const ids = new Set(trials.map(trial => trial.id));
+            const key = questionKey(q), response = journal.responses[key];
+            const responses = response?.selections ? {
+              [key]: { ...response, selections: Object.fromEntries(Object.entries(response.selections).filter(([, id]) => ids.has(id))) }
+            } : response ? { [key]:response } : {};
+            Object.assign(journal, { trials, responses });
+          }
+          const evidence = await confirmationSubmission(q, { assignmentId: 'trial' }, sources, journal);
           input.evidence = { sources: evidence.sources, journal: evidence.journal };
         }
         if (!input.assessment) {
@@ -350,10 +370,10 @@ export class TrialPanel {
           }
         }
       }
-      if (client !== this.client) return;
+      if (client !== this.client || this.host.question() !== q || questionKey(this.draftQuestion(q)) !== questionKey(ref)) return;
       this.submission = { q, input, client };
       const evidenceLabel = policy.study ? '・動作確認に使った入力と出力' : input.evidence ? '・確認の試行と回答' : '';
-      const draftLabel = pending ? '前回の送信控え' : this.host.draftLabel?.(this.draftQuestion(q)) || q.version;
+      const draftLabel = pending ? '前回の送信控え' : this.host.draftLabel?.(ref) || q.version;
       $('submit-description').textContent = `${q.title}（${draftLabel}）を試用提出します。コード・実行記録${evidenceLabel}・端末で判定した取組結果を送信します。${pending ? '前回と同じ番号・同じ内容で再送します。' : ''}本番成績へ反映しません。`;
       $('submit-run-note').textContent = policy.engineVersion === PY21_ENGINE
         ? '確認できた条件を★で記録します。提出先で試行記録と評価の対応を照合し、受付時刻と署名を付けます。'

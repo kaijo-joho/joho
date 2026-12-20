@@ -1,4 +1,4 @@
-import { APP, FORMAT, questionKey, readWorkVersion, validateDraft } from './core.mjs?v=20261220-work-versions';
+import { APP, FORMAT, DRAFT_FILE_LIMITS, questionKey, readWorkVersion, validateDraft } from './core.mjs?v=20261220-work-history-fixes';
 const PREFIX = 'joho.pythoneditor.v1.';
 export class DraftStore {
   constructor(storage = globalThis.localStorage, { keyPrefix = '' } = {}) {
@@ -8,14 +8,18 @@ export class DraftStore {
     this.blocked = new Set();
   }
   key(entry, kind = 'auto') { return `${this.prefix}${kind}.${questionKey(entry)}`; }
-  read(entry, kind = 'auto') {
-    const key = this.key(entry, kind), raw = this.storage.getItem(key);
-    if (!raw) { if (kind === 'auto') this.revisions.set(key, null); return null; }
+  readRecord(entry, kind = 'auto') {
+    const raw = this.storage.getItem(this.key(entry, kind));
+    if (!raw) return null;
     const record = JSON.parse(raw);
     const value = validateDraft({ app: APP, version: FORMAT, entries: [record.entry] }).entries[0];
     if (questionKey(value) !== questionKey(entry) || typeof record.revision !== 'string') throw new Error('ブラウザ保存の形式を確認してください。元データは保持しています。');
-    if (kind === 'auto') this.revisions.set(key, record.revision);
-    return value;
+    return { entry: value, revision: record.revision };
+  }
+  read(entry, kind = 'auto') {
+    const record = this.readRecord(entry, kind);
+    if (kind === 'auto') this.revisions.set(this.key(entry), record?.revision ?? null);
+    return record?.entry ?? null;
   }
   write(entry, kind = 'auto') {
     validateDraft({ app: APP, version: FORMAT, entries: [entry] });
@@ -23,7 +27,7 @@ export class DraftStore {
     if (kind === 'auto') {
       if(this.blocked.has(key)) throw new Error('別タブとの競合が未解決です。現在のコードをファイルに保存するか、ブラウザの保存内容を選び直してください。');
       const current = raw ? JSON.parse(raw).revision : null;
-      if (this.revisions.has(key) && current !== this.revisions.get(key)) {
+      if (current !== (this.revisions.get(key) ?? null)) {
         this.blocked.add(key);this.archive(entry, '別タブとの競合');
         throw new Error('別タブの保存と競合しました。現在のコードを控えに残しました。ファイルに保存してから、ブラウザの保存内容を選び直してください。');
       }
@@ -75,8 +79,9 @@ export class DraftStore {
   workReferences() {
     const prefix = this.prefix + 'auto.';
     const refs = [];
-    for (let i = 0; i < this.storage.length; i++) {
-      const key = this.storage.key(i);
+    const keys = typeof this.storage.keys === 'function' ? this.storage.keys()
+      : Array.from({ length: this.storage.length }, (_, index) => this.storage.key(index));
+    for (const key of keys) {
       if (!key?.startsWith(prefix + 'work-')) continue;
       const [version, questionId] = key.slice(prefix.length).split('/');
       if (questionId && readWorkVersion(version)) refs.push({ questionId, version });
@@ -101,4 +106,31 @@ export class DraftStore {
 }
 export function exportDraft(entries) {
   return { app: APP, version: FORMAT, savedAt: new Date().toISOString(), entries: [...entries] };
+}
+
+// ファイルごとに通常の読込形式と上限を満たす。確認記録は先頭のファイルへ入れる。
+export function draftFileParts(entries, confirmationJournal) {
+  const { savedAt } = exportDraft([]);
+  const header = journal => JSON.stringify({ app: APP, version: FORMAT, savedAt,
+    ...(journal ? { confirmationJournal: journal } : {}) }).slice(0, -1) + ',"entries":[';
+  const encoder = new TextEncoder();
+  let prefix = header(confirmationJournal), size = encoder.encode(prefix).byteLength + 2, items = [];
+  if (size > DRAFT_FILE_LIMITS.bytes) throw new Error('確認記録が保存ファイルの上限を超えています。画面に記録を保持しています。');
+  const parts = [];
+  function finishPart() {
+    parts.push(prefix + items.join(',') + ']}');
+    prefix = header();
+    size = encoder.encode(prefix).byteLength + 2;
+    items = [];
+  }
+  for (const entry of entries) {
+    const item = JSON.stringify(entry);
+    const bytes = encoder.encode(item).byteLength;
+    if (items.length >= DRAFT_FILE_LIMITS.entries || size + bytes + Number(items.length > 0) > DRAFT_FILE_LIMITS.bytes) finishPart();
+    size += bytes + Number(items.length > 0);
+    if (size > DRAFT_FILE_LIMITS.bytes) throw new Error('1件の下書きが保存ファイルの上限を超えています。画面にコードを保持しています。');
+    items.push(item);
+  }
+  finishPart();
+  return parts;
 }

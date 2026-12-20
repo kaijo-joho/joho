@@ -1,6 +1,6 @@
-import { readWorkVersion, questionKey } from './core.mjs?v=20261220-work-versions';
+import { readWorkVersion, questionKey } from './core.mjs?v=20261220-work-history-fixes';
 import { toolsStoreConfig } from './tools-store-config.mjs?v=20261017-save-events1';
-import { ToolsBridge, ToolsStoreClient, DraftAutosave, validateConnection, gasURL, authErrors, TOOLS_CONNECTION_CACHE as CACHE } from './tools-store.mjs?v=20261220-work-versions';
+import { ToolsBridge, ToolsStoreClient, DraftAutosave, validateConnection, gasURL, authErrors, TOOLS_CONNECTION_CACHE as CACHE } from './tools-store.mjs?v=20261220-work-history-fixes';
 import { ConfirmationCloudClient, ConfirmationSync } from './confirmation-cloud.mjs?v=20261218-validation-work-status1';
 import { py21TrialVersion } from './confirmation-store.mjs?v=20261215-py21-live1';
 import { compareDraftLines } from './draft-line-diff.mjs?v=20261218-conflict-diff1';
@@ -76,8 +76,8 @@ function renderConflictComparison(cloudDraft, localEntry) {
   $('conflict-diff-status').textContent = status.join('');
 }
 
-export function renderDraftConflict(question, cloudDraft, localEntry) {
-  $('conflict-title').textContent = `${question.title}（${question.version}）の続きを選ぶ`;
+export function renderDraftConflict(question, cloudDraft, localEntry, title = question.version) {
+  $('conflict-title').textContent = `${question.title}（${title}）の続きを選ぶ`;
   renderConflictTime($('conflict-cloud-time'), cloudDraft.updatedAt);
   renderConflictTime($('conflict-local-time'), localEntry.updatedAt);
   renderConflictComparison(cloudDraft, localEntry);
@@ -95,6 +95,11 @@ export async function verifyDraftConnection(connection, bridge) {
     bridge.dispose();
     throw error;
   }
+}
+
+function draftWarning(status) {
+  if (status === 'conflict') return { text:'⚠', label:'クラウドの続きと競合しています' };
+  return ['auth','error','retry'].includes(status) ? { text:'⚠', label:'クラウドへの保存を確認してください' } : null;
 }
 
 export class ToolsDraftPanel {
@@ -246,10 +251,17 @@ export class ToolsDraftPanel {
   confirmationsEdited() { this.confirmation?.edit(); }
   unsaved() { return this.auto?.unsaved() || this.confirmation?.unsaved() || false; }
   status(q) { return q?.kind === 'confirmation' || q?.kind === 'explanation' ? this.confirmation?.state() : q && this.auto?.state(q); }
-  badge(q) {
-    const state = this.status(q);
-    if (['conflict', 'auth', 'error', 'retry'].includes(state?.status)) return { text: '⚠', label: state.status === 'conflict' ? 'クラウドの続きと競合しています' : 'クラウドへの保存を確認してください' };
-    return null;
+  badge(q) { return draftWarning(this.status(q)?.status); }
+  workWarnings() {
+    const warnings = new Map();
+    for (const { q, status } of this.auto?.slots?.values() ?? []) {
+      const warning = draftWarning(status);
+      if (!warning) continue;
+      const work = readWorkVersion(q.version);
+      const key = questionKey(work ? { ...q, version: work.materialVersion } : q);
+      if (!warnings.has(key) || status === 'conflict') warnings.set(key, warning);
+    }
+    return warnings;
   }
   render() {
     const q = this.host.question(), state = this.status(q);
@@ -281,7 +293,11 @@ export class ToolsDraftPanel {
     const conflict = this.conflicts.values().next().value; if (!conflict) return;
     if ($('tools-connect-dialog').open) return;
     this.conflict = conflict;
-    renderDraftConflict(conflict.q, conflict.draft, this.host.entry(conflict.q));
+    const title = this.host.draftLabel?.(conflict.q) ?? conflict.q.version;
+    const visible = this.host.question();
+    const elsewhere = !!this.host.draftLabel && !!visible && questionKey(visible) !== questionKey(conflict.q);
+    $('conflict-other-work').hidden = !elsewhere;
+    renderDraftConflict(conflict.q, conflict.draft, this.host.entry(conflict.q), title);
     this.opener=document.activeElement;$('cloud-conflict').showModal();
   }
   showConfirmationConflict() {
@@ -309,7 +325,7 @@ export class ToolsDraftPanel {
     const conflict = this.conflict; if (!conflict) return;
     const { q, draft } = conflict;
     if (choice === 'cloud') {
-      this.importing = true; try { this.host.importDraft(draft); } finally { this.importing = false; }
+      this.importing = true; try { this.host.importDraft(draft, { keepSelection: true }); } finally { this.importing = false; }
     } else {
       this.host.archive({ ...draft, practiced: false }, 'クラウド競合時の相手の下書き');
       this.host.archive(this.host.entry(q), 'クラウド競合時のローカル下書き');
@@ -335,8 +351,8 @@ export class ToolsDraftPanel {
     const { drafts } = await this.client.call('listDrafts', {}); $('cloud-options').replaceChildren();
     if (!drafts.length) { const p = document.createElement('p'); p.textContent = 'クラウドに下書きがありません。'; $('cloud-options').append(p); }
     for (const draft of drafts) {
-      const work = readWorkVersion(draft.version);
-      const title = work ? 'やり直し ' + date(work.createdAt) : draft.version;
+      const resolved = this.host.findQuestion(draft);
+      const title = resolved && this.host.draftLabel ? this.host.draftLabel(resolved) : draft.version;
       const button = document.createElement('button'); button.type = 'button'; button.textContent = `${draft.folder ? draft.folder + ' ／ ' : ''}${draft.title || draft.questionId} ／ ${title} ／ ${date(draft.updatedAt)}`;
       button.addEventListener('click', () => this.choose(draft).catch(e => this.host.notice(e.message, true))); $('cloud-options').append(button);
     }

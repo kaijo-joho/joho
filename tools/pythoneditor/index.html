@@ -8,7 +8,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="editor.css?v=20261220-stage2">
   <link rel="stylesheet" href="py21.css?v=20261219-py21-reviewed1">
-  <link rel="stylesheet" href="production-course.css?v=20261220-work-versions">
+  <link rel="stylesheet" href="production-course.css?v=20261220-work-history-fixes">
   <link rel="stylesheet" href="course-activities.css?v=20261220-retry-inline">
   <link rel="stylesheet" href="advice.css?v=20261217-error-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
@@ -24,7 +24,7 @@
   <script defer src="vendor/purify.min.js"></script>
   <script defer src="vendor/katex.min.js"></script>
   <script defer src="vendor/auto-render.min.js"></script>
-  <script type="module" src="editor.mjs?v=20261220-work-versions"></script>
+  <script type="module" src="editor.mjs?v=20261220-work-history-fixes"></script>
 </head>
 <body>
   <div id="editor-header">
@@ -251,12 +251,13 @@
             <h3 id="py21-demo-check-title">練習の結果</h3>
             <p id="py21-demo-check-count" class="status-text" role="status"></p>
           </div>
+          <p id="course-example-work-count" class="status-text" role="status" hidden></p>
           <p id="lesson-check-guide" class="muted">上の手順を実行し、条件を満たすと☆が★に変わります。</p>
           <ol id="py21-demo-cases" aria-label="手順ごとの結果"></ol>
           <p id="course-practice-remaining" class="muted" hidden></p>
           <button id="py21-demo-next" type="button" disabled>次のステップへ</button>
         </section>
-        <div class="code-tools"><span id="result-note" class="muted status-text" data-tone="warning" hidden></span><button id="find-errors" type="button" hidden>エラーを探す</button><button id="error-line-hint" type="button" aria-haspopup="dialog" aria-controls="error-hint-dialog" hidden></button><span id="save-status" role="status" class="muted status-text"></span><span id="cloud-inline-status" class="muted status-text" hidden></span></div>
+        <div class="code-tools"><span id="result-note" class="muted status-text" data-tone="warning" hidden></span><span id="course-work-run" class="muted" hidden></span><button id="find-errors" type="button" hidden>エラーを探す</button><button id="error-line-hint" type="button" aria-haspopup="dialog" aria-controls="error-hint-dialog" hidden></button><span id="save-status" role="status" class="muted status-text"></span><span id="cloud-inline-status" class="muted status-text" hidden></span></div>
       </div>
       <section id="course-exercise-check" class="cell" aria-labelledby="course-exercise-check-title" hidden>
         <div class="cell-heading">
@@ -316,6 +317,12 @@
     <p id="course-history-status" class="status-text" role="status"></p>
     <div id="course-history-choices"></div>
   </dialog>
+  <dialog id="draft-parts-dialog" aria-labelledby="draft-parts-title">
+    <h2 id="draft-parts-title">保存ファイルを選ぶ</h2>
+    <p>すべてのファイルを保存し、再開するときは1つずつ読み込んでください。</p>
+    <div id="draft-parts"></div>
+    <button type="button" data-close>閉じる</button>
+  </dialog>
   <dialog id="restore-dialog" aria-labelledby="restore-title">
     <h2 id="restore-title">保存内容を選ぶ</h2>
     <p>取り込み前のコードはブラウザの控えに残します。</p>
@@ -347,6 +354,7 @@
   <dialog id="cloud-conflict" aria-labelledby="conflict-title" aria-describedby="conflict-note">
     <h2 id="conflict-title">クラウド保存の競合</h2>
     <p id="conflict-note">このブラウザの作業内容と、クラウドに保存された下書きが異なります。両方の内容を保護してから、選んだ続きを反映します。</p>
+    <p id="conflict-other-work" class="muted" hidden>別の作業版の競合です。ここで選んだ内容は、見出しにある版に保存します。</p>
     <div id="conflict-diff-legend" class="conflict-diff-legend">
       <span data-change="cloud">− クラウド側だけの行</span>
       <span data-change="browser">+ このブラウザ側だけの行</span>
@@ -389,7 +397,7 @@
     </section>
     <button type="button" data-close>閉じる</button>
   </dialog>
-  <dialog id="finish-dialog" aria-labelledby="finish-title"><h2 id="finish-title">保存して終了</h2><p>作業の区切りと終了前に、再編集できる保存ファイルをこのMacへ残してください。クラウド接続中は、変更したコードと確認記録も保存します。</p><p id="finish-status" class="notice" role="status"></p><button id="finish-save" type="button" class="primary with-icon" title="ファイルに保存して終了"><svg class="tool-icon" data-joho-icon="save" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#save"/></svg>ファイルに保存して終了</button><button class="with-icon" type="button" data-close title="作業へ戻る"><svg class="tool-icon" data-joho-icon="close" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#close"/></svg>作業へ戻る</button></dialog>
+  <dialog id="finish-dialog" aria-labelledby="finish-title"><h2 id="finish-title">保存して終了</h2><p>作業の区切りと終了前に、再編集できる保存ファイルをこのMacへ残してください。クラウド接続中は、変更したコードと確認記録も保存します。</p><p id="finish-status" class="notice" role="status"></p><div id="finish-draft-parts"></div><button id="finish-save" type="button" class="primary with-icon" title="ファイルに保存して終了"><svg class="tool-icon" data-joho-icon="save" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#save"/></svg>ファイルに保存して終了</button><button class="with-icon" type="button" data-close title="作業へ戻る"><svg class="tool-icon" data-joho-icon="close" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#close"/></svg>作業へ戻る</button></dialog>
   <aside id="operation-help" hidden>
     <section id="course-help-topic" data-help-topic="course" data-help-title="単元と学習内容を選ぶ">
       <h3>単元と学習内容を選ぶ</h3>
@@ -402,7 +410,8 @@
       <p>例文のコードと出力例は同じ枠で確認できます。コード欄の上の手順に沿って実行し、出力欄の下に「練習の結果」があるときは手順ごとの☆・★を確かめます。</p>
       <p>旧版 Colab を使っていた学年の生徒は、学校アカウントに接続すると「演習問題」タブの案内から以前の教材を開けます。</p>
       <p>「コード入力へ」で入力欄に移動します。Tabで見本と同じ半角スペース4個分の字下げができます。実行は出力欄の左にある▶か⌘Enterです。</p>
-      <p>「もう一度練習する」を押すと、同じコード欄で新しい作業版を始めます。「版の履歴」から元の版や作り直した版に戻れます。コードと設定した入力値は版ごとに保存します。獲得済みの★、提出済みの結果、最高点は問題に記録されます。</p>
+      <p>「もう一度練習する」で新しい作業版を始め、「版の履歴」から版を選びます。履歴には版ごとのブラウザとクラウドの保存状態が出ます。「保存を確認」と出た版のコードは、ファイルにも保存できます。再読み込みすると、このタブで選んだ版が開きます。</p>
+      <p>「この版で確認」は、開いている作業版で実行した結果です。獲得済みの★、提出済みの結果、最高点は問題に記録されます。ファイルが分かれているときは、すべて保存し、再開時に1つずつ取り込んでください。</p>
       <p>「ブラウザ保存」はこのブラウザで作業を再開するための控えです。「クラウド保存」まで済むと、同じ学校アカウントで別の端末から再開できます。「提出」では受付状況を確認できます。演習と確認テストには、それぞれ提出ボタンがあります。</p>
       <p>解説の確認と例文練習の★は自分の進捗です。学校アカウントに接続して取り組むと、進捗をクラウドから復元できます。以前の保存ファイルの記録を学校用に取り込むときは、接続してから「ファイルから開く」を選びます。</p>
       <p>「進捗一覧」で、例文の動作確認、演習の提出と★、確認テストの結果を確かめます。</p>

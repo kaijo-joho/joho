@@ -7,6 +7,12 @@ const BACKUP_PREFIX = 'joho.pythoneditor.confirmations.backup.v1.';
 export const JOURNAL_LIMITS = Object.freeze({ trials: 1000, responses: 2000, bytes: 4 * 1024 * 1024 });
 const idPattern = /^[A-Za-z][A-Za-z0-9_.-]{0,119}$/;
 const trialIdPattern = /^[A-Za-z0-9_.-]{1,120}$/;
+const workIdPattern = /^(?:first|[a-f0-9]{32})$/;
+const workTrialPrefix = 'trial-work-';
+function trialForWork(trial, workId) {
+  return workId === undefined || trial.id.startsWith(workTrialPrefix + workId + '-') ||
+    workId === 'first' && !trial.id.startsWith(workTrialPrefix);
+}
 const clone = value => JSON.parse(JSON.stringify(value));
 const empty = () => ({ schema: 1, trials: [], responses: {} });
 const fail = (code, message) => Object.assign(new Error(message), { code });
@@ -148,10 +154,10 @@ export class ConfirmationStore {
     return task;
   }
   async idle() { while (this.pending.size) await Promise.allSettled([...this.pending]); }
-  trials(refs) {
+  trials(refs, { workId } = {}) {
     if (!Array.isArray(refs)) throw fail('journal_invalid', '参照するコードの問題ID・版を確認してください。');
     const keys = new Set(refs.map(ref => key(refKey(ref))));
-    return clone(this.journal.trials.filter(trial => keys.has(refKey(trial.source))));
+    return clone(this.journal.trials.filter(trial => keys.has(refKey(trial.source)) && trialForWork(trial, workId)));
   }
   response(questionKey) { return clone(this.journal.responses[key(questionKey)] ?? null); }
   savedAnswer(questionKey) { return this.baseline.responses[key(questionKey)]?.answer; }
@@ -331,15 +337,19 @@ export class ConfirmationStore {
     this.lastError = fail('storage_changed', '別のタブによる更新が続いています。記録をこの画面内に保持し、保存を止めました。');
     return this.snapshot();
   }
-  record(input) { return this.track(this.recordAsync(input)); }
-  async recordAsync(input) {
+  record(input, options) { return this.track(this.recordAsync(input, options)); }
+  async recordAsync(input, { workId } = {}) {
     try {
       object(input, ['schema', 'source', 'code', 'inputs', 'stdout', 'stderr', 'outcome', 'truncated', 'at'], '実行記録');
       // 呼出し後の問題切替・コード編集に影響されない実行開始時の写しを使う。
       const captured = clone(input);
       if (captured.schema !== undefined && captured.schema !== 1) throw fail('journal_invalid', 'この実行記録の形式は対応していません。');
       if (typeof captured.code !== 'string' || captured.code.length > 200000) throw fail('journal_invalid', '記録するコードの形式・長さを確認してください。');
-      const trial = normalizeTrial({ ...captured, schema: 1, id: `trial-${globalThis.crypto.randomUUID()}`,
+      if (workId !== undefined && !workIdPattern.test(workId))
+        throw fail('journal_invalid', '試行を記録する作業版を確認してください。');
+      // 試行の参照先には教材版を残す。作業版は既存形式の試行IDで識別する。
+      const prefix = workId === undefined ? 'trial-' : workTrialPrefix + workId + '-';
+      const trial = normalizeTrial({ ...captured, schema: 1, id: prefix + globalThis.crypto.randomUUID(),
         codeHash: await codeHash(captured.code), at: captured.at ?? new Date().toISOString() });
       await this.commit({ ...this.journal, trials: [...this.journal.trials, trial] }, { keepOnConflict: true });
       return clone(trial);

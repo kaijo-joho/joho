@@ -21,13 +21,14 @@ export class ConfirmationPanel {
     const ref = q.codeRefs.find(ref => refKey(ref) === selected) || q.codeRefs[0];
     return ref ? this.host.findSource(ref) : null;
   }
+  trials(q) { return this.host.trials?.(q.codeRefs) ?? this.store.trials(q.codeRefs); }
   progress(q) {
     const currentCode = {};
     for (const ref of q.codeRefs) {
       const source = this.host.findSource(ref);
       if (source) currentCode[refKey(ref)] = this.host.entry(source).code;
     }
-    return evaluateCheck(q.checkType, q.checkConfig, this.store.trials(q.codeRefs), this.store.response(questionKey(q)), { currentCode });
+    return evaluateCheck(q.checkType, q.checkConfig, this.trials(q), this.store.response(questionKey(q)), { currentCode });
   }
   label(q) {
     try { return this.progress(q).label; } catch { return '確認条件を読み込めません'; }
@@ -91,7 +92,7 @@ export class ConfirmationPanel {
     const response = this.store.response(questionKey(q)) || {}, selections = { ...(response.selections || {}) };
     const rows = element('div', 'confirmation-comparison');
     if (q.checkConfig.question) rows.append(element('p', '', q.checkConfig.question));
-    const trials = this.store.trials(q.codeRefs).filter(successful);
+    const trials = this.trials(q).filter(successful);
     for (const condition of q.checkConfig.conditions) {
       const label = element('label', '', condition.label), select = element('select');
       select.dataset.condition = condition.id; select.id = `confirmation-condition-${condition.id}`;
@@ -141,7 +142,7 @@ export class ConfirmationPanel {
     this.root.append(form, note);
   }
   renderHistory(q) {
-    const trials = this.store.trials(q.codeRefs);
+    const trials = this.trials(q);
     if (!trials.length) return;
     const details = element('details', 'confirmation-history'), list = element('ol');
     details.append(element('summary', '', `試行履歴（${trials.length}回）`));
