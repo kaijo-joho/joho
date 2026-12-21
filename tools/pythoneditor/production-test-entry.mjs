@@ -1,4 +1,4 @@
-import { productionTestEditorURL } from './production-test.mjs?v=20261221-step-icons';
+import { productionTestEditorURL } from './production-test.mjs?v=20261221-step-heading';
 
 try {
   location.replace(productionTestEditorURL(location.href));

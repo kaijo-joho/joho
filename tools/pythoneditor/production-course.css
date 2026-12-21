@@ -322,14 +322,16 @@ body[data-production-course] :is(#course-notice, #py21-quiz-panel) { margin-bloc
   text-underline-offset: .2em;
 }
 #course-legacy-status { margin: 0; }
-body[data-production-course] #problem-cell .problem-meta { display: none; }
-#course-step-position {
-  flex: 1 1 12rem;
-  min-inline-size: 0;
-  margin: 0;
-  font-size: .9em;
-  overflow-wrap: anywhere;
+body[data-production-course] #problem-cell {
+  container: course-step / inline-size;
 }
+body[data-production-course] #problem-cell > .cell-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+body[data-production-course] #problem-cell .problem-meta { display: none; }
+#course-question-work-row:not([hidden]) { display: contents; }
 .course-practice-state {
   display: inline-flex;
   gap: .3em;
@@ -340,21 +342,53 @@ body[data-production-course] #problem-cell .problem-meta { display: none; }
   white-space: nowrap;
 }
 #course-practice-remaining { margin-block: .3rem .5rem; }
-#workspace :is(.course-work-row, .course-work-status):not([hidden]) {
+#workspace .course-work-status:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: .4em .65em;
 }
-.course-work-row { justify-content: flex-end; margin-block: -.2rem .65rem; }
 .course-work-controls, .course-work-actions {
   display: flex;
-  flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
   gap: .25em;
 }
-.course-work-controls { max-inline-size: 100%; gap: .3em .65em; }
+.course-work-controls {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  max-inline-size: 100%;
+  gap: .3em .65em;
+}
+#course-step-tools-toggle { display: none; }
+#course-step-tools-toggle[aria-expanded="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* 状態4個と操作3個を並べても、見出しの文字幅を確保できる場合に常設する。 */
+@container course-step (max-width: calc(350px + max(11em, 11rem))) {
+  #course-step-tools-toggle {
+    display: inline-grid;
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+  #course-step-tools-toggle[aria-expanded="false"] + .course-work-controls:not(:focus-within) {
+    display: none;
+  }
+  .course-work-controls {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    min-inline-size: 0;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--bg);
+  }
+  .course-work-controls, .course-work-actions { flex-wrap: wrap; }
+}
 .course-work-actions:has(> :not([hidden])) {
   border-inline-start: 1px solid var(--line);
   padding-inline-start: .65em;

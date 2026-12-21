@@ -1,4 +1,4 @@
-import { productionTestExerciseRevision, productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261221-step-icons';
+import { productionTestExerciseRevision, productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261221-step-heading';
 import { CourseActivities } from './course-activities.mjs?v=20261220-retry-inline';
 import { questionKey } from './core.mjs';
 
@@ -114,6 +114,37 @@ function setupUnitMenu(unit, closeNarrowList) {
   return place;
 }
 
+function setupStepTools(hideTooltip) {
+  const heading = $('course-question-work-row'), toggle = $('course-step-tools-toggle'), tools = $('course-step-tools');
+  const isOpen = () => toggle.getAttribute('aria-expanded') === 'true';
+  const setOpen = open => toggle.setAttribute('aria-expanded', String(open));
+  const close = () => {
+    if (!isOpen()) return;
+    if (tools.contains(document.activeElement) && toggle.offsetWidth) toggle.focus({ preventScroll: true });
+    setOpen(false);
+  };
+  toggle.addEventListener('click', () => {
+    toggle.focus({ preventScroll: true });
+    setOpen(!isOpen());
+    if (isOpen()) hideTooltip?.();
+  });
+  heading.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !isOpen()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+  });
+  document.addEventListener('click', event => {
+    // 版の履歴を閉じたとき、パネル内の元のボタンへ戻れるようにしておく。
+    if (!heading.contains(event.target) && !event.target.closest('dialog')) close();
+  });
+  new ResizeObserver(() => {
+    if (!toggle.offsetWidth) setOpen(false);
+    else if (tools.contains(document.activeElement)) setOpen(true);
+  }).observe(toggle);
+  return close;
+}
+
 export class ProductionCourse {
   constructor(unit, host) {
     this.unit = unit;
@@ -124,6 +155,7 @@ export class ProductionCourse {
     this.tab = 'lesson';
     this.view = 'notice';
     this.tabs = this.makeTabs();
+    this.closeStepTools = setupStepTools(host.hideTooltip);
     document.body.dataset.productionCourse = '';
     document.querySelector('#topbar h1').textContent = 'Python講座';
     document.title = unit.title + ' | Python講座（本番前検証）';
@@ -396,14 +428,10 @@ export class ProductionCourse {
     const context = $('course-list-context');
     context.hidden = false;
     context.title = q.title;
-    const position = $('course-step-position');
-    position.hidden = tab !== 'lesson';
     if (tab === 'lesson') {
       const group = current?.closest('.course-step-group');
       const keys = group ? [...group.querySelectorAll('button[data-key]')].map(button => button.dataset.key) : set.questions.map(questionKey);
       const step = (keys.indexOf(key) + 1) + '/' + keys.length;
-      const groupTitle = group?.querySelector('.course-step-group-title')?.textContent;
-      position.textContent = 'ステップ ' + step + (groupTitle ? '　' + groupTitle : '');
       context.textContent = step + '　' + q.title;
     } else context.textContent = q.title;
     const target = { set: set.setId, question: q.questionId, version: q.version };
@@ -425,6 +453,7 @@ export class ProductionCourse {
   }
 
   show(tab, view, setId) {
+    this.closeStepTools();
     this.tab = tab;
     this.view = view;
     if (view !== 'question') this.activities.suggest(view === 'quiz' ? 'quiz' : 'notice');

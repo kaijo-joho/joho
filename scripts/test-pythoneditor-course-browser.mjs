@@ -21,6 +21,8 @@ const workState = id => page.locator('#course-question-work [data-work-state="' 
 const stateIcon = id => workState(id).locator('button');
 const activeTip = page.locator('.joho-tip.show');
 const historyButton = page.getByRole('button', { name: '版の履歴', exact: true });
+const stepToolsToggle = page.locator('#course-step-tools-toggle');
+const stepTools = page.locator('#course-step-tools');
 const current = id => page.waitForFunction(id => document.querySelector('#question-id').textContent === id &&
   document.body.dataset.courseView === 'question', id);
 const unitButton = page.locator('#course-unit');
@@ -90,7 +92,16 @@ try {
   assert.equal(await page.locator('#workspace > #py21-practice-warning').isHidden(), true);
   assert.equal(await page.locator('#execution > #output-cell + #py21-demo-check').isVisible(), true);
   assert.equal(await page.locator('#py21-demo-check-count').textContent(), '獲得済みの★ 0 / 3');
-  assert.match(await page.locator('#course-step-position').textContent(), /ステップ 3\/4.*if文の基本/);
+  assert.equal(await page.locator('#course-step-position').count(), 0);
+  assert.equal(await stepToolsToggle.isHidden(), true);
+  assert.equal(await stepTools.evaluate(tools => {
+    const heading = tools.closest('.cell-heading');
+    const title = heading?.querySelector('h2').getBoundingClientRect();
+    const icons = tools.getBoundingClientRect();
+    return title && title.right <= icons.left &&
+      Math.abs((title.top + title.bottom) - (icons.top + icons.bottom)) <= 2 &&
+      heading.getBoundingClientRect().right - icons.right <= 1;
+  }), true);
   assert.equal(await page.locator('#py21-practice-instruction .course-practice-state[data-complete="false"]').count(), 3);
   assert.equal(await page.locator('#course-practice-remaining').textContent(), 'あと3つ確認できます。');
   assert.equal(await page.locator('#py21-demo-next.primary').count(), 0);
@@ -270,11 +281,42 @@ try {
     }), true);
     await page.keyboard.press('Escape');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
-    assert.equal(await page.locator('#course-question-work-row .course-heading-icon:visible').evaluateAll(icons =>
+    const compactTools = width === 390;
+    if (compactTools) {
+      await stepToolsToggle.waitFor();
+      assert.equal(await stepToolsToggle.getAttribute('aria-expanded'), 'false');
+      assert.equal(await stepTools.isHidden(), true);
+      assert.equal(await stepToolsToggle.evaluate(toggle => {
+        const heading = toggle.closest('.cell-heading');
+        const title = heading.querySelector('h2').getBoundingClientRect();
+        const button = toggle.getBoundingClientRect();
+        return title.right < button.left && Math.abs(button.right - heading.getBoundingClientRect().right) <= 1;
+      }), true);
+      await stepToolsToggle.press('Enter');
+      assert.equal(await stepToolsToggle.getAttribute('aria-expanded'), 'true');
+      assert.equal(await stepTools.isVisible(), true);
+      assert.equal(await activeTip.count(), 0);
+    } else assert.equal(await stepToolsToggle.isHidden(), true);
+    assert.equal(await stepTools.locator('.course-heading-icon:visible').evaluateAll(icons =>
       icons.length === 5 && icons.every(icon => {
         const box = icon.getBoundingClientRect();
         return box.left >= 0 && box.right <= innerWidth + 1 && box.width >= 44 && box.height >= 44;
       })), true);
+    if (compactTools) {
+      await historyButton.press('Enter');
+      const historyDialog = page.locator('#course-history-dialog');
+      await historyDialog.waitFor();
+      await page.keyboard.press('Escape');
+      await historyDialog.waitFor({ state: 'hidden' });
+      assert.equal(await historyButton.evaluate(button => button === document.activeElement), true);
+      assert.equal(await stepTools.isVisible(), true);
+      await page.keyboard.press('Escape');
+      assert.equal(await stepTools.isHidden(), true);
+      await page.waitForFunction(() => document.activeElement.id === 'course-step-tools-toggle');
+      await stepToolsToggle.click();
+      await page.locator('#question-title').click();
+      assert.equal(await stepTools.isHidden(), true);
+    }
     assert.equal(await unitButton.evaluate(unit => {
       const layouts = [unit, document.querySelector('#cloud-connect'), document.querySelector('#settings-menu > summary')]
         .map(button => button.getBoundingClientRect());

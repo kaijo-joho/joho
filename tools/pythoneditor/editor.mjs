@@ -16,7 +16,7 @@ import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no
 import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=20261220-work-history-fixes';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
-import { productionTestCatalog, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261221-step-icons';
+import { productionTestCatalog, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261221-step-heading';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
 import { loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=20261220-stage2';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261221-step-icons';
@@ -759,7 +759,12 @@ async function openWorkHistory() {
   setStatusText(status, client ? 'クラウドの作業版を確認しています。' : 'このブラウザの作業版を選べます。', 'info');
   try {
     historyChoices(view);
-    openDialog($('course-history-dialog'));
+    openDialog($('course-history-dialog'), () => {
+      const toggle = $('course-step-tools-toggle');
+      if (!toggle.offsetWidth || $('course-work-history').offsetWidth) return false;
+      toggle.focus({ preventScroll: true });
+      return true;
+    });
     if (!client) return;
     const { drafts } = await client.call('listDrafts', {});
     if (!sameHistory(view) || client !== cloudPanel.drafts?.client || !cloudPanel.connected) return;
@@ -2106,7 +2111,13 @@ async function init() {
     returnFocus: () => cm ? cm.focus() : $('code').focus() },
     productionTestMode ? { config: { enabled: false, bridgeURL: '' } } : undefined);
   setupDisplaySettings(() => cm?.refresh());
-  try { JohoUI.tooltip({ keyboard: !!productionTest }); } catch {}
+  let tooltip;
+  try {
+    tooltip = JohoUI.tooltip({
+      keyboard: !!productionTest,
+      skip: node => node.matches('#course-step-tools-toggle[aria-expanded="true"]')
+    });
+  } catch {}
   let help;
   $('help-button').addEventListener('click', () => closeMenus());
   if (!productionTest) $('course-help-topic').remove();
@@ -2246,7 +2257,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry] = await Promise.all([
-        import('./production-course.mjs?v=20261221-step-icons'), import('./course-retry.mjs?v=20261220-work-history-fixes')
+        import('./production-course.mjs?v=20261221-step-heading'), import('./course-retry.mjs?v=20261220-work-history-fixes')
       ]);
       setupCourseRetry(retry);
       const { py21ValidationLessonSet } = productionTest.id === 'py21'
@@ -2259,6 +2270,7 @@ async function init() {
       initDemoConfirmationStore();
       const publicStore = store;
       productionCourse = new ProductionCourse(productionTest, {
+        hideTooltip: tooltip?.hide,
         sets: () => catalog?.sets ?? [],
         quizzes: () => productionPanel?.quizzesWithProgress() ?? [],
         practice: () => !trialSuspended && cloudPanel.connected ? productionPanel?.practice ?? [] : [],
