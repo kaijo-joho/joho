@@ -1,11 +1,11 @@
-import { productionTestExerciseRevision, productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261220-work-history-fixes';
+import { productionTestExerciseRevision, productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261221-exercise-c';
 import { CourseActivities } from './course-activities.mjs?v=20261220-retry-inline';
 import { questionKey } from './core.mjs';
 
 const $ = id => document.getElementById(id);
 const labels = { lesson: '解説・例文練習', exercises: '演習問題', quiz: '確認テスト' };
 const listTitles = { lesson: 'ステップ一覧', exercises: '問題一覧', quiz: '確認テスト' };
-const exerciseTitle = id => id.endsWith('a') ? 'A 基本問題' : 'B 応用問題';
+const exerciseTitle = id => ({ a: 'A 基本問題', b: 'B 応用問題', c: 'C 発展・復習' })[id.at(-1)];
 const quizPoints = score => score.score + '/' + score.maxScore + '点';
 const matchesQuestion = (q, target) => (!target.question || q.questionId === target.question) &&
   (!target.version || q.version === target.version);
@@ -131,15 +131,17 @@ export class ProductionCourse {
   get exercises() { return this.unit.exercises.map(id => this.host.sets().find(set => set.setId === id)).filter(Boolean); }
 
   makeTabs() {
-    const groups = { lesson: [], exercises: this.unit.exercises, quiz: this.unit.quizzes };
+    const legacy = new URLSearchParams(location.search).get('legacy') === '1';
+    const exercises = this.unit.exercises.filter(id => !legacy || !id.endsWith('c'));
+    const groups = { lesson: [], exercises, quiz: this.unit.quizzes };
     const tabs = Object.entries(groups).filter(([tab, ids]) => tab !== 'quiz' || ids.length).flatMap(([tab, sets]) => (sets.length ? sets : ['']).map((setId, index) => {
       const button = document.createElement('button');
-      const variant = setId.match(/[ab]$/)?.[0].toUpperCase() ?? String(index + 1);
+      const variant = setId.match(/[abc]$/)?.[0].toUpperCase() ?? String(index + 1);
       button.type = 'button';
       button.id = 'course-tab-' + tab + (sets.length > 1 ? '-' + setId : '');
       button.dataset.tab = tab;
       button.dataset.set = setId;
-      button.textContent = labels[tab] + (sets.length > 1 ? variant : '');
+      button.textContent = labels[tab] + (sets.length > 1 || tab === 'exercises' && variant === 'C' ? variant : '');
       button.setAttribute('role', 'tab');
       button.setAttribute('aria-controls', 'course-content');
       if (setId) {
@@ -201,7 +203,7 @@ export class ProductionCourse {
     else if (linksToExercise) initial = 'exercises';
     else if (!linked && productionTestTabs.includes(remembered)) initial = remembered;
     // py33の未移行の演習セットを指定した旧URLでは、前回の解説・例文練習に戻す。
-    if (this.unit.id === 'py33' && !this.unit.exercises.length && request.set === 'py33a' && initial !== 'quiz') {
+    if (this.unit.id === 'py33' && request.set === 'py33a' && initial !== 'quiz') {
       this.open('lesson');
       return;
     }
@@ -317,7 +319,7 @@ export class ProductionCourse {
     const tab = set.setId === this.lessonId ? 'lesson' : 'exercises';
     this.pending = undefined;
     this.show(tab, 'question', set.setId);
-    this.activities.suggest(tab, set.questions.indexOf(q) + 1);
+    this.activities.suggest(set.setId === this.unit.id + 'c' ? 'notice' : tab, set.questions.indexOf(q) + 1);
     const key = questionKey(q);
     const current = [...$('question-list').querySelectorAll('button[data-key]')].find(button => button.dataset.key === key);
     const context = $('course-list-context');

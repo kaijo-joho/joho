@@ -73,7 +73,10 @@ export class ProductionTestBridge {
         throw new CloudError('account_mismatch', 'このタブの接続を引き継げませんでした。使用する学校アカウントへ接続してください。');
       this.distribution.dispose();
       const authorization = { subject:this.unit.id, grade:grant.grade, binding:connection.binding };
-      const session = await this.store.connect({ authorization, body:this.legacyExercises ? {legacyExercises:true} : {} });
+      const body = {};
+      if (this.legacyExercises) body.legacyExercises = true;
+      else if (this.unit.exercises?.includes(this.unit.id + 'c')) body.exerciseC = true;
+      const session = await this.store.connect({ authorization, body });
       checkCurrent();
       if (session?.actorKey !== connection.actorKey || session.scopeId !== grant.scopeId || session.stage?.subject !== this.unit.id ||
           session.store?.connection?.spreadsheetId !== connection.spreadsheetId ||

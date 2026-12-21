@@ -24,7 +24,7 @@ try {
   await page.goto(site.url + 'production-test-py21.html?set=demo-py21&question=demo-py21-if&version=demo-py21-v1');
   await current('demo-py21-if');
   assert.equal(await page.locator('#topbar h1').textContent(), 'Python講座');
-  assert.deepEqual(await page.getByRole('tab').allTextContents(), ['解説・例文練習', '演習問題A', '演習問題B', '確認テスト']);
+  assert.deepEqual(await page.getByRole('tab').allTextContents(), ['解説・例文練習', '演習問題A', '演習問題B', '演習問題C', '確認テスト']);
   assert.equal(await page.locator('#course-unit option').count(), productionTestUnits.length);
   assert.equal(await page.locator('.course-step-group').count(), 4);
   assert.equal(await page.locator('.course-step-group[open]').count(), 1);
@@ -145,7 +145,7 @@ try {
   await page.locator('.course-step-group[open] [data-question="demo-py22-loop-counter"]').click();
   await current('demo-py22-loop-counter');
   assert.deepEqual(await page.getByRole('tab').allTextContents(),
-    ['解説・例文練習', '演習問題A', '演習問題B', '確認テストA', '確認テストB']);
+    ['解説・例文練習', '演習問題A', '演習問題B', '演習問題C', '確認テストA', '確認テストB']);
   const loopExample = page.locator('#py21-lesson-material .lesson-example > pre.python code').first();
   assert.match(await loopExample.textContent(), /^    print\(i, end=" "\)  # ※1$/m);
   assert.equal(await loopExample.locator('.cm-comment').textContent(), '# ※1');

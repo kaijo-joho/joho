@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { LOCAL_ASSESSMENT_ENGINE, compileAssessment, compileAnswerWork, validateAssessmentPolicy, evaluateAssessment, assessmentCodeHash, assessmentEvidenceHash,
-  assessmentCanonical, studyOutputHash, studyResults } from '../local-assessment.mjs';
+  assessmentCanonical, studyOutputHash, studyResults, studyStarterHash } from '../local-assessment.mjs';
 const plain=value=>JSON.parse(JSON.stringify(value));
 const ctx=vm.createContext({console});
 for(const file of ['06_python_editor_contract.js','13_python_editor_grader.js'])vm.runInContext(readFileSync(new URL('../../../scripts/pythoneditor-gas/'+file,import.meta.url),'utf8'),ctx);
@@ -459,4 +459,35 @@ test('空白区切りを指定した確認だけ、数列の値・項数・順�
     }
   }
   assert.equal(studyOutputHash('2 4 16'), studyOutputHash('2416'));
+});
+
+test('独立した演習は指定入力の結果で3項目を評価し、元の雛形は提出対象にしない', () => {
+  const starter = 'value = 0';
+  const code = 'value = 7';
+  const cases = [
+    { id:'main', label:'小数', inputs:['2.5'], lines:[[studyOutputHash('2.5',{preservePunctuation:true})]], preservePunctuation:true },
+    { id:'edge', label:'複数の入力', inputs:['5','-2','0'], lines:[[studyOutputHash('2 3',{spacing:'spaces'})]], spacing:'spaces' }
+  ];
+  const checks = ['basic','edge','compare'].map(id=>({id,kind:'code',points:1}));
+  const policy = {schema:1, engineVersion:LOCAL_ASSESSMENT_ENGINE, rubricVersion:'exercise-c',
+    version:'exercise-c', questionId:'qc', kind:'code', ranges:[], checks,
+    study:{cases, starter:studyStarterHash(starter), credit:checks.map(({id}, index)=>({
+      id, label:id, mode:'all-results', cases:index === 0 ? ['main'] : index === 1 ? ['edge'] : ['main','edge']
+    }))}};
+  policy.policyHash = assessmentCodeHash(assessmentCanonical(policy));
+  const completed = (inputs, stdout, source = code) => ({inputs:inputs.map(value=>({value})),stdout,code:source,outcome:'success',truncated:false});
+  const first = completed(['2.5'], '2.5\n');
+  const second = completed(['5','-2','0'], '2 3\n');
+  const wrong = completed(['5','-2','0'], '23\n');
+  const wrongInput = completed(['5','-2','1'], '2 3\n');
+  const report = (trials, source=code) => evaluateAssessment(policy, input(source,'',{
+    evidence:studyResults(policy.study,trials,source).evidence
+  }));
+  assert.deepEqual([report([first,wrong,wrongInput]).starEarned,report([first,second]).starEarned],[1,3]);
+  assert.equal(report([first,second]).total,3);
+  const unchanged = report([completed(['2.5'],'2.5\n',starter)],starter);
+  assert.equal(unchanged.earned,0);
+  assert.ok(unchanged.diagnostics.includes('answer_empty'));
+  assert.ok(report([],starter+' # コメント').diagnostics.includes('answer_empty'));
+  assert.equal(report([first,second],code+'\n').earned,0);
 });

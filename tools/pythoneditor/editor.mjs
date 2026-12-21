@@ -4,7 +4,7 @@ import { PY21_DEMO_SET, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks } 
 import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261220-stage2';
 import { DraftStore, draftFileParts } from './storage.mjs?v=20261220-work-history-fixes';
 import { PythonRunner } from './runner.mjs?v=20261220-stage2';
-import { studyResults } from './local-assessment.mjs?v=20261220-stage3';
+import { studyResults } from './local-assessment.mjs?v=20261221-exercise-c';
 import { classifyPythonError, errorHints } from './diagnostics.mjs?v=20261218-error-history1';
 import { ErrorHistoryStore } from './error-history.mjs?v=20261218-error-history1';
 import { renderPrompt } from './prompt.mjs?v=20261218-lesson-flow1';
@@ -16,7 +16,7 @@ import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no
 import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=20261220-work-history-fixes';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
-import { productionTestCatalog, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261220-work-history-fixes';
+import { productionTestCatalog, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261221-exercise-c';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
 import { loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=20261220-stage2';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus } from './course-work-status.mjs?v=20261218-validation-work-status1';
@@ -339,15 +339,15 @@ function renderCourseSectionStars() {
   }
 }
 function exerciseStudy(q) {
-  if (!productionTestExerciseRevision(productionTest?.id) || !q) return;
+  if (!productionTest || !q) return;
   return (cloudPanel?.client?.policy(q) ??
     cloudPanel?.activeSession?.assessments.find(policy => questionKey(policy) === questionKey(q)))?.study;
 }
 function renderExerciseChecks() {
-  if (!productionTestExerciseRevision(productionTest?.id)) return;
+  if (!productionTest) return;
   const stage = cloudPanel?.activeSession?.stage;
   const edition = $('course-exercise-edition');
-  edition.hidden = !stage?.exerciseArchive || !productionTest.exercises.includes(question.setId);
+  edition.hidden = !stage?.exerciseArchive || !productionTest.exercises.includes(question.setId) || question.setId.endsWith('c');
   if (!edition.hidden) {
     const url = new URL(location.href);
     url.searchParams.delete('version');
@@ -1439,7 +1439,7 @@ function run(studyCase) {
     journal: currentJournalStore(source), lessonQuestion: example && !py21Mode ? source : null,
     lessonExample: sourceLesson?.step(source), workId: draftWorkId(source), errorContext };
   outputs.set(runSnapshot.key, result);
-  runner.run({ code, setupCode, stdin: studyCase ? (studyCase.values ?? [studyCase.value]).map(String) : stdinLines(stdin),
+  runner.run({ code, setupCode, stdin: studyCase ? (studyCase.inputs ?? (studyCase.values ?? [studyCase.value]).map(String)) : stdinLines(stdin),
     ...(studyCase?.seed === undefined ? {} : { seed: studyCase.seed }) });
   renderExerciseChecks();
   renderOutput();
@@ -1988,7 +1988,7 @@ async function init() {
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
       import('./production-test-ui.mjs?v=20261220-stage4'),
-      import('./production-test-connection.mjs?v=20261220-colab-cohorts')
+      import('./production-test-connection.mjs?v=20261221-exercise-c')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
     bridge.legacyExercises = !!productionTestExerciseRevision(productionTest.id) && params.get('legacy') === '1';
@@ -2050,7 +2050,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261220-work-history-fixes')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261221-exercise-c')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     renderCourseWork: () => {
       renderCourseQuestionWork();
@@ -2234,7 +2234,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry] = await Promise.all([
-        import('./production-course.mjs?v=20261220-work-history-fixes'), import('./course-retry.mjs?v=20261220-work-history-fixes')
+        import('./production-course.mjs?v=20261221-exercise-c'), import('./course-retry.mjs?v=20261220-work-history-fixes')
       ]);
       setupCourseRetry(retry);
       const { py21ValidationLessonSet } = productionTest.id === 'py21'

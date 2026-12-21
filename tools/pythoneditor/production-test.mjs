@@ -1,6 +1,6 @@
 import { validId, validateCatalog } from './core.mjs';
 
-import { productionTestUnits } from './course-units.mjs?v=20261220-stage2';
+import { productionTestUnits } from './course-units.mjs?v=20261221-exercise-c';
 
 export { productionTestUnits };
 
@@ -34,7 +34,7 @@ export function productionTestExerciseRevision(unitId) {
 
 // 公開レッスンだけの更新では、学校向けの演習版や保存キーを変更しない。
 export function productionTestEditorRevision(unitId) {
-  return productionTestUnit(unitId) ? '20261220-work-history-fixes' : undefined;
+  return productionTestUnit(unitId) ? '20261221-exercise-c' : undefined;
 }
 
 export const productionTestTabs = Object.freeze(['lesson', 'exercises', 'quiz']);
@@ -58,7 +58,8 @@ export function productionTestEditorURL(entryURL) {
   if (revision) {
     const importedExercise = ['py22', 'py23', 'py24', 'py25', 'py31', 'py32', 'py41', 'py42', 'py43', 'py44', 'py45', 'py51', 'py52', 'py53'].includes(unit.id) && unit.exercises.includes(editor.searchParams.get('set')) &&
       editor.searchParams.get('version') === 'colab-import-20261014-v1';
-    if (entry.searchParams.get('legacy') === '1' || importedExercise) editor.searchParams.set('legacy', '1');
+    if (!editor.searchParams.get('set')?.endsWith('c') &&
+        (entry.searchParams.get('legacy') === '1' || importedExercise)) editor.searchParams.set('legacy', '1');
   }
   return editor;
 }
