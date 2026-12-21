@@ -202,9 +202,9 @@ try{
   check('only the wrong delimiters are marked and code, comments and literal contents are preserved');
   await edit('value = "aaa"\nint(value)');await run();await page.locator('#find-errors').click();
   const layouts=[];
-  for(const width of [1440,720,390])for(const theme of ['auto','light','dark'])for(const size of ['standard','large','largest']){
+  for(const width of [1440,720,390])for(const theme of ['system','light','dark'])for(const size of [100,110,120]){
     await page.setViewportSize({width,height:1000});
-    await page.evaluate(({theme,size})=>{const t=document.querySelector('#theme'),s=document.querySelector('#text-size');t.value=theme;t.dispatchEvent(new Event('change',{bubbles:true}));s.value=size;s.dispatchEvent(new Event('change',{bubbles:true}));},{theme,size});
+    await page.evaluate(settings=>window.siteDisplaySettings.setPreferences(settings),{theme,textScale:size});
     await page.locator('.error-hint-marker').click();
     const layout=await page.evaluate(()=>{
       const d=document.querySelector('#error-hint-dialog').getBoundingClientRect(),g=document.querySelector('.CodeMirror-gutters').getBoundingClientRect(),r=document.querySelector('#run').getBoundingClientRect();

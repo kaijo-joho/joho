@@ -16,10 +16,11 @@ import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no
 import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=20261220-work-history-fixes';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
-import { productionTestCatalog, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261221-course-header';
+import { productionTestCatalog, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261221-python-display';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
 import { loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=20261220-stage2';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus } from './course-work-status.mjs?v=20261218-validation-work-status1';
+import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
 const $ = id => document.getElementById(id);
 // Only decoration is shared; the existing handlers retain their actions and labels.
 function addOperationIcon(button, id) {
@@ -27,11 +28,6 @@ function addOperationIcon(button, id) {
   button.title ||= button.textContent.trim();
   button.prepend(JohoIcons.create(id, { className: 'tool-icon' }));
   button.classList.add('with-icon');
-}
-function updateThemeIcon() {
-  const icon = $('theme-icon'), id = `theme-${$('theme').value}`;
-  if (globalThis.JohoIcons) JohoIcons.apply(icon, id);
-  else icon.querySelector('use').setAttribute('href', `../shared/ui-icons.svg?v=20261113#${id}`);
 }
 const entries = new Map(), outputs = new Map(), docs = new Map(), questionGroupTitles = new Map(), trialWrites = new Set(), trialRecordFailures = new Set();
 let catalog, selectedSet, question, cm, store, runSnapshot, busy = false, pendingImport, pendingLegacySession;
@@ -79,8 +75,10 @@ function showNotice(message, level = 'info', reveal = false) {
 }
 function closeMenus(restoreFocus=false) {
   const focused = document.activeElement?.closest('.topbar .menu[open]');
+  const settings = $('settings-menu');
+  const opener = focused ?? (settings.open ? settings : null);
   for (const menu of document.querySelectorAll('.topbar .menu[open]')) menu.open = false;
-  if (restoreFocus) focused?.querySelector(':scope > summary')?.focus();
+  if (restoreFocus) opener?.querySelector(':scope > summary')?.focus();
 }
 function setupSchoolLoginGuide() {
   const login = $('cloud-login'), connect = $('cloud-connect'), guide = $('school-login-guide'), opener = $('school-login-help');
@@ -2098,12 +2096,8 @@ async function init() {
   advicePanel = new AdvicePanel({ snapshot: adviceSnapshot, closeMenus: () => closeMenus(true),
     returnFocus: () => cm ? cm.focus() : $('code').focus() },
     productionTestMode ? { config: { enabled: false, bridgeURL: '' } } : undefined);
-  try { JohoUI.theme({storageKey:'joho.pythoneditor.view.v1',themeSelect:$('theme'),sizeSelect:$('text-size')}); JohoUI.tooltip(); } catch {}
-  updateThemeIcon(); $('theme').addEventListener('change', updateThemeIcon);
-  if (cm) {
-    $('text-size').addEventListener('change', () => cm.refresh());
-    cm.refresh();
-  }
+  setupDisplaySettings(() => cm?.refresh());
+  try { JohoUI.tooltip(); } catch {}
   let help;
   $('help-button').addEventListener('click', () => closeMenus());
   if (!productionTest) $('course-help-topic').remove();
@@ -2234,7 +2228,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry] = await Promise.all([
-        import('./production-course.mjs?v=20261221-course-header'), import('./course-retry.mjs?v=20261220-work-history-fixes')
+        import('./production-course.mjs?v=20261221-python-display'), import('./course-retry.mjs?v=20261220-work-history-fixes')
       ]);
       setupCourseRetry(retry);
       const { py21ValidationLessonSet } = productionTest.id === 'py21'

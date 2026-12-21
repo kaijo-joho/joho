@@ -236,7 +236,7 @@ try {
   await late.ctx.close();
 
   await select(page, answerQ.questionId); await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('#settings-menu > summary').click(); await page.selectOption('#theme', 'dark'); await page.selectOption('#text-size', 'largest'); await page.locator('#settings-menu > summary').click();
+  await page.evaluate(() => window.siteDisplaySettings.setPreferences({ theme: 'dark', textScale: 120 }));
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
   report.mobileLayout = await page.evaluate(() => ({ navBottom: document.querySelector('#question-nav').getBoundingClientRect().bottom,
     workspaceTop: document.querySelector('#workspace').getBoundingClientRect().top }));

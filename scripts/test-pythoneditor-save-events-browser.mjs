@@ -316,7 +316,7 @@ try {
   check('a confirmation-journal-only exception preserves the explicit download-started message and the complete local file');
 
   await page.keyboard.press('Escape'); await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('#settings-menu > summary').click(); await page.selectOption('#theme', 'dark'); await page.selectOption('#text-size', 'largest'); await page.keyboard.press('Escape');
+  await page.evaluate(() => window.siteDisplaySettings.setPreferences({ theme: 'dark', textScale: 120 }));
   await page.locator('#file-menu > summary').focus(); await page.keyboard.press('Enter'); await page.locator('#finish-work').focus(); await page.keyboard.press('Enter');
   await page.waitForSelector('#finish-dialog[open]');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);

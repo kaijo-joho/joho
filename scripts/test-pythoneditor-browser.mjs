@@ -99,12 +99,13 @@ try{
   assert.equal(await page.locator('#setup').isVisible(),false);await uiRun();assert.equal(await page.locator('#figures img').count(),1);assert.equal(await page.locator('#error').textContent(),'');assert.doesNotMatch(await page.locator('#stderr').textContent(),/Glyph.*missing/);check('NumPy/matplotlib and Japanese font without glyph warnings');
   assert.match(await page.locator('.formal-state').textContent(),/接続前/);check('execution state remains separate from formal score/submission');
   await page.locator('#settings-menu summary').click();await page.locator('#help-button').click();assert.equal(await page.locator('#operation-help').isVisible(),true);await edit('import matplotlib.pyplot as plt\nimport japanize_matplotlib\nplt.plot([1,2],[3,5])\nplt.show()');assert.equal(await page.locator('#operation-help').isVisible(),true);await page.locator('[data-help-close]').click();check('shared non-modal help while editing');
-  for(const width of [1440,720,390])for(const theme of ['light','dark','auto'])for(const size of ['standard','large','largest']){
-    await page.setViewportSize({width,height:900});await page.locator('#settings-menu summary').click();await page.locator('#theme').selectOption(theme);await page.locator('#text-size').selectOption(size);await page.locator('#settings-menu summary').click();
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${width}/${theme}/${size} overflow`);
+  for(const width of [1440,720,390])for(const theme of ['light','dark','system'])for(const textScale of [100,110,120]){
+    await page.setViewportSize({width,height:900});
+    await page.evaluate(settings=>window.siteDisplaySettings.setPreferences(settings),{theme,textScale});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${width}/${theme}/${textScale} overflow`);
   }
   check('390/720/1440px, all 3 themes and all 3 text sizes');
-  await page.setViewportSize({width:1440,height:1000});await page.locator('#settings-menu summary').click();await page.locator('#theme').selectOption('light');await page.locator('#text-size').selectOption('standard');await page.locator('#settings-menu summary').click();
+  await page.setViewportSize({width:1440,height:1000});await page.evaluate(()=>window.siteDisplaySettings.setPreferences({theme:'light',textScale:100}));
   await edit('import matplotlib.pyplot as plt\nimport japanize_matplotlib\nplt.plot([1,2,3],[2,4,3],marker="o")\nplt.title("日ごとの変化")\nplt.show()');await uiRun();await page.evaluate(()=>new Promise(r=>{scrollTo(0,0);requestAnimationFrame(()=>requestAnimationFrame(r));}));await page.screenshot({path:`${evidence}/editor-desktop.png`});
   await page.setViewportSize({width:390,height:900});await page.evaluate(()=>new Promise(r=>{scrollTo(0,0);requestAnimationFrame(()=>requestAnimationFrame(r));}));await page.screenshot({path:`${evidence}/editor-mobile.png`});
   await context.setOffline(true);await edit('print(3+4)');await uiRun();assert.equal(await page.locator('#output').textContent(),'7\n');await context.setOffline(false);check('network loss after warm runtime keeps editor and local execution');

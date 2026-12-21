@@ -71,7 +71,8 @@ async function context(account, mode = 'school-trial') {
       if (u.pathname.endsWith('/trial-config.mjs')) return route.fulfill({ contentType: 'text/javascript', body: "export const trialConfig={enabled:true,bridgeURL:'https://script.google.com/macros/s/synthetic_school_trial_only/exec'};" });
       if (u.pathname.endsWith('/teacher-preview-config.mjs')) return route.fulfill({ contentType: 'text/javascript', body: "export const teacherPreviewConfig={enabled:true,bridgeURL:'https://script.google.com/macros/s/synthetic_preview_only/exec'};" });
       let path = u.pathname; if (path.endsWith('/')) path += 'index.html';
-      if (!['/tools/pythoneditor/', '/tools/shared/', '/tools/htmleditor/vendor/'].some(prefix => path.startsWith(prefix))) return route.fulfill({ status: 404, body: 'Not Found' });
+      const displayAsset = ['/css/display-settings.css', '/js/display_settings.js', '/js/display_settings_ui.js'].includes(path);
+      if (!displayAsset && !['/tools/pythoneditor/', '/tools/shared/', '/tools/htmleditor/vendor/'].some(prefix => path.startsWith(prefix))) return route.fulfill({ status: 404, body: 'Not Found' });
       try { return route.fulfill({ contentType: types[extname(path)] || 'application/octet-stream', body: await readFile(new URL('../' + path.slice(1), import.meta.url)) }); }
       catch { return route.fulfill({ status: 404, body: 'Not Found' }); }
     }
@@ -198,10 +199,10 @@ try {
   await page.setViewportSize({ width: 390, height: 844 }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); await page.screenshot({ path: `${evidence}/${engine}-mobile.png` });
   check('trial labels and stored-state controls fit a 390px viewport');
   const originalCode = await getCode(page);
-  for (const theme of ['auto', 'light', 'dark']) {
-    for (const size of await page.locator('#text-size option').evaluateAll(nodes => nodes.map(node => node.value))) {
+  for (const theme of ['system', 'light', 'dark']) {
+    for (const textScale of [100, 110, 120]) {
+      await page.evaluate(settings => window.siteDisplaySettings.setPreferences(settings), { theme, textScale });
       await page.locator('#settings-menu > summary').click();
-      await page.locator('#theme').selectOption(theme); await page.locator('#text-size').selectOption(size);
       await page.locator('#school-login-help').click();
       await page.locator('#school-login-profile').evaluate(node => { node.open = true; });
       const layout = await page.evaluate(() => {

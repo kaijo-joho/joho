@@ -6,7 +6,8 @@
   <meta name="robots" content="noindex">
   <title>Pythonエディタ｜海城情報科</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="editor.css?v=20261220-stage2">
+  <link rel="stylesheet" href="../../css/display-settings.css?v=display-settings-20261026-r1" integrity="sha384-IrW1qsVKYNqen4SeokdHLEIkHSyuGXASeEhOiQ7Ye5uMRD7celjRy4PTw15Prp2w" crossorigin="anonymous">
+  <link rel="stylesheet" href="editor.css?v=20261221-python-display">
   <link rel="stylesheet" href="py21.css?v=20261219-py21-reviewed1">
   <link rel="stylesheet" href="production-course.css?v=20261221-course-header">
   <link rel="stylesheet" href="course-activities.css?v=20261220-retry-inline">
@@ -24,7 +25,9 @@
   <script defer src="vendor/purify.min.js"></script>
   <script defer src="vendor/katex.min.js"></script>
   <script defer src="vendor/auto-render.min.js"></script>
-  <script type="module" src="editor.mjs?v=20261221-course-header"></script>
+  <script defer src="../../js/display_settings.js?v=display-settings-20261026-r1" integrity="sha384-mjOLf/HR609aWS9h46tGYa59S393hVpH432c5YV8/BhhXQcm1ic9yMwLAmcsLuA/" crossorigin="anonymous"></script>
+  <script defer src="../../js/display_settings_ui.js?v=display-settings-20261026-r1" integrity="sha384-029272WHNXJuqSrj5agqjjZseUCfJCU6a3fm4BZjN5XxnTN6yYLGL6c8oVNWZsOc" crossorigin="anonymous"></script>
+  <script type="module" src="editor.mjs?v=20261221-python-display"></script>
 </head>
 <body>
   <div id="editor-header">
@@ -99,8 +102,12 @@
       </section>
     </div></details>
     <details id="settings-menu" class="menu"><summary aria-label="表示設定と使い方" title="表示設定と使い方"><svg class="tool-icon" data-joho-icon="settings" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#settings"/></svg></summary><div class="menu-body">
-      <label><span class="setting-label"><svg class="tool-icon" data-joho-icon="theme-auto" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" id="theme-icon"><use href="../shared/ui-icons.svg?v=20261113#theme-auto"/></svg>テーマ</span><select id="theme"><option value="auto">自動</option><option value="light">ライト</option><option value="dark">ダーク</option></select></label>
-      <label>文字サイズ<select id="text-size"><option value="standard">標準</option><option value="large">大</option><option value="largest">特大</option></select></label>
+      <div id="python-display-settings" hidden></div>
+      <div id="python-legacy-display-settings">
+        <label><span class="setting-label"><svg class="tool-icon" data-joho-icon="theme-auto" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" id="theme-icon"><use href="../shared/ui-icons.svg?v=20261113#theme-auto"/></svg>テーマ</span><select id="theme"><option value="auto">自動</option><option value="light">ライト</option><option value="dark">ダーク</option></select></label>
+        <label>文字サイズ<select id="text-size"><option value="standard">標準</option><option value="large">大</option><option value="largest">特大</option></select></label>
+      </div>
+      <hr>
       <button class="with-icon" id="list-toggle" type="button" aria-controls="question-nav" aria-expanded="true" title="問題一覧の表示切替"><svg class="tool-icon" data-joho-icon="view" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#view"/></svg><span id="list-toggle-label">問題一覧の表示切替</span></button>
       <button id="input-settings" type="button" aria-haspopup="dialog" aria-controls="stdin-dialog">確認用の入力値…<span id="stdin-indicator"></span></button>
       <button id="school-login-help" type="button" hidden>表示・ログインで困ったとき…</button>

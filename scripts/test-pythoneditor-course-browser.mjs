@@ -12,6 +12,11 @@ const errors = [];
 page.on('pageerror', error => errors.push(error.message));
 const tab = id => page.locator('#course-tab-' + id);
 const list = page.locator('#question-nav');
+const settingsButton = page.locator('#settings-menu > summary');
+const display = page.locator('#python-display-settings');
+const scale = display.getByRole('slider', { name: '全体の文字サイズ' });
+const wrap = display.getByRole('checkbox', { name: '長い行を折り返す' });
+const resetDisplay = display.getByRole('button', { name: '表示設定を初期値に戻す' });
 const current = id => page.waitForFunction(id => document.querySelector('#question-id').textContent === id &&
   document.body.dataset.courseView === 'question', id);
 const unitButton = page.locator('#course-unit');
@@ -107,18 +112,38 @@ try {
   assert.equal(await workState('browser').textContent(), '保存済み');
   assert.equal(await workState('cloud').textContent(), '接続が必要');
   await page.locator('#code-cell .cm-comment').waitFor({ state: 'attached' });
-  for (const theme of ['light', 'dark']) {
-    await page.evaluate(theme => {
-      const input = document.querySelector('#theme');
-      input.value = theme;
-      input.dispatchEvent(new Event('change', { bubbles: true }));
-    }, theme);
+  await settingsButton.click();
+  assert.equal(await display.getByRole('heading', { name: '表示設定' }).isVisible(), true);
+  assert.equal(await scale.inputValue(), '100');
+  assert.equal(await wrap.isChecked(), false);
+  for (const [theme, name] of [['light', 'ライト'], ['dark', 'ダーク']]) {
+    const choice = display.getByRole('button', { name, exact: true });
+    await choice.click();
+    assert.equal(await choice.getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('html').getAttribute('data-resolved-theme'), theme);
     const [exampleColor, editorColor, textColor] = await page.evaluate(() =>
       ['#py21-lesson-material .cm-comment', '#code-cell .cm-comment', '#py21-lesson-material pre.python code']
         .map(selector => getComputedStyle(document.querySelector(selector)).color));
     assert.equal(exampleColor, editorColor);
     assert.notEqual(exampleColor, textColor);
   }
+  const editorLines = page.locator('#code-cell .CodeMirror');
+  const beforeSpacing = await editorLines.evaluate(node => parseFloat(getComputedStyle(node).lineHeight));
+  const beforeWrap = await editorLines.evaluate(node => node.CodeMirror.getOption('lineWrapping'));
+  const exampleText = await example.textContent();
+  assert.equal(await example.evaluate(node => getComputedStyle(node).whiteSpace), 'pre');
+  await wrap.check();
+  assert.equal(await example.evaluate(node => getComputedStyle(node).whiteSpace), 'pre-wrap');
+  assert.equal(await example.textContent(), exampleText);
+  assert.equal(await pair.locator('pre.result code').evaluate(node => getComputedStyle(node).whiteSpace), 'pre');
+  assert.equal(await editorLines.evaluate(node => node.CodeMirror.getOption('lineWrapping')), beforeWrap);
+  await display.getByRole('button', { name: 'ゆったり', exact: true }).click();
+  assert.ok(await editorLines.evaluate(node => parseFloat(getComputedStyle(node).lineHeight)) > beforeSpacing);
+  await scale.press('ArrowRight');
+  assert.equal(await scale.getAttribute('aria-valuetext'), '101%');
+  await page.keyboard.press('Escape');
+  assert.equal(await display.isHidden(), true);
+  assert.equal(await settingsButton.evaluate(button => button === document.activeElement), true);
   await page.locator('#py21-demo-next').click();
   await current('demo-py21-errors');
   const warning = page.locator('#workspace > #py21-practice-warning');
@@ -152,6 +177,19 @@ try {
   await tab('lesson').click();
   await current('demo-py21-if');
   assert.equal(await code(), draft);
+  await settingsButton.click();
+  assert.equal(await scale.inputValue(), '101');
+  assert.equal(await wrap.isChecked(), true);
+  assert.equal(await display.getByRole('button', { name: 'ゆったり', exact: true }).getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('html').getAttribute('data-resolved-theme'), 'dark');
+  await resetDisplay.click();
+  assert.equal(await scale.inputValue(), '100');
+  assert.equal(await wrap.isChecked(), false);
+  assert.equal(await display.getByRole('button', { name: '自動', exact: true }).getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('html').getAttribute('data-line-spacing'), 'standard');
+  assert.equal(await code(), draft);
+  await page.keyboard.press('Escape');
+  console.log('PASS display presets, fine scale, wrapping, spacing, reload, and reset with draft intact');
   console.log('PASS py21 tabs, keyboard selection, login prompt, reload and draft');
 
   await chooseUnit('py22');
@@ -186,11 +224,18 @@ try {
     await page.keyboard.press('Escape');
     assert.equal(await listToggle.evaluate(button => button === document.activeElement), true);
     assert.equal(await list.isHidden(), true);
-    await page.evaluate(() => {
-      const input = document.querySelector('#text-size');
-      input.value = 'largest';
-      input.dispatchEvent(new Event('change', { bubbles: true }));
-    });
+    await settingsButton.click();
+    const largest = display.getByRole('button', { name: '特大：120%' });
+    await largest.click();
+    assert.equal(await largest.getAttribute('aria-pressed'), 'true');
+    assert.equal(await scale.inputValue(), '120');
+    assert.equal(await display.evaluate(node => {
+      const menu = node.parentElement;
+      const bounds = menu.getBoundingClientRect();
+      return bounds.left >= 0 && bounds.right <= innerWidth + 1 && bounds.bottom <= innerHeight + 1 &&
+        menu.scrollWidth <= menu.clientWidth + 1;
+    }), true);
+    await page.keyboard.press('Escape');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
     assert.equal(await unitButton.evaluate(unit => {
       const layouts = [unit, document.querySelector('#cloud-connect'), document.querySelector('#settings-menu > summary')]
