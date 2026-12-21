@@ -1,4 +1,4 @@
-import { productionTestExerciseRevision, productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261221-exercise-c';
+import { productionTestExerciseRevision, productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261221-course-header';
 import { CourseActivities } from './course-activities.mjs?v=20261220-retry-inline';
 import { questionKey } from './core.mjs';
 
@@ -37,6 +37,83 @@ export function legacyLinks(page, id) {
   return links;
 }
 
+const unitGroups = [
+  ['py1', '基礎編1　数値・変数・関数'],
+  ['py2', '基礎編2　条件分岐と繰り返し'],
+  ['py3', '基礎編3　リスト・関数定義・辞書'],
+  ['py4', '基本のアルゴリズム'],
+  ['py5', 'シミュレーション']
+];
+
+function setupUnitMenu(unit, closeNarrowList) {
+  const field = $('course-unit-field'), trigger = $('course-unit'), menu = $('course-unit-menu');
+  $('course-unit-title').textContent = unit.title;
+  trigger.setAttribute('aria-label', '単元を選ぶ（' + unit.title + '）');
+  trigger.title = unit.title;
+  const links = [];
+  for (const [prefix, groupTitle] of unitGroups) {
+    const group = document.createElement('section');
+    const heading = document.createElement('h2'), list = document.createElement('ul');
+    heading.id = 'course-unit-group-' + prefix;
+    heading.textContent = groupTitle;
+    group.setAttribute('aria-labelledby', heading.id);
+    for (const item of productionTestUnits.filter(item => item.id.startsWith(prefix))) {
+      const row = document.createElement('li'), link = document.createElement('a');
+      link.textContent = item.title;
+      link.href = productionTestPage(item);
+      if (item.id === unit.id) link.setAttribute('aria-current', 'page');
+      row.append(link);
+      list.append(row);
+      links.push(link);
+    }
+    group.append(heading, list);
+    menu.append(group);
+  }
+  const current = links.find(link => link.hasAttribute('aria-current'));
+  const place = () => {
+    if (!field.open) return;
+    const left = trigger.getBoundingClientRect().left - $('topbar').getBoundingClientRect().left;
+    menu.style.setProperty('--course-unit-start', left + 'px');
+  };
+  const close = () => { field.open = false; trigger.focus({ preventScroll: true }); };
+  field.addEventListener('toggle', () => {
+    if (!field.open) return;
+    closeNarrowList();
+    place();
+    const item = current?.getBoundingClientRect(), bounds = menu.getBoundingClientRect();
+    if (item && (item.top < bounds.top || item.bottom > bounds.bottom))
+      menu.scrollTop += item.top - bounds.top - (menu.clientHeight - item.height) / 2;
+  });
+  field.addEventListener('focusout', event => {
+    if (event.relatedTarget && !field.contains(event.relatedTarget)) field.open = false;
+  });
+  menu.addEventListener('click', event => {
+    const link = event.target.closest('a');
+    if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (link === current) event.preventDefault();
+    close();
+  });
+  field.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && field.open) {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+      return;
+    }
+    const { key } = event;
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(key)) return;
+    if (!field.open && (key === 'Home' || key === 'End')) return;
+    event.preventDefault();
+    if (!field.open) trigger.click();
+    const index = links.indexOf(event.target);
+    const next = key === 'Home' ? links[0] : key === 'End' ? links.at(-1) : index < 0 ? current :
+      links[(index + (key === 'ArrowDown' ? 1 : -1) + links.length) % links.length];
+    next?.focus();
+  });
+  field.hidden = false;
+  return place;
+}
+
 export class ProductionCourse {
   constructor(unit, host) {
     this.unit = unit;
@@ -53,24 +130,18 @@ export class ProductionCourse {
     $('course-content').setAttribute('role', 'tabpanel');
     $('course-nav-actions').prepend(document.querySelector('.question-actions'));
 
-    const unitSelect = $('course-unit');
-    unitSelect.replaceChildren(...productionTestUnits.map(item => new Option(item.title, item.id)));
-    unitSelect.value = unit.id;
-    unitSelect.title = unit.title;
-    unitSelect.addEventListener('change', () => {
-      const selected = productionTestUnits.find(item => item.id === unitSelect.value);
-      unitSelect.value = unit.id;
-      if (selected && selected !== unit) location.assign(productionTestPage(selected));
-    });
-    $('course-unit-field').hidden = false;
+    const placeUnitMenu = setupUnitMenu(unit, () => this.closeNarrowList());
     $('course-navigation').hidden = false;
     const header = $('editor-header');
     const headerSize = new ResizeObserver(() => {
       document.body.style.setProperty('--course-header-height', header.getBoundingClientRect().height + 'px');
+      document.body.style.setProperty('--course-topbar-height', $('topbar').getBoundingClientRect().height + 'px');
+      placeUnitMenu();
       this.renderTabOverflow();
       this.revealCurrentTab();
     });
     headerSize.observe(header);
+    headerSize.observe($('topbar'));
     headerSize.observe($('course-tab-strip'));
 
     const tablist = $('course-tabs');

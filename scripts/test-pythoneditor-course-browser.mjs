@@ -14,8 +14,11 @@ const tab = id => page.locator('#course-tab-' + id);
 const list = page.locator('#question-nav');
 const current = id => page.waitForFunction(id => document.querySelector('#question-id').textContent === id &&
   document.body.dataset.courseView === 'question', id);
+const unitButton = page.locator('#course-unit');
+const unitMenu = page.locator('#course-unit-menu');
 const chooseUnit = async id => {
-  await page.locator('#course-unit').selectOption(id);
+  await unitButton.click();
+  await unitMenu.locator('a[href="production-test-' + id + '.html"]').click();
   await page.waitForURL(url => url.pathname.endsWith('production-test-' + id + '.html'));
 };
 const code = () => page.evaluate(() => document.querySelector('.CodeMirror').CodeMirror.getValue());
@@ -25,7 +28,17 @@ try {
   await current('demo-py21-if');
   assert.equal(await page.locator('#topbar h1').textContent(), 'Python講座');
   assert.deepEqual(await page.getByRole('tab').allTextContents(), ['解説・例文練習', '演習問題A', '演習問題B', '演習問題C', '確認テスト']);
-  assert.equal(await page.locator('#course-unit option').count(), productionTestUnits.length);
+  await unitButton.press('ArrowDown');
+  assert.equal(await unitMenu.isVisible(), true);
+  assert.equal(await unitMenu.getByRole('link').count(), productionTestUnits.length);
+  assert.deepEqual(await unitMenu.locator('section').evaluateAll(sections => sections.map(section => section.querySelectorAll('a').length)),
+    [3, 5, 4, 6, 3]);
+  assert.equal(await unitMenu.locator('[aria-current="page"]').evaluate(link => link === document.activeElement), true);
+  await page.keyboard.press('End');
+  assert.equal(await unitMenu.getByRole('link').last().evaluate(link => link === document.activeElement), true);
+  await page.keyboard.press('Escape');
+  assert.equal(await unitMenu.isHidden(), true);
+  assert.equal(await unitButton.evaluate(button => button === document.activeElement), true);
   assert.equal(await page.locator('.course-step-group').count(), 4);
   assert.equal(await page.locator('.course-step-group[open]').count(), 1);
   const firstGroup = page.locator('.course-step-group').first();
@@ -64,7 +77,7 @@ try {
   }), true);
   assert.equal(await page.locator('#workspace > #py21-practice-warning').isHidden(), true);
   assert.equal(await page.locator('#execution > #output-cell + #py21-demo-check').isVisible(), true);
-  assert.equal(await page.locator('#py21-demo-check-count').textContent(), '0 / 3 確認済み');
+  assert.equal(await page.locator('#py21-demo-check-count').textContent(), '獲得済みの★ 0 / 3');
   assert.match(await page.locator('#course-step-position').textContent(), /ステップ 3\/4.*if文の基本/);
   assert.equal(await page.locator('#py21-practice-instruction .course-practice-state[data-complete="false"]').count(), 3);
   assert.equal(await page.locator('#course-practice-remaining').textContent(), 'あと3つ確認できます。');
@@ -179,6 +192,20 @@ try {
       input.dispatchEvent(new Event('change', { bubbles: true }));
     });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
+    assert.equal(await unitButton.evaluate(unit => {
+      const layouts = [unit, document.querySelector('#cloud-connect'), document.querySelector('#settings-menu > summary')]
+        .map(button => button.getBoundingClientRect());
+      return layouts[0].width >= 44 &&
+        layouts.every((button, i) => Math.abs(button.height - layouts[0].height) <= 1 &&
+          (!i || button.left >= layouts[i - 1].right));
+    }), true);
+    await unitButton.click();
+    assert.equal(await unitMenu.evaluate(menu => {
+      const bounds = menu.getBoundingClientRect();
+      return bounds.left >= 0 && bounds.right <= innerWidth + 1 && bounds.bottom <= innerHeight + 1;
+    }), true);
+    await page.keyboard.press('Escape');
+    assert.equal(await unitMenu.isHidden(), true);
     assert.equal(await page.getByRole('tab').evaluateAll(tabs => {
       const top = tabs[0].getBoundingClientRect().top;
       return tabs.every(button => button.getBoundingClientRect().top === top);

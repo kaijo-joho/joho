@@ -8,7 +8,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="editor.css?v=20261220-stage2">
   <link rel="stylesheet" href="py21.css?v=20261219-py21-reviewed1">
-  <link rel="stylesheet" href="production-course.css?v=20261220-work-history-fixes">
+  <link rel="stylesheet" href="production-course.css?v=20261221-course-header">
   <link rel="stylesheet" href="course-activities.css?v=20261220-retry-inline">
   <link rel="stylesheet" href="advice.css?v=20261217-error-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
@@ -24,14 +24,17 @@
   <script defer src="vendor/purify.min.js"></script>
   <script defer src="vendor/katex.min.js"></script>
   <script defer src="vendor/auto-render.min.js"></script>
-  <script type="module" src="editor.mjs?v=20261221-exercise-c"></script>
+  <script type="module" src="editor.mjs?v=20261221-course-header"></script>
 </head>
 <body>
   <div id="editor-header">
   <header class="topbar" id="topbar">
     <a class="brand-icon" href="../index.html" aria-label="ウェブアプリ一覧"><img src="icon.svg" alt="" width="28" height="28"></a>
     <h1>Pythonエディタ</h1><span class="beta">0.1.2 BETA</span>
-    <label id="course-unit-field" hidden><span class="sr-only">単元を選ぶ</span><select id="course-unit"></select></label>
+    <details id="course-unit-field" class="menu" hidden>
+      <summary id="course-unit" aria-controls="course-unit-menu"><span id="course-unit-title"></span><span class="set-chevron" aria-hidden="true">⌄</span></summary>
+      <nav id="course-unit-menu" class="menu-body" aria-label="単元一覧"></nav>
+    </details>
     <details id="file-menu" class="menu"><summary aria-label="ファイル・保存と読み込み" title="ファイル・保存と読み込み"><svg class="tool-icon" data-joho-icon="file" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#file"/></svg><span class="wide"> ファイル ▾</span></summary>
       <div class="menu-body">
         <button class="with-icon" id="save-file" type="button" title="ファイルに保存…"><svg class="tool-icon" data-joho-icon="save" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#save"/></svg>ファイルに保存…</button>
@@ -116,8 +119,8 @@
             <span><span id="course-list-label">ステップ一覧</span><span id="course-list-context" class="muted" hidden></span></span>
           </button>
           <button id="course-progress-open" type="button" aria-haspopup="dialog">進捗一覧</button>
+          <p id="course-connection-status" class="status-text" role="status" hidden></p>
         </div>
-        <p id="course-connection-status" class="status-text" role="status" hidden></p>
       </div>
     </div>
   </div>
@@ -402,7 +405,7 @@
     <section id="course-help-topic" data-help-topic="course" data-help-title="単元と学習内容を選ぶ">
       <h3>単元と学習内容を選ぶ</h3>
       <ol>
-        <li>「Python講座」の横で単元を選びます。</li>
+        <li>画面左上の単元名を押し、分野ごとの一覧から開きます。</li>
         <li>上部の「演習問題A」「確認テストB」などのタブで、取り組むセットを選びます。画面が狭いときはタブを横にスクロールできます。演習問題と確認テストには学校アカウントで接続します。</li>
             <li>「ステップ一覧」「問題一覧」「大問一覧」から進む項目を選びます。確認テストでは受験開始後に大問が表示されます。タブが隠れているときは、タブの端にある矢印で表示を移動できます。</li>
       </ol>

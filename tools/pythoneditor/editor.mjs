@@ -16,7 +16,7 @@ import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no
 import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=20261220-work-history-fixes';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
-import { productionTestCatalog, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261221-exercise-c';
+import { productionTestCatalog, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261221-course-header';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
 import { loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=20261220-stage2';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus } from './course-work-status.mjs?v=20261218-validation-work-status1';
@@ -78,9 +78,9 @@ function showNotice(message, level = 'info', reveal = false) {
   if (needsAttention || reveal) { closeMenus(); $('status-menu').open = true; }
 }
 function closeMenus(restoreFocus=false) {
-  const focused=document.activeElement?.closest('.menu');
-  for (const id of ['file-menu', 'status-menu', 'settings-menu']) $(id).open = false;
-  if(restoreFocus && focused) focused.querySelector('summary').focus();
+  const focused = document.activeElement?.closest('.topbar .menu[open]');
+  for (const menu of document.querySelectorAll('.topbar .menu[open]')) menu.open = false;
+  if (restoreFocus) focused?.querySelector(':scope > summary')?.focus();
 }
 function setupSchoolLoginGuide() {
   const login = $('cloud-login'), connect = $('cloud-connect'), guide = $('school-login-guide'), opener = $('school-login-help');
@@ -2234,7 +2234,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry] = await Promise.all([
-        import('./production-course.mjs?v=20261221-exercise-c'), import('./course-retry.mjs?v=20261220-work-history-fixes')
+        import('./production-course.mjs?v=20261221-course-header'), import('./course-retry.mjs?v=20261220-work-history-fixes')
       ]);
       setupCourseRetry(retry);
       const { py21ValidationLessonSet } = productionTest.id === 'py21'
