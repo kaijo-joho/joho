@@ -112,7 +112,10 @@ export function createSandbox(container, { code, setupCode = '', onFinish, onCha
     start.textContent = '停止';
     runner.run({ code:current, setupCode, stdin:stdin.map(String), seed });
   }
-  function stop() { if (runner.active) runner.stop(); }
+  function stop() {
+    if (runner.active) runner.stop();
+    else runner.dispose();
+  }
   start.addEventListener('click', () => runner.active ? stop() : run());
   form.addEventListener('submit', event => {
     event.preventDefault();
@@ -121,6 +124,7 @@ export function createSandbox(container, { code, setupCode = '', onFinish, onCha
   });
   return {
     run, stop, getCode, get active() { return runner.active; },
+    refresh() { editor?.refresh(); },
     focus() { if (editor) { editor.refresh(); editor.focus(); } else field.focus(); },
     dispose() {
       ended = true;

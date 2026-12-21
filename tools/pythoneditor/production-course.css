@@ -71,9 +71,9 @@ body[data-production-course] :is(.topbar .beta, #list-toggle),
 body[data-production-course] #question-nav :is(#set-label, .set-picker, #rating-note, #catalog-label, #progress, #py21-step-list-title, #question-nav-note),
 body[data-production-course] #py21-lesson-links,
 body[data-course-tab]:not([data-course-tab="exercises"]) #formal-submit,
-body[data-course-view]:not([data-course-view="question"]) :is(.question-actions, #formal-submit, #file-menu, #input-settings),
+body[data-course-view]:not([data-course-view="question"]) :is(#formal-submit, #file-menu, #input-settings),
+body[data-course-view]:not(:is([data-course-view="question"], [data-course-view="practice"])) :is(.question-actions, #question-list),
 body[data-course-view]:not([data-course-view="quiz"]) #production-test-quiz-links,
-body[data-course-view]:not([data-course-view="question"]) #question-list,
 body[data-production-course][data-trial-locked] #course-navigation { display: none; }
 
 body[data-production-course] #course-unit-field {
@@ -309,6 +309,7 @@ body[data-production-course] #question-nav #production-test-quiz-links {
   box-shadow: inset 3px 0 var(--accent);
 }
 #workspace[data-course-view="notice"] > :not(#course-notice),
+#workspace[data-course-view="practice"] > :not(#course-legacy-colab, #course-practice, #course-next-activity),
 #workspace[data-course-view="quiz"] > :not(#py21-quiz-panel, .practice-suggestions) { display: none; }
 body[data-production-course] :is(#course-notice, #py21-quiz-panel) { margin-block-start: 0; }
 #course-notice .py21-actions:has(> button[hidden]) { display: none; }
@@ -451,7 +452,7 @@ body[data-production-course] .joho-tip {
   max-inline-size: min(300px, calc(100vw - 8px));
   overflow-wrap: anywhere;
 }
-body[data-production-course] :is(#code-cell, #lesson-practice) {
+body[data-production-course] :is(#code-cell, #lesson-practice, #course-practice-title) {
   scroll-margin-block-start: calc(var(--course-header-height, 90px) + 12px);
 }
 body[data-production-course] #code-cell :is(textarea, .CodeMirror, .CodeMirror-scroll) { min-height: 10rem; }

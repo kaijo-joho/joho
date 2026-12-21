@@ -1,9 +1,8 @@
-.supplement-actions, .practice-suggestions, .sandbox-actions, .course-sandbox form {
+.practice-suggestions, .sandbox-actions, .course-sandbox form {
   display: flex; align-items: center; flex-wrap: wrap; gap: .5rem;
 }
-.supplement-actions { margin-block: .35rem; }
-.supplement-actions button { padding: .4em .55em; flex: 1 1 auto; font-size: .93em; }
 .practice-suggestions:not([hidden]) { margin-block: 1rem; }
+#course-practice { margin-block-start: 0; }
 .practice-suggestions button { text-align: left; background: var(--accent-soft); }
 dialog.practice-dialog { width: min(760px,calc(100vw - 16px)); max-height: 92dvh; padding: 0 1.25rem 1.25rem; overflow-wrap: anywhere; }
 .practice-dialog .practice-heading {
@@ -13,25 +12,21 @@ dialog.practice-dialog { width: min(760px,calc(100vw - 16px)); max-height: 92dvh
 }
 .practice-heading h2 { margin: 0; font-size: 1.24em; }
 .practice-heading button { white-space: nowrap; }
-.practice-menu { display: grid; gap: .65rem; margin-block: 1rem; }
-.practice-menu button { display: grid; text-align: left; gap: .15rem; }
-.practice-menu button small { color: var(--muted); }
-.practice-dialog h3 { font-size: 1.1em; margin-block: 1.3em .5em; }
-.practice-dialog label > textarea, .course-sandbox > textarea, .course-sandbox input {
+.practice-body h3 { font-size: 1.1em; margin-block: 1.3em .5em; }
+.practice-body label > textarea, .course-sandbox > textarea, .course-sandbox input {
   border: 1px solid var(--line); color: var(--text); background: var(--bg);
   border-radius: 6px; padding: .6rem; min-width: 0; max-width: 100%; resize: vertical;
 }
-.practice-dialog label > textarea, .course-sandbox > textarea {
+.practice-body label > textarea, .course-sandbox > textarea {
   display: block; width: 100%; margin-block: .5em .8em;
 }
-.practice-dialog label:has(textarea) { display: block; }
-.practice-dialog fieldset { min-width: 0; border: 1px solid var(--line); border-radius: 8px; margin: .8rem 0; }
-.practice-dialog fieldset label { display: flex; align-items: center; gap: .6em; cursor: pointer; min-height: 44px; }
-.practice-dialog fieldset input { flex: none; min-height: auto; accent-color: var(--accent); }
-.practice-dialog small.muted { display: block; margin-block-start: .5rem; }
+.practice-body label:has(textarea) { display: block; }
+.practice-body fieldset { min-width: 0; border: 1px solid var(--line); border-radius: 8px; margin: .8rem 0; }
+.practice-body fieldset label { display: flex; align-items: center; gap: .6em; cursor: pointer; min-height: 44px; }
+.practice-body fieldset input { flex: none; min-height: auto; accent-color: var(--accent); }
 .practice-log details { border-bottom: 1px solid var(--line); }
 .practice-log summary { cursor: pointer; padding: .7rem .25rem; min-height: 44px; white-space: pre-wrap; }
-.practice-dialog pre, .course-sandbox .sandbox-output {
+.practice-body pre, .course-sandbox .sandbox-output {
   display: block; background: var(--bg); padding: .8rem; border-radius: 7px; max-height: 18rem;
   white-space: pre-wrap; overflow: auto; overflow-wrap: anywhere; font: 1em/1.65 ui-monospace,monospace;
 }

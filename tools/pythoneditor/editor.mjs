@@ -16,7 +16,7 @@ import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no
 import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=20261220-work-history-fixes';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
-import { productionTestCatalog, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261221-step-heading';
+import { productionTestCatalog, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261221-inline-practice';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
 import { loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=20261220-stage2';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261221-step-icons';
@@ -292,9 +292,10 @@ function demoProgressLabels(set) {
   };
 }
 function adjacentQuestion(offset) {
-  const questions = selectedSet?.questions;
-  const index = questions?.indexOf(question) ?? -1;
-  return index >= 0 ? questions[index + offset] : undefined;
+  const steps = productionCourse ? productionCourse.steps(selectedSet) : selectedSet?.questions;
+  const active = productionCourse?.activePractice;
+  const index = (active ? steps?.findIndex(step => step.questionId === active) : steps?.indexOf(question)) ?? -1;
+  return index >= 0 ? steps[index + offset] : undefined;
 }
 function renderPracticeReminder() {
   const questions = selectedSet.questions;
@@ -490,6 +491,11 @@ function requestLessonMaterial() {
 }
 function moveToStep(target) {
   if (!target) return;
+  if (target.activity) {
+    productionCourse.openPractice(selectedSet, target);
+    revealLessonStep();
+    return;
+  }
   selectQuestion(target);
   productionCourse?.closeNarrowList();
   if (productionCourse || isLessonSet(selectedSet)) {
@@ -841,7 +847,7 @@ function renderCourseQuestionWork() {
   if (historyView && sameHistory(historyView) && !historyView.opening) historyChoices(historyView);
 }
 function updateProgress() {
-  if (!selectedSet || !question) return;
+  if (!selectedSet || !question || productionCourse?.view === 'practice') return;
   const lesson = isLessonSet(selectedSet);
   $('progress').classList.toggle('py21-progress', lesson);
   if (lesson) {
@@ -852,7 +858,7 @@ function updateProgress() {
     $('progress').textContent = `実行済み ${editable.filter(q => currentEntry(q).practiced).length} / ${editable.length} 問`;
   }
   const next = adjacentQuestion(1);
-  const isLast = selectedSet.questions.at(-1) === question;
+  const isLast = !next;
   $('previous').disabled = !adjacentQuestion(-1);
   $('next').disabled = !next;
   renderExampleChecks(next, isLast);
@@ -862,7 +868,7 @@ function updateProgress() {
   $('py21-lesson-links').hidden = !lesson || !isLast;
   $('work-status').textContent = stateLabel(question);
   renderCourseQuestionWork();
-  for (const button of $('question-list').querySelectorAll('button')) {
+  for (const button of $('question-list').querySelectorAll('button[data-key]')) {
     const q = selectedSet.questions.find(q => questionKey(q) === button.dataset.key);
     const state = button.querySelector('.question-item-state');
     if (q.kind === 'explanation' || isExampleStep(q)) renderStepStatus(state, q);
@@ -1087,11 +1093,22 @@ function selectSet(set, selected, preserveCurrent=false) {
       })
     })) :
       lesson ? py21LessonGroups(set.questions) : questionGroups(set.questions);
-  for (const group of groups) $('question-list').append(buildQuestionGroup(group, 3, !!productionCourse && lesson));
+  const extras = (productionCourse?.extraSteps(set) ?? []).map(question => ({ question, title: question.title }));
+  for (const group of groups) {
+    const items = lesson && extras.length ? group.items.flatMap(item => [
+      item, ...extras.filter(extra => extra.question.after === item.question.questionId)
+    ]) : group.items;
+    $('question-list').append(buildQuestionGroup({ ...group, items }, 3, !!productionCourse && lesson));
+  }
+  if (!lesson && extras.length) $('question-list').append(buildQuestionGroup({ title: '追加練習', items: extras }));
   if (preserveCurrent) { updateProgress(); cloudPanel?.render(); }
   else {
     const first = lesson ? set.questions.find(q => q.kind === 'explanation' ? !explanationRead(q) : isExampleStep(q) && !exampleCleared(q)) || set.questions[0] : set.questions[0];
-    selectQuestion(selected ?? first);
+    const step = selected ?? first ?? extras[0]?.question;
+    if (step?.activity) {
+      if (lesson) renderCourseSectionStars();
+      moveToStep(step);
+    } else selectQuestion(step);
   }
   updateNavigationRatings();
 }
@@ -1124,15 +1141,29 @@ function buildQuestionGroup(group, level = 3, collapsible = false) {
   for (const nested of group.groups || []) list.append(buildQuestionGroup(nested, level + 1));
   for (const item of group.items || []) {
     const q=item.question,row=document.createElement('li'),button=document.createElement('button');
-    questionGroupTitles.set(questionKey(q),group.title);
-    button.type='button';button.className='question-button';button.dataset.question=q.questionId;button.dataset.key=questionKey(q);
-    const labels=document.createElement('span'),title=document.createElement('span'),state=document.createElement('span'),rating=document.createElement('span'),hint=document.createElement('span');
+    button.type='button';button.className='question-button';button.dataset.question=q.questionId;
+    const labels=document.createElement('span'),title=document.createElement('span'),state=document.createElement('span');
     labels.className='question-labels';title.className='question-item-title';title.textContent=item.title;
-    if (productionCourse?.lessonId === selectedSet.setId) button.title = item.title;
-    state.className='question-item-state';state.textContent=stateLabel(q);rating.className='question-item-rating';
-    hint.className='question-item-state question-item-formal';hint.hidden=true;
-    const marker=document.createElement('span');marker.className='question-item-cloud';marker.hidden=true;
-    labels.append(title,marker,state,rating,hint);button.append(labels);row.append(button);list.append(row);
+    const lesson = productionCourse?.lessonId === selectedSet.setId;
+    if (lesson || q.activity) button.title = item.title;
+    state.className='question-item-state';
+    labels.append(title,state);
+    if (q.activity) {
+      button.dataset.practice = q.activity.id;
+      state.textContent = productionCourse.activities.status(q.activity);
+    } else {
+      questionGroupTitles.set(questionKey(q),group.title);
+      button.dataset.key=questionKey(q);
+      if (lesson) renderStepStatus(state, q);
+      else state.textContent=stateLabel(q);
+      const marker=document.createElement('span'),rating=document.createElement('span'),hint=document.createElement('span');
+      marker.className='question-item-cloud';marker.hidden=true;
+      rating.className='question-item-rating';
+      hint.className='question-item-state question-item-formal';hint.hidden=true;
+      title.after(marker);
+      labels.append(rating,hint);
+    }
+    button.append(labels);row.append(button);list.append(row);
     button.addEventListener('click',()=>{pendingRequested=false;moveToStep(q);});
   }
   container.append(list);
@@ -2233,13 +2264,21 @@ async function init() {
   addEventListener('beforeunload', e => {
     const demoPending = demoConfirmationStore?.pending.size ||
       (demoConfirmationStore?.lastError && (Object.keys(demoRead).length || demoConfirmationStore.snapshot().trials.length));
-    if (courseRetry?.unsaved() || unpersistedDrafts.size || trialWrites.size || trialRecordFailures.size || confirmationStore.pending.size ||
+    if (courseRetry?.unsaved() || productionCourse?.activities.hasUnsaved() || unpersistedDrafts.size || trialWrites.size || trialRecordFailures.size || confirmationStore.pending.size ||
         confirmationStore.hasUnpersistedChanges() || demoPending || confirmationPanel.unrecorded() || cloudPanel?.unsaved()) {
       e.preventDefault();
       e.returnValue = '';
     }
   });
-  addEventListener('pagehide', () => { courseRetry?.close(); runner.dispose(); advicePanel.dispose(); });
+  addEventListener('pagehide', () => {
+    courseRetry?.close();
+    productionCourse?.activities.reset();
+    runner.dispose();
+    advicePanel.dispose();
+  });
+  addEventListener('pageshow', event => {
+    if (event.persisted && productionCourse?.view === 'practice') productionCourse.resume();
+  });
   if (py21Mode) {
     showNotice('py21の限定試用です。指定の学校アカウントに接続してください。', false, true);
     return;
@@ -2257,7 +2296,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry] = await Promise.all([
-        import('./production-course.mjs?v=20261221-step-heading'), import('./course-retry.mjs?v=20261220-work-history-fixes')
+        import('./production-course.mjs?v=20261221-inline-practice'), import('./course-retry.mjs?v=20261220-work-history-fixes')
       ]);
       setupCourseRetry(retry);
       const { py21ValidationLessonSet } = productionTest.id === 'py21'

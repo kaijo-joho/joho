@@ -1,8 +1,7 @@
 import { exampleActivities } from './course-activities-data.mjs?v=20261220-stage4';
-import { createSandbox } from './course-sandbox.mjs?v=20261220-stage4';
+import { createSandbox } from './course-sandbox.mjs?v=20261221-inline-practice';
 
 const $ = id => document.getElementById(id);
-const labels = { example:'例文練習', exercise:'演習', review:'確認テストの復習' };
 function el(tag, text, cls) {
   const node = document.createElement(tag);
   if (text) node.textContent = text;
@@ -15,174 +14,221 @@ function button(label, click) {
   action.addEventListener('click', click);
   return action;
 }
+
 export function unitPractice(unit, authorized, quizzes) {
   const items = [...(exampleActivities[unit.id] ?? [])];
   for (const x of authorized ?? []) {
-    if (!x?.id?.startsWith(unit.id + '-') || !['exercise','review'].includes(x.kind) ||
+    if (!x?.id?.startsWith(unit.id + '-') || !['exercise', 'review'].includes(x.kind) ||
         !Array.isArray(x.choices) || typeof x.code !== 'string') continue;
     const locked = x.kind === 'review' && unit.quizzes.length > 0 && !quizzes.some(q => q.score);
-    items.push({...x, locked});
+    items.push({ ...x, locked });
   }
-  return items.sort((a,b) => Number(a.optional) - Number(b.optional) || a.step - b.step);
+  return items.sort((a, b) => Number(a.optional) - Number(b.optional) || a.step - b.step);
+}
+
+function buildPractice(item, inline, completed) {
+  const root = el('div', '', 'practice-body');
+  const info = inline ? '提出なし・入力はページを開いている間だけ保持されます。'
+    : '提出なし・閉じると入力内容は消えます。';
+  const intro = el('p', '約' + item.minutes + '分　／　' + info, 'muted');
+  const first = el('label', item.predict);
+  const guess = el('textarea');
+  guess.rows = 2;
+  guess.placeholder = '予想を書こう。外れても大丈夫です。';
+  first.append(guess);
+
+  const play = el('section');
+  const area = el('div');
+  const history = el('div', '', 'practice-log');
+  const reference = el('pre', item.code, 'practice-sample');
+  let sandbox, runs = 0, done = false;
+  const start = button('予想を残して試す', () => {
+    if (!guess.value.trim()) { guess.focus(); return; }
+    guess.readOnly = true;
+    reference.remove();
+    start.remove();
+    play.hidden = false;
+    sandbox = createSandbox(area, { code: item.code, onFinish: result => {
+      if (result.outcome !== 'success') return;
+      const row = el('details');
+      const out = result.text.trim() || '文字出力なし';
+      row.append(el('summary', '試行 ' + (++runs) + '　' + out.slice(0, 50)),
+        el('pre', result.code), el('pre', out.slice(0, 2000) + (out.length > 2000 ? '…' : '')));
+      history.prepend(row);
+      if (history.childElementCount > 12) history.lastElementChild.remove();
+      check.hidden = false;
+    } });
+    sandbox.focus();
+  });
+  start.className = 'primary';
+  play.hidden = true;
+  play.append(el('h3', '② 実行して比較しよう'), el('p', item.compare), area, history);
+
+  const check = el('section');
+  check.hidden = true;
+  const field = el('fieldset');
+  field.append(el('legend', item.question));
+  const feedback = el('p');
+  feedback.setAttribute('role', 'status');
+  const reflection = el('label', '④ 予想と比べて、どこで違いが生まれましたか？');
+  const reason = el('textarea');
+  reason.rows = 2;
+  reason.placeholder = '根拠になった行や値を一つ挙げよう。';
+  reflection.append(reason);
+  reflection.hidden = true;
+  for (const [index, text] of item.choices.entries()) {
+    const label = el('label');
+    const radio = el('input');
+    radio.type = 'radio';
+    radio.name = 'practice-' + item.id;
+    radio.value = String(index);
+    label.append(radio, document.createTextNode(text));
+    field.append(label);
+  }
+  const status = el('p');
+  status.setAttribute('role', 'status');
+  const finish = button('振り返りを終える', () => {
+    if (!reason.value.trim()) { reason.focus(); return; }
+    done = true;
+    reason.readOnly = true;
+    finish.hidden = true;
+    status.textContent = '確認済み';
+    completed();
+  });
+  finish.hidden = true;
+  const reveal = button('答え合わせ', () => {
+    const choice = field.querySelector('input:checked');
+    if (!choice) {
+      feedback.textContent = '選択肢を一つ選んでください。';
+      return;
+    }
+    feedback.textContent = (Number(choice.value) === item.answer ? '正解です。' : 'もう一度比べてみましょう。') +
+      '　答えは「' + item.choices[item.answer] + '」。' + item.why;
+    reveal.hidden = true;
+    for (const option of field.querySelectorAll('input')) option.disabled = true;
+    reflection.hidden = finish.hidden = false;
+    reason.focus();
+  });
+  check.append(el('h3', '③ 結果を確かめよう'), field, reveal, feedback, reflection, finish, status);
+  root.append(intro, el('p', item.task), el('h3', '① 結果を予想しよう'), reference, first, start, play, check);
+  return {
+    root,
+    dirty: () => !done && !!guess.value.trim(),
+    refresh: () => sandbox?.refresh(),
+    stop: () => sandbox?.stop(),
+    dispose: () => sandbox?.dispose()
+  };
 }
 
 export class CourseActivities {
   constructor(course) {
     this.course = course;
     this.finished = new Set();
-    const box = el('div', '', 'supplement-actions');
-    const choose = button('追加練習', () => this.list());
-    choose.id = 'practice-more';
-    choose.setAttribute('aria-haspopup', 'dialog');
-    box.append(choose);
-    $('course-list-note').after(box);
-    this.place = el('div', '', 'practice-suggestions');
-    $('course-next-activity').before(this.place);
+    this.inline = new Map();
   }
-  reset() {
-    this.dialog?.close();
-    this.finished.clear();
-    this.place.replaceChildren();
-  }
-  modal(title) {
-    const d = el('dialog', '', 'practice-dialog');
-    const heading = el('h2', title);
-    heading.id = 'practice-heading';
-    d.setAttribute('aria-labelledby',heading.id);
-    const head = el('div', '', 'practice-heading');
-    const close = button('閉じる', () => this.dismiss());
-    head.append(heading,close);
-    d.append(head);
-    this.dialog = d;
-    this.dirty = false;
-    let sandbox;
-    d.addEventListener('cancel', e => { e.preventDefault(); this.dismiss(); });
-    d.addEventListener('close', () => {
-      sandbox?.dispose();
-      d.remove();
-      if (this.dialog === d) this.dialog = null;
-    }, {once:true});
-    document.body.append(d);
-    return { d, open:() => this.course.host.openDialog(d), setSandbox:value => { sandbox = value; } };
-  }
-  dismiss() {
-    if (!this.dirty || confirm('練習用のコードやメモは閉じると消えます。閉じますか？')) this.dialog?.close();
-  }
+
   items() {
-    return unitPractice(this.course.unit,this.course.host.practice(),this.course.host.quizzes());
+    return unitPractice(this.course.unit, this.course.host.practice(), this.course.host.quizzes());
   }
-  suggest(tab, index) {
-    this.context = {tab,index};
-    this.place.replaceChildren();
-    const kind = {lesson:'example',exercises:'exercise',quiz:'review'}[tab];
-    const items = this.items().filter(x => x.kind === kind && !x.locked && (tab !== 'lesson' || x.step === index));
-    this.place.hidden = !items.length;
-    for (const item of items) {
-      const action = button(this.label(item), () => this.solve(item));
-      action.setAttribute('aria-haspopup','dialog');
-      this.place.append(action);
+
+  status(item) {
+    return this.finished.has(item.id) ? '追加練習・確認済み' : '追加練習・提出なし';
+  }
+
+  hasUnsaved() {
+    return [...this.inline.values()].some(work => work.dirty()) || !!this.review?.work.dirty();
+  }
+
+  reset() {
+    this.leaveInline();
+    for (const work of this.inline.values()) work.dispose();
+    this.inline.clear();
+    const review = this.review;
+    this.review = null;
+    review?.dialog.close();
+    this.finished.clear();
+    const reviews = $('course-quiz-reviews');
+    reviews.hidden = true;
+    reviews.replaceChildren();
+  }
+
+  forgetUnavailable() {
+    const available = new Set(this.items().map(item => item.id));
+    for (const [id, work] of this.inline) {
+      if (available.has(id)) continue;
+      if (this.current === work) this.leaveInline();
+      work.dispose();
+      this.inline.delete(id);
+      this.finished.delete(id);
     }
   }
-  label(x) {
-    return (this.finished.has(x.id) ? '確認済み　' : '') + (x.optional ? '発展・復習' : '追加練習') +
-      '　' + x.title + '（約' + x.minutes + '分）';
-  }
-  list() {
-    const { d, open } = this.modal('追加練習');
-    d.append(el('p','予想を立ててからコードを試しましょう。ここでの実行や答え合わせは、提出・★・成績には影響しません。'));
-    const menu = el('div','','practice-menu');
-    for (const x of this.items()) {
-      const item = button('', () => { d.close(); this.solve(x); });
-      item.append(el('small',labels[x.kind] + (x.locked ? '　採点後に開けます' : '')),el('span',this.label(x)));
-      item.disabled = x.locked;
-      menu.append(item);
+
+  showInline(item) {
+    this.leaveInline();
+    if (!this.inline.has(item.id)) {
+      this.inline.set(item.id, buildPractice(item, true, () => {
+        this.finished.add(item.id);
+        for (const button of $('question-list').querySelectorAll('[data-practice]')) {
+          if (button.dataset.practice === item.id) button.querySelector('.question-item-state').textContent = this.status(item);
+        }
+      }));
     }
-    d.append(menu);
-    if (this.course.host.needsConnection()) d.append(el('p','学校アカウントに接続すると、利用できる演習や確認テストの復習がここに加わります。','muted'));
-    else if (!menu.childElementCount) d.append(el('p','現在、開ける追加練習はありません。'));
-    open();
+    const work = this.current = this.inline.get(item.id);
+    $('course-practice-title').textContent = item.title;
+    $('course-practice-content').replaceChildren(work.root);
+    $('course-practice').hidden = false;
+    work.refresh();
   }
-  solve(x) {
-    const {d,open,setSandbox} = this.modal(x.title);
-    const intro = el('p',labels[x.kind]+'　約'+x.minutes+'分　／　提出なし・閉じると入力内容は消えます。','muted');
-    const first = el('label',x.predict);
-    const guess = el('textarea');
-    guess.rows = 2;
-    guess.placeholder = '予想を書こう。外れても大丈夫です。';
-    first.append(guess);
-    const play = el('section');
-    const area = el('div');
-    const history = el('div','','practice-log');
-    const ref = el('pre',x.code,'practice-sample');
-    const start = button('予想を残して試す', () => {
-      if (!guess.value.trim()) { guess.focus(); return; }
-      this.dirty = true;
-      guess.readOnly = true;
-      ref.remove();
-      start.remove();
-      play.hidden = false;
-      const sandbox = createSandbox(area, { code:x.code, onFinish:result => {
-        if (result.outcome !== 'success') return;
-        const row = el('details');
-        const out = result.text.trim() || '文字出力なし';
-        row.append(el('summary','試行 '+(++runs)+'　'+out.slice(0,50)),
-          el('pre',result.code),el('pre',out.slice(0,2000)+(out.length > 2000 ? '…' : '')));
-        history.prepend(row);
-        if (history.childElementCount > 12) history.lastElementChild.remove();
-        check.hidden = false;
-      }});
-      setSandbox(sandbox);
-      sandbox.focus();
+
+  leaveInline() {
+    if (!this.current) return;
+    this.current.stop();
+    this.current = null;
+    $('course-practice').hidden = true;
+    $('course-practice-title').textContent = '';
+    $('course-practice-content').replaceChildren();
+  }
+
+  renderReviews(tab, view) {
+    const reviewList = $('course-quiz-reviews');
+    const afterQuiz = view === 'quiz';
+    const extraReview = !this.course.unit.quizzes.length && tab === 'lesson' && view === 'question';
+    const items = afterQuiz || extraReview ? this.items().filter(item => item.kind === 'review' && !item.locked) : [];
+    const actions = items.map(item => {
+      const label = (afterQuiz ? '確認テストの復習' : '復習') + '　' + item.title;
+      const action = button((this.finished.has(item.id) ? '確認済み　' : '') + label,
+        event => this.openReview(item, event.currentTarget, label));
+      action.setAttribute('aria-haspopup', 'dialog');
+      return action;
     });
-    start.className = 'primary';
-    let runs = 0;
-    play.hidden = true;
-    play.append(el('h3','② 実行して比較しよう'),el('p',x.compare),area,history);
-    const check = el('section');
-    check.hidden = true;
-    const field = el('fieldset');
-    field.append(el('legend',x.question));
-    const feedback = el('p');
-    feedback.setAttribute('role','status');
-    const reflection = el('label','④ 予想と比べて、どこで違いが生まれましたか？');
-    const reason = el('textarea');
-    reason.rows = 2;
-    reason.placeholder = '根拠になった行や値を一つ挙げよう。';
-    reflection.append(reason);
-    reflection.hidden = true;
-    for (const [index,text] of x.choices.entries()) {
-      const label = el('label');
-      const radio = el('input');
-      radio.type = 'radio';
-      radio.name = 'answer';
-      radio.value = String(index);
-      label.append(radio,document.createTextNode(text));
-      field.append(label);
-    }
-    const finish = button('振り返りを終える', () => {
-      if (!reason.value.trim()) { reason.focus(); return; }
-      this.finished.add(x.id);
-      this.suggest(this.context.tab,this.context.index);
-      d.close();
-      this.list();
+    reviewList.replaceChildren(...actions);
+    reviewList.hidden = !actions.length;
+  }
+
+  openReview(item, opener, label) {
+    const dialog = el('dialog', '', 'practice-dialog');
+    const heading = el('h2', item.title);
+    heading.id = 'practice-heading';
+    dialog.setAttribute('aria-labelledby', heading.id);
+    const head = el('div', '', 'practice-heading');
+    const dismiss = () => {
+      if (!work.dirty() || confirm('練習用のコードやメモは閉じると消えます。閉じますか？')) dialog.close();
+    };
+    const work = buildPractice(item, false, () => {
+      this.finished.add(item.id);
+      opener.textContent = '確認済み　' + label;
+      dialog.close();
     });
-    finish.hidden = true;
-    const reveal = button('答え合わせ', () => {
-      const choice = field.querySelector('input:checked');
-      if (!choice) {
-        feedback.textContent = '選択肢を一つ選んでください。';
-        return;
-      }
-      feedback.textContent = (Number(choice.value) === x.answer ? '正解です。' : 'もう一度比べてみましょう。')+
-        '　答えは「'+x.choices[x.answer]+'」。'+x.why;
-      reveal.hidden = true;
-      for (const option of field.querySelectorAll('input')) option.disabled = true;
-      reflection.hidden = finish.hidden = false;
-      reason.focus();
-    });
-    check.append(el('h3','③ 結果を確かめよう'),field,reveal,feedback,reflection,finish,
-      el('small','確認済みの表示は、このページを開いている間だけ残ります。','muted'));
-    d.append(intro,el('p',x.task),el('h3','① 結果を予想しよう'),ref,first,start,play,check);
-    open();
+    head.append(heading, button('閉じる', dismiss));
+    dialog.append(head, work.root);
+    dialog.addEventListener('cancel', event => { event.preventDefault(); dismiss(); });
+    dialog.addEventListener('close', () => {
+      work.dispose();
+      dialog.remove();
+      if (this.review?.dialog === dialog) this.review = null;
+    }, { once: true });
+    this.review = { dialog, work };
+    document.body.append(dialog);
+    this.course.host.openDialog(dialog);
   }
 }
