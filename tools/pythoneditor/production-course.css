@@ -322,7 +322,14 @@ body[data-production-course] :is(#course-notice, #py21-quiz-panel) { margin-bloc
   text-underline-offset: .2em;
 }
 #course-legacy-status { margin: 0; }
-#course-step-position { margin-block: -.3rem .5rem; font-size: .9em; }
+body[data-production-course] #problem-cell .problem-meta { display: none; }
+#course-step-position {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+  margin: 0;
+  font-size: .9em;
+  overflow-wrap: anywhere;
+}
 .course-practice-state {
   display: inline-flex;
   gap: .3em;
@@ -337,10 +344,22 @@ body[data-production-course] :is(#course-notice, #py21-quiz-panel) { margin-bloc
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: .4rem .65rem;
+  gap: .4em .65em;
 }
-.course-work-row { justify-content: space-between; margin-block-end: .65rem; }
-.course-work-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7em; margin-inline-start: auto; }
+.course-work-row { justify-content: flex-end; margin-block: -.2rem .65rem; }
+.course-work-controls, .course-work-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: .25em;
+}
+.course-work-controls { max-inline-size: 100%; gap: .3em .65em; }
+.course-work-actions:has(> :not([hidden])) {
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: .65em;
+}
+.course-work-actions:not(:has(> :not([hidden]))) { display: none; }
 .course-work-status { margin: 0; font-size: .85em; }
 #course-quiz-work { margin-block-end: .75rem; }
 .course-work-status > div:not([hidden]) {
@@ -354,20 +373,56 @@ body[data-production-course] :is(#course-notice, #py21-quiz-panel) { margin-bloc
 }
 .course-work-status dt { font-weight: 650; }
 .course-work-status dd { margin: 0; color: var(--message-text, var(--muted)); }
-#course-code-link:not([hidden]) {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: 44px;
-  font-size: .9em;
-  font-weight: 650;
-  text-underline-offset: .2em;
+#workspace #course-question-work:not([hidden]) { gap: .2em; }
+#course-question-work > div:not([hidden]) {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.course-heading-icon {
+  display: inline-grid;
+  position: relative;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+}
+#course-question-work .course-state-icon {
+  color: var(--message-text, var(--muted));
+  border-color: transparent;
+  background: transparent;
+}
+#course-question-work .course-state-icon:hover {
+  background: var(--message-bg, var(--hover));
+}
+.course-state-mark {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-end: 3px;
+  border-radius: 50%;
+  background: var(--message-bg, var(--panel));
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#course-code-link {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--accent-soft);
+}
+#course-code-link:hover { border-color: var(--accent); }
+body[data-production-course] .joho-tip {
+  max-inline-size: min(300px, calc(100vw - 8px));
+  overflow-wrap: anywhere;
 }
 body[data-production-course] :is(#code-cell, #lesson-practice) {
   scroll-margin-block-start: calc(var(--course-header-height, 90px) + 12px);
 }
 body[data-production-course] #code-cell :is(textarea, .CodeMirror, .CodeMirror-scroll) { min-height: 10rem; }
-body[data-production-course] #workspace:has(#course-question-work-row:not([hidden])) :is(#save-status, #cloud-inline-status) { display: none; }
-body[data-production-course] #workspace:has(#course-question-work-row:not([hidden])) .code-tools:not(:has(> :not([hidden], #save-status, #cloud-inline-status))) { display: none; }
+body[data-production-course] #workspace:has(#course-question-work-row:not([hidden]) #course-question-work > div:not([hidden]) > [data-work-state="browser"]) :is(#save-status, #cloud-inline-status) { display: none; }
+body[data-production-course] #workspace:has(#course-question-work-row:not([hidden]) #course-question-work > div:not([hidden]) > [data-work-state="browser"]) .code-tools:not(:has(> :not([hidden], #save-status, #cloud-inline-status))) { display: none; }
 body[data-production-course] .output-gutter { padding-block-start: 0; }
 body[data-production-course] #run {
   inline-size: 44px;
@@ -500,8 +555,7 @@ body[data-production-course] #py21-progress-status:empty { display: none; }
 .py21-quiz-image { display: block; max-width: 100%; height: auto; }
 
 /* コードの作業版と確認テストの復習。 */
-#course-retry-code, #course-work-history, #course-retry-quiz { min-block-size: 44px; padding-inline: .8em; }
-#course-work-version { font-size: .85em; }
+#course-retry-quiz { min-block-size: 44px; padding-inline: .8em; }
 #course-history-dialog { width: min(560px, calc(100% - 24px)); max-width: none; }
 .course-history-heading {
   display: flex;

@@ -7,7 +7,7 @@ const cloudLabels = {
   conflict: ['続きの選択が必要', 'warning'],
   auth: ['再接続が必要', 'warning'],
   error: ['保存を確認', 'error'],
-  disconnected: ['接続が必要', 'info'],
+  disconnected: ['接続が必要', 'info', 'offline'],
   new: ['未保存']
 };
 
@@ -23,12 +23,36 @@ export function journalCloudState(sync, recorded, matches) {
   return ['saving', 'retry', 'error'].includes(sync.status) ? sync.status : 'waiting';
 }
 
+export function setWorkTooltip(target, text) {
+  if (target.dataset.tip === text) return;
+  target.dataset.tip = text;
+  // 保存の完了など、ヒントを開いたまま状態が変わったときも表示を更新する。
+  const tooltip = document.getElementById(target.getAttribute('aria-describedby'));
+  if (!tooltip?.matches('.joho-tip.show')) return;
+  tooltip.textContent = text;
+  const bounds = tooltip.getBoundingClientRect();
+  if (bounds.right > innerWidth - 4) tooltip.style.left = Math.max(4, innerWidth - bounds.width - 4) + 'px';
+  if (bounds.bottom > innerHeight - 4) tooltip.style.top = Math.max(4, target.getBoundingClientRect().top - bounds.height - 6) + 'px';
+}
+
 export function renderWorkStatus(row, states) {
   for (const value of row.querySelectorAll('[data-work-state]')) {
-    const [text, tone = ''] = states[value.dataset.workState] ?? [];
-    value.parentElement.hidden = !text;
-    if (text && value.textContent !== text) value.textContent = text;
-    if (value.parentElement.dataset.tone !== tone) value.parentElement.dataset.tone = tone;
+    const [text, tone = '', mark = tone === 'info' ? 'pending' : tone || 'idle'] = states[value.dataset.workState] ?? [];
+    const group = value.parentElement;
+    group.hidden = !text;
+    if (group.dataset.tone !== tone) group.dataset.tone = tone;
+    if (!text) continue;
+    const label = value.querySelector('[data-work-label]') ?? value;
+    if (label.textContent !== text) label.textContent = text;
+    const icon = value.querySelector('.course-state-icon');
+    if (icon) {
+      const description = group.querySelector('dt').textContent + '　' + text;
+      setWorkTooltip(icon, description);
+      if (icon.getAttribute('aria-label') !== description) icon.setAttribute('aria-label', description);
+      const symbol = icon.querySelector('[data-work-mark]');
+      const href = 'step-icons.svg?v=20261221-step-icons#' + mark;
+      if (symbol.getAttribute('href') !== href) symbol.setAttribute('href', href);
+    }
   }
   row.hidden = !Object.values(states).some(Boolean);
 }

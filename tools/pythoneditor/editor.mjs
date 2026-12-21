@@ -16,10 +16,10 @@ import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no
 import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=20261220-work-history-fixes';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
-import { productionTestCatalog, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261221-python-display';
+import { productionTestCatalog, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261221-step-icons';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
 import { loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=20261220-stage2';
-import { cloudWorkStatus, journalCloudState, renderWorkStatus } from './course-work-status.mjs?v=20261218-validation-work-status1';
+import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261221-step-icons';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
 const $ = id => document.getElementById(id);
 // Only decoration is shared; the existing handlers retain their actions and labels.
@@ -522,7 +522,10 @@ function renderLessonProgress(set) {
 function setupCourseRetry(module) {
   courseRetry = module.courseRetry(openDialog);
   $('course-retry-code').addEventListener('click', startWorkVersion);
-  $('course-work-history').addEventListener('click', openWorkHistory);
+  $('course-work-history').addEventListener('click', event => {
+    event.currentTarget.focus({ preventScroll: true });
+    openWorkHistory();
+  });
   $('course-history-dialog').addEventListener('close', () => {
     historyView = null;
     $('course-history-choices').replaceChildren();
@@ -772,8 +775,8 @@ async function openWorkHistory() {
 }
 function renderVersionControls(q) {
   const hasVersions = canVersionDraft(q);
-  const button = $('course-retry-code'), history = $('course-work-history'), label = $('course-work-version');
-  label.hidden = history.hidden = !hasVersions;
+  const button = $('course-retry-code'), history = $('course-work-history');
+  history.hidden = !hasVersions;
   button.hidden = !hasVersions || !(
     readWorkVersion(draftQuestion(q).version) || currentEntry(q).practiced || visibleRun(q) ||
     (isExampleStep(q) ? exampleChecks(q).some(check => check.passed) : ratingFor(q)?.earned != null)
@@ -781,19 +784,25 @@ function renderVersionControls(q) {
   history.disabled = runner.active || trialSuspended || !!cloudPanel?.working;
   const fresh = hasVersions && freshWorkVersion(q);
   button.disabled = history.disabled || fresh;
-  button.title = fresh ? 'この版に入力するか実行してから、新しい版を始められます' : '';
-  if (hasVersions) label.textContent = workVersionLabel(draftQuestion(q));
+  setWorkTooltip(button, fresh ? 'この版に入力するか実行してから、新しい版を始められます' : 'もう一度練習する…');
+  if (hasVersions) setWorkTooltip(history, '版の履歴を開く（現在：' + workVersionLabel(draftQuestion(q)) + '）');
 }
 function renderCourseQuestionWork() {
   const q = question;
   if (!productionTest || !q || !productionCourse?.canEdit) return;
   renderVersionControls(q);
-  const row = $('course-question-work-row');
-  row.hidden = q.kind === 'explanation' || q.kind === 'observation';
-  if (row.hidden) return;
-  const key = questionKey(q), code = q.kind === 'code', example = isExampleStep(q);
-  const ref = draftQuestion(q);
+  $('course-question-work-row').hidden = false;
+  const work = $('course-question-work');
+  const status = stateLabel(q);
+  const activity = [status, ['確認済み', 'クリア', '実行済み'].includes(status) ? 'success' : status === '編集中' ? 'info' : ''];
+  const code = q.kind === 'code';
   $('course-code-link').hidden = !code;
+  if (q.kind === 'explanation' || q.kind === 'observation') {
+    renderWorkStatus(work, { activity });
+    return;
+  }
+  const key = questionKey(q), example = isExampleStep(q);
+  const ref = draftQuestion(q);
   const drafts = cloudPanel?.drafts;
   const connected = cloudPanel?.connected && drafts?.connected;
   let browser = ['未保存'];
@@ -822,7 +831,7 @@ function renderCourseQuestionWork() {
     : connected && (!cloudPanel.canSyncDraft(q) || q.kind === 'confirmation' && drafts.confirmationUnavailable)
       ? ['利用できません', 'warning']
       : !connected && cloudPanel?.activeSession ? cloudWorkStatus('auth') : cloudWorkStatus(cloudState);
-  renderWorkStatus($('course-question-work'), { browser, cloud,
+  renderWorkStatus(work, { activity, browser, cloud,
     submission: cloudPanel?.hasSchoolQuestion(q) ? cloudPanel.courseSubmissionStatus(q) : null });
   if (historyView && sameHistory(historyView) && !historyView.opening) historyChoices(historyView);
 }
@@ -1985,7 +1994,7 @@ async function init() {
   let productionOptions;
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
-      import('./production-test-ui.mjs?v=20261220-stage4'),
+      import('./production-test-ui.mjs?v=20261221-step-icons'),
       import('./production-test-connection.mjs?v=20261221-exercise-c')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
@@ -2097,7 +2106,7 @@ async function init() {
     returnFocus: () => cm ? cm.focus() : $('code').focus() },
     productionTestMode ? { config: { enabled: false, bridgeURL: '' } } : undefined);
   setupDisplaySettings(() => cm?.refresh());
-  try { JohoUI.tooltip(); } catch {}
+  try { JohoUI.tooltip({ keyboard: !!productionTest }); } catch {}
   let help;
   $('help-button').addEventListener('click', () => closeMenus());
   if (!productionTest) $('course-help-topic').remove();
@@ -2136,11 +2145,20 @@ async function init() {
     if (!menu.open) for (const other of document.querySelectorAll('.topbar .menu')) if (other !== menu) other.open = false;
   });
   $('save-browser').addEventListener('click', saveBrowser); $('save-file').addEventListener('click', saveFile);
-  if (productionTest) $('course-code-link').addEventListener('click', event => {
-    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-    event.preventDefault();
-    focusCodeEditor();
-  });
+  if (productionTest) {
+    $('course-question-work').addEventListener('click', event => {
+      const icon = event.target.closest('.course-state-icon');
+      if (!icon) return;
+      // ツールチップが閉じた後、同じアイコンをタップしても説明を開く。
+      if (icon === document.activeElement && !icon.hasAttribute('aria-describedby')) icon.blur();
+      icon.focus({ preventScroll: true });
+    });
+    $('course-code-link').addEventListener('click', event => {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      event.preventDefault();
+      focusCodeEditor();
+    });
+  }
   $('draft-parts-dialog').addEventListener('close', () => $('draft-parts').replaceChildren());
   $('finish-dialog').addEventListener('close', () => $('finish-draft-parts').replaceChildren());
   $('finish-work').addEventListener('click', finishDialog);
@@ -2228,7 +2246,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry] = await Promise.all([
-        import('./production-course.mjs?v=20261221-python-display'), import('./course-retry.mjs?v=20261220-work-history-fixes')
+        import('./production-course.mjs?v=20261221-step-icons'), import('./course-retry.mjs?v=20261220-work-history-fixes')
       ]);
       setupCourseRetry(retry);
       const { py21ValidationLessonSet } = productionTest.id === 'py21'
