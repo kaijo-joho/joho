@@ -85,21 +85,33 @@
     <input type="text" class="fld" id="inTitle" maxlength="80" placeholder="例：クラス対抗 バスケットボール大会" aria-label="大会の名前（表のいちばん上に出す）">
     <input type="text" class="fld sub" id="inSub" maxlength="120" placeholder="日付・会場など（なくてもよい）" aria-label="日付・会場など">
     <div class="sec-title"><span id="entryCount">参加者</span>
-      <button class="sbtn mini" id="btnBulk" title="名前を 1 行に 1 人ずつ書いて、まとめて入れる（表計算ソフトからの貼り付けもできる）">まとめて入力…</button></div>
+      <button class="sbtn mini draw-only" id="btnBulk" title="名前を 1 行に 1 人ずつ書いて、まとめて入れる（表計算ソフトからの貼り付けもできる）">まとめて入力…</button></div>
     <div id="entryList" class="entry-list"></div>
-    <button class="addbtn" id="btnAddEntry" title="参加者を 1 人増やす（空いている枠に入る）">＋ 参加者を追加</button>
+    <button class="addbtn draw-only" id="btnAddEntry" title="参加者を 1 人増やす（空いている枠に入る）">＋ 参加者を追加</button>
     <div class="sec-title">組み合わせ</div>
     <div class="draw-box">
       <div id="drawInfo" class="draw-info"></div>
-      <div class="notice" id="drawNotice" hidden></div>
-      <button class="sbtn primary" id="btnDraw" title="入力順・抽選・シードの人数を選んで、組み合わせを作り直す">組み合わせを作る…</button>
-      <label class="chk"><input type="checkbox" id="optThird"><span>3位決定戦をする<small>準決勝で負けた 2 人で 3 位を決める</small></span></label>
+      <div class="result-only draw-lock">確定しています。変えるときは戻ります（入れた結果は残ります）。</div>
+      <button class="sbtn result-only" id="btnBackDraw" title="名前の位置・シード・参加者を変えられるようにする（入れた結果は残る）">① 組み合わせに戻る</button>
+      <div class="notice draw-only" id="drawNotice" hidden></div>
+      <button class="sbtn draw-only" id="btnDraw" title="入力順・抽選・シードの人数を選んで、組み合わせを作り直す">組み合わせを作る…</button>
+      <label class="chk draw-only"><input type="checkbox" id="optThird"><span>3位決定戦をする<small>準決勝で負けた 2 人で 3 位を決める</small></span></label>
     </div>
-    <p class="tools-note">表の名前をドラッグすると、ほかの名前と入れ替えられます。試合（線のつなぎ目）をクリックすると、勝ちと得点を入れられます。</p>
+    <p class="tools-note draw-only">表の名前をドラッグすると、ほかの名前と入れ替えられます。決まったら、表の上の［組み合わせを確定して結果へ］を押します。</p>
+    <p class="tools-note result-only">名前と所属の書き間違いは、ここで直せます。</p>
   </aside>
   <div class="tools-back" id="toolsBack"></div>
 
   <main id="wrap" tabindex="-1" aria-label="トーナメント表">
+    <div class="phase-bar">
+      <div class="phase-seg" id="phaseSeg" role="group" aria-label="作業の段階">
+        <button data-phase="draw" title="名前の位置・シード・参加者を変える（入れた結果は残る）">① 組み合わせ</button>
+        <span aria-hidden="true">▶</span>
+        <button data-phase="result" title="組み合わせを確定して、試合の結果を入れる">② 結果</button>
+      </div>
+      <span class="phase-note" id="phaseNote"></span>
+      <button class="sbtn primary draw-only" id="btnFix" title="名前の位置を動かないようにして、結果を入れる段階へ進む（あとで戻れる）"><span class="fix-long">組み合わせを</span>確定して結果へ</button>
+    </div>
     <div id="sheet"></div>
     <div id="hint"></div>
   </main>
@@ -211,29 +223,35 @@
     <ol>
       <li>左の「大会の名前」に名前を書きます（表のいちばん上に出ます）。</li>
       <li>「参加者」に名前を入れます。たくさんいるときは<b>［まとめて入力…］</b>に 1 行 1 人で書くか、表計算ソフトから貼り付けます。</li>
-      <li>必要なら<b>［組み合わせを作る…］</b>で、抽選やシードを選んで並べ直します。</li>
+      <li>必要なら<b>［組み合わせを作る…］</b>で、抽選やシードを選んで並べ直します。表の名前をドラッグして入れ替えることもできます。</li>
+      <li>組み合わせが決まったら、表の上の<b>［組み合わせを確定して結果へ］</b>を押します。</li>
       <li>試合が終わったら、表の<b>勝った人の線をクリック</b>します。勝ち上がった線が赤くなります。得点を入れるときは<b>線のつなぎ目</b>をクリックします。</li>
     </ol>
+    <details open><summary>2 つの段階（① 組み合わせ・② 結果）</summary><p>表の上で、いまの段階が分かります。<b>①</b>では参加者・名前の位置・シードを変えられ、<b>②</b>では試合の結果を入れられます。②では名前の位置が動かないので、結果を入れている間に組み合わせが変わることはありません。①にはいつでも戻れて、入れた結果も残ります。</p></details>
     <details><summary>タブ（複数の表を開く）</summary><p>上の「＋」で空の表を新しいタブで開きます。タブの名前の右の「×」で閉じます（保存していない変更があるときは、保存するか尋ねます）。タブの名前をダブルクリックすると、名前を変えられます。</p></details>
   </section>
   <section data-help-topic="entries" data-help-title="参加者と組み合わせ">
     <h3>参加者と組み合わせ</h3>
+    <p>表の上が<b>「① 組み合わせ」</b>のときに変えられます（名前と所属の書き間違いは、②でも直せます）。</p>
     <ul>
       <li>参加者は 256 人（チーム）まで入れられます。2 人・4 人・8 人… の枠に収まらない人数のときは、空いた枠の相手は<b>不戦勝</b>として、線がそのまま次の回戦へのびます。</li>
       <li>参加者を足すと空いている枠に入り、外すとその枠が空きになります。それまでの組み合わせはそのままです。枠が足りなくなったときだけ、組み合わせを作り直します。</li>
       <li>表の名前を<b>ドラッグ</b>して別の名前の上で離すと、2 人の位置を入れ替えます。名前をクリック（または Tab で選んで Enter）すると出る小窓からも入れ替えられます。</li>
       <li><b>シードを変える</b>：表の名前をクリックし、小窓の「シード」で番号を選ぶと、その位置へ移ります（そこにいた人と入れ替わります）。「（不戦勝）」の付いた番号は 1 回戦が不戦勝になる位置です。不戦勝の人の名前の上へドラッグして入れ替えても同じです。</li>
     </ul>
+    <details><summary>確定したあとで組み合わせを変える</summary><p>表の上の<b>「① 組み合わせ」</b>を押すと戻れます。戻っただけでは結果は消えません。変えると合わなくなる結果があるときは、変える前に「試合 1・5 の結果が消えます」のように確かめます。</p></details>
     <details><summary>組み合わせを作る（入力順・抽選・シード）</summary><p><b>入力順</b>は一覧の上から順に並べ、不戦勝はなるべく均等に散らします。<b>抽選</b>は作るたびに並びが変わります。「同じ所属どうしが早く当たらないようにする」を選ぶと、同じ学校・クラスどうしの 1 回戦をなるべく避けます。<b>シード</b>は一覧の上から指定した人数を、決まった位置（第 1 と第 2 は反対の山、など）に置きます。作り直すと、入れた結果は消えます（元に戻すで戻せます）。</p></details>
     <details><summary>3位決定戦</summary><p>左の「3位決定戦をする」を選ぶと、準決勝で負けた 2 人の試合が表の下に出ます。試合番号は決勝の前になります。</p></details>
   </section>
   <section data-help-topic="result" data-help-title="結果を入れる">
     <h3>結果を入れる</h3>
+    <p>表の上が<b>「② 結果」</b>のときに入れられます。</p>
     <ol>
       <li><b>勝った人の線をクリック</b>すると、その人の勝ちになり、線が赤くなって次の試合へ進みます。もう一度クリックすると取り消します。</li>
       <li>得点やメモを入れるときは、線の<b>つなぎ目（試合の番号のところ）</b>をクリックします。小窓の<b>［勝ち］</b>でも勝ちを選べます。Tab で試合を選んで Enter でも開きます。</li>
       <li>得点やメモ（「不戦勝」「延長」など）も書けます。得点は表に小さく出ます。</li>
     </ol>
+    <details><summary>当日に欠席・棄権が出たとき</summary><p>組み合わせはそのままにして、相手の線を押して勝ちにします。つなぎ目をクリックして、メモに「棄権」などと書いておけます。</p></details>
     <details><summary>前の試合の結果を直したとき</summary><p>勝った人を変えると、その先の試合の組み合わせが変わります。合わなくなった先の試合の結果は自動で消え、知らせが出ます。元に戻す（⌘Z）で戻せます。</p></details>
     <details><summary>試合の一覧</summary><p>右の「試合の一覧」に、試合番号の順に並びます。押すとその試合の小窓が開きます。［表をコピー］で、結果を Excel やスプレッドシートに貼り付けられる形でコピーします。［CSV に保存］でファイルにもできます。</p></details>
   </section>
@@ -258,7 +276,7 @@
     <h3>このアプリについて</h3>
     <p><b>推奨環境</b>：macOS ＋ Google Chrome。</p>
     <p><b>ご利用にあたって</b>：作った内容は、このブラウザの中か、利用者が選んだファイルに保存し、外部へ送信しません。参加者の名前などの個人情報を入れるときは、パソコンの扱いに気をつけてください。著作権は海城中学高等学校に帰属します。改変・再配布はご遠慮ください。</p>
-    <p class="credit">トーナメント表エディタ　バージョン <span id="appVer">0.2</span> BETA（2026年12月）<br>海城中学高等学校 情報科<br>Copyright © 2026 Kaijo Junior and Senior High School. All Rights Reserved.</p>
+    <p class="credit">トーナメント表エディタ　バージョン <span id="appVer">0.3</span> BETA（2026年12月）<br>海城中学高等学校 情報科<br>Copyright © 2026 Kaijo Junior and Senior High School. All Rights Reserved.</p>
   </section>
 </aside>
 

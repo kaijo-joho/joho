@@ -149,9 +149,17 @@ T.prune = doc => {
   // 1 つ消すと、その先の試合の両者が変わることがある。変わらなくなるまで繰り返す
   return n ? n + T.prune(doc) : 0;
 };
+// 組み合わせの変更 fn(文書) をすると消える結果の試合 ID（番号の順）。文書そのものは変えない
+T.wouldLose = (doc, fn) => {
+  const had = T.compute(doc).all.filter(m => doc.results[m.id]).map(m => m.id);
+  const d = JSON.parse(JSON.stringify(doc));
+  fn(d); T.prune(d);
+  return had.filter(id => !d.results[id]);
+};
 
 // ---------- 文書 ----------
 T.blankDoc = () => ({app: T.APP, version: T.VERSION, name: '無題', title: '', sub: '', entries: [], slots: [null, null], results: {}, third: false,
+  phase: 'draw',   // 段階：'draw' ① 組み合わせを決める・'result' ② 結果を入れる（組み合わせは動かせない）
   draw: {mode: 'order', seeds: 0, avoid: true},
   view: {layout: 'h', nums: true, affil: true, red: true}});
 T.newId = used => { let i = used.size + 1; while (used.has('e' + i)) i++; used.add('e' + i); return 'e' + i; };
@@ -191,6 +199,9 @@ T.sanitize = o => {
     d.results[id] = x;
   }
   T.prune(d);
+  // 段階。書いていない前の版（0.2 まで）のファイルは、結果が入っていれば ②
+  d.phase = o.phase === 'draw' || o.phase === 'result' ? o.phase : Object.keys(d.results).length ? 'result' : 'draw';
+  if (d.entries.length < 2) d.phase = 'draw';
   return d;
 };
 
