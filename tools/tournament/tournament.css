@@ -13,7 +13,7 @@
   --ink:#e8edf4; --win:#ff6b6b; --ink-mute:#9aa4b2;
 }
 /* 操作部だけを拡大する（表の大きさは下の倍率で変える） */
-.top,.tools,.side,.info,#hint,.phase-bar{zoom:var(--ui-k, 1)}
+.top,.tools,.side,.info,#hint,.phase-bar,.lot-bar{zoom:var(--ui-k, 1)}
 .tool-help{font-size:var(--ui-size, 14px)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -331,3 +331,46 @@ button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visi
 @container (max-width:760px){ .phase-note{display:none} }
 @container (max-width:520px){ .phase-bar{gap:6px;padding:6px 8px} .fix-long{display:none} .phase-seg button{padding:4px 10px} .phase-seg button[aria-pressed="true"]{padding:3px 9px} }
 @media (pointer:coarse){ .phase-seg button{min-height:40px} }
+
+/* 組み合わせの作り方：直接編集・CSV 流し込み・抽選会（0.5） */
+#app[data-lot="1"] .lot-hide,#app:not([data-lot="1"]) .lot-only{display:none!important}
+.make-box{display:flex;flex-direction:column;gap:6px}
+.make{display:flex;flex-direction:column;gap:5px}
+.make button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:6px 9px;cursor:pointer}
+.make button:hover{border-color:var(--accent);background:var(--accent-soft)}
+.make b{display:block;font-size:13px}
+.make small{display:block;font-size:11.5px;color:var(--muted);line-height:1.4}
+.make svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#sheet .empty .make{max-width:320px;margin:12px auto}
+#sheet .empty .make button{padding:10px 12px}
+.csv-prev{max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.csv-prev table{border-collapse:collapse;width:100%;font-size:12.5px}
+.csv-prev th{position:sticky;top:0;background:var(--bg);text-align:left;font-weight:600;color:var(--muted)}
+.csv-prev th,.csv-prev td{padding:3px 9px;border-bottom:1px solid var(--line)}
+.csv-prev .bye td{color:var(--muted)}
+.dlg-warn.pre{white-space:pre-line}
+/* 抽選会：会場の画面に映しても見えるよう、番号と次の人を大きく */
+.lot-bar{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.lot-num{flex:none;min-width:72px;height:60px;padding:0 10px;display:flex;align-items:center;justify-content:center;border:2px solid var(--line);border-radius:12px;font-size:36px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--muted)}
+.lot-num.got{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.lot-text{flex:1 1 200px;min-width:0}
+.lot-last{font-size:14px;min-height:1.4em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lot-next{font-size:13px;color:var(--muted);line-height:1.35}
+.lot-next b{font-size:20px;color:var(--text);overflow-wrap:anywhere}
+.lot-next small{font-size:13px}
+.lot-left{white-space:nowrap;margin-left:6px}
+.lot-go{font-size:16px;font-weight:700;padding:9px 20px;min-height:44px}
+.lot-form{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
+.lot-form input{width:3.6em;text-align:center;border:1px solid var(--line);border-radius:7px;padding:4px 6px;background:var(--panel);color:var(--text);font-size:14px}
+.lot-form input:focus{border-color:var(--accent);outline:none}
+.lot-sub{display:flex;gap:6px}
+#app[data-lot="1"] .entry{grid-template-columns:26px 1fr 30% 42px}
+.lot-got{font-size:12.5px;font-weight:700;color:var(--accent);text-align:center;font-variant-numeric:tabular-nums}
+.lot-pick{border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:6px;font-size:11.5px;padding:3px 0;min-height:26px;cursor:pointer}
+.lot-pick:hover{border-color:var(--accent);color:var(--accent)}
+.lot-pick.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:700}
+#app[data-lot="1"] #sheet svg .leaf{touch-action:auto;cursor:pointer}
+#sheet svg .leaf.spot .lhit{stroke:var(--ink-mute);stroke-width:1;stroke-dasharray:3 3}
+#sheet svg .leaf.just .lhit{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2}
+@container (max-width:520px){ .lot-bar{gap:6px 10px;padding:6px 8px} .lot-num{min-width:58px;height:48px;font-size:28px} .lot-text{flex-basis:150px} .lot-next b{font-size:17px} .lot-go{flex:1 1 100%} }
+@media (pointer:coarse){ .lot-pick,.lot-form input{min-height:40px} }

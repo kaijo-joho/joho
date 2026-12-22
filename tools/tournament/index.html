@@ -85,19 +85,24 @@
     <input type="text" class="fld" id="inTitle" maxlength="80" placeholder="例：クラス対抗 バスケットボール大会" aria-label="大会の名前（表のいちばん上に出す）">
     <input type="text" class="fld sub" id="inSub" maxlength="120" placeholder="日付・会場など（なくてもよい）" aria-label="日付・会場など">
     <div class="sec-title"><span id="entryCount">参加者</span>
-      <button class="sbtn mini draw-only" id="btnBulk" title="名前を 1 行に 1 人ずつ書いて、まとめて入れる（表計算ソフトからの貼り付けもできる）">まとめて入力…</button></div>
+      <button class="sbtn mini draw-only lot-hide" id="btnBulk" title="名前を 1 行に 1 人ずつ書いて、まとめて入れる（表計算ソフトからの貼り付けもできる）">まとめて入力…</button></div>
     <div id="entryList" class="entry-list"></div>
-    <button class="addbtn draw-only" id="btnAddEntry" title="参加者を 1 人増やす（空いている枠に入る）">＋ 参加者を追加</button>
+    <button class="addbtn draw-only lot-hide" id="btnAddEntry" title="参加者を 1 人増やす（空いている枠に入る）">＋ 参加者を追加</button>
     <div class="sec-title">組み合わせ</div>
     <div class="draw-box">
       <div id="drawInfo" class="draw-info"></div>
       <div class="result-only draw-lock">確定しています。変えるときは戻ります（入れた結果は残ります）。</div>
       <button class="sbtn result-only" id="btnBackDraw" title="名前の位置・シード・参加者を変えられるようにする（入れた結果は残る）">① 組み合わせに戻る</button>
-      <div class="notice draw-only" id="drawNotice" hidden></div>
-      <button class="sbtn draw-only" id="btnDraw" title="入力順・抽選・シードの人数を選んで、組み合わせを作り直す">組み合わせを作る…</button>
-      <label class="chk draw-only"><input type="checkbox" id="optThird"><span>3位決定戦をする<small>準決勝で負けた 2 人で 3 位を決める</small></span></label>
+      <div class="notice draw-only lot-hide" id="drawNotice" hidden></div>
+      <div class="draw-only lot-hide make-box">
+        <div class="gl">作り方を選ぶ</div>
+        <div class="make" id="makeBtns"><button data-make="direct" title="人数を決めて、表に名前を直接書きこむ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12 4 4L8 20l-5 1zM14 6l4 4"/></svg><span><b>直接編集…</b><small>表に名前を書き、ドラッグで動かす</small></span></button><button data-make="csv" title="番号・名前・所属の CSV を読みこんで、表にする"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M4 15v6h16v-6"/></svg><span><b>CSV 流し込み…</b><small>番号・名前・所属の表から作る</small></span></button><button data-make="lot" title="出場者が順番にくじを引き、番号の位置に入れていく"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16v12H4zM8 9V6h8v3M9 15h6M12 3v3"/></svg><span><b>抽選会…</b><small>順番にくじを引いて、位置を決める</small></span></button></div>
+      </div>
+      <div class="lot-only draw-lock">抽選会の途中です。くじは表の上で引きます。次に引く人は、一覧の［選ぶ］で変えられます。</div>
+      <button class="sbtn draw-only lot-hide" id="btnDraw" title="入力順かランダムに、いちどに並べる（シード・同じ所属を離すことも選べる）">自動で並べる…</button>
+      <label class="chk draw-only lot-hide"><input type="checkbox" id="optThird"><span>3位決定戦をする<small>準決勝で負けた 2 人で 3 位を決める</small></span></label>
     </div>
-    <p class="tools-note draw-only">表の名前をドラッグすると、ほかの名前と入れ替えられます。決まったら、表の上の［組み合わせを確定して結果へ］を押します。</p>
+    <p class="tools-note draw-only lot-hide">表の名前をドラッグすると、ほかの名前と入れ替えられます。決まったら、表の上の［組み合わせを確定して結果へ］を押します。</p>
     <p class="tools-note result-only">名前と所属の書き間違いは、ここで直せます。</p>
   </aside>
   <div class="tools-back" id="toolsBack"></div>
@@ -111,6 +116,16 @@
       </div>
       <span class="phase-note" id="phaseNote"></span>
       <button class="sbtn primary draw-only" id="btnFix" title="名前の位置を動かないようにして、結果を入れる段階へ進む（あとで戻れる）"><span class="fix-long">組み合わせを</span>確定して結果へ</button>
+    </div>
+    <div class="lot-bar lot-only" role="region" aria-label="抽選会">
+      <div class="lot-num" id="lotNum" aria-hidden="true">？</div>
+      <div class="lot-text">
+        <div class="lot-last" id="lotLast" aria-live="polite"></div>
+        <div class="lot-next">次に引く人：<b id="lotWho"></b><small id="lotAf"></small> <span class="lot-left" id="lotLeft"></span></div>
+      </div>
+      <button class="sbtn primary lot-go" id="btnLot">くじを引く</button>
+      <form class="lot-form" id="lotForm" title="会場で本物のくじを引いたときは、出た番号を入れる"><label for="lotNo">引いた番号</label><input type="text" inputmode="numeric" id="lotNo" maxlength="3" autocomplete="off"><button class="sbtn" id="btnLotNo">入れる</button></form>
+      <div class="lot-sub"><button class="sbtn mini" id="btnLotRest" title="残りの人の番号を、いちどに決める">残りをまとめて引く…</button><button class="sbtn mini" id="btnLotQuit" title="抽選会をやめて、前の組み合わせに戻す">やめる…</button></div>
     </div>
     <div id="sheet"></div>
     <div id="hint"></div>
@@ -195,17 +210,46 @@
 </dialog>
 <dialog id="dlgBulk">
   <h2>参加者をまとめて入力</h2>
+  <p class="dlg-text" id="bulkLead" style="margin-bottom:8px" hidden><b>抽選会の準備</b>：出場者（団体）を、くじを引く順に上から書きます。［反映する］を押すと、抽選会の設定に進みます。</p>
   <p class="dlg-note">1 行に 1 人（1 チーム）ずつ書きます。所属は「名前,所属」「名前（所属）」のように書くか、表計算ソフトの 2 列をそのまま貼り付けます。シードにする人は、強い順に上に書きます。</p>
   <textarea id="bulkText" rows="12" spellcheck="false" aria-label="参加者（1 行に 1 人）" placeholder="山田 太郎,1年A組&#10;佐藤 花子,1年B組&#10;鈴木 一郎（2年C組）"></textarea>
   <p class="dlg-note" id="bulkInfo"></p>
   <div class="row"><button class="sbtn" data-close>やめる</button><button class="sbtn primary" id="bulkOk">反映する</button></div>
 </dialog>
+<dialog id="dlgDirect">
+  <h2>直接編集で作る</h2>
+  <div class="frow">参加者は <input type="number" id="directN" min="2" max="256" step="1" aria-label="参加者の人数"> 人（団体） <span class="muted" id="directInfo"></span></div>
+  <p class="dlg-note" style="margin-top:10px">人数分の場所を用意します。表の名前をクリックして書き、Enter で次の番号へ進みます。書いたあとは、ドラッグして入れ替えられます。</p>
+  <p class="dlg-warn" id="directWarn" hidden></p>
+  <div class="row"><button class="sbtn" data-close>やめる</button><button class="sbtn primary" id="directOk">書きはじめる</button></div>
+</dialog>
+<dialog id="dlgCSV">
+  <h2>CSV を流し込む</h2>
+  <p class="dlg-note">「番号,名前,所属」の表を読みこみます。番号は、トーナメント表の上から数えた位置です。番号の列がなければ、行の順に上から入れます。所属はなくてもかまいません。</p>
+  <div class="frow"><button class="sbtn primary" id="btnCsvFile">CSV ファイルを選ぶ…</button><button class="sbtn" id="btnCsvSample" title="いまの組み合わせ（なければ見本）を、同じ形の CSV に保存する">ひな形の CSV を保存</button></div>
+  <input type="file" id="csvFile" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden>
+  <textarea id="csvText" rows="6" spellcheck="false" style="margin-top:8px" aria-label="CSV の内容" placeholder="ここに貼り付けることもできます（Excel・スプレッドシートの表をコピーして貼り付け）&#10;番号,名前,所属&#10;1,あおば,1年&#10;2,さくら,2年"></textarea>
+  <p class="dlg-warn pre" id="csvErr" role="alert" hidden></p>
+  <p class="dlg-note" id="csvInfo" style="margin:6px 0"></p>
+  <div class="csv-prev" id="csvPrev" tabindex="0" aria-label="読みこんだ内容" hidden></div>
+  <p class="dlg-warn" id="csvWarn" hidden></p>
+  <div class="row"><button class="sbtn" data-close>やめる</button><button class="sbtn primary" id="csvOk">流し込む</button></div>
+</dialog>
+<dialog id="dlgLot">
+  <h2>抽選会をはじめる</h2>
+  <p class="dlg-text" id="lotCount"></p>
+  <p class="dlg-note" style="margin-top:8px">表の番号の場所が空いた状態からはじめます。1 人ずつくじを引くと、出た番号のところに名前が入ります。画面でくじを引くことも、会場で引いた本物のくじの番号を入れることもできます。</p>
+  <div class="frow">一覧の上から <input type="number" id="lotSeeds" min="0" max="255" step="1" value="0" aria-label="シードにする人数"> 人はシードにする（くじを引かない）</div>
+  <p class="dlg-warn" id="lotBlank" hidden></p>
+  <p class="dlg-warn" id="lotWarn" hidden>入れてある試合の結果は、すべて消えます（元に戻すで戻せます）。</p>
+  <div class="row"><button class="sbtn" data-close>やめる</button><button class="sbtn primary" id="lotOk">はじめる</button></div>
+</dialog>
 <dialog id="dlgDraw">
-  <h2>組み合わせを作る</h2>
+  <h2>自動で並べる</h2>
   <div class="draw-form">
     <div class="gl">並べ方</div>
     <label class="chk"><input type="radio" name="drawMode" value="order"><span>入力した順に上から並べる<small>不戦勝（空き）は、なるべく均等に散らします</small></span></label>
-    <label class="chk"><input type="radio" name="drawMode" value="random"><span>抽選で並べる<small>作るたびに変わります</small></span></label>
+    <label class="chk"><input type="radio" name="drawMode" value="random"><span>ランダムに並べる<small>作るたびに変わります</small></span></label>
     <label class="chk indent"><input type="checkbox" id="drawAvoid"><span>同じ所属どうしが、なるべく早い回戦で当たらないようにする</span></label>
     <div class="gl">シード</div>
     <div class="frow">参加者の一覧の上から <input type="number" id="drawSeeds" min="0" max="256" step="1" value="0" aria-label="シードにする人数"> 人をシードにする</div>
@@ -222,8 +266,8 @@
     <p>勝ち抜き戦（トーナメント）の表を作り、試合の結果を入れて勝ち上がりを記録します。人数に合わせて、不戦勝（シード）の枠が自動で入ります。</p>
     <ol>
       <li>左の「大会の名前」に名前を書きます（表のいちばん上に出ます）。</li>
-      <li>「参加者」に名前を入れます。たくさんいるときは<b>［まとめて入力…］</b>に 1 行 1 人で書くか、表計算ソフトから貼り付けます。</li>
-      <li>必要なら<b>［組み合わせを作る…］</b>で、抽選やシードを選んで並べ直します。表の名前をドラッグして入れ替えることもできます。</li>
+      <li>左の「作り方を選ぶ」で、組み合わせの作り方を選びます。<b>［直接編集…］</b>は表に名前を書きこみ、<b>［CSV 流し込み…］</b>は用意した表から作り、<b>［抽選会…］</b>は出場者が順番にくじを引いて決めます。</li>
+      <li>表の名前をドラッグすると、あとから入れ替えられます。</li>
       <li>組み合わせが決まったら、表の上の<b>［組み合わせを確定して結果へ］</b>を押します。</li>
       <li>試合が終わったら、表の<b>勝った人の線をクリック</b>します。勝ち上がった線が赤くなります。得点を入れるときは<b>線のつなぎ目</b>をクリックします。</li>
     </ol>
@@ -240,7 +284,10 @@
       <li><b>シードを変える</b>：表の名前をクリックし、小窓の「シード」で番号を選ぶと、その位置へ移ります（そこにいた人と入れ替わります）。「（不戦勝）」の付いた番号は 1 回戦が不戦勝になる位置です。不戦勝の人の名前の上へドラッグして入れ替えても同じです。</li>
     </ul>
     <details><summary>確定したあとで組み合わせを変える</summary><p>表の上の<b>「① 組み合わせ」</b>を押すと戻れます。結果が入っているときは、戻る前に確認が出ます。戻っただけでは結果は消えません。変えると合わなくなる結果があるときは、変える前に「試合 1・5 の結果が消えます」のように確かめます。</p></details>
-    <details><summary>組み合わせを作る（入力順・抽選・シード）</summary><p><b>入力順</b>は一覧の上から順に並べ、不戦勝はなるべく均等に散らします。<b>抽選</b>は作るたびに並びが変わります。「同じ所属どうしが早く当たらないようにする」を選ぶと、同じ学校・クラスどうしの 1 回戦をなるべく避けます。<b>シード</b>は一覧の上から指定した人数を、決まった位置（第 1 と第 2 は反対の山、など）に置きます。作り直すと、入れた結果は消えます（元に戻すで戻せます）。</p></details>
+    <details open><summary>直接編集で作る</summary><p>人数を決めると、その数だけ場所ができます。表の名前をクリックして書き、<kbd>Enter</kbd> で次の番号へ進みます。書いたあとは、ドラッグや小窓の「シード」「入れ替え」で動かせます。</p></details>
+    <details open><summary>CSV を流し込む</summary><p>「番号,名前,所属」の CSV ファイルを選ぶか、Excel・スプレッドシートの表をコピーして貼り付けます。番号は、トーナメント表の上から数えた位置です。番号の列がなければ、行の順に上から入ります。不戦勝の位置を自分で決めるときは、名前に「不戦勝」と書いた行を入れて、全部で 4・8・16… 行にします。［ひな形の CSV を保存］で、同じ形のファイルを作れます。流し込むと、いまの参加者と組み合わせは置き換わります。</p></details>
+    <details open><summary>抽選会で決める</summary><p>先に出場者（団体）を、くじを引く順に一覧へ登録します。［抽選会…］ではじめると、表は番号だけの空いた状態になります。</p><ul><li><b>画面で引く</b>：［くじを引く］を押すと、残っている番号から同じ確率で 1 つ選び、その番号のところに名前が入ります。</li><li><b>会場で本物のくじを引く</b>：出た番号を「引いた番号」に入れて［入れる］を押します。表の空いている番号を押して、引いた人を選ぶこともできます。</li><li>順番を変えるときは、左の一覧の［選ぶ］で次の人を選びます。</li><li>まちがえたときは元に戻す（⌘Z）か、表の名前をクリックして［くじを取り消す］を押します。</li></ul><p>全員の位置が決まると抽選会は終わり、ふつうの組み合わせとして直せます。途中でも自動で保存されるので、ページを閉じても続きから始められます。</p></details>
+    <details><summary>自動で並べる（入力順・ランダム・シード）</summary><p><b>入力順</b>は一覧の上から順に並べ、不戦勝はなるべく均等に散らします。<b>ランダム</b>は作るたびに並びが変わります。「同じ所属どうしが早く当たらないようにする」を選ぶと、同じ学校・クラスどうしの 1 回戦をなるべく避けます。<b>シード</b>は一覧の上から指定した人数を、決まった位置（第 1 と第 2 は反対の山、など）に置きます。作り直すと、入れた結果は消えます（元に戻すで戻せます）。</p></details>
     <details><summary>3位決定戦</summary><p>左の「3位決定戦をする」を選ぶと、準決勝で負けた 2 人の試合が表の下に出ます。試合番号は決勝の前になります。</p></details>
   </section>
   <section data-help-topic="result" data-help-title="結果を入れる">
@@ -276,7 +323,7 @@
     <h3>このアプリについて</h3>
     <p><b>推奨環境</b>：macOS ＋ Google Chrome。</p>
     <p><b>ご利用にあたって</b>：作った内容は、このブラウザの中か、利用者が選んだファイルに保存し、外部へ送信しません。参加者の名前などの個人情報を入れるときは、パソコンの扱いに気をつけてください。著作権は海城中学高等学校に帰属します。改変・再配布はご遠慮ください。</p>
-    <p class="credit">トーナメント表エディタ　バージョン <span id="appVer">0.4</span> BETA（2026年12月）<br>海城中学高等学校 情報科<br>Copyright © 2026 Kaijo Junior and Senior High School. All Rights Reserved.</p>
+    <p class="credit">トーナメント表エディタ　バージョン <span id="appVer">0.5</span> BETA（2026年12月）<br>海城中学高等学校 情報科<br>Copyright © 2026 Kaijo Junior and Senior High School. All Rights Reserved.</p>
   </section>
 </aside>
 

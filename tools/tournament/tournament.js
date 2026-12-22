@@ -54,6 +54,8 @@ function edit(fn, o = {}){
 }
 function stepHist(from, to){
   if (!from.length) return;
+  if (lot.spin){ stopSpin(); syncLot(); return; }   // くじが回っている間は、それを止めるだけ
+  lot.last = null; lot.pick = '';
   const was = doc.phase;
   to.push(contentJSON(doc)); doc = T.sanitize(JSON.parse(from.pop())); typing = null; closePops(); refresh(); changed();
   if (doc.phase !== was) toast('「' + PHASE_NAME[doc.phase] + '」に戻りました');   // 段階の切り替えも 1 回の変更として戻る
@@ -65,7 +67,7 @@ function syncUndo(){ $('btnUndo').disabled = !hist.undo.length; $('btnRedo').dis
 function refresh(keep){
   st = T.compute(doc);
   if (keep !== 'entries') renderEntries(); else syncEntryMeta();
-  syncPhase(); renderSheet(); renderInfo(); renderSide(); syncView(); syncUndo(); syncTabs();
+  syncPhase(); syncLot(); renderSheet(); renderInfo(); renderSide(); syncView(); syncUndo(); syncTabs();
   document.title = doc.name + ' – トーナメント表エディタ';
 }
 // 日本語の変換中は確定させない（共通仕様 6 章）
@@ -81,6 +83,7 @@ const drawing = () => doc.phase === 'draw';
 async function setPhase(p){
   if (p === doc.phase) return;
   if (p === 'result' && doc.entries.length < 2) return toast('参加者が 2 人以上になると、結果を入れられます');
+  if (doc.lot) return toast('抽選会が終わると、結果へ進めます');
   closePops();
   const n = Object.keys(doc.results).length;
   if (p === 'draw' && n){   // 結果を入れたあとで戻るときは、戻る前に 1 回確かめる
@@ -94,13 +97,14 @@ async function setPhase(p){
 }
 function syncPhase(){
   $('app').dataset.phase = doc.phase;   // 出す・隠すは CSS の .draw-only・.result-only
-  const few = doc.entries.length < 2;
+  const few = doc.entries.length < 2, stop = few || !!doc.lot;
+  $('app').dataset.lot = doc.lot ? '1' : '0';   // 抽選会の途中だけ：.lot-only を出し、.lot-hide を隠す
   document.querySelectorAll('#phaseSeg [data-phase]').forEach(b => {
     b.setAttribute('aria-pressed', String(b.dataset.phase === doc.phase));
-    if (b.dataset.phase === 'result') b.disabled = few;
+    if (b.dataset.phase === 'result') b.disabled = stop;
   });
-  $('btnFix').disabled = few;
-  $('phaseNote').textContent = !drawing() ? '組み合わせは確定しています' : few ? '参加者を 2 人以上入れると、結果へ進めます' : '名前の位置とシードを決めます';
+  $('btnFix').disabled = stop;
+  $('phaseNote').textContent = !drawing() ? '組み合わせは確定しています' : few ? '参加者を 2 人以上入れると、結果へ進めます' : doc.lot ? '抽選会の途中です。全員の位置が決まると、結果へ進めます' : '名前の位置とシードを決めます';
 }
 $('phaseSeg').onclick = e => { const b = e.target.closest('[data-phase]'); if (b) setPhase(b.dataset.phase); };
 $('btnFix').onclick = () => setPhase('result');
@@ -108,6 +112,7 @@ $('btnBackDraw').onclick = () => setPhase('draw');
 // 組み合わせの変更（fn は文書を受け取って変える）。① だけでできる。消える結果があれば、変える前に確かめる
 async function drawEdit(fn, o){
   if (!drawing()){ toast('組み合わせは「' + PHASE_NAME.draw + '」に戻ると変えられます'); return false; }
+  if (doc.lot){ toast('抽選会の途中は変えられません。終わるか、［やめる…］を押してからにします'); return false; }
   const lost = T.wouldLose(doc, fn);
   if (lost.length){
     const nos = lost.map(id => st.byId.get(id).no);
@@ -119,7 +124,7 @@ async function drawEdit(fn, o){
 }
 
 // ===================== 左：大会の情報・参加者 =====================
-const nameOf = id => { const e = doc.entries.find(x => x.id === id); return e && e.name.trim() ? e.name.trim() : '（名前なし）'; };
+const nameOf = id => { if (T.isLotSpot(id)) return '（くじ ' + id.slice(1) + ' 番）'; const e = doc.entries.find(x => x.id === id); return e && e.name.trim() ? e.name.trim() : '（名前なし）'; };
 function renderEntries(){
   if (document.activeElement !== $('inTitle')) $('inTitle').value = doc.title;
   if (document.activeElement !== $('inSub')) $('inSub').value = doc.sub;
@@ -140,32 +145,37 @@ function renderEntries(){
       if (ev.key !== 'Enter' || ev.isComposing) return;
       ev.preventDefault();
       const next = box.querySelectorAll('input.nm')[i + 1];
-      if (next) next.focus(); else if (drawing()) addEntry();
+      if (next) next.focus(); else if (drawing() && !doc.lot) addEntry();
     });
     del.onclick = () => removeEntry(e.id);
-    row.append(no, nm, af, del);
+    if (doc.lot){   // 抽選会の途中：引いた番号か、次に引く人を選ぶボタンを出す
+      const n = doc.lot.drawn[e.id], c = el(n ? 'span' : 'button', n ? 'lot-got' : 'lot-pick' + (lotNext() === e ? ' on' : ''));
+      c.textContent = n ? n + '番' : lotNext() === e ? '次' : '選ぶ';
+      if (!n){ c.title = '「' + nameOf(e.id) + '」が次に引く'; c.setAttribute('aria-pressed', String(lotNext() === e)); c.onclick = () => { if (lot.spin) return; lot.pick = e.id; refresh(); $('btnLot').focus(); }; }
+      row.append(no, nm, af, c);
+    } else row.append(no, nm, af, del);
     box.append(row);
   });
   syncEntryMeta();
 }
 // 参加者の一覧を描き直さずに、数・シードの印・組み合わせの説明だけを合わせる
 function syncEntryMeta(){
-  const n = doc.entries.length, k = Math.min(doc.draw.seeds, n);
+  const n = doc.entries.length, k = Math.min(doc.lot ? doc.lot.seeds : doc.draw.seeds, n);
   $('entryCount').textContent = '参加者（' + n + (n >= T.MAX ? '・上限' : '') + '）';
   document.querySelectorAll('#entryList .entry').forEach((row, i) => {
     const no = row.querySelector('.no'); no.classList.toggle('seed', i < k);
     no.title = i < k ? '第 ' + (i + 1) + ' シード' : '';
   });
   const parts = [n ? n + ' 人・' + st.S + ' 枠' + (st.S > n ? '（不戦勝 ' + (st.S - n) + '）' : '') : 'まだ参加者がいません'];
-  parts.push(doc.draw.mode === 'random' ? '抽選' + (doc.draw.avoid ? '（同じ所属を離す）' : '') : '入力順');
+  if (n) parts.push(doc.lot ? '抽選会の途中（残り ' + T.lotRest(doc).length + '）' : doc.draw.mode === 'random' ? 'ランダム' + (doc.draw.avoid ? '（同じ所属を離す）' : '') : {order: '入力順', direct: '直接編集', csv: 'CSV', lot: '抽選会'}[doc.draw.mode]);
   if (k) parts.push('シード ' + k + ' 人');
   if (doc.third && !drawing()) parts.push('3位決定戦あり');
   $('drawInfo').textContent = parts.join('・');
   $('optThird').checked = doc.third;
   $('optThird').disabled = st.R < 2;
   const nt = $('drawNotice');
-  nt.hidden = !st.oversize;
-  if (st.oversize) nt.innerHTML = '<b>枠が大きすぎます</b>：参加者が減ったので、試合のない回戦があります。［組み合わせを作る…］で作り直すと詰まります。';
+  nt.hidden = !st.oversize || !!doc.lot;
+  if (st.oversize) nt.innerHTML = '<b>枠が大きすぎます</b>：参加者が減ったので、試合のない回戦があります。［自動で並べる…］などで作り直すと詰まります。';
   $('btnAddEntry').disabled = n >= T.MAX;
 }
 onText($('inTitle'), v => edit(() => { doc.title = v.slice(0, T.LIMIT.title); }, {typing: 'title', keep: 'entries'}));
@@ -181,9 +191,10 @@ async function setEntries(next, msg){
       [['やめる', null], ['作り直す', 'ok', true]]);
     if (v !== 'ok') return false;
   }
+  const was = doc.entries.length;
   return edit(() => {
     doc.entries = next; doc.slots = T.place(next, doc.draw); doc.results = {};
-  }, {msg: [msg, '枠が足りなくなったので、' + T.pow2(next.length) + ' 枠で組み合わせを作り直しました'].filter(Boolean).join('。')});
+  }, {msg: [msg, was > 1 && '枠が足りなくなったので、' + T.pow2(next.length) + ' 枠で組み合わせを作り直しました'].filter(Boolean).join('。')});
 }
 async function addEntry(){
   if (doc.entries.length >= T.MAX) return toast('参加者は ' + T.MAX + ' 人までです');
@@ -207,20 +218,222 @@ function syncBulkInfo(){
   const list = T.parseBulk($('bulkText').value);
   $('bulkInfo').textContent = list.length + ' 人' + (list.length ? '（' + T.pow2(list.length) + ' 枠）' : '') + (list.length >= T.MAX ? '。' + T.MAX + ' 人より後は入りません' : '');
 }
+let bulkNext = '';   // まとめて入力のあとに続ける作業（'lot'：抽選会）
+$('dlgBulk').addEventListener('close', () => { setTimeout(() => { bulkNext = ''; $('bulkLead').hidden = true; }); });
 $('btnBulk').onclick = () => { $('bulkText').value = T.bulkText(doc.entries); syncBulkInfo(); $('dlgBulk').showModal(); $('bulkText').focus(); };
 $('bulkText').addEventListener('input', syncBulkInfo);
 $('bulkOk').onclick = async () => {
-  const lines = T.parseBulk($('bulkText').value);
+  const lines = T.parseBulk($('bulkText').value), then = bulkNext;
   $('dlgBulk').close();
   const next = T.matchEntries(doc.entries, lines);
   const before = doc.entries.length;
   await setEntries(next, next.length + ' 人にしました' + (next.length !== before ? '（' + (next.length > before ? '+' : '') + (next.length - before) + ' 人）' : ''));
+  if (then === 'lot' && doc.entries.length >= 2) MAKE.lot();
 };
 
-// 組み合わせを作る
+// ===================== 組み合わせの作り方：直接編集・CSV 流し込み・抽選会 =====================
+const hasResults = () => Object.keys(doc.results).length > 0;
+const MAKE = {direct: openDirect, csv: openCSV, lot: openLot};
+document.addEventListener('click', e => {   // 左の一覧と、空の表のまん中のボタン
+  const b = e.target.closest('[data-make]'); if (!b) return;
+  if (!drawing() || doc.lot) return drawEdit(() => {});
+  closePops(); MAKE[b.dataset.make]();
+});
+const isNamed = e => !!(e.name.trim() || e.affil.trim());
+
+// ---- 直接編集：人数を決めて、表の名前を上から書きこむ ----
+const directN = () => { const v = Math.floor(+$('directN').value); return v >= 2 && v <= T.MAX ? v : 0; };
+function syncDirect(){
+  const n = directN(), named = doc.entries.filter(isNamed).length;
+  $('directInfo').textContent = !n ? '2〜' + T.MAX + ' の数を入れます' : T.pow2(n) + ' 枠' + (T.pow2(n) > n ? '（不戦勝 ' + (T.pow2(n) - n) + '）' : '');
+  $('directWarn').hidden = !n || named <= n;
+  $('directWarn').textContent = '名前の入っている参加者が、下から ' + (named - n) + ' 人外れます（元に戻すで戻せます）。';
+  $('directOk').disabled = !n;
+}
+function openDirect(){ $('directN').value = doc.entries.length >= 2 ? doc.entries.length : 8; syncDirect(); $('dlgDirect').showModal(); $('directN').select(); }
+$('directN').addEventListener('input', syncDirect);
+$('directN').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing){ e.preventDefault(); $('directOk').click(); } });
+$('directOk').onclick = async () => {
+  const n = directN(); if (!n) return;
+  $('dlgDirect').close();
+  const next = doc.entries.slice(), used = new Set(next.map(e => e.id));
+  while (next.length < n) next.push({id: T.newId(used), name: '', affil: ''});
+  for (let i = next.length - 1; i >= 0 && next.length > n; i--) if (!isNamed(next[i])) next.splice(i, 1);   // 減らすときは、名前のない人から
+  next.length = n;
+  // 枠の大きさが同じなら、いまの位置を保つ。変わるとき・まだだれも書いていないときは、上から並べ直す
+  const keep = doc.entries.some(isNamed) && T.pow2(n) === doc.slots.length && T.fitSlots(doc.slots, next);
+  await drawEdit(d => { d.entries = next; d.slots = keep || T.place(next, {mode: 'order'}); d.draw = Object.assign({}, d.draw, {mode: 'direct', seeds: keep ? Math.min(d.draw.seeds, n) : 0}); });
+  if (doc.entries.length !== n) return;   // 確認で「やめる」を選んだ
+  openTools(false);
+  const first = doc.slots.filter(Boolean).find(id => !isNamed(doc.entries.find(e => e.id === id)));
+  if (first) openLeafPop(first); else toast('表の名前をクリックして書き直し、ドラッグして入れ替えます', 3500);
+};
+// 表の上から数えた番号と、その次の人
+const leafNo = id => doc.slots.filter(Boolean).indexOf(id) + 1;
+const leafAfter = id => doc.slots.filter(Boolean)[leafNo(id)] || null;
+
+// ---- CSV 流し込み ----
+let csvRead = null;
+function syncCSV(){
+  const r = csvRead = T.readBracketCSV($('csvText').value), n = r.list.filter(Boolean).length;
+  const box = $('csvPrev'); box.replaceChildren();
+  if (r.list.length){
+    const t = el('table'), h = el('tr'); for (const x of ['番号', '名前', '所属']){ const c = el('th'); c.textContent = x; h.append(c); } t.append(h);
+    r.list.forEach((x, i) => { const tr = el('tr', x ? '' : 'bye'); for (const v of [i + 1, x ? x.name || '（名前なし）' : '不戦勝', x ? x.affil : '']){ const c = el('td'); c.textContent = v; tr.append(c); } t.append(tr); });
+    box.append(t);
+  }
+  const bad = !r.list.length || r.errors.length > 0;   // 間違いがあるうちは、並べ直した見本を出さない
+  box.hidden = bad;
+  $('csvInfo').textContent = bad ? '' : n + ' 人・' + T.pow2(r.list.length) + ' 枠。' + (r.hasNo ? '「番号」の順に、表の上から入れます。' : '行の順に、表の上から入れます。');
+  const er = $('csvErr'); er.hidden = !r.errors.length && !r.warns.length;
+  er.textContent = r.errors.slice(0, 6).concat(r.errors.length > 6 ? ['ほか ' + (r.errors.length - 6) + ' 件'] : [], r.warns).join('\n');
+  $('csvOk').disabled = bad;
+}
+function openCSV(){
+  $('csvText').value = ''; $('csvFile').value = ''; $('csvWarn').hidden = !doc.entries.length;
+  $('csvWarn').textContent = 'いまの参加者と組み合わせ' + (hasResults() ? '、入れてある結果' : '') + 'は、流し込んだ内容に置き換わります（元に戻すで戻せます）。';
+  syncCSV(); $('dlgCSV').showModal(); $('btnCsvFile').focus();
+}
+// 文字コードは UTF-8 → だめなら Shift_JIS（日本語の Excel の「CSV」）。UTF-16 は先頭の印で見分ける
+function decodeText(buf){
+  const b = new Uint8Array(buf);
+  if (b[0] === 0xFF && b[1] === 0xFE) return new TextDecoder('utf-16le').decode(buf);
+  if (b[0] === 0xFE && b[1] === 0xFF) return new TextDecoder('utf-16be').decode(buf);
+  try { return new TextDecoder('utf-8', {fatal: true}).decode(buf); } catch { return new TextDecoder('shift_jis').decode(buf); }
+}
+async function loadCSVFile(f){
+  if (!f) return;
+  const ng = t => { $('csvText').value = ''; syncCSV(); $('csvErr').textContent = t; $('csvErr').hidden = false; };   // 知らせはダイアログの後ろに隠れるので、中に出す
+  if (/\.(xlsx?|numbers|ods)$/i.test(f.name)) return ng('Excel などのファイルは、CSV に書き出してから選びます。表をコピーして、下に貼り付けることもできます。');
+  if (f.size > 1e6) return ng('ファイルが大きすぎます（1MB まで）。');
+  try { $('csvText').value = decodeText(await f.arrayBuffer()).replace(/^\uFEFF/, ''); syncCSV(); }
+  catch (e){ ng('ファイルを読めませんでした：' + e.message); }
+}
+$('btnCsvFile').onclick = () => { $('csvFile').value = ''; $('csvFile').click(); };   // 同じファイルを直して選び直せるように
+$('csvFile').onchange = e => loadCSVFile(e.target.files[0]);
+$('csvText').addEventListener('input', syncCSV);
+$('dlgCSV').addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+$('dlgCSV').addEventListener('drop', e => { if (e.dataTransfer.files.length){ e.preventDefault(); loadCSVFile(e.dataTransfer.files[0]); } });
+$('btnCsvSample').onclick = () => {
+  const has = doc.entries.length > 0;
+  const rows = has ? T.bracketRows(doc) : [['番号', '名前', '所属'], ['1', 'あおば', '1年'], ['2', 'さくら', '2年'], ['3', 'ひまわり', '3年'], ['4', 'もみじ', '1年']];
+  download(new Blob(['\uFEFF' + T.toCSV(rows)], {type: 'text/csv'}), has ? safeName(doc.name) + '_組み合わせ.csv' : '組み合わせの見本.csv');
+  toast(has ? 'いまの組み合わせを CSV にして、ダウンロードのフォルダに保存しました' : '見本をダウンロードのフォルダに保存しました');
+};
+$('csvOk').onclick = () => {
+  if (!csvRead || csvRead.errors.length || !csvRead.list.length) return;
+  const r = csvRead; $('dlgCSV').close();
+  edit(() => T.applyBracket(doc, r.list, r.full), {msg: r.list.filter(Boolean).length + ' 人の組み合わせを流し込みました'});
+  openTools(false);
+};
+
+// ---- 抽選会 ----
+const lot = {pick: '', spin: null, last: null};   // pick：次に引く人（選んだとき）、spin：番号が回っている間、last：直前に決まった {id, no, doc}
+const lotNext = () => { if (!doc.lot) return null; const w = T.lotWaiting(doc); return w.find(e => e.id === lot.pick) || w[0] || null; };
+// 残りの番号から同じ確率で 1 つ選ぶ
+function fairPick(a){
+  const lim = Math.floor(0x100000000 / a.length) * a.length, u = new Uint32Array(1);
+  do crypto.getRandomValues(u); while (u[0] >= lim);
+  return a[u[0] % a.length];
+}
+const lotSeedN = () => Math.max(0, Math.min(doc.entries.length - 1, Math.floor(+$('lotSeeds').value) || 0));
+function syncLotForm(){
+  const n = doc.entries.length, k = lotSeedN(), blank = doc.entries.filter(e => !e.name.trim()).length;
+  $('lotCount').textContent = '出場者は ' + n + ' 人（団体）です。' + (k ? '一覧の上から ' + k + ' 人は、シードの位置に先に入ります。残りの ' + (n - k) + ' 人が、一覧の順に引きます。' : '一覧の上から順に、1〜' + n + ' 番のくじを引きます。');
+  $('lotBlank').hidden = !blank; $('lotBlank').textContent = '名前のない参加者が ' + blank + ' 人います。';
+}
+function openLot(){
+  if (doc.entries.length < 2){   // 先に出場者を登録してもらう
+    $('btnBulk').onclick(); bulkNext = 'lot'; $('bulkLead').hidden = false;
+    return;
+  }
+  $('lotSeeds').max = doc.entries.length - 1; $('lotSeeds').value = 0; $('lotWarn').hidden = !hasResults();
+  syncLotForm(); $('dlgLot').showModal(); $('lotOk').focus();
+}
+$('lotSeeds').addEventListener('input', syncLotForm);
+$('lotOk').onclick = () => {
+  const k = lotSeedN(); $('dlgLot').close();
+  lot.pick = ''; lot.last = null;
+  edit(() => T.lotStart(doc, k)); openTools(false); $('btnLot').focus();
+};
+function syncLot(){
+  if (!doc.lot){ stopSpin(); return; }
+  const rest = T.lotRest(doc), nx = lotNext(), last = lot.last && doc.lot.drawn[lot.last.id] === lot.last.no ? lot.last : null;
+  if (!lot.spin) $('lotNum').textContent = last ? last.no : '？';
+  $('lotNum').classList.toggle('got', !!last && !lot.spin);
+  $('lotLast').textContent = last ? '「' + nameOf(last.id) + '」は ' + last.no + ' 番' : '';
+  $('lotWho').textContent = nx ? nameOf(nx.id) : '';
+  $('lotAf').textContent = nx && nx.affil.trim() ? '（' + nx.affil.trim() + '）' : '';
+  $('lotLeft').textContent = '残り ' + rest.length;
+  for (const id of ['btnLot', 'lotNo', 'btnLotNo', 'btnLotRest', 'btnLotQuit']) $(id).disabled = !!lot.spin;
+}
+function stopSpin(){ if (lot.spin){ clearInterval(lot.spin); lot.spin = null; } }
+// 番号を決めて表に入れる
+function lotDecide(id, no){
+  stopSpin();
+  const name = nameOf(id);
+  lot.last = {id, no}; lot.pick = '';
+  const d = doc;
+  if (!edit(() => T.lotPut(doc, id, no))){ lot.last = null; refresh(); return false; }
+  if (!d.lot) toast('「' + name + '」は ' + no + ' 番。全員の位置が決まり、抽選会が終わりました', 5000);
+  return true;
+}
+$('btnLot').onclick = () => {
+  const nx = lotNext(); if (!nx || lot.spin) return;
+  closePops();
+  const rest = T.lotRest(doc), no = fairPick(rest), id = nx.id, d = doc, t0 = Date.now();
+  const done = () => { if (doc !== d || !doc.lot) return stopSpin(); lotDecide(id, no); if (doc.lot) $('btnLot').focus(); else $('btnFix').focus(); };
+  if (rest.length === 1 || matchMedia('(prefers-reduced-motion:reduce)').matches) return done();
+  // 番号が回って見えるのは演出だけ。番号は押したときに決まっている
+  let k = 0;
+  lot.spin = setInterval(() => { if (Date.now() - t0 > 1100) return done(); $('lotNum').textContent = rest[k++ % rest.length]; }, 70);
+  lot.last = null; syncLot();
+};
+// 会場で本物のくじを引いたときは、番号を入れる
+$('lotForm').onsubmit = e => {
+  e.preventDefault();
+  const v = $('lotNo').value.trim().replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)), no = +v, nx = lotNext();
+  if (!nx || lot.spin) return;
+  if (!/^\d+$/.test(v) || no < 1 || no > doc.entries.length){ toast('1〜' + doc.entries.length + ' の番号を入れます'); return $('lotNo').select(); }
+  if (!T.lotRest(doc).includes(no)){ toast(no + ' 番は「' + nameOf(doc.slots[T.lotPos(doc.entries.length)[no - 1]]) + '」に決まっています'); return $('lotNo').select(); }
+  $('lotNo').value = '';
+  lotDecide(nx.id, no);
+  if (doc.lot) $('lotNo').focus(); else $('btnFix').focus();
+};
+$('btnLotRest').onclick = async () => {
+  const n = T.lotRest(doc).length, d = doc;
+  const v = await confirmDialog('残りをまとめて引く', '残りの ' + n + ' 人の番号を、いちどに決めます（元に戻すで戻せます）。', [['やめる', null], ['まとめて引く', 'ok', true]]);
+  if (v !== 'ok' || doc !== d || !doc.lot) return;
+  lot.last = null; lot.pick = '';
+  edit(() => { while (doc.lot) T.lotPut(doc, T.lotWaiting(doc)[0].id, fairPick(T.lotRest(doc))); }, {msg: '残りの ' + n + ' 人の位置が決まり、抽選会が終わりました'});
+  $('btnFix').focus();
+};
+$('btnLotQuit').onclick = async () => {
+  const n = Object.keys(doc.lot.drawn).length - doc.lot.seeds, d = doc;
+  const v = await confirmDialog('抽選会をやめますか', (n ? 'これまでに引いた ' + n + ' 人分の番号を取り消して、' : '') + '抽選会の前の組み合わせに戻ります（元に戻すで戻せます）。', [['続ける', null], ['抽選会をやめる', 'ok', true]]);
+  if (v !== 'ok' || doc !== d || !doc.lot) return;
+  edit(() => T.lotQuit(doc), {msg: '抽選会をやめました'});
+};
+// 表の空いている番号を押したとき：引いた人を選んで入れる
+function openSpotPop(spot){
+  if (!doc.lot || lot.spin) return;
+  hideMatchPop(); hideLeafPop();
+  const no = +spot.slice(1), g = $('sheet').querySelector('.leaf[data-id="' + spot + '"]');
+  selLeaf = spot; if (g) g.classList.add('sel');
+  const pop = $('leafPop'); pop.replaceChildren();
+  pop.append(popHead('くじ ' + no + ' 番', hideLeafPop));
+  const r = el('div', 'fp-row'), l = el('label'), s = el('select'); l.textContent = '引いた人'; s.id = 'spotWho'; l.htmlFor = 'spotWho';
+  for (const e of T.lotWaiting(doc)) s.append(new Option(nameOf(e.id) + (e.affil.trim() ? '（' + e.affil.trim() + '）' : ''), e.id));
+  s.value = lotNext().id; r.append(l, s);
+  const f = el('div', 'fp-foot end'), ok = el('button', 'sbtn primary'); ok.textContent = 'この番号に入れる';
+  ok.onclick = () => { const id = s.value; hideLeafPop(); lotDecide(id, no); };
+  f.append(ok); pop.append(r, f); placePop(pop, g); ok.focus();
+}
+
+// 自動で並べる
 $('btnDraw').onclick = () => {
   const f = $('dlgDraw');
-  f.querySelectorAll('input[name=drawMode]').forEach(r => { r.checked = r.value === doc.draw.mode; });
+  f.querySelectorAll('input[name=drawMode]').forEach(r => { r.checked = r.value === (doc.draw.mode === 'random' ? 'random' : 'order'); });
   $('drawAvoid').checked = doc.draw.avoid;
   $('drawSeeds').value = Math.min(doc.draw.seeds, doc.entries.length);
   $('drawSeeds').max = doc.entries.length;
@@ -236,7 +449,7 @@ $('drawOk').onclick = () => {
   const seeds = Math.max(0, Math.min(doc.entries.length, Math.floor(+$('drawSeeds').value) || 0));
   $('dlgDraw').close();
   edit(() => { doc.draw = {mode, seeds, avoid: $('drawAvoid').checked}; doc.slots = T.place(doc.entries, doc.draw); doc.results = {}; },
-    {msg: mode === 'random' ? '抽選で組み合わせを作りました' : '組み合わせを作り直しました'});
+    {msg: mode === 'random' ? 'ランダムに並べました' : '組み合わせを作り直しました'});
 };
 
 // ===================== 中央：トーナメント表を描く =====================
@@ -253,14 +466,17 @@ const vChars = s => Array.from(s).map(c => VMAP[c] || c);
 function buildSheet(o){
   const v = doc.view, R = st.R, pal = o.pal, screen = o.screen;
   const ents = new Map(doc.entries.map(e => [e.id, e]));
-  const nm = id => { const e = ents.get(id); return e && e.name.trim() ? e.name.trim() : '（名前なし）'; };
+  const spot = T.isLotSpot, showNo = v.nums || !!doc.lot;   // spot：まだ引かれていないくじの番号。抽選会の途中は、いつも番号を出す
+  const nm = id => { if (spot(id)) return ''; const e = ents.get(id); return e && e.name.trim() ? e.name.trim() : '（名前なし）'; };
   const af = id => { const e = ents.get(id); return v.affil && e ? e.affil.trim() : ''; };
   const bg = [], norm = [], win = [], txt = [];
   const seg = (p, q, w) => { if (Math.abs(p[0] - q[0]) < .01 && Math.abs(p[1] - q[1]) < .01) return; (w ? win : norm).push('M' + f1(p[0]) + ' ' + f1(p[1]) + 'L' + f1(q[0]) + ' ' + f1(q[1])); };
   const text = (x, y, s, t = {}) => txt.push('<text x="' + f1(x) + '" y="' + f1(y) + '" dy=".35em" font-size="' + (t.size || SZ.name) + '"' +
     (t.anchor ? ' text-anchor="' + t.anchor + '"' : '') + (t.bold ? ' font-weight="700"' : '') + ' fill="' + (t.fill || pal.ink) + '">' + s + '</text>');
   const label = id => esc(nm(id)) + (af(id) ? '<tspan font-size="' + SZ.affil + '" fill="' + pal.mute + '">（' + esc(af(id)) + '）</tspan>' : '');
-  const labelW = id => tw(nm(id), SZ.name) + (af(id) ? tw('（' + af(id) + '）', SZ.affil) : 0);
+  const labelW = id => spot(id) ? 60 : tw(nm(id), SZ.name) + (af(id) ? tw('（' + af(id) + '）', SZ.affil) : 0);
+  // 名前の欄の幅：抽選会の途中は全員の名前が入る幅にしておく（引くたびに表の大きさが変わらないように）
+  const nameWs = () => leaves.map(l => labelW(l.id)).concat(doc.lot ? doc.entries.map(e => labelW(e.id)) : []);
   const numMark = (x, y, no, anchor) => {   // 試合番号：小さな丸（3 けたは横長）
     const s = String(no), w = Math.max(15, tw(s, SZ.num) + 7);
     const cx = anchor === 'start' ? x + w / 2 : anchor === 'end' ? x - w / 2 : x;
@@ -292,7 +508,7 @@ function buildSheet(o){
   };
   const leafHit = (n, x1, y1, x2, y2) => {
     if (!screen || n.pseudo) return;
-    bg.push('<g class="leaf' + (n.id === selLeaf ? ' sel' : '') + '" data-p="' + n.p + '" data-id="' + n.id + '" tabindex="0" role="button" aria-label="' + esc((v.nums ? n.no + '番 ' : '') + nm(n.id) + (af(n.id) ? '（' + af(n.id) + '）' : '')) + '。Enter で名前の変更' + (drawing() ? '・入れ替え' : '') + '">' +
+    bg.push('<g class="leaf' + (n.id === selLeaf ? ' sel' : '') + (spot(n.id) ? ' spot' : doc.lot && lot.last && lot.last.id === n.id ? ' just' : '') + '" data-p="' + n.p + '" data-id="' + n.id + '" tabindex="0" role="button" aria-label="' + esc((showNo ? n.no + '番 ' : '') + (spot(n.id) ? 'まだ引かれていないくじ' : nm(n.id)) + (af(n.id) ? '（' + af(n.id) + '）' : '')) + (spot(n.id) ? '。Enter で引いた人を選ぶ' : '。Enter で名前の変更' + (drawing() && !doc.lot ? '・入れ替え' : '')) + '">' +
       '<rect class="lhit" x="' + f1(Math.min(x1, x2)) + '" y="' + f1(Math.min(y1, y2)) + '" width="' + f1(Math.abs(x2 - x1)) + '" height="' + f1(Math.abs(y2 - y1)) + '" rx="5"/></g>');
   };
 
@@ -339,7 +555,7 @@ function buildSheet(o){
   let y0 = pad;
   const titleY = y0 + 11, subY = y0 + (title ? 34 : 9);
   y0 += (title ? 30 : 0) + (sub ? 22 : 0) + (title || sub ? 10 : 0);
-  const numW = v.nums ? tw(String(Math.max(st.n, 1)), SZ.num + 1) + 12 : 0;
+  const numW = showNo ? tw(String(Math.max(st.n, 1)), SZ.num + 1) + 12 : 0;
   const champText = st.champion ? esc(nm(st.champion)) : '';
   const champW = st.champion ? tw(nm(st.champion), SZ.champ, true) : 0;
   const roundsWithMatch = st.rounds.map(rr => rr.some(m => m.kind === 'match'));
@@ -354,7 +570,7 @@ function buildSheet(o){
     }
     n.no = ++no;
     text(x + (right ? 6 : -6), y, label(n.id), {anchor: right ? 'start' : 'end'});
-    if (v.nums) text(right ? x + o.nameW + 8 : x - o.nameW - 8, y, String(n.no), {size: SZ.num + 1, anchor: right ? 'start' : 'end', fill: pal.mute});
+    if (showNo) text(right ? x + o.nameW + 8 : x - o.nameW - 8, y, String(n.no), {size: SZ.num + 1, anchor: right ? 'start' : 'end', fill: pal.mute});
     if (right) leafHit(n, x - 2, y - U / 2 + 2, x + o.nameW + numW + 4, y + U / 2 - 2);
     else leafHit(n, x - o.nameW - numW - 4, y - U / 2 + 2, x + 2, y + U / 2 - 2);
   };
@@ -377,7 +593,7 @@ function buildSheet(o){
   if (!doc.entries.length) return null;
   if (v.layout === 'h'){
     const root = tree(R, 0, leaves); leaves.forEach((l, k) => { l.b = k; }); setB(root);
-    o.nameW = Math.max(40, ...leaves.map(l => labelW(l.id))) + 10;
+    o.nameW = Math.max(40, ...nameWs()) + 10;
     if (st.third) o.nameW = Math.max(o.nameW, thirdNameW());
     const x0 = pad + numW + o.nameW, roundY = y0 + 8, top = y0 + 34;
     const X = d => x0 + d * COL, Y = b => top + b * U;
@@ -395,7 +611,7 @@ function buildSheet(o){
     lL.forEach((l, k) => { l.b = k; }); lR.forEach((l, k) => { l.b = k; });
     if (rootL) setB(rootL); if (rootR) setB(rootR);
     leaves.push(...lL, ...lR);
-    o.nameW = Math.max(40, ...leaves.map(l => labelW(l.id))) + 10;
+    o.nameW = Math.max(40, ...nameWs()) + 10;
     if (st.third) o.nameW = Math.max(o.nameW, thirdNameW());
     const xL0 = pad + numW + o.nameW, XL = d => xL0 + d * COL, cx = XL(R), XR = d => 2 * cx - XL(d);
     const champLY = y0 + 4, champY = y0 + 22, stubY = y0 + 36, roundY = y0 + 52, top = y0 + 72;
@@ -446,12 +662,14 @@ function buildSheet(o){
     const Y = d => stubY + (R + .45 - d) * ROW;
     const map = {pt: (b, d) => [X(b), Y(d)], kind: 'v'};
     for (let r = 1; r <= R; r++) if (roundsWithMatch[r - 1]) text(pad, Y(r - .5), T.roundName(r, R), {size: SZ.round, fill: pal.mute});
-    let maxLen = 0;
+    // 抽選会の途中は、全員の名前が入る高さにしておく（引くたびに表の大きさが変わらないように）
+    const vLen = e => (showNo ? 22 : 8) + Array.from(e.name.trim() || '（名前なし）').length * lineH + (v.affil && e.affil.trim() ? 5 + Array.from(e.affil.trim()).length * 12.5 : 0);
+    let maxLen = doc.lot ? Math.max(...doc.entries.map(vLen)) : 0;
     const vLeaf = (n, mp) => {
       const [x, y] = mp.pt(n.b, 0);
       n.no = ++no;
-      let yy = y + (v.nums ? 22 : 8);
-      if (v.nums) text(x, y + 10, String(n.no), {size: SZ.num + 1, anchor: 'middle', fill: pal.mute});
+      let yy = y + (showNo ? 22 : 8);
+      if (showNo) text(x, y + 10, String(n.no), {size: SZ.num + 1, anchor: 'middle', fill: pal.mute});
       const startY = yy;
       const tsp = [];
       for (const c of vChars(nm(n.id))){ yy += c === ' ' || c === '　' ? lineH / 2 : lineH; if (c.trim()) tsp.push('<tspan x="' + f1(x) + '" y="' + f1(yy - lineH / 2) + '">' + esc(c) + '</tspan>'); }
@@ -461,7 +679,7 @@ function buildSheet(o){
       }
       txt.push('<text dy=".35em" font-size="' + SZ.name + '" text-anchor="middle" fill="' + pal.ink + '">' + tsp.join('') + '</text>');
       maxLen = Math.max(maxLen, yy - y);
-      leafHit(n, x - U / 2 + 2, y - 4, x + U / 2 - 2, Math.max(yy + 4, startY + 30));
+      leafHit(n, x - U / 2 + 2, y - 4, x + U / 2 - 2, spot(n.id) ? y + maxLen : Math.max(yy + 4, startY + 30));
     };
     text(pad, champLY, '優勝', {size: SZ.round, fill: pal.mute});
     walk(root, R + .45, map, null, 0, !!st.champion, vLeaf);
@@ -498,7 +716,7 @@ function renderSheet(){
   const box = $('sheet');
   const s = buildSheet({screen: true, pal: PAL_SCREEN()});
   if (!s){
-    box.innerHTML = '<div class="empty"><b>まだ参加者がいません</b><br>左の「参加者」に名前を入れるか、［まとめて入力…］で<br>1 行に 1 人ずつ貼り付けると、ここに表ができます。</div>';
+    box.innerHTML = '<div class="empty"><b>組み合わせの作り方を選びます</b><div class="make">' + $('makeBtns').innerHTML + '</div>左の「参加者」に名前を入れても、表ができます。</div>';
     sheetSize = {W: 0, H: 0}; syncZoom(); setHint(); return;
   }
   sheetSize = {W: s.W, H: s.H};
@@ -541,15 +759,15 @@ let selMatch = null, selLeaf = null;
 let drag = null;
 function setHint(t){
   $('hint').textContent = t !== undefined ? t : !doc.entries.length ? '' :
-    drawing() ? '名前をドラッグして入れ替える　名前をクリックしてシードを変える' : '勝った人の線を押す　つなぎ目で得点を入れる';
+    doc.lot ? '空いている番号を押して、引いた人を入れることもできます' : drawing() ? '名前をドラッグして入れ替える　名前をクリックしてシードを変える' : '勝った人の線を押す　つなぎ目で得点を入れる';
 }
 $('sheet').addEventListener('pointerdown', e => {
-  if (e.button !== 0) return;
+  if (e.button !== 0 || e.target.closest('button')) return;
   const leaf = e.target.closest('.leaf'), mh = e.target.closest('.mhit, .shit');
   if (mh) return;   // 試合・線は click で
   const box = $('sheet');
   // tap：動かさずに離したら小窓を開く名前。leaf：つかんで動かす名前（① だけ。② では名前の上からでも表を動かす）
-  drag = {x: e.clientX, y: e.clientY, sl: box.scrollLeft, st: box.scrollTop, tap: leaf, leaf: drawing() ? leaf : null, moved: false, id: e.pointerId, over: null};
+  drag = {x: e.clientX, y: e.clientY, sl: box.scrollLeft, st: box.scrollTop, tap: leaf, leaf: drawing() && !doc.lot ? leaf : null, moved: false, id: e.pointerId, over: null};
   box.setPointerCapture(e.pointerId);
   if (!leaf) box.classList.add('panning');
 });
@@ -706,22 +924,33 @@ function hideMatchPop(){
   if (f) f.focus({preventScroll: true});
 }
 function openLeafPop(id){
+  if (T.isLotSpot(id)) return openSpotPop(id);
   const p = doc.slots.indexOf(id), e = doc.entries.find(x => x.id === id); if (p < 0 || !e) return;
   hideMatchPop();
   selLeaf = id;
   document.querySelectorAll('#sheet .leaf.sel').forEach(n => n.classList.remove('sel'));
   const g = $('sheet').querySelector('.leaf[data-id="' + id + '"]'); if (g) g.classList.add('sel');
   const pop = $('leafPop'); pop.replaceChildren();
-  pop.append(popHead('参加者', hideLeafPop));
+  const direct = drawing() && !doc.lot;   // 位置も変えられるとき。Enter で表の次の人へ進み、続けて書ける
+  pop.append(popHead(leafNo(id) + ' 番の参加者', hideLeafPop));
   const mk = (label, key, max, ph) => {
     const r = el('div', 'fp-row'), l = el('label'); l.textContent = label;
     const inp = el('input', '', {type: 'text', maxlength: max, placeholder: ph}); inp.value = e[key]; inp.id = 'leaf_' + key; l.htmlFor = inp.id;
     onText(inp, v => edit(() => { e[key] = v.slice(0, max); }, {typing: key[0] + ':' + id}));
-    inp.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing){ ev.preventDefault(); hideLeafPop(); } });
+    inp.addEventListener('keydown', ev => { if (ev.key !== 'Enter' || ev.isComposing) return; ev.preventDefault(); const nx = direct && leafAfter(id); if (nx) openLeafPop(nx); else hideLeafPop(); });
     r.append(l, inp); pop.append(r); return inp;
   };
   const first = mk('名前', 'name', T.LIMIT.name, '名前');
   mk('所属', 'affil', T.LIMIT.affil, '学校・クラス・チームなど');
+  if (doc.lot){
+    const no = doc.lot.drawn[id], seed = doc.entries.indexOf(e) < doc.lot.seeds;
+    const nt = el('p', 'fp-note'); nt.textContent = seed ? 'シードなので、くじを引かずに ' + no + ' 番に決まっています。' : 'くじで ' + no + ' 番に決まりました。';
+    const ft = el('div', 'fp-foot'), bk = el('button', 'sbtn danger', {title: 'この番号を戻して、引き直せるようにする'}), cl = el('button', 'sbtn primary');
+    bk.textContent = 'くじを取り消す'; bk.disabled = seed; bk.onclick = () => { hideLeafPop(); lot.pick = id; lot.last = null; edit(() => T.lotBack(doc, id), {msg: '「' + nameOf(id) + '」の ' + no + ' 番を取り消しました'}); };
+    cl.textContent = '閉じる'; cl.onclick = hideLeafPop;
+    ft.append(bk, cl); pop.append(nt, ft); placePop(pop, g); first.focus(); first.select();
+    return;
+  }
   if (!drawing()){   // ② では名前と所属の書き間違いだけを直せる
     const nt = el('p', 'fp-note'); nt.textContent = '位置・シードの変更は「' + PHASE_NAME.draw + '」に戻るとできます。当日の棄権は、相手を勝ちにしてメモに「棄権」と書きます。';
     const ft = el('div', 'fp-foot end'), cl = el('button', 'sbtn primary'); cl.textContent = '閉じる'; cl.onclick = hideLeafPop;
@@ -756,7 +985,7 @@ function openLeafPop(id){
   const sb = el('button', 'sbtn'); sb.textContent = '入れ替える';
   sb.onclick = async () => { if (sel.value === '') return sel.focus(); await swapSlots(p, +sel.value); hideLeafPop(); };
   sr.append(sl, sel, sb); pop.append(sr);
-  const hint = el('p', 'fp-note'); hint.textContent = '表の名前を、ほかの名前の上へドラッグしても入れ替えられます（不戦勝の人と入れ替えると、シードが入れ替わります）。'; pop.append(hint);
+  const hint = el('p', 'fp-note'); hint.textContent = 'Enter で次の番号の人へ進みます。表の名前を、ほかの名前の上へドラッグしても入れ替えられます（不戦勝の人と入れ替えると、シードが入れ替わります）。'; pop.append(hint);
   const foot = el('div', 'fp-foot');
   const del = el('button', 'sbtn danger', {title: 'この参加者をトーナメントから外す（その枠は不戦勝になる）'}); del.textContent = 'この参加者を外す';
   del.onclick = () => removeEntry(id);
@@ -954,7 +1183,7 @@ function stashTab(){
 function showTab(){
   const t = tabs[cur];
   clearTimeout(save.fileTimer);
-  closePops();
+  closePops(); stopSpin(); lot.last = null; lot.pick = '';
   doc = t.doc; hist.undo = t.hist.undo; hist.redo = t.hist.redo; zoom.z = t.zoom.z; zoom.fit = t.zoom.fit;
   Object.assign(save, {mark: t.mark, where: t.where, time: t.time, fileHandle: t.fileHandle, autoFile: t.autoFile});
   typing = null;
@@ -1123,7 +1352,8 @@ function confirmDialog(title, text, buttons){
       const b = el('button', 'sbtn' + (primary ? ' primary' : '')); b.textContent = label;
       b.onclick = () => { dlg.onclose = null; dlg.close(); if (back && back.isConnected) back.focus(); res(val); }; row.append(b);
     }
-    dlg.onclose = () => { if (back && back.isConnected) back.focus(); res(null); };
+    dlg.onclose = () => { if (dlg.open) return;   // 前の確認の「閉じた」が遅れて届いたとき、いまの確認を取り消さない
+      if (back && back.isConnected) back.focus(); res(null); };
     dlg.showModal();
   });
 }
