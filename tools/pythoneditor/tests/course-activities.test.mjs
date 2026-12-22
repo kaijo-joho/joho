@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { unitPractice } from '../course-activities.mjs';
-import { isLegacyColabGrade, legacyLinks } from '../production-course.mjs';
+import { ProductionCourse, isLegacyColabGrade, legacyLinks } from '../production-course.mjs';
 import { exampleActivities } from '../course-activities-data.mjs';
 import { productionTestUnits } from '../production-test.mjs';
 import { matchesPracticeStep, practiceQuestions, practiceSteps } from '../course-practice-checks.mjs';
@@ -56,6 +56,27 @@ test('コードを読む練習の設問は選択肢に含まれる正答を持�
   const [first] = questions;
   assert.deepEqual(practiceQuestions({ questions: [{ ...first, answer: '終了 6' }] }), []);
   assert.deepEqual(practiceQuestions({ questions: [{ ...first, choices: [first.answer, first.answer] }] }), []);
+});
+
+test('1-1の例題は商と余りを数式だけで確認する', () => {
+  const example = exampleActivities.py11[0];
+  assert.equal(example.code, '4 * (-9 // 4) + (-9 % 4)');
+  assert.deepEqual(practiceQuestions(example).map(question => question.answer), ['-3 と 3', '2 と 1']);
+  assert.doesNotMatch(JSON.stringify(example), /print/);
+});
+
+test('配付された読む例題は、Cだけの単元でも練習の一覧に入る', () => {
+  const item = {kind:'exercise', id:'py33-reading', code:'2 + 3',
+    questions:[{prompt:'式の値は？',choices:['4','5'],answer:'5',explanation:'2と3を足すと5です。'}]};
+  const set = {setId:'py33c',questions:[]};
+  const unit = productionTestUnits.find(unit => unit.id === 'py33');
+  const course = Object.assign(Object.create(ProductionCourse.prototype), {
+    unit, lessonId:'demo-py33',
+    host:{sets:() => [set]},
+    activities:{items:() => unitPractice(unit,[item],[])}
+  });
+  assert.deepEqual(course.extraSteps(set).map(step => step.questionId), ['practice-py33-reading']);
+  assert.equal(unitPractice(unit,[],[]).some(candidate => candidate.id === item.id), false);
 });
 
 const run = (programStdout, rest = {}) => ({

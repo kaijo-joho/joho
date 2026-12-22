@@ -35,8 +35,7 @@ export function productionTestExerciseRevision(unitId) {
 
 // 公開レッスンだけの更新では、学校向けの演習版や保存キーを変更しない。
 export function productionTestEditorRevision(unitId) {
-  if (unitId === 'py11') return '20261222-py11-expressions';
-  return productionTestUnit(unitId) ? '20261222-intro-ab' : undefined;
+  return productionTestUnit(unitId) ? '20261222-practice-review' : undefined;
 }
 
 export const productionTestTabs = Object.freeze(['lesson', 'exercises', 'quiz']);

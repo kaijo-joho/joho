@@ -1,5 +1,5 @@
-import { productionTestExerciseRevision, productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261222-py11-expressions';
-import { CourseActivities } from './course-activities.mjs?v=20261222-course-examples';
+import { productionTestExerciseRevision, productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261222-practice-review';
+import { CourseActivities } from './course-activities.mjs?v=20261222-practice-review';
 import { questionKey } from './core.mjs';
 
 const $ = id => document.getElementById(id);
@@ -151,6 +151,7 @@ export class ProductionCourse {
     this.host = host;
     this.activities = new CourseActivities(this);
     this.lessonId = 'demo-' + unit.id;
+    this.legacyExercises = !!productionTestExerciseRevision(unit.id) && new URLSearchParams(location.search).get('legacy') === '1';
     this.narrow = matchMedia('(max-width: 830px)');
     this.tab = 'lesson';
     this.view = 'notice';
@@ -159,6 +160,13 @@ export class ProductionCourse {
     document.body.dataset.productionCourse = '';
     document.querySelector('#topbar h1').textContent = 'Python講座';
     document.title = unit.title + ' | Python講座（本番前検証）';
+    if (this.legacyExercises) {
+      const edition = $('course-exercise-edition');
+      $('editor-header').append(edition);
+      $('course-exercise-edition-label').hidden = false;
+      $('course-exercise-edition-link').textContent = '新版を開く';
+      edition.hidden = false;
+    }
     $('course-content').setAttribute('role', 'tabpanel');
     $('course-nav-actions').prepend(document.querySelector('.question-actions'));
     const submit = $('formal-submit');
@@ -238,8 +246,10 @@ export class ProductionCourse {
   get exercises() { return this.unit.exercises.map(id => this.host.sets().find(set => set.setId === id)).filter(Boolean); }
 
   get practiceExerciseSet() {
-    const standardSet = this.exercises.find(set => !set.setId.endsWith('c'));
+    const sets = this.exercises;
+    const standardSet = sets.find(set => !set.setId.endsWith('c'));
     if (standardSet) return standardSet;
+    if (sets.length && this.unit.exercises.every(id => id.endsWith('c'))) return sets[0];
     // 既存の演習セットがない単元も、配付された例題は演習タブで開ける。
     if (!this.unit.exercises.length && this.activities.items().some(item => item.kind === 'exercise')) {
       return { setId: 'practice-' + this.unit.id, questions: [] };
@@ -269,8 +279,7 @@ export class ProductionCourse {
   }
 
   makeTabs() {
-    const legacy = new URLSearchParams(location.search).get('legacy') === '1';
-    const exercises = this.unit.exercises.filter(id => !legacy || !id.endsWith('c'));
+    const exercises = this.unit.exercises.filter(id => !this.legacyExercises || !id.endsWith('c'));
     const groups = { lesson: [], exercises, quiz: this.unit.quizzes };
     const tabs = Object.entries(groups).filter(([tab, ids]) => tab !== 'quiz' || ids.length).flatMap(([tab, sets]) => (sets.length ? sets : ['']).map((setId, index) => {
       const button = document.createElement('button');
@@ -462,6 +471,7 @@ export class ProductionCourse {
     const index = steps.findIndex(item => item.activity && item.questionId === step.questionId);
     if (index < 0) return;
     if (this.canEdit) this.host.leaveQuestion();
+    if (this.view === 'quiz') this.host.leaveQuiz();
     this.pending = undefined;
     this.activePractice = step.questionId;
     const tab = set.setId === this.lessonId ? 'lesson' : 'exercises';
@@ -608,9 +618,14 @@ export class ProductionCourse {
   updateURL(target) {
     const url = new URL(productionTestPage(this.unit), location.href);
     if (this.tab !== 'lesson') url.searchParams.set('tab', this.tab);
-    if (productionTestExerciseRevision(this.unit.id) && new URLSearchParams(location.search).get('legacy') === '1') url.searchParams.set('legacy', '1');
+    if (this.legacyExercises) url.searchParams.set('legacy', '1');
     for (const name of ['set', 'question', 'version', 'quiz']) if (target[name]) url.searchParams.set(name, target[name]);
     history.replaceState(history.state, '', url);
+    if (this.legacyExercises) {
+      url.searchParams.delete('legacy');
+      url.searchParams.delete('version');
+      $('course-exercise-edition-link').href = url.href;
+    }
   }
 
   openProgress() {

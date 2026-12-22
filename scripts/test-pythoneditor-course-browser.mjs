@@ -257,9 +257,9 @@ try {
   assert.equal(await page.locator('#workspace #course-exercise-check ~ #course-exercise-submit').count(), 1);
   assert.equal(await page.locator('#py21-quiz-form #py21-quiz-questions + div > #py21-quiz-submit').count(), 1);
   assert.equal(await page.locator('#course-exercise-submit').isHidden(), true);
-  assert.match(await extra.textContent(), /初回が偽なら0回/);
+  assert.match(await extra.textContent(), /while の最初の判定を追う/);
   await next.click();
-  assert.equal(await practice.locator('h2').textContent(), '初回が偽なら0回');
+  assert.equal(await practice.locator('h2').textContent(), 'while の最初の判定を追う');
   assert.equal(await extra.getAttribute('aria-current'), 'true');
   assert.equal(await page.locator('#formal-submit').isHidden(), true);
   assert.equal(await page.locator('#problem-cell').isHidden(), true);
@@ -295,7 +295,7 @@ try {
   assert.equal(await firstOutput.getByRole('radio').nth(0).isDisabled(), true);
   assert.equal(await firstCheck.isDisabled(), true);
   assert.equal(await readingProgress.textContent(), '確認済み 1 / 2');
-  assert.equal(await extra.locator('.question-item-state').textContent(), '例題・提出なし');
+  assert.equal(await extra.locator('.question-item-state').textContent(), '例題・未確認');
   await next.click();
   await current('demo-py22-loop-condition-1');
   await previous.click();
@@ -314,7 +314,13 @@ try {
   assert.ok(optionsBox.x >= 0 && optionsBox.x + optionsBox.width <= 390);
   await page.setViewportSize(viewport);
   assert.equal(await extra.locator('.question-item-state').textContent(), '例題・確認済み');
-  console.log('PASS py22 read-only choice practice, explicit answer checking, keyboard, progress and narrow layout');
+  await page.reload();
+  await practice.waitFor();
+  assert.equal(await readingProgress.textContent(), '確認済み 2 / 2');
+  assert.equal(await firstCheck.isDisabled(), true);
+  assert.equal(await secondOutput.getByRole('radio').first().isChecked(), true);
+  assert.equal(await extra.locator('.question-item-state').textContent(), '例題・確認済み');
+  console.log('PASS py22 read-only choice practice, explicit answer checking, keyboard, saved progress and narrow layout');
   await page.locator('#question-list [data-question="demo-py22-loop-condition-2"]').click();
   await current('demo-py22-loop-condition-2');
   await chooseUnit('py21');
@@ -427,8 +433,17 @@ try {
   await quizResults.getByRole('button', { name: /確認テストA.*要接続/ }).click();
   assert.equal(await tab('quiz-py22a').getAttribute('aria-selected'), 'true');
   assert.equal(await page.locator('#course-connect').isVisible(), true);
+  await page.goto(site.url + 'production-test-py11.html?tab=exercises&set=py11a&version=py11a-20261222-v1');
+  const newEdition = page.getByRole('link', { name:'新版を開く', exact:true });
+  await newEdition.waitFor();
+  assert.equal(await page.getByText('旧版を表示中', { exact:true }).isVisible(), true);
+  await newEdition.click();
+  await tab('exercises-py11c').waitFor();
+  assert.equal(await tab('exercises-py11a').getAttribute('aria-selected'), 'true');
+  assert.equal(await newEdition.count(), 0);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
   assert.deepEqual(errors, []);
-  console.log('PASS responsive sidebar, overflow, progress list and quiz destination');
+  console.log('PASS responsive sidebar, overflow, progress list, quiz destination and signed-out archive navigation');
 } finally {
   await browser.close();
   await new Promise(resolve => site.server.close(resolve));

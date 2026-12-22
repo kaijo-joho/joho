@@ -16,7 +16,7 @@ import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no
 import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=20261220-work-history-fixes';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
-import { productionTestCatalog, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261222-py11-expressions';
+import { productionTestCatalog, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261222-practice-review';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
 import { loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=20261220-stage2';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261221-step-icons';
@@ -346,15 +346,16 @@ function renderExerciseChecks() {
   if (!productionTest) return;
   const stage = cloudPanel?.activeSession?.stage;
   const edition = $('course-exercise-edition');
-  edition.hidden = !stage?.exerciseArchive || !productionTest.exercises.includes(question.setId) || question.setId.endsWith('c');
-  if (!edition.hidden) {
-    const url = new URL(location.href);
-    url.searchParams.delete('version');
-    if (stage.legacyExercises) url.searchParams.delete('legacy');
-    else url.searchParams.set('legacy', '1');
-    const link = $('course-exercise-edition-link');
-    link.href = url.href;
-    link.textContent = stage.legacyExercises ? '新版の演習を開く' : '旧版の下書き・提出を開く';
+  if (!productionCourse?.legacyExercises) {
+    edition.hidden = !stage?.exerciseArchive || !productionTest.exercises.includes(question.setId) || question.setId.endsWith('c');
+    if (!edition.hidden) {
+      const url = new URL(location.href);
+      url.searchParams.delete('version');
+      url.searchParams.set('legacy', '1');
+      const link = $('course-exercise-edition-link');
+      link.href = url.href;
+      link.textContent = '旧版の下書き・提出を開く';
+    }
   }
   const study = exerciseStudy(question);
   const panel = $('course-exercise-check'), list = $('course-exercise-cases');
@@ -2296,7 +2297,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry] = await Promise.all([
-        import('./production-course.mjs?v=20261222-py11-expressions'), import('./course-retry.mjs?v=20261220-work-history-fixes')
+        import('./production-course.mjs?v=20261222-practice-review'), import('./course-retry.mjs?v=20261220-work-history-fixes')
       ]);
       setupCourseRetry(retry);
       const { py21ValidationLessonSet } = productionTest.id === 'py21'
@@ -2326,6 +2327,14 @@ async function init() {
         leaveQuestion: leaveCourseQuestion,
         questionProgress: courseQuestionProgress,
         exerciseRating: set => cloudPanel.connected && !trialSuspended ? setRating(set, ratingFor) : null,
+        readingCheck: (item, index, confirmed = false) => {
+          // 公開例題の確認状況は端末内に保持し、設問を変更した場合は例題の版を変える。
+          const key = 'course.example.' + item.id + '.' + (item.version ?? '1') + '.' + index;
+          try {
+            if (confirmed) publicStore?.last(true, key);
+            return publicStore?.last(undefined, key) === true;
+          } catch { return false; }
+        },
         position: (slot, value) => {
           const target = slot === 'tab' ? publicStore : store;
           const key = slot ? 'course.' + productionTest.id + '.' + slot : '';

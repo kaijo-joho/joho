@@ -3,33 +3,34 @@ export const exampleActivities = {
   "py11": [
     {
       "step": 7,
-      "task": "3つの print を上から読み、商・余り・元の数がどの順に表示されるか考えましょう。",
-      "code": "print(-9 // 4)\nprint(-9 % 4)\nprint(4 * (-9 // 4) + (-9 % 4))",
+      "task": "4 × 商 + 余りで元の数を求める式です。商と余りの値を考えましょう。",
+      "code": "4 * (-9 // 4) + (-9 % 4)",
       "id": "py11-1",
+      "version": "2",
       "kind": "example",
       "title": "負の商を検算する",
       "minutes": 3,
       "optional": false,
       "questions": [
         {
-          "prompt": "見本のままなら、3行の出力はどれですか？",
+          "prompt": "見本の -9 // 4 と -9 % 4 の値は順にいくつですか？",
           "choices": [
-            "-2\n-1\n-9",
-            "-3\n3\n-9",
-            "-2\n1\n-7"
+            "-2 と -1",
+            "-3 と 3",
+            "-2 と 1"
           ],
-          "answer": "-3\n3\n-9",
+          "answer": "-3 と 3",
           "explanation": "−9 ÷ 4 は −2.25 です。// はその値以下で最大の整数 −3 を求めます。余りは3で、4 × (−3) + 3 は −9 です。"
         },
         {
-          "prompt": "コード中の -9 をすべて 9 に替えた場合、3行の出力はどれですか？",
+          "prompt": "式中の -9 をすべて 9 に替えると、商と余りは順にいくつですか？",
           "choices": [
-            "2\n1\n9",
-            "2\n-1\n7",
-            "3\n3\n15"
+            "2 と 1",
+            "2 と -1",
+            "3 と 3"
           ],
-          "answer": "2\n1\n9",
-          "explanation": "9 ÷ 4 の商は2、余りは1です。3行目は 4 × 2 + 1 を計算して9を表示します。"
+          "answer": "2 と 1",
+          "explanation": "9を4で割った整数の商は2、余りは1です。式の値は 4 × 2 + 1 で9になります。"
         }
       ]
     }
@@ -74,7 +75,7 @@ export const exampleActivities = {
       "task": "教材用の合言葉は半角小文字の blue です。入力した文字を角括弧で囲んで表示します。",
       "code": "word = input(\"合言葉 \")\nprint(\"[\" + word + \"]\")\nif word == \"blue\":\n    print(\"はい\")\nelse:\n    print(\"いいえ\")",
       "predict": "blue、Blue、末尾に空白のある blue、空入力でどうなる？",
-      "compare": "4通りを試してから == を != に替え、同じ入力で比べよう。",
+      "compare": "4通りを試してから == を != に替え、blue と Blue で比べましょう。",
       "question": "元の条件で「はい」になるものは？",
       "choices": [
         "blue と Blue",
@@ -130,30 +131,16 @@ export const exampleActivities = {
           "inputs": [
             "Blue"
           ]
-        },
-        {
-          "label": "!= のまま、「blue」の末尾に半角スペースで実行する。",
-          "output": "[blue ]\nはい",
-          "inputs": [
-            "blue "
-          ]
-        },
-        {
-          "label": "!= のまま、文字を入れずに Enterで実行する。",
-          "output": "[]\nはい",
-          "inputs": [
-            ""
-          ]
         }
       ]
     },
     {
       "step": 13,
-      "task": "13歳以上20歳未満の条件を読み、境界の前後で判定がどう変わるか考えましょう。",
+      "task": "and でつないだ13歳以上と20歳未満の条件を読み、どちらも満たす年齢を考えましょう。",
       "code": "age = 13\nprint(age >= 13 and age < 20)",
       "id": "py21-4",
       "kind": "example",
-      "title": "年齢の境界を両側から調べる",
+      "title": "年齢の上下限を and で調べる",
       "minutes": 2,
       "optional": true,
       "questions": [
@@ -180,23 +167,24 @@ export const exampleActivities = {
     },
     {
       "step": 8,
-      "task": "1から10までの整数を色に分けるコードを読み、分岐の境界と色ごとの個数を考えましょう。",
+      "task": "if と elif を上からどの順で調べるかを読み、1から10までの整数が色ごとに何個に分かれるか考えましょう。",
       "code": "n = 2\nif n <= 2:\n    print(\"赤\")\nelif n <= 5:\n    print(\"青\")\nelse:\n    print(\"緑\")",
       "id": "py21-5",
+      "version": "2",
       "kind": "example",
       "title": "くじの区間幅を比べる",
       "minutes": 3,
       "optional": true,
       "questions": [
         {
-          "prompt": "n に 2、3、5、6 をそれぞれ入れたときに表示される色を、順に選んでください。",
+          "prompt": "n が2のとき、n <= 2 と n <= 5 はどちらも真です。このコードで表示される色はどれですか？",
           "choices": [
-            "赤 → 青 → 緑 → 緑",
-            "青 → 青 → 青 → 緑",
-            "赤 → 青 → 青 → 緑"
+            "赤だけ",
+            "青だけ",
+            "赤と青"
           ],
-          "answer": "赤 → 青 → 青 → 緑",
-          "explanation": "2は最初の条件を満たして赤です。3と5は次の条件を満たして青になり、6はどちらも満たさないので緑になります。"
+          "answer": "赤だけ",
+          "explanation": "最初の if に当てはまると「赤」が表示され、続く elif は調べません。"
         },
         {
           "prompt": "1から10までの整数を全部当てはめると、赤・青・緑は順に何個ずつですか？",
@@ -218,7 +206,7 @@ export const exampleActivities = {
       "code": "i = 10\nwhile i <= 5:\n    print(i)\n    i = i + 1\nprint(\"終了\", i)",
       "id": "py22-1",
       "kind": "example",
-      "title": "初回が偽なら0回",
+      "title": "while の最初の判定を追う",
       "minutes": 3,
       "optional": false,
       "questions": [
@@ -286,7 +274,7 @@ export const exampleActivities = {
       "code": "for i in range(5, 1, 1):\n    print(i)\nprint(\"終了\")",
       "id": "py24-1",
       "kind": "example",
-      "title": "空の範囲でも最後は表示",
+      "title": "range の始点・終了値・刻みを読む",
       "minutes": 4,
       "optional": false,
       "questions": [
@@ -751,7 +739,7 @@ export const exampleActivities = {
       "optional": false,
       "steps": [
         {
-          "label": "見本を実行し、3つの配列の個数と末尾を確かめる。",
+          "label": "見本を実行し、3つの配列の個数と末尾を比べる。3つ目の配列に終了値の 0.4 が含まれるか確かめる。",
           "output": "10 0.9 [0.  0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9]\n11 1.0 [0.  0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1. ]\n4 0.4 [0.1 0.2 0.3 0.4]"
         },
         {

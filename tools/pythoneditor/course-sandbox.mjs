@@ -9,7 +9,7 @@ export function createSandbox(container, { code, setupCode = '', onFinish, onCha
     <textarea aria-label="練習用のコード" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
     <div class="sandbox-actions"><button type="button" class="primary">実行</button><span role="status"></span></div>
     <pre class="sandbox-output" aria-label="実行結果" tabindex="0" hidden></pre>
-    <form hidden><input type="text" aria-label="プログラムへの入力" autocomplete="off" placeholder="値を入力してEnter"><button>入力</button></form>
+    <form hidden><input type="text" aria-label="プログラムへの入力" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="値を入力してEnter"><button>入力</button></form>
     <div class="sandbox-graphs"></div>`;
   container.append(root);
   const field = root.querySelector('textarea'), start = root.querySelector('button');

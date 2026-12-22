@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="../../css/display-settings.css?v=display-settings-20261026-r1" integrity="sha384-IrW1qsVKYNqen4SeokdHLEIkHSyuGXASeEhOiQ7Ye5uMRD7celjRy4PTw15Prp2w" crossorigin="anonymous">
   <link rel="stylesheet" href="editor.css?v=20261222-practice-checks">
   <link rel="stylesheet" href="py21.css?v=20261219-py21-reviewed1">
-  <link rel="stylesheet" href="production-course.css?v=20261221-exercise-submit">
+  <link rel="stylesheet" href="production-course.css?v=20261222-practice-review">
   <link rel="stylesheet" href="course-activities.css?v=20261222-practice-choices">
   <link rel="stylesheet" href="advice.css?v=20261217-error-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
@@ -27,7 +27,7 @@
   <script defer src="vendor/auto-render.min.js"></script>
   <script defer src="../../js/display_settings.js?v=display-settings-20261026-r1" integrity="sha384-mjOLf/HR609aWS9h46tGYa59S393hVpH432c5YV8/BhhXQcm1ic9yMwLAmcsLuA/" crossorigin="anonymous"></script>
   <script defer src="../../js/display_settings_ui.js?v=display-settings-20261026-r1" integrity="sha384-029272WHNXJuqSrj5agqjjZseUCfJCU6a3fm4BZjN5XxnTN6yYLGL6c8oVNWZsOc" crossorigin="anonymous"></script>
-  <script type="module" src="editor.mjs?v=20261222-py11-expressions"></script>
+  <script type="module" src="editor.mjs?v=20261222-practice-review"></script>
 </head>
 <body>
   <div id="editor-header">
@@ -272,7 +272,7 @@
           </div>
         </div>
         <div id="prompt" class="prompt"></div>
-        <p id="course-exercise-edition" hidden><a id="course-exercise-edition-link"></a></p>
+        <p id="course-exercise-edition" hidden><span id="course-exercise-edition-label" class="status-text" data-tone="info" hidden>旧版を表示中</span><a id="course-exercise-edition-link"></a></p>
         <p id="py21-receipt" class="muted" hidden></p>
         <div id="py21-explanation-actions" class="py21-actions" hidden>
           <button id="py21-mark-read" class="primary" type="button">確認して次へ</button>
