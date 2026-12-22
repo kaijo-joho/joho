@@ -252,6 +252,11 @@ try {
   const previous = page.locator('#previous');
   const next = page.locator('#next');
   assert.equal(await page.locator('#practice-more').count(), 0);
+  assert.equal(await page.locator('#topbar #formal-submit').count(), 0);
+  assert.equal(await page.locator('#course-exercise-submit > #formal-submit').count(), 1);
+  assert.equal(await page.locator('#workspace #course-exercise-check ~ #course-exercise-submit').count(), 1);
+  assert.equal(await page.locator('#py21-quiz-form #py21-quiz-questions + div > #py21-quiz-submit').count(), 1);
+  assert.equal(await page.locator('#course-exercise-submit').isHidden(), true);
   assert.match(await extra.textContent(), /初回が偽なら0回/);
   await next.click();
   assert.equal(await practice.locator('h2').textContent(), '初回が偽なら0回');

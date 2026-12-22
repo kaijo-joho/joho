@@ -34,7 +34,7 @@ export function productionTestExerciseRevision(unitId) {
 
 // 公開レッスンだけの更新では、学校向けの演習版や保存キーを変更しない。
 export function productionTestEditorRevision(unitId) {
-  return productionTestUnit(unitId) ? '20261221-inline-practice' : undefined;
+  return productionTestUnit(unitId) ? '20261221-exercise-submit' : undefined;
 }
 
 export const productionTestTabs = Object.freeze(['lesson', 'exercises', 'quiz']);

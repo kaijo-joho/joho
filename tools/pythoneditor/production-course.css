@@ -70,8 +70,8 @@ body[data-production-course] .topbar > .menu > .menu-body {
 body[data-production-course] :is(.topbar .beta, #list-toggle),
 body[data-production-course] #question-nav :is(#set-label, .set-picker, #rating-note, #catalog-label, #progress, #py21-step-list-title, #question-nav-note),
 body[data-production-course] #py21-lesson-links,
-body[data-course-tab]:not([data-course-tab="exercises"]) #formal-submit,
-body[data-course-view]:not([data-course-view="question"]) :is(#formal-submit, #file-menu, #input-settings),
+body[data-course-tab]:not([data-course-tab="exercises"]) #course-exercise-submit,
+body[data-course-view]:not([data-course-view="question"]) :is(#file-menu, #input-settings),
 body[data-course-view]:not(:is([data-course-view="question"], [data-course-view="practice"])) :is(.question-actions, #question-list),
 body[data-course-view]:not([data-course-view="quiz"]) #production-test-quiz-links,
 body[data-production-course][data-trial-locked] #course-navigation { display: none; }
@@ -221,7 +221,7 @@ body[data-production-course] #course-unit {
   body[data-production-course] .topbar .wide { display: none; }
   body[data-production-course] .topbar .school-actions { flex: none; }
   body[data-production-course] #cloud-connect { position: relative; }
-  body[data-production-course] .topbar :is(#cloud-connect, #formal-submit, #file-menu > summary) {
+  body[data-production-course] .topbar :is(#cloud-connect, #file-menu > summary) {
     inline-size: var(--course-icon-width);
     min-inline-size: var(--course-icon-width);
     padding-inline: 0;
@@ -487,6 +487,9 @@ body[data-production-course] .output-meta :is(#output-heading, .key-hint) {
   clip-path: none;
 }
 body[data-production-course] #output-heading { font-size: .9em; }
+#course-exercise-submit { justify-content: flex-end; }
+#course-exercise-submit > button { display: inline-flex; align-items: center; gap: .5em; }
+#course-exercise-submit > button > svg { flex-shrink: 0; }
 #course-next-activity { margin-block: 16px; }
 .course-progress-list { list-style: none; padding: 0; margin-block: .35rem .8rem; }
 .course-progress-list button {

@@ -41,7 +41,7 @@ export class TrialPanel {
     $('formal-resume').addEventListener('click', () => this.query(true));
     $('conflict-cloud').addEventListener('click', () => this.withWork(() => this.drafts?.resolveConflict('cloud')));
     $('conflict-local').addEventListener('click', () => this.withWork(() => this.drafts?.resolveConflict('local')));
-    $('submit-dialog').addEventListener('close', () => { if (this.opener?.isConnected) this.opener.focus(); });
+    $('submit-dialog').addEventListener('close', () => $('formal-submit').focus());
     if (config.enabled) {
       $('cloud-login').href = loginLinks?.[0] ?? bridgeURL(config, location.origin, crypto.randomUUID().replaceAll('-', '') + crypto.randomUUID().replaceAll('-', ''), { kind: TRIAL_KIND });
       $('cloud-login').hidden = false;
@@ -288,7 +288,9 @@ export class TrialPanel {
     const canSync = !this.stageUnit || this.canSyncDraft(q) || this.host.courseLesson?.(q);
     $('save-cloud').disabled = this.working || !this.connected || !this.drafts?.connected || !canSync;
     $('open-cloud').disabled = $('save-cloud').disabled;
-    $('formal-submit').disabled = this.working || !enabled || q?.kind === 'observation' || this.host.running();
+    const canSubmit = !!policy && q.kind !== 'observation';
+    $('formal-submit').disabled = this.working || !connected || !canSubmit || this.host.running();
+    if (this.stageUnit) $('course-exercise-submit').hidden = !canSubmit;
     $('formal-query').disabled = this.working || !enabled; $('formal-resume').disabled = this.working || !enabled;
     const state = connected && q ? this.states.get(questionKey(q)) : null, receipt = state?.receipt; let pending;
     try { pending = enabled && this.client.pending(q); } catch (error) { $('formal-status').textContent = error.message; return; }
@@ -379,7 +381,7 @@ export class TrialPanel {
         ? '確認できた条件を★で記録します。提出先で試行記録と評価の対応を照合し、受付時刻と署名を付けます。'
         : this.stageUnit ? '提出先でコード・実行記録と取組判定を照合し、受付時刻と署名を付けて保存します。'
           : 'サーバーは再採点せず、受け取った取組記録へ受付時刻と署名を付けて保存します。';
-      $('submit-preview').textContent = JSON.stringify(input, null, 2); this.opener = document.activeElement; $('submit-dialog').showModal();
+      $('submit-preview').textContent = JSON.stringify(input, null, 2); $('submit-dialog').showModal();
     });
   }
   async pilotSummary() {

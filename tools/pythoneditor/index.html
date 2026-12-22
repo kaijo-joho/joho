@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="../../css/display-settings.css?v=display-settings-20261026-r1" integrity="sha384-IrW1qsVKYNqen4SeokdHLEIkHSyuGXASeEhOiQ7Ye5uMRD7celjRy4PTw15Prp2w" crossorigin="anonymous">
   <link rel="stylesheet" href="editor.css?v=20261221-python-display">
   <link rel="stylesheet" href="py21.css?v=20261219-py21-reviewed1">
-  <link rel="stylesheet" href="production-course.css?v=20261221-inline-practice">
+  <link rel="stylesheet" href="production-course.css?v=20261221-exercise-submit">
   <link rel="stylesheet" href="course-activities.css?v=20261221-inline-practice">
   <link rel="stylesheet" href="advice.css?v=20261217-error-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
@@ -27,7 +27,7 @@
   <script defer src="vendor/auto-render.min.js"></script>
   <script defer src="../../js/display_settings.js?v=display-settings-20261026-r1" integrity="sha384-mjOLf/HR609aWS9h46tGYa59S393hVpH432c5YV8/BhhXQcm1ic9yMwLAmcsLuA/" crossorigin="anonymous"></script>
   <script defer src="../../js/display_settings_ui.js?v=display-settings-20261026-r1" integrity="sha384-029272WHNXJuqSrj5agqjjZseUCfJCU6a3fm4BZjN5XxnTN6yYLGL6c8oVNWZsOc" crossorigin="anonymous"></script>
-  <script type="module" src="editor.mjs?v=20261221-inline-practice"></script>
+  <script type="module" src="editor.mjs?v=20261221-exercise-submit"></script>
 </head>
 <body>
   <div id="editor-header">
@@ -56,7 +56,7 @@
     </div>
     <div class="toolbar-group school-actions" aria-label="学校アカウントと提出">
       <button id="cloud-connect" class="toolbar-action status-text" type="button" disabled aria-label="学校アカウントに接続" title="学校アカウントに接続"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3"/></svg><span id="cloud-connect-label" class="wide">学校アカウントに接続</span><span id="course-account-mark" aria-hidden="true" hidden></span></button>
-      <button id="formal-submit" class="primary toolbar-action" type="button" disabled aria-label="提出（自動採点）" title="提出（自動採点）"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 3 18 9-18 9 3-9-3-9Zm3 9h15"/></svg><span id="formal-submit-label" class="wide">提出（自動採点）</span></button>
+      <button id="formal-submit" class="primary toolbar-action" type="button" disabled aria-label="提出（自動採点）" title="提出（自動採点）" aria-haspopup="dialog" aria-controls="submit-dialog"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 3 18 9-18 9 3-9-3-9Zm3 9h15"/></svg><span id="formal-submit-label" class="wide">提出（自動採点）</span></button>
     </div>
     <span class="toolbar-spacer"></span>
     <details id="status-menu" class="menu"><summary aria-label="接続・採点結果とお知らせ" title="接続・採点結果とお知らせ"><span aria-hidden="true">ⓘ</span></summary><div class="menu-body status-body">
@@ -338,6 +338,7 @@
         <div id="course-practice-content"></div>
       </section>
       <div id="course-quiz-reviews" class="practice-suggestions" hidden></div>
+      <div id="course-exercise-submit" class="py21-actions" hidden></div>
       <div id="course-next-activity" hidden><button id="course-continue" type="button"></button></div>
     </main>
   </div>
@@ -482,7 +483,10 @@
       <p>試行を伴う確認問題では、入力・出力・コード・回答を記録します。入力した回答は「回答を記録」を押してから保存してください。ファイルにはコード・入力値・記録済みの試行と回答を含めます。</p>
       <details><summary>クラウド保存と別の端末での続き</summary><p>接続が有効な環境では、問題や問題セットの切替・手動保存・提出・「作業を終了」の操作時に、変更をクラウドへ送ります。長時間同じ問題を開いている場合も、変更があるときだけ10分間隔を目安に送ります。保存完了の保証時間ではありません。</p><p>異なる続きがあるときは、クラウドとこのブラウザのコードを見比べ、変更行の色や日時を確認してから続きを選びます。両方の内容を保護してから、選んだ続きを反映します。ファイルメニューからクラウドの保存内容と履歴を取り込めます。本番接続の設定が済むまではファイル保存を使ってください。</p></details>
       <details><summary>保存して終了</summary><p>「ファイル → 作業を終了」からファイルに保存します。クラウド接続中は、変更の保存状態も確認します。ダウンロード先と画面の結果を確認してからタブを閉じてください。タブの×を押す瞬間だけで、クラウド保存を完了させることは保証できません。</p></details>
-      <details><summary>正式提出と結果照会</summary><p>提出は下書き保存と別の操作です。接続・提出・前後移動は上部ツールバー、提出結果と履歴はⓘで確認します。今年度は従来のColabで提出してください。未確認の送信は結果照会から確認できます。</p></details>
+      <details><summary>提出と結果照会</summary>
+        <p>Python講座では、小問の末尾にある「試用提出」でその小問を送ります。確認テストは末尾の「試用提出・採点」でその回の回答をまとめて送ります。Pythonエディタの限定試用では、上部ツールバーから提出します。</p>
+        <p>提出結果・履歴はⓘで確認できます。送信結果が分からないときは「結果を照会」を使ってください。今年度の授業では従来のColabで提出してください。</p>
+      </details>
     </section>
     <section data-help-topic="errors" data-help-title="エラーを調べる"><h3>エラーを調べる</h3><p>実行後、コード・出力欄の下の「エラーを探す」を押します。該当する行に⚠が付いたら、クリックしてヒントを開きます。文法や字下げのエラーは、表示された行をヒントで見直し、もう一度実行します。全角や曲がった引用符を文字列の区切りに使った場合は、該当する記号に下線が付きます。行を特定できない場合や、出力が予想と違う場合にも、確認するポイントが表示されます。</p><p>「エラーを探す」を使うと、この問題での最終利用日時をブラウザに保存します。上部のⓘから確認できます。</p><p>Pythonのエラーが出たときは、実行時のコードセル全文とエラーの種類をブラウザに保存します。学校アカウントで接続した検証ページの例文練習と演習問題では、この記録を個人のクラウド保存先にも保存し、授業担当者がエラーの件数とヒントの利用状況を集計します。</p><details><summary>エラー相談室</summary><p>実行中に起きたエラーは、ヒントの下の「このエラーを相談する」から、そのときのコードとエラーを送れます。学校アカウントへの接続が必要です。出力についての相談では、期待した結果を補足できます。相談内容と回答は他の生徒も相談例として閲覧できます。</p><p>回答に示された原因を手がかりに、自分でコードを見直します。応答を確認できないときは「結果を照会」を押します。接続が準備中の間は、画面に表示されるヒントを使ってください。</p></details></section>
     <section data-help-topic="about" data-help-title="このアプリについて"><h3>このアプリについて</h3><p>Pythonエディタ 0.1.2 BETA・独立試作。海城中学高等学校 情報科 © 2026。</p><p>推奨環境：学校MacのGoogle Chrome。PythonはPyodideによりブラウザ内で実行します。GSS下書き保存・正式提出で明示したテキストを学校のGASへ送ります。Pythonと数値計算のライブラリはjsDelivrから取得し、日本語化パッケージとフォントは同梱しています。</p><p>ブラウザ保存は同じ端末・同じブラウザ内の控えです。正式提出・GSS保存とは別です。今年度のColab・従来の提出方法は引き続き使用できます。</p></section>

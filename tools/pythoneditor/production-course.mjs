@@ -1,4 +1,4 @@
-import { productionTestExerciseRevision, productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261221-inline-practice';
+import { productionTestExerciseRevision, productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261221-exercise-submit';
 import { CourseActivities } from './course-activities.mjs?v=20261221-inline-practice';
 import { questionKey } from './core.mjs';
 
@@ -161,6 +161,10 @@ export class ProductionCourse {
     document.title = unit.title + ' | Python講座（本番前検証）';
     $('course-content').setAttribute('role', 'tabpanel');
     $('course-nav-actions').prepend(document.querySelector('.question-actions'));
+    const submit = $('formal-submit');
+    submit.classList.remove('toolbar-action');
+    $('course-exercise-submit').append(submit);
+    $('cloud-connect').parentElement.setAttribute('aria-label', '学校アカウント');
 
     const placeUnitMenu = setupUnitMenu(unit, () => this.closeNarrowList());
     $('course-navigation').hidden = false;
