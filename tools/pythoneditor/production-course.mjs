@@ -1,5 +1,5 @@
-import { productionTestExerciseRevision, productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261221-exercise-submit';
-import { CourseActivities } from './course-activities.mjs?v=20261221-inline-practice';
+import { productionTestExerciseRevision, productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261222-practice-checks';
+import { CourseActivities } from './course-activities.mjs?v=20261222-practice-checks';
 import { questionKey } from './core.mjs';
 
 const $ = id => document.getElementById(id);

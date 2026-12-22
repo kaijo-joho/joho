@@ -19,7 +19,17 @@ export const exampleActivities = {
       "kind": "example",
       "title": "負の商を検算する",
       "minutes": 3,
-      "optional": false
+      "optional": false,
+      "steps": [
+        {
+          "label": "見本の −9 のまま実行して、商・余り・元の数を確かめる。",
+          "output": "-3\n3\n-9"
+        },
+        {
+          "label": "すべての −9 を 9 に替えて実行する。",
+          "output": "2\n1\n9"
+        }
+      ]
     }
   ],
   "py13": [
@@ -41,7 +51,17 @@ export const exampleActivities = {
       "kind": "example",
       "title": "表示と戻り値を見分ける",
       "minutes": 4,
-      "optional": false
+      "optional": false,
+      "steps": [
+        {
+          "label": "見本のまま実行して、a と b の値を確かめる。",
+          "output": "7\na 7\nb None"
+        },
+        {
+          "label": "2行目の print を abs に替えて実行する。",
+          "output": "a 7\nb 7"
+        }
+      ]
     }
   ],
   "py21": [
@@ -63,7 +83,65 @@ export const exampleActivities = {
       "kind": "example",
       "title": "文字列の一致を試す",
       "minutes": 5,
-      "optional": false
+      "optional": false,
+      "steps": [
+        {
+          "label": "「blue」で実行する。",
+          "output": "[blue]\nはい",
+          "inputs": [
+            "blue"
+          ]
+        },
+        {
+          "label": "先頭が大文字の「Blue」で実行する。",
+          "output": "[Blue]\nいいえ",
+          "inputs": [
+            "Blue"
+          ]
+        },
+        {
+          "label": "「blue」の末尾に半角スペースで実行する。",
+          "output": "[blue ]\nいいえ",
+          "inputs": [
+            "blue "
+          ]
+        },
+        {
+          "label": "文字を入れずに Enterで実行する。",
+          "output": "[]\nいいえ",
+          "inputs": [
+            ""
+          ]
+        },
+        {
+          "label": "== を != に替え、「blue」で実行する。",
+          "output": "[blue]\nいいえ",
+          "inputs": [
+            "blue"
+          ]
+        },
+        {
+          "label": "!= のまま、先頭が大文字の「Blue」で実行する。",
+          "output": "[Blue]\nはい",
+          "inputs": [
+            "Blue"
+          ]
+        },
+        {
+          "label": "!= のまま、「blue」の末尾に半角スペースで実行する。",
+          "output": "[blue ]\nはい",
+          "inputs": [
+            "blue "
+          ]
+        },
+        {
+          "label": "!= のまま、文字を入れずに Enterで実行する。",
+          "output": "[]\nはい",
+          "inputs": [
+            ""
+          ]
+        }
+      ]
     },
     {
       "step": 13,
@@ -83,7 +161,44 @@ export const exampleActivities = {
       "kind": "example",
       "title": "年齢の境界を両側から調べる",
       "minutes": 2,
-      "optional": true
+      "optional": true,
+      "steps": [
+        {
+          "label": "age を 12 にして実行する。",
+          "output": "False",
+          "codeLines": [
+            "age = 12"
+          ]
+        },
+        {
+          "label": "age を 13 にして実行する。",
+          "output": "True",
+          "codeLines": [
+            "age = 13"
+          ]
+        },
+        {
+          "label": "age を 19 にして実行する。",
+          "output": "True",
+          "codeLines": [
+            "age = 19"
+          ]
+        },
+        {
+          "label": "age を 20 にして実行する。",
+          "output": "False",
+          "codeLines": [
+            "age = 20"
+          ]
+        },
+        {
+          "label": "age を 13 に戻し、>= を > に替えて実行する。",
+          "output": "False",
+          "codeLines": [
+            "age = 13"
+          ]
+        }
+      ]
     },
     {
       "step": 8,
@@ -98,12 +213,42 @@ export const exampleActivities = {
         "3・3・4"
       ],
       "answer": 0,
-      "why": "青のうち1と2は先に赤として処理されます。短い試行の結果がこの比と同じになるとは限りません。",
+      "why": "青のうち1と2は先に赤として処理されます。短い試行の結果がこの比と同じになるとは限りません。 余裕があれば、先頭を import random と n = random.randint(1, 10) の2行に替えて試しましょう。",
       "id": "py21-5",
       "kind": "example",
       "title": "くじの区間幅を比べる",
       "minutes": 3,
-      "optional": true
+      "optional": true,
+      "steps": [
+        {
+          "label": "n を 2 にして実行する。",
+          "output": "赤",
+          "codeLines": [
+            "n = 2"
+          ]
+        },
+        {
+          "label": "n を 3 にして実行する。",
+          "output": "青",
+          "codeLines": [
+            "n = 3"
+          ]
+        },
+        {
+          "label": "n を 5 にして実行する。",
+          "output": "青",
+          "codeLines": [
+            "n = 5"
+          ]
+        },
+        {
+          "label": "n を 6 にして実行する。",
+          "output": "緑",
+          "codeLines": [
+            "n = 6"
+          ]
+        }
+      ]
     }
   ],
   "py22": [
@@ -125,7 +270,17 @@ export const exampleActivities = {
       "kind": "example",
       "title": "初回が偽なら0回",
       "minutes": 3,
-      "optional": false
+      "optional": false,
+      "steps": [
+        {
+          "label": "i = 10 のまま実行する。",
+          "output": "終了 10"
+        },
+        {
+          "label": "i = 4 に替えて実行する。",
+          "output": "4\n5\n終了 6"
+        }
+      ]
     }
   ],
   "py23": [
@@ -147,7 +302,17 @@ export const exampleActivities = {
       "kind": "example",
       "title": "繰り返しの前と途中で条件を調べる",
       "minutes": 4,
-      "optional": false
+      "optional": false,
+      "steps": [
+        {
+          "label": "2か所とも a = 101 のまま実行する。",
+          "output": "101\n101 203"
+        },
+        {
+          "label": "2か所とも a = 100 に替えて実行する。",
+          "output": "100 201\n100 201"
+        }
+      ]
     }
   ],
   "py24": [
@@ -169,7 +334,17 @@ export const exampleActivities = {
       "kind": "example",
       "title": "空の範囲でも最後は表示",
       "minutes": 4,
-      "optional": false
+      "optional": false,
+      "steps": [
+        {
+          "label": "range(5, 1, 1) のまま実行する。",
+          "output": "終了"
+        },
+        {
+          "label": "range の3つ目の引数を −1 に替えて実行する。",
+          "output": "5\n4\n3\n2\n終了"
+        }
+      ]
     }
   ],
   "py25": [
@@ -191,7 +366,17 @@ export const exampleActivities = {
       "kind": "example",
       "title": "行により変わる回数",
       "minutes": 5,
-      "optional": true
+      "optional": true,
+      "steps": [
+        {
+          "label": "内側を range(i) にして実行する。",
+          "output": "*\n**\n***\n****\n*****"
+        },
+        {
+          "label": "内側を range(5) に替えてもう一度実行する。",
+          "output": "*****\n*****\n*****\n*****\n*****"
+        }
+      ]
     }
   ],
   "py31": [
@@ -213,7 +398,17 @@ export const exampleActivities = {
       "id": "py31-1",
       "kind": "example",
       "minutes": 5,
-      "optional": false
+      "optional": false,
+      "steps": [
+        {
+          "label": "見本のまま実行し、2つのリストを確かめる。",
+          "output": "[82, 64, 91, 70]\n[87, 69, 96, 75]"
+        },
+        {
+          "label": "上のループ内の x = x + 5 の直後に print(x) を加えて実行する。",
+          "output": "87\n69\n96\n75\n[82, 64, 91, 70]\n[87, 69, 96, 75]"
+        }
+      ]
     }
   ],
   "py32": [
@@ -235,7 +430,21 @@ export const exampleActivities = {
       "id": "py32-1",
       "kind": "example",
       "minutes": 5,
-      "optional": false
+      "optional": false,
+      "steps": [
+        {
+          "label": "見本のまま実行し、関数内の表示と a・b の値を確かめる。",
+          "output": "12.0\n12.0\nNone 12.0"
+        },
+        {
+          "label": "最後に print(b * 2) を加え、高さ3のまま実行する。",
+          "output": "12.0\n12.0\nNone 12.0\n24.0"
+        },
+        {
+          "label": "2つの関数呼び出しの高さを両方とも5に替えて実行する。",
+          "output": "20.0\n20.0\nNone 20.0\n40.0"
+        }
+      ]
     }
   ],
   "py33": [
@@ -257,7 +466,17 @@ export const exampleActivities = {
       "id": "py33-1",
       "kind": "example",
       "minutes": 5,
-      "optional": false
+      "optional": false,
+      "steps": [
+        {
+          "label": "len(rows[i]) のまま実行する。",
+          "output": "1 行目 8 \n2 行目 6 3 \n3 行目 5 4 2"
+        },
+        {
+          "label": "内側の len(rows[i]) を len(rows[0]) に替えて実行する。",
+          "output": "1 行目 8 \n2 行目 6 \n3 行目 5"
+        }
+      ]
     }
   ],
   "py34": [
@@ -279,7 +498,24 @@ export const exampleActivities = {
       "id": "py34-1",
       "kind": "example",
       "minutes": 5,
-      "optional": false
+      "optional": false,
+      "steps": [
+        {
+          "label": "items() で区分と料金を取り出す見本を実行する。",
+          "output": "dict_items([('幼児', 0), ('小人', 5000), ('中人', 7000), ('一般', 8400)])\n幼児 0 0\n小人 4000 5000\n中人 5600 7000\n一般 6720 8400",
+          "codeLines": [
+            "for name, price in prices.items():"
+          ]
+        },
+        {
+          "label": "for name in prices: に替え、ループの最初に price = prices[name] を加えて実行する。",
+          "output": "dict_items([('幼児', 0), ('小人', 5000), ('中人', 7000), ('一般', 8400)])\n幼児 0 0\n小人 4000 5000\n中人 5600 7000\n一般 6720 8400",
+          "codeLines": [
+            "for name in prices:",
+            "price = prices[name]"
+          ]
+        }
+      ]
     }
   ],
   "py41": [
@@ -301,7 +537,25 @@ export const exampleActivities = {
       "id": "py41-1",
       "kind": "example",
       "minutes": 5,
-      "optional": true
+      "optional": true,
+      "steps": [
+        {
+          "label": "target を 4 にして実行する。",
+          "output": "2 3"
+        },
+        {
+          "label": "target を 8 にして実行する。",
+          "output": "0 1"
+        },
+        {
+          "label": "target を 7 にして実行する。",
+          "output": "4 5"
+        },
+        {
+          "label": "target を 6 にして実行する。",
+          "output": "-1 5"
+        }
+      ]
     }
   ],
   "py42": [
@@ -323,7 +577,17 @@ export const exampleActivities = {
       "id": "py42-1",
       "kind": "example",
       "minutes": 10,
-      "optional": true
+      "optional": true,
+      "steps": [
+        {
+          "label": "昇順の data を使い、target = 18 のまま実行する。",
+          "output": "0 3 6 14\n4 5 6 27\n4 4 4 20\n終了時の両端 4 3"
+        },
+        {
+          "label": "data を [35, 27, 20, 14, 9, 5, 2] に替え、if data[mid] < target の < を > に替えて実行する。",
+          "output": "0 3 6 14\n0 1 2 27\n2 2 2 20\n終了時の両端 3 2"
+        }
+      ]
     }
   ],
   "py43": [
@@ -345,7 +609,51 @@ export const exampleActivities = {
       "id": "py43-1",
       "kind": "example",
       "minutes": 12,
-      "optional": true
+      "optional": true,
+      "steps": [
+        {
+          "label": "整列済みの [1, 2, 3, 4, 5, 6, 7, 8] を early = True で実行する。",
+          "output": "[1, 2, 3, 4, 5, 6, 7, 8] 7 0",
+          "codeLines": [
+            "early = True"
+          ]
+        },
+        {
+          "label": "整列済みの [1, 2, 3, 4, 5, 6, 7, 8] を early = False で実行する。",
+          "output": "[1, 2, 3, 4, 5, 6, 7, 8] 28 0",
+          "codeLines": [
+            "early = False"
+          ]
+        },
+        {
+          "label": "3と4を入れ替えた [1, 2, 4, 3, 5, 6, 7, 8] を early = True で実行する。",
+          "output": "[1, 2, 3, 4, 5, 6, 7, 8] 13 1",
+          "codeLines": [
+            "early = True"
+          ]
+        },
+        {
+          "label": "3と4を入れ替えた [1, 2, 4, 3, 5, 6, 7, 8] を early = False で実行する。",
+          "output": "[1, 2, 3, 4, 5, 6, 7, 8] 28 1",
+          "codeLines": [
+            "early = False"
+          ]
+        },
+        {
+          "label": "逆順の [8, 7, 6, 5, 4, 3, 2, 1] を early = True で実行する。",
+          "output": "[1, 2, 3, 4, 5, 6, 7, 8] 28 28",
+          "codeLines": [
+            "early = True"
+          ]
+        },
+        {
+          "label": "逆順の [8, 7, 6, 5, 4, 3, 2, 1] を early = False で実行する。",
+          "output": "[1, 2, 3, 4, 5, 6, 7, 8] 28 28",
+          "codeLines": [
+            "early = False"
+          ]
+        }
+      ]
     }
   ],
   "py44": [
@@ -367,7 +675,17 @@ export const exampleActivities = {
       "id": "py44-1",
       "kind": "example",
       "minutes": 6,
-      "optional": false
+      "optional": false,
+      "steps": [
+        {
+          "label": "見本のまま実行し、交換しない周にも表示があることを確かめる。",
+          "output": "0 3 True [1, 2, 4, 4, 2]\n1 1 False [1, 2, 4, 4, 2]\n2 4 True [1, 2, 2, 4, 4]\n3 3 False [1, 2, 2, 4, 4]\n比較・交換 10 2"
+        },
+        {
+          "label": "最初の print を4スペース深く字下げし、交換した周だけ表示する。",
+          "output": "0 3 True [1, 2, 4, 4, 2]\n2 4 True [1, 2, 2, 4, 4]\n比較・交換 10 2"
+        }
+      ]
     }
   ],
   "py45": [
@@ -389,7 +707,17 @@ export const exampleActivities = {
       "id": "py45-1",
       "kind": "example",
       "minutes": 6,
-      "optional": false
+      "optional": false,
+      "steps": [
+        {
+          "label": "比較を > のままにして実行する。",
+          "output": "1 [2, 4, 1, 4, 3] 0\n2 [1, 2, 4, 4, 3] 2\n3 [1, 2, 4, 4, 3] 2\n4 [1, 2, 3, 4, 4] 4"
+        },
+        {
+          "label": "値を比べる > を >= に替え、i が3の行を比べる。",
+          "output": "1 [2, 4, 1, 4, 3] 0\n2 [1, 2, 4, 4, 3] 2\n3 [1, 2, 4, 4, 3] 3\n4 [1, 2, 3, 4, 4] 5"
+        }
+      ]
     }
   ],
   "py46": [
@@ -411,7 +739,29 @@ export const exampleActivities = {
       "id": "py46-1",
       "kind": "example",
       "minutes": 8,
-      "optional": true
+      "optional": true,
+      "steps": [
+        {
+          "label": "data を [5, 5] にして実行する。",
+          "output": "[5, 5] 2"
+        },
+        {
+          "label": "data を [] にして実行する。",
+          "output": "[] 0"
+        },
+        {
+          "label": "data を [5] にして実行する。",
+          "output": "[5] 0"
+        },
+        {
+          "label": "data を [1, 2, 3, 4] にして実行する。",
+          "output": "[1, 2, 3, 4] 8"
+        },
+        {
+          "label": "data を [6, 3, 2, 0, 7, 1, 4, 5] にして実行する。",
+          "output": "[0, 1, 2, 3, 4, 5, 6, 7] 40"
+        }
+      ]
     }
   ],
   "py51": [
@@ -433,7 +783,17 @@ export const exampleActivities = {
       "id": "py51-1",
       "kind": "example",
       "minutes": 5,
-      "optional": false
+      "optional": false,
+      "steps": [
+        {
+          "label": "見本を実行し、3つの配列の個数と末尾を確かめる。",
+          "output": "10 0.9 [0.  0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9]\n11 1.0 [0.  0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1. ]\n4 0.4 [0.1 0.2 0.3 0.4]"
+        },
+        {
+          "label": "linspace の点数を 11 から 10 に替えて実行する。",
+          "output": "10 0.9 [0.  0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9]\n10 1.0 [0.         0.11111111 0.22222222 0.33333333 0.44444444 0.55555556\n 0.66666667 0.77777778 0.88888889 1.        ]\n4 0.4 [0.1 0.2 0.3 0.4]"
+        }
+      ]
     }
   ],
   "py52": [
@@ -455,7 +815,17 @@ export const exampleActivities = {
       "id": "py52-1",
       "kind": "example",
       "minutes": 15,
-      "optional": true
+      "optional": true,
+      "steps": [
+        {
+          "label": "見本を実行し、3つの刻み幅で計算回数と誤差を比べる。",
+          "output": "基準値 13.5335\n1 5 7.776 5.7575\n0.5 10 10.7374 2.7961\n0.2 25 12.4364 1.0971"
+        },
+        {
+          "label": "dt の候補に 0.1 を追加して実行する。",
+          "output": "基準値 13.5335\n1 5 7.776 5.7575\n0.5 10 10.7374 2.7961\n0.2 25 12.4364 1.0971\n0.1 50 12.9886 0.5449"
+        }
+      ]
     }
   ],
   "py53": [
@@ -477,7 +847,17 @@ export const exampleActivities = {
       "id": "py53-1",
       "kind": "example",
       "minutes": 8,
-      "optional": false
+      "optional": false,
+      "steps": [
+        {
+          "label": "見本を実行し、点数ごとの3つの推定値と差を確かめる。",
+          "statistic": "pi-estimates"
+        },
+        {
+          "label": "もう一度実行し、点数ごとの差を前の実行と比べる。",
+          "statistic": "pi-estimates"
+        }
+      ]
     }
   ]
 };

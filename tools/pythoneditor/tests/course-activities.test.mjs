@@ -4,6 +4,7 @@ import { unitPractice } from '../course-activities.mjs';
 import { isLegacyColabGrade, legacyLinks } from '../production-course.mjs';
 import { exampleActivities } from '../course-activities-data.mjs';
 import { productionTestUnits } from '../production-test.mjs';
+import { matchesPracticeStep, practiceSteps } from '../course-practice-checks.mjs';
 
 test('旧版は公開中の同一単元の配付先だけを使う', () => {
   const nb = {id:'py21nb', fileName:'sample.ipynb', release:true,
@@ -30,16 +31,52 @@ test('旧Colabを使った2026年度の高校生を進級後も同じ範囲で�
   }
 });
 
-test('追加例文は提出セットから分け、活動ごとに予想と比較と振り返りを備える', () => {
+test('追加例文22件は個別に確認できる手順と解説を備える', () => {
   const examples = Object.values(exampleActivities).flat();
   assert.equal(new Set(examples.map(a=>a.id)).size,22);
   for (const a of examples) {
     assert.equal(a.kind,'example');
-    assert.equal(a.choices.length,new Set(a.choices).size);
-    assert.ok(a.code && a.task && a.why && a.compare && a.predict && a.choices[a.answer]);
+    assert.ok(a.code && a.task && a.why && practiceSteps(a).length >= 2, a.id);
     const unit = productionTestUnits.find(u=>a.id.startsWith(u.id+'-'));
     assert.ok(unitPractice(unit,undefined,[]).some(item=>item.id===a.id));
   }
+});
+
+const run = (programStdout, rest = {}) => ({
+  outcome:'success', truncated:false, code:'', inputs:[], programStdout, ...rest
+});
+
+test('条件に合う出力と入力でだけ手順を確認し、途中停止や近い値は受け入れない', () => {
+  const [initial, changed] = practiceSteps(exampleActivities.py22[0]);
+  const base = run('終了 10\n');
+  const then = run('4\n5\n終了 6\n');
+  assert.equal(matchesPracticeStep(initial, base), true);
+  assert.equal(matchesPracticeStep(changed, base), false);
+  assert.equal(matchesPracticeStep(changed, then), true);
+  for (const wrong of [run('4\n5\n終了 66\n'), {...then,outcome:'error'}, {...then,outcome:'stopped'}, {...then,truncated:true}]) {
+    assert.equal(matchesPracticeStep(changed, wrong), false);
+  }
+  const [plain] = practiceSteps(exampleActivities.py21[0]);
+  assert.equal(matchesPracticeStep(plain, run('[blue]\nはい\n',{inputs:[{value:'blue'}]})), true);
+  assert.equal(matchesPracticeStep(plain, run('[blue]\nはい\n',{inputs:[{value:'blue '}]})), false);
+  assert.equal(matchesPracticeStep(plain, run('[blue]\nはい\n',{inputs:[{value:'blue',eof:true}]})), false);
+});
+
+test('同じ出力でも方法が指定された手順は対応するコードを確かめる', () => {
+  const [items, loop] = practiceSteps(exampleActivities.py34[0]);
+  assert.equal(items.output, loop.output);
+  const result = run(items.output,{code:exampleActivities.py34[0].code});
+  assert.equal(matchesPracticeStep(items,result), true);
+  assert.equal(matchesPracticeStep(loop,result), false);
+});
+
+test('乱数の確認は個数、推定値の範囲と実際の差を使う', () => {
+  const [step] = practiceSteps(exampleActivities.py53[0]);
+  const valid = '100 [3.2, 3.0, 3.4] 0.4\n1000 [3.12, 3.14, 3.16] 0.04\n10000 [3.1404, 3.14, 3.1408] 0.0008';
+  assert.equal(matchesPracticeStep(step,run(valid)), true);
+  assert.equal(matchesPracticeStep(step,run(valid.replace(' 0.0008',' 0.001'))), false);
+  assert.equal(matchesPracticeStep(step,run(valid.replace('3.2', '4.2'))), false);
+  assert.equal(matchesPracticeStep(step,run(valid.replace('3.2', '3.201'))), false);
 });
 
 test('無配点の復習は学校接続の単元を照合し、既存テストの採点後に案内する', () => {

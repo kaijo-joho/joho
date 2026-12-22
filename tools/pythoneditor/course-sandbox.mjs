@@ -2,7 +2,7 @@ import { PythonRunner } from './runner.mjs?v=20261220-stage2';
 import { LIMITS } from './core.mjs';
 
 // 復習・追加練習専用。通常の下書き・実行履歴・提出の処理は呼び出さない。
-export function createSandbox(container, { code, setupCode = '', onFinish, onChange }) {
+export function createSandbox(container, { code, setupCode = '', onFinish, onChange, inline = false }) {
   const root = document.createElement('div');
   root.className = 'course-sandbox';
   root.innerHTML = `
@@ -15,6 +15,21 @@ export function createSandbox(container, { code, setupCode = '', onFinish, onCha
   const field = root.querySelector('textarea'), start = root.querySelector('button');
   const status = root.querySelector('[role=status]'), output = root.querySelector('pre');
   const form = root.querySelector('form'), input = form.querySelector('input'), graphs = root.lastElementChild;
+  if (inline) {
+    root.classList.add('practice-sandbox');
+    start.classList.add('practice-run');
+    start.innerHTML = `
+      <svg class="tool-icon play-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#play"/></svg>
+      <svg class="tool-icon stop-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#stop"/></svg>`;
+  }
+  function setRunning(active) {
+    if (inline) {
+      start.dataset.state = active ? 'stop' : 'run';
+      start.title = active ? '実行を停止' : 'コードを実行（⌘Enter）';
+      start.setAttribute('aria-label', start.title);
+    } else start.textContent = active ? '停止' : '実行';
+  }
+  setRunning(false);
   let ended = false, result;
   const runner = new PythonRunner(handle);
   field.value = code;
@@ -81,7 +96,7 @@ export function createSandbox(container, { code, setupCode = '', onFinish, onCha
     if (!['done', 'error', 'stopped'].includes(e.type)) return;
     form.hidden = true;
     input.value = '';
-    start.textContent = '実行';
+    setRunning(false);
     result.outcome = e.type === 'done' ? 'success' : e.outcome || e.type;
     if (e.type === 'error') {
       output.hidden = false;
@@ -109,7 +124,7 @@ export function createSandbox(container, { code, setupCode = '', onFinish, onCha
     graphs.replaceChildren();
     output.replaceChildren();
     output.hidden = true;
-    start.textContent = '停止';
+    setRunning(true);
     runner.run({ code:current, setupCode, stdin:stdin.map(String), seed });
   }
   function stop() {

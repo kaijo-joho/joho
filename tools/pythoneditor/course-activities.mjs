@@ -1,5 +1,6 @@
-import { exampleActivities } from './course-activities-data.mjs?v=20261220-stage4';
-import { createSandbox } from './course-sandbox.mjs?v=20261221-inline-practice';
+import { exampleActivities } from './course-activities-data.mjs?v=20261222-practice-checks';
+import { createSandbox } from './course-sandbox.mjs?v=20261222-practice-checks';
+import { matchesPracticeStep, practiceSteps } from './course-practice-checks.mjs?v=20261222-practice-checks';
 
 const $ = id => document.getElementById(id);
 function el(tag, text, cls) {
@@ -26,11 +27,84 @@ export function unitPractice(unit, authorized, quizzes) {
   return items.sort((a, b) => Number(a.optional) - Number(b.optional) || a.step - b.step);
 }
 
-function buildPractice(item, inline, completed) {
+function appendTrial(history, result, number) {
+  const row = el('details');
+  const out = result.text.trim() || '文字出力なし';
+  row.append(el('summary', '試行 ' + number + '　' + out.slice(0, 50)),
+    el('pre', result.code), el('pre', out.slice(0, 2000) + (out.length > 2000 ? '…' : '')));
+  history.prepend(row);
+  if (history.childElementCount > 12) history.lastElementChild.remove();
+}
+
+function buildInlinePractice(item, completed) {
   const root = el('div', '', 'practice-body');
-  const info = inline ? '提出なし・入力はページを開いている間だけ保持されます。'
-    : '提出なし・閉じると入力内容は消えます。';
-  const intro = el('p', '約' + item.minutes + '分　／　' + info, 'muted');
+  const steps = practiceSteps(item);
+  const instructions = el('ol', '', 'practice-steps');
+  const checks = el('ol', '', 'practice-steps');
+  const states = steps.map(({ label }) => {
+    instructions.append(el('li', label));
+    const row = el('li');
+    const state = el('strong', '未確認', 'status-text');
+    row.append(el('span', label), state);
+    checks.append(row);
+    return state;
+  });
+  const results = el('section', '', 'practice-results');
+  const progress = el('p', '', 'status-text');
+  progress.setAttribute('role', 'status');
+  results.append(el('h3', '練習の結果'), progress, checks);
+  if (!steps.length) progress.textContent = '確認条件を取得できませんでした。ページを読み込み直してください。';
+  else progress.textContent = '確認済み 0 / ' + steps.length;
+
+  const pastRuns = el('details', '', 'practice-history');
+  const history = el('div', '', 'practice-log');
+  pastRuns.append(el('summary', '実行履歴'), history);
+  pastRuns.hidden = true;
+  const notes = el('details', '', 'practice-notes');
+  const reflection = el('label', '振り返りメモ（任意）');
+  const memo = el('textarea');
+  memo.rows = 2;
+  reflection.append(memo);
+  notes.append(el('summary', '解説・振り返り'), el('p', item.why), reflection);
+  notes.hidden = true;
+
+  const area = el('div');
+  const passed = new Set();
+  let runs = 0;
+  const sandbox = createSandbox(area, { code: item.code, inline: true, onFinish: result => {
+    if (result.outcome !== 'success' || result.truncated) return;
+    appendTrial(history, result, ++runs);
+    pastRuns.hidden = false;
+    if (!steps.length || result.code !== sandbox.getCode()) return;
+    const matching = steps.filter(step => matchesPracticeStep(step, result));
+    const step = matching.find(candidate => !passed.has(candidate));
+    if (step) {
+      passed.add(step);
+      const state = states[steps.indexOf(step)];
+      state.textContent = '✓ 確認済み';
+      state.dataset.tone = 'success';
+      if (passed.size === steps.length) {
+        notes.hidden = false;
+        completed();
+      }
+    }
+    progress.textContent = '確認済み ' + passed.size + ' / ' + steps.length +
+      (matching.length ? '' : '　手順の入力や出力を確かめましょう。');
+  } });
+  root.append(el('p', '約' + item.minutes + '分　／　作業はページを開いている間だけ保持します。', 'muted'),
+    el('p', item.task), ...(steps.length ? [instructions] : [el('p', item.compare)]), area, results, pastRuns, notes);
+  return {
+    root,
+    dirty: () => ((steps.length === 0 || passed.size < steps.length) && sandbox.getCode() !== item.code) || !!memo.value.trim(),
+    refresh: sandbox.refresh,
+    stop: sandbox.stop,
+    dispose: sandbox.dispose
+  };
+}
+
+function buildReviewPractice(item, completed) {
+  const root = el('div', '', 'practice-body');
+  const intro = el('p', '約' + item.minutes + '分　／　提出なし・閉じると入力内容は消えます。', 'muted');
   const first = el('label', item.predict);
   const guess = el('textarea');
   guess.rows = 2;
@@ -50,12 +124,7 @@ function buildPractice(item, inline, completed) {
     play.hidden = false;
     sandbox = createSandbox(area, { code: item.code, onFinish: result => {
       if (result.outcome !== 'success') return;
-      const row = el('details');
-      const out = result.text.trim() || '文字出力なし';
-      row.append(el('summary', '試行 ' + (++runs) + '　' + out.slice(0, 50)),
-        el('pre', result.code), el('pre', out.slice(0, 2000) + (out.length > 2000 ? '…' : '')));
-      history.prepend(row);
-      if (history.childElementCount > 12) history.lastElementChild.remove();
+      appendTrial(history, result, ++runs);
       check.hidden = false;
     } });
     sandbox.focus();
@@ -166,7 +235,7 @@ export class CourseActivities {
   showInline(item) {
     this.leaveInline();
     if (!this.inline.has(item.id)) {
-      this.inline.set(item.id, buildPractice(item, true, () => {
+      this.inline.set(item.id, buildInlinePractice(item, () => {
         this.finished.add(item.id);
         for (const button of $('question-list').querySelectorAll('[data-practice]')) {
           if (button.dataset.practice === item.id) button.querySelector('.question-item-state').textContent = this.status(item);
@@ -214,7 +283,7 @@ export class CourseActivities {
     const dismiss = () => {
       if (!work.dirty() || confirm('練習用のコードやメモは閉じると消えます。閉じますか？')) dialog.close();
     };
-    const work = buildPractice(item, false, () => {
+    const work = buildReviewPractice(item, () => {
       this.finished.add(item.id);
       opener.textContent = '確認済み　' + label;
       dialog.close();
