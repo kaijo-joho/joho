@@ -91,7 +91,8 @@ try {
   }), true);
   assert.equal(await page.locator('#workspace > #py21-practice-warning').isHidden(), true);
   assert.equal(await page.locator('#execution > #output-cell + #py21-demo-check').isVisible(), true);
-  assert.equal(await page.locator('#py21-demo-check-count').textContent(), '獲得済みの★ 0 / 3');
+  assert.equal(await page.locator('#py21-demo-check-count').textContent(), '0 / 3 確認済み');
+  assert.equal(await page.locator('#course-example-earned-count').isHidden(), true);
   assert.equal(await page.locator('#course-step-position').count(), 0);
   assert.equal(await stepToolsToggle.isHidden(), true);
   assert.equal(await stepTools.evaluate(tools => {
@@ -132,11 +133,18 @@ try {
   await page.keyboard.press('Escape');
   assert.equal(await historyDialog.isHidden(), true);
   assert.equal(await historyButton.evaluate(node => node === document.activeElement), true);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const codeLink = page.getByRole('link', { name: 'コード入力へ' });
   await codeLink.focus();
   assert.equal(await activeTip.textContent(), 'コード入力欄へ移動');
   await page.keyboard.press('Enter');
   assert.equal(await page.locator('.CodeMirror').evaluate(editor => editor.CodeMirror.hasFocus()), true);
+  assert.equal(await example.evaluate(sample => {
+    const model = sample.parentElement.getBoundingClientRect();
+    const run = document.querySelector('#run').getBoundingClientRect();
+    return model.top >= document.querySelector('#editor-header').getBoundingClientRect().bottom &&
+      run.bottom <= innerHeight + 1;
+  }), true);
   assert.equal(await page.locator('#output-heading').textContent(), '出力');
   await page.locator('#run').scrollIntoViewIfNeeded();
   assert.equal(await page.locator('#run').evaluate(button => {
@@ -147,11 +155,15 @@ try {
       document.elementFromPoint(left + 2, top + 2) === button;
   }), true);
   const draft = 'age = 14 # 下書き\n';
-  await stateIcon('browser').scrollIntoViewIfNeeded();
-  await stateIcon('browser').hover();
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+    return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  await stateIcon('browser').focus();
   assert.equal(await activeTip.textContent(), 'ブラウザ保存　未保存');
   await page.evaluate(value => document.querySelector('.CodeMirror').CodeMirror.setValue(value), draft);
   assert.equal(await activeTip.textContent(), 'ブラウザ保存　保存済み');
+  assert.equal(await page.locator('#course-code-save-status [data-work-state="browser"]').textContent(), '保存済み');
   assert.equal(await stateIcon('activity').getAttribute('aria-label'), '学習状況　編集中');
   assert.match(await workState('browser').locator('[data-work-mark]').getAttribute('href'), /#success$/);
   assert.equal(await stateIcon('cloud').getAttribute('aria-label'), 'クラウド保存　接続が必要');
@@ -410,10 +422,16 @@ try {
       return tabs.every(button => button.getBoundingClientRect().top === top);
     }), true);
   }
-  const scrollTabs = page.locator('#course-scroll-tabs');
-  assert.equal(await scrollTabs.isVisible(), true);
-  await scrollTabs.getByText('›').click();
-  assert.ok(await page.locator('#course-tabs').evaluate(node => node.scrollLeft) > 0);
+  const scrollLeft = page.getByRole('button', { name:'左側のタブを表示' });
+  const scrollRight = page.getByRole('button', { name:'右側のタブを表示' });
+  assert.equal(await scrollRight.isVisible(), true);
+  const offset = () => page.locator('#course-tabs').evaluate(node => node.scrollLeft);
+  await scrollRight.click();
+  const afterRight = await offset();
+  assert.ok(afterRight > 0);
+  assert.equal(await scrollLeft.getAttribute('aria-disabled'), 'false');
+  await scrollLeft.click();
+  assert.ok(await offset() < afterRight);
   await tab('lesson').focus();
   await page.keyboard.press('End');
   assert.equal(await tab('quiz-py22b').evaluate(button => {
@@ -426,12 +444,14 @@ try {
   assert.equal(await tab('quiz-py22b').getAttribute('aria-selected'), 'true');
   await page.locator('#course-progress-open').click();
   assert.match(await page.locator('#py21-progress-title').textContent(), /while文.*進捗/);
+  assert.match(await page.locator('.course-progress-list [aria-current="step"]').textContent(), /今ここ.*確認テストB/);
   await page.locator('.course-progress-jumps').getByRole('button', { name:'確認テスト' }).click();
   assert.equal(await page.locator('#py21-progress-rows h3').last().evaluate(node => node === document.activeElement), true);
   const quizResults = page.locator('#py21-progress-rows .course-progress-list').last();
   assert.equal(await quizResults.getByRole('button').count(), 2);
   await quizResults.getByRole('button', { name: /確認テストA.*要接続/ }).click();
   assert.equal(await tab('quiz-py22a').getAttribute('aria-selected'), 'true');
+  await page.waitForFunction(() => document.activeElement.id === 'course-notice-title');
   assert.equal(await page.locator('#course-connect').isVisible(), true);
   await page.goto(site.url + 'production-test-py11.html?tab=exercises&set=py11a&version=py11a-20261222-v1');
   const newEdition = page.getByRole('link', { name:'新版を開く', exact:true });

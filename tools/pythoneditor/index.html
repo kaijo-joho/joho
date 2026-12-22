@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="../../css/display-settings.css?v=display-settings-20261026-r1" integrity="sha384-IrW1qsVKYNqen4SeokdHLEIkHSyuGXASeEhOiQ7Ye5uMRD7celjRy4PTw15Prp2w" crossorigin="anonymous">
   <link rel="stylesheet" href="editor.css?v=20261222-practice-checks">
   <link rel="stylesheet" href="py21.css?v=20261219-py21-reviewed1">
-  <link rel="stylesheet" href="production-course.css?v=20261222-practice-review">
+  <link rel="stylesheet" href="production-course.css?v=20261222-course-ui">
   <link rel="stylesheet" href="course-activities.css?v=20261222-practice-choices">
   <link rel="stylesheet" href="advice.css?v=20261217-error-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
@@ -27,7 +27,7 @@
   <script defer src="vendor/auto-render.min.js"></script>
   <script defer src="../../js/display_settings.js?v=display-settings-20261026-r1" integrity="sha384-mjOLf/HR609aWS9h46tGYa59S393hVpH432c5YV8/BhhXQcm1ic9yMwLAmcsLuA/" crossorigin="anonymous"></script>
   <script defer src="../../js/display_settings_ui.js?v=display-settings-20261026-r1" integrity="sha384-029272WHNXJuqSrj5agqjjZseUCfJCU6a3fm4BZjN5XxnTN6yYLGL6c8oVNWZsOc" crossorigin="anonymous"></script>
-  <script type="module" src="editor.mjs?v=20261222-practice-review"></script>
+  <script type="module" src="editor.mjs?v=20261222-course-ui"></script>
 </head>
 <body>
   <div id="editor-header">
@@ -115,10 +115,12 @@
     </div></details>
   </header>
     <div id="course-navigation" hidden>
+      <p id="course-connection-status" class="status-text" role="status" hidden></p>
       <div class="course-nav-inner">
         <div id="course-tab-strip">
+          <button id="course-scroll-tabs-left" class="course-scroll-tabs" type="button" aria-controls="course-tabs" aria-label="左側のタブを表示" title="左側のタブを表示" hidden><span aria-hidden="true">‹</span></button>
           <div id="course-tabs" role="tablist" aria-label="学習内容"></div>
-          <button id="course-scroll-tabs" type="button" aria-controls="course-tabs" hidden><span aria-hidden="true"></span></button>
+          <button id="course-scroll-tabs-right" class="course-scroll-tabs" type="button" aria-controls="course-tabs" aria-label="右側のタブを表示" title="右側のタブを表示" hidden><span aria-hidden="true">›</span></button>
         </div>
         <div id="course-nav-actions">
           <button id="course-list-toggle" type="button" aria-controls="question-nav" aria-expanded="true">
@@ -126,7 +128,6 @@
             <span><span id="course-list-label">ステップ一覧</span><span id="course-list-context" class="muted" hidden></span></span>
           </button>
           <button id="course-progress-open" type="button" aria-haspopup="dialog">進捗一覧</button>
-          <p id="course-connection-status" class="status-text" role="status" hidden></p>
         </div>
       </div>
     </div>
@@ -163,14 +164,14 @@
     <main id="workspace">
       <p id="py21-practice-warning" class="notice" data-tone="warning" role="status" hidden></p>
       <section id="course-notice" class="cell" aria-labelledby="course-notice-title" hidden>
-        <div class="cell-heading"><h2 id="course-notice-title"></h2></div>
+        <div class="cell-heading"><h2 id="course-notice-title" tabindex="-1"></h2></div>
         <p id="course-notice-text" class="notice"></p>
         <div class="py21-actions"><button id="course-connect" class="primary" type="button" hidden>学校アカウントに接続</button></div>
-        <div id="course-legacy-colab" class="notice" data-tone="info" hidden>
-          <strong>旧版 Colab</strong>
+        <details id="course-legacy-colab" hidden>
+          <summary>以前のColab教材を開く</summary>
           <nav id="course-legacy-links" aria-label="旧版 Colab のリンク"></nav>
           <p id="course-legacy-status">配付先を確認しています。</p>
-        </div>
+        </details>
       </section>
       <section id="py21-quiz-panel" class="cell" aria-labelledby="py21-quiz-title" hidden>
         <div class="cell-heading"><h2 id="py21-quiz-title" tabindex="-1">確認テスト</h2><span class="badge">試用</span></div>
@@ -220,7 +221,7 @@
                     <button class="course-heading-icon course-state-icon" type="button">
                       <svg class="tool-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#file"/></svg>
                       <svg class="course-state-mark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><use data-work-mark=""></use></svg>
-                      <span class="sr-only" data-work-label></span>
+                      <span class="course-state-text" data-work-label aria-hidden="true"></span>
                     </button>
                   </dd>
                 </div>
@@ -230,7 +231,7 @@
                     <button class="course-heading-icon course-state-icon" type="button">
                       <svg class="tool-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="step-icons.svg?v=20261221-step-icons#browser"/></svg>
                       <svg class="course-state-mark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><use data-work-mark=""></use></svg>
-                      <span class="sr-only" data-work-label></span>
+                      <span class="course-state-text" data-work-label aria-hidden="true"></span>
                     </button>
                   </dd>
                 </div>
@@ -240,7 +241,7 @@
                     <button class="course-heading-icon course-state-icon" type="button">
                       <svg class="tool-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="step-icons.svg?v=20261221-step-icons#cloud"/></svg>
                       <svg class="course-state-mark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><use data-work-mark=""></use></svg>
-                      <span class="sr-only" data-work-label></span>
+                      <span class="course-state-text" data-work-label aria-hidden="true"></span>
                     </button>
                   </dd>
                 </div>
@@ -250,7 +251,7 @@
                     <button class="course-heading-icon course-state-icon" type="button">
                       <svg class="tool-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="step-icons.svg?v=20261221-step-icons#submission"/></svg>
                       <svg class="course-state-mark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><use data-work-mark=""></use></svg>
-                      <span class="sr-only" data-work-label></span>
+                      <span class="course-state-text" data-work-label aria-hidden="true"></span>
                     </button>
                   </dd>
                 </div>
@@ -281,7 +282,10 @@
       </section>
       <div class="execution-cell" id="execution">
       <section id="lesson-practice" aria-labelledby="lesson-practice-title" hidden>
-        <h3 id="lesson-practice-title">入力して試す</h3>
+        <div class="lesson-check-heading">
+          <h3 id="lesson-practice-title">入力して試す</h3>
+          <a id="course-example-link" href="#py21-lesson-material" hidden>見本に戻る</a>
+        </div>
         <div id="py21-practice-instruction" class="prompt"></div>
       </section>
       <section class="cell" id="code-cell" aria-label="Pythonコード">
@@ -303,13 +307,19 @@
             <h3 id="py21-demo-check-title">練習の結果</h3>
             <p id="py21-demo-check-count" class="status-text" role="status"></p>
           </div>
-          <p id="course-example-work-count" class="status-text" role="status" hidden></p>
+          <p id="course-example-earned-count" class="status-text" hidden></p>
           <p id="lesson-check-guide" class="muted">上の手順を実行し、条件を満たすと☆が★に変わります。</p>
           <ol id="py21-demo-cases" aria-label="手順ごとの結果"></ol>
           <p id="course-practice-remaining" class="muted" hidden></p>
           <button id="py21-demo-next" type="button" disabled>次のステップへ</button>
         </section>
-        <div class="code-tools"><span id="result-note" class="muted status-text" data-tone="warning" hidden></span><span id="course-work-run" class="muted" hidden></span><button id="find-errors" type="button" hidden>エラーを探す</button><button id="error-line-hint" type="button" aria-haspopup="dialog" aria-controls="error-hint-dialog" hidden></button><span id="save-status" role="status" class="muted status-text"></span><span id="cloud-inline-status" class="muted status-text" hidden></span></div>
+        <div class="code-tools">
+          <span id="result-note" class="muted status-text" data-tone="warning" hidden></span><span id="course-work-run" class="muted" hidden></span><button id="find-errors" type="button" hidden>エラーを探す</button><button id="error-line-hint" type="button" aria-haspopup="dialog" aria-controls="error-hint-dialog" hidden></button><span id="save-status" role="status" class="muted status-text"></span><span id="cloud-inline-status" class="muted status-text" hidden></span>
+          <dl id="course-code-save-status" class="course-work-status" hidden>
+            <div><dt>ブラウザ保存</dt><dd data-work-state="browser"></dd></div>
+            <div><dt>クラウド保存</dt><dd data-work-state="cloud"></dd></div>
+          </dl>
+        </div>
       </div>
       <section id="course-exercise-check" class="cell" aria-labelledby="course-exercise-check-title" hidden>
         <div class="cell-heading">
@@ -338,7 +348,9 @@
         <div id="course-practice-content"></div>
       </section>
       <div id="course-quiz-reviews" class="practice-suggestions" hidden></div>
-      <div id="course-exercise-submit" class="py21-actions" hidden></div>
+      <div id="course-exercise-submit" class="py21-actions" hidden>
+        <p id="course-exercise-submit-status" class="status-text" role="status" tabindex="-1"></p>
+      </div>
       <div id="course-next-activity" hidden><button id="course-continue" type="button"></button></div>
     </main>
   </div>
@@ -434,7 +446,28 @@
     </div>
   </dialog>
   <dialog id="confirmation-cloud-conflict" aria-labelledby="confirmation-cloud-title"><h2 id="confirmation-cloud-title">確認記録の続きを選ぶ</h2><p id="confirmation-cloud-summary"></p><h3>このブラウザの回答</h3><pre id="confirmation-cloud-local-preview"></pre><h3>クラウドの回答</h3><pre id="confirmation-cloud-remote-preview"></pre><button id="confirmation-cloud-local" type="button">このブラウザの回答を残す</button><button id="confirmation-cloud-remote" type="button">クラウドの回答を取り込む</button><button class="with-icon" type="button" data-close title="保留"><svg class="tool-icon" data-joho-icon="close" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#close"/></svg>保留</button></dialog>
-  <dialog id="submit-dialog"><h2 id="submit-title">正式提出の確認</h2><p id="submit-description"></p><p id="submit-run-note" class="advice"></p><pre id="submit-preview"></pre><button id="submit-confirm" type="button" class="primary">この全文を正式提出</button><button class="with-icon" type="button" data-close title="キャンセル"><svg class="tool-icon" data-joho-icon="close" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#close"/></svg>キャンセル</button></dialog>
+  <dialog id="submit-dialog" aria-labelledby="submit-title" aria-describedby="submit-description">
+    <h2 id="submit-title" tabindex="-1" autofocus>正式提出の確認</h2>
+    <div id="submit-content">
+      <p id="submit-description"></p>
+      <p id="submit-study-summary" class="status-text" hidden></p>
+      <p id="submit-run-note" class="advice"></p>
+      <h3 id="submit-preview-title" hidden>送信するコード</h3>
+      <pre id="submit-preview" tabindex="0"></pre>
+      <details id="submit-run-details" hidden>
+        <summary>送信する実行結果を見る</summary>
+        <pre id="submit-run-preview"></pre>
+      </details>
+      <details id="submit-study-details" hidden>
+        <summary>動作確認の入力と出力を見る</summary>
+        <ul id="submit-study-runs"></ul>
+      </details>
+    </div>
+    <div class="submit-actions">
+      <button id="submit-confirm" type="button" class="primary">この全文を正式提出</button>
+      <button class="with-icon" type="button" data-close title="キャンセル"><svg class="tool-icon" data-joho-icon="close" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#close"/></svg>キャンセル</button>
+    </div>
+  </dialog>
   <dialog id="py21-quiz-submit-dialog" aria-labelledby="py21-quiz-submit-title">
     <h2 id="py21-quiz-submit-title">確認テストの提出</h2>
     <p id="py21-quiz-submit-note" class="notice"></p>
@@ -466,12 +499,12 @@
       </ol>
       <p>学校アカウントへ接続してから60分以内は、同じタブで単元を切り替えたり再読み込みしたりしても、接続を自動で確認します。上部に「学校アカウントに接続済み」と表示されたら、クラウド保存や提出を使えます。</p>
       <p>例文のコードと出力例は同じ枠で確認できます。コード欄の上の手順に沿って実行し、出力欄の下に「練習の結果」があるときは手順ごとの☆・★を確かめます。</p>
-      <p>旧版 Colab を使っていた学年の生徒は、学校アカウントに接続すると「演習問題」タブの案内から以前の教材を開けます。</p>
-      <p>ステップ見出しのアイコンにマウスを重ねるか、キーボードで選ぶと説明が表示されます。画面が狭いときは見出し右端の「…」で開きます。「コード入力へ」のアイコンで入力欄に移動します。Tabで見本と同じ半角スペース4個分の字下げができます。実行は出力欄の左にある▶か⌘Enterです。</p>
+      <p>旧版Colabを使っていた学年の生徒は、学校アカウントに接続すると「演習問題」タブの「以前のColab教材を開く」から利用できます。</p>
+      <p>ステップ見出し右端のアイコンは、マウスを重ねるかキーボードで選ぶと説明が表示されます。画面が狭いときは「…」で開きます。「コード入力へ」は入力欄に移動し、「見本に戻る」で例文を見返せます。Tabで半角スペース4個分の字下げができます。実行は出力欄の左にある▶か⌘Enterです。</p>
       <p>「例題」はステップ一覧や問題一覧から開けます。選択式の例題では、見本のコードを読んで選択肢を選び、各問の「解答を確認」を押します。コード欄がある例題では、手順を試すと「練習の結果」に「確認済み」が付き、同じページ内で実行履歴を見返せます。</p>
       <p>「もう一度練習する」で新しい作業版を始め、「版の履歴」から版を選びます。履歴には版ごとのブラウザとクラウドの保存状態が出ます。「保存を確認」と出た版のコードは、ファイルにも保存できます。再読み込みすると、このタブで選んだ版が開きます。</p>
-      <p>「この版で確認」は、開いている作業版で実行した結果です。獲得済みの★、提出済みの結果、最高点は問題に記録されます。ファイルが分かれているときは、すべて保存し、再開時に1つずつ取り込んでください。</p>
-      <p>「ブラウザ保存」はこのブラウザで作業を再開するための控えです。「クラウド保存」まで済むと、同じ学校アカウントで別の端末から再開できます。「提出」では受付状況を確認できます。演習と確認テストには、それぞれ提出ボタンがあります。</p>
+      <p>「今回の作業版」には、開いている版で実行した結果が出ます。新しい作業版を始めても、それまでに獲得した★、提出結果、最高点は問題に残ります。ファイルが分かれているときは、すべて保存し、再開時に1つずつ取り込んでください。</p>
+      <p>コード欄の下で、ブラウザ保存とクラウド保存を確認できます。クラウドに保存した作業は、同じ学校アカウントで別の端末から開けます。演習の提出ボタンは小問末尾にあります。動作確認を終えたら、送信するコードを確認して提出します。受付状況は提出ボタンの横でも確認できます。</p>
       <p>解説の確認と例文練習の★は自分の進捗です。学校アカウントに接続して取り組むと、進捗をクラウドから復元できます。以前の保存ファイルの記録を学校用に取り込むときは、接続してから「ファイルから開く」を選びます。</p>
       <p>「進捗一覧」で、例文の動作確認、演習の提出と★、確認テストの結果を確かめます。</p>
       <p>演習問題タブの★はセット全体の合計です。採点後は確認テストタブで得点を確認できます。</p>

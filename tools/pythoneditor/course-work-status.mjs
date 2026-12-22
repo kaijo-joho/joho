@@ -43,10 +43,10 @@ export function renderWorkStatus(row, states) {
     if (group.dataset.tone !== tone) group.dataset.tone = tone;
     if (!text) continue;
     const label = value.querySelector('[data-work-label]') ?? value;
-    if (label.textContent !== text) label.textContent = text;
     const icon = value.querySelector('.course-state-icon');
+    const description = icon ? group.querySelector('dt').textContent + '　' + text : text;
+    if (label.textContent !== description) label.textContent = description;
     if (icon) {
-      const description = group.querySelector('dt').textContent + '　' + text;
       setWorkTooltip(icon, description);
       if (icon.getAttribute('aria-label') !== description) icon.setAttribute('aria-label', description);
       const symbol = icon.querySelector('[data-work-mark]');

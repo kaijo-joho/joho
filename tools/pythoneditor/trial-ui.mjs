@@ -41,7 +41,19 @@ export class TrialPanel {
     $('formal-resume').addEventListener('click', () => this.query(true));
     $('conflict-cloud').addEventListener('click', () => this.withWork(() => this.drafts?.resolveConflict('cloud')));
     $('conflict-local').addEventListener('click', () => this.withWork(() => this.drafts?.resolveConflict('local')));
-    $('submit-dialog').addEventListener('close', () => $('formal-submit').focus());
+    $('submit-dialog').addEventListener('close', () => {
+      if (this.stageUnit && !$('submit-dialog').open) {
+        this.submission = null;
+        $('submit-description').textContent = '';
+        $('submit-preview').textContent = '';
+        $('submit-run-preview').textContent = '';
+        $('submit-study-runs').replaceChildren();
+      }
+      const button = $('formal-submit');
+      if (this.stageUnit && button.disabled && button.getClientRects().length) {
+        $('course-exercise-submit-status').focus({ preventScroll: true });
+      } else button.focus();
+    });
     if (config.enabled) {
       $('cloud-login').href = loginLinks?.[0] ?? bridgeURL(config, location.origin, crypto.randomUUID().replaceAll('-', '') + crypto.randomUUID().replaceAll('-', ''), { kind: TRIAL_KIND });
       $('cloud-login').hidden = false;
@@ -251,8 +263,9 @@ export class TrialPanel {
     if (pending) return [pending, 'warning'];
     const state = this.states.get(questionKey(q));
     if (state?.receipt) {
-      return this.compareCode(q, state.receipt) ? ['提出済み・編集あり', 'warning'] : ['提出済み', 'success'];
+      return this.compareCode(q, state.receipt) ? ['提出後に変更あり', 'warning'] : ['提出済み', 'success'];
     }
+    if (this.ratings.get(questionKey(q))?.earned != null) return ['提出済み', 'success'];
     return state ? ['未提出'] : ['受付未確認', 'info'];
   }
   render() {
@@ -294,6 +307,12 @@ export class TrialPanel {
     $('formal-query').disabled = this.working || !enabled; $('formal-resume').disabled = this.working || !enabled;
     const state = connected && q ? this.states.get(questionKey(q)) : null, receipt = state?.receipt; let pending;
     try { pending = enabled && this.client.pending(q); } catch (error) { $('formal-status').textContent = error.message; return; }
+    if (this.stageUnit && canSubmit) {
+      const label = pending ? '試用提出を再送' : receipt || this.ratings.get(questionKey(q))?.earned != null ? '試用再提出' : '試用提出';
+      if ($('formal-submit-label').textContent !== label) $('formal-submit-label').textContent = label;
+      $('formal-submit').setAttribute('aria-label', label + '（取組評価）');
+      $('formal-submit').title = label + '（取組評価）';
+    }
     $('formal-status').textContent = pending ? '試用提出の完了未確認' : receipt ? '試用提出済み' : enabled ? '試用・未提出' : connected ? '試用・取組評価は未設定' : '試用・接続前';
     $('formal-note').textContent = `${this.connected && q?.kind === 'confirmation' && !policy ? 'この確認問題は配点が未設定です。試行・回答のクラウド保存と復元は確認できます。' : ''}公開された取組条件を端末で判定し、受付結果を試用保存します。正答の証明や本番成績には使いません。`;
     $('formal-score').textContent = receipt ? `最新の試用評価 ${score(receipt.score)}` : '';
@@ -376,6 +395,10 @@ export class TrialPanel {
       this.submission = { q, input, client };
       const evidenceLabel = policy.study ? '・動作確認に使った入力と出力' : input.evidence ? '・確認の試行と回答' : '';
       const draftLabel = pending ? '前回の送信控え' : this.host.draftLabel?.(ref) || q.version;
+      if (this.stageUnit) {
+        this.showCourseSubmission(input, q, draftLabel, evidenceLabel, pending);
+        return;
+      }
       $('submit-description').textContent = `${q.title}（${draftLabel}）を試用提出します。コード・実行記録${evidenceLabel}・端末で判定した取組結果を送信します。${pending ? '前回と同じ番号・同じ内容で再送します。' : ''}本番成績へ反映しません。`;
       $('submit-run-note').textContent = policy.engineVersion === PY21_ENGINE
         ? '確認できた条件を★で記録します。提出先で試行記録と評価の対応を照合し、受付時刻と署名を付けます。'
@@ -383,6 +406,52 @@ export class TrialPanel {
           : 'サーバーは再採点せず、受け取った取組記録へ受付時刻と署名を付けて保存します。';
       $('submit-preview').textContent = JSON.stringify(input, null, 2); $('submit-dialog').showModal();
     });
+  }
+  showCourseSubmission(input, q, draftLabel, evidenceLabel, pending) {
+    $('submit-description').textContent = q.title + '（' + draftLabel + '）';
+    $('submit-run-note').textContent = (pending ? '前回と同じ番号・同じ内容で再送します。'
+      : 'コード・実行記録' + evidenceLabel + '・取組結果を送信します。') + '本番成績へは反映しません。' +
+      (input.run?.outcome === 'not_run' ? 'このコードの実行結果はありません。' : '');
+    const sources = input.evidence?.sources;
+    const code = sources?.length ? sources.map(source => source.code).join('\n\n') : input.code;
+    $('submit-preview-title').hidden = !code;
+    $('submit-preview').hidden = !code;
+    $('submit-preview').textContent = code || '';
+    $('submit-content').tabIndex = 0;
+    const runDetails = $('submit-run-details');
+    runDetails.hidden = !input.run || input.run.outcome === 'not_run';
+    runDetails.open = false;
+    $('submit-run-preview').textContent = input.run?.outputText || '（出力なし）';
+    const evidence = input.evidence;
+    const trials = evidence?.journal?.trials ?? evidence?.trials;
+    const runs = evidence?.runs ?? trials?.map(trial => ({
+      inputs: trial.inputs.map(item => item.eof ? '入力終了' : item.value),
+      lines: [trial.stdout]
+    }));
+    const list = $('submit-study-runs');
+    list.replaceChildren();
+    $('submit-study-summary').hidden = !runs;
+    $('submit-study-summary').textContent = runs ? '送信する動作確認の記録　' + runs.length + '件' : '';
+    const details = $('submit-study-details');
+    details.hidden = !runs?.length;
+    details.open = false;
+    for (const run of runs ?? []) {
+      const row = document.createElement('li'), values = document.createElement('dl');
+      const inputs = run.inputs ?? run.values ?? (run.value === undefined ? [] : [run.value]);
+      for (const [label, value] of [['入力', inputs.join('\n')], ['出力', run.lines.join('\n')]]) {
+        const term = document.createElement('dt'), definition = document.createElement('dd'), content = document.createElement('pre');
+        term.textContent = label;
+        content.textContent = value || '（なし）';
+        definition.append(content);
+        values.append(term, definition);
+      }
+      row.append(values);
+      list.append(row);
+    }
+    $('submit-confirm').textContent = pending ? '同じ内容で再送する' : '試用提出する';
+    $('submit-dialog').showModal();
+    $('submit-content').scrollTop = 0;
+    $('submit-title').focus({ preventScroll: true });
   }
   async pilotSummary() {
     const client = this.client;
@@ -400,7 +469,10 @@ export class TrialPanel {
       const result = await sending; if (prepared.client !== this.client) return;
       const key = questionKey(prepared.q);
       this.readEpochs.set(key, (this.readEpochs.get(key) || 0) + 1);
-      this.acceptState(prepared.q, result); this.host.notice('本人の試用保存先で、提出結果と履歴の保存を確認しました。本番成績へは反映しません。', 'success');
+      this.acceptState(prepared.q, result);
+      if (!this.stageUnit || this.host.question() !== prepared.q) {
+        this.host.notice('本人の試用保存先で、提出結果と履歴の保存を確認しました。本番成績へは反映しません。', 'success');
+      }
     });
   }
   async query(resend) {
