@@ -295,7 +295,7 @@ try {
   assert.equal(await firstOutput.getByRole('radio').nth(0).isDisabled(), true);
   assert.equal(await firstCheck.isDisabled(), true);
   assert.equal(await readingProgress.textContent(), '確認済み 1 / 2');
-  assert.match(await extra.textContent(), /提出なし/);
+  assert.equal(await extra.locator('.question-item-state').textContent(), '例題・提出なし');
   await next.click();
   await current('demo-py22-loop-condition-1');
   await previous.click();
@@ -313,7 +313,7 @@ try {
   const optionsBox = await secondOutput.boundingBox();
   assert.ok(optionsBox.x >= 0 && optionsBox.x + optionsBox.width <= 390);
   await page.setViewportSize(viewport);
-  assert.match(await extra.textContent(), /確認済み/);
+  assert.equal(await extra.locator('.question-item-state').textContent(), '例題・確認済み');
   console.log('PASS py22 read-only choice practice, explicit answer checking, keyboard, progress and narrow layout');
   await page.locator('#question-list [data-question="demo-py22-loop-condition-2"]').click();
   await current('demo-py22-loop-condition-2');

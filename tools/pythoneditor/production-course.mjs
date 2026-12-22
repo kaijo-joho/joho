@@ -1,5 +1,5 @@
-import { productionTestExerciseRevision, productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261222-practice-confirm';
-import { CourseActivities } from './course-activities.mjs?v=20261222-practice-confirm';
+import { productionTestExerciseRevision, productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261222-course-examples';
+import { CourseActivities } from './course-activities.mjs?v=20261222-course-examples';
 import { questionKey } from './core.mjs';
 
 const $ = id => document.getElementById(id);
@@ -240,7 +240,7 @@ export class ProductionCourse {
   get practiceExerciseSet() {
     const standardSet = this.exercises.find(set => !set.setId.endsWith('c'));
     if (standardSet) return standardSet;
-    // 既存の演習セットがない単元も、配付された追加練習は演習タブで開ける。
+    // 既存の演習セットがない単元も、配付された例題は演習タブで開ける。
     if (!this.unit.exercises.length && this.activities.items().some(item => item.kind === 'exercise')) {
       return { setId: 'practice-' + this.unit.id, questions: [] };
     }

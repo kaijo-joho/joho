@@ -31,16 +31,16 @@ test('旧Colabを使った2026年度の高校生を進級後も同じ範囲で�
   }
 });
 
-test('追加例文22件は個別に確認できる設問または手順を備える', () => {
+test('公開例題22件は個別に確認できる設問または手順を備える', () => {
   const examples = Object.values(exampleActivities).flat();
   assert.equal(new Set(examples.map(a=>a.id)).size,22);
+  assert.equal(examples.filter(item => item.questions).length, 16);
   for (const a of examples) {
     assert.equal(a.kind,'example');
     assert.ok(a.code && a.task, a.id);
     if (a.questions) {
-      assert.equal(a.id, 'py22-1');
-      assert.equal(practiceQuestions(a).length, 2);
-      assert.equal(practiceSteps(a).length, 0);
+      assert.equal(practiceQuestions(a).length, 2, a.id);
+      assert.equal(a.steps, undefined, a.id);
     } else {
       assert.ok(a.why && practiceSteps(a).length >= 2, a.id);
     }
@@ -63,13 +63,14 @@ const run = (programStdout, rest = {}) => ({
 });
 
 test('条件に合う出力と入力でだけ手順を確認し、途中停止や近い値は受け入れない', () => {
-  const [initial, changed] = practiceSteps(exampleActivities.py24[0]);
-  const base = run('終了\n');
-  const then = run('5\n4\n3\n2\n終了\n');
+  const [initial, changed] = practiceSteps(exampleActivities.py43[0]);
+  const base = run('[1, 2, 3, 4, 5, 6, 7, 8] 7 0\n', {code:'early = True'});
+  const then = run('[1, 2, 3, 4, 5, 6, 7, 8] 28 0\n', {code:'early = False'});
   assert.equal(matchesPracticeStep(initial, base), true);
   assert.equal(matchesPracticeStep(changed, base), false);
   assert.equal(matchesPracticeStep(changed, then), true);
-  for (const wrong of [run('5\n4\n3\n2\n1\n終了\n'), {...then,outcome:'error'}, {...then,outcome:'stopped'}, {...then,truncated:true}]) {
+  for (const wrong of [{...then,programStdout:then.programStdout.replace('28','27')},
+    {...then,outcome:'error'}, {...then,outcome:'stopped'}, {...then,truncated:true}]) {
     assert.equal(matchesPracticeStep(changed, wrong), false);
   }
   const [plain] = practiceSteps(exampleActivities.py21[0]);
@@ -79,11 +80,11 @@ test('条件に合う出力と入力でだけ手順を確認し、途中停止�
 });
 
 test('同じ出力でも方法が指定された手順は対応するコードを確かめる', () => {
-  const [items, loop] = practiceSteps(exampleActivities.py34[0]);
-  assert.equal(items.output, loop.output);
-  const result = run(items.output,{code:exampleActivities.py34[0].code});
-  assert.equal(matchesPracticeStep(items,result), true);
-  assert.equal(matchesPracticeStep(loop,result), false);
+  const [early, full] = practiceSteps(exampleActivities.py43[0]).slice(-2);
+  assert.equal(early.output, full.output);
+  const result = run(early.output,{code:'early = True'});
+  assert.equal(matchesPracticeStep(early,result), true);
+  assert.equal(matchesPracticeStep(full,result), false);
 });
 
 test('乱数の確認は個数、推定値の範囲と実際の差を使う', () => {

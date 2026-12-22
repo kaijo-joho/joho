@@ -1,4 +1,4 @@
-import { exampleActivities } from './course-activities-data.mjs?v=20261222-practice-reading';
+import { exampleActivities } from './course-activities-data.mjs?v=20261222-course-examples';
 import { createSandbox } from './course-sandbox.mjs?v=20261222-practice-checks';
 import { matchesPracticeStep, practiceQuestions, practiceSteps } from './course-practice-checks.mjs?v=20261222-practice-reading';
 import { highlightPythonExample } from './python-syntax.mjs?v=20261218-lesson-code1';
@@ -265,7 +265,7 @@ export class CourseActivities {
   }
 
   status(item) {
-    return this.finished.has(item.id) ? '追加練習・確認済み' : '追加練習・提出なし';
+    return this.finished.has(item.id) ? '例題・確認済み' : '例題・提出なし';
   }
 
   hasUnsaved() {
