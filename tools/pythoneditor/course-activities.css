@@ -47,6 +47,7 @@ dialog.practice-dialog { width: min(760px,calc(100vw - 16px)); max-height: 92dvh
   padding: .3rem .5rem; border-radius: 6px;
 }
 .practice-output-question label:has(:checked) { background: var(--accent-soft); }
+.practice-output-question > button { margin-block-start: .45rem; }
 .practice-output-choice {
   white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }

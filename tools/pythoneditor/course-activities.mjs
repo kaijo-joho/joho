@@ -38,10 +38,11 @@ function appendTrial(history, result, number) {
 }
 
 function buildOutputQuestion(question, id, index, onCorrect) {
+  const questionLabel = '問' + (index + 1);
   const field = el('fieldset', '', 'practice-output-question');
   const feedback = el('p', '', 'status-text practice-output-feedback');
   feedback.setAttribute('role', 'status');
-  field.append(el('legend', '問' + (index + 1) + '　' + question.prompt));
+  field.append(el('legend', questionLabel + '　' + question.prompt));
   for (const choice of question.choices) {
     const radio = el('input');
     radio.type = 'radio';
@@ -51,15 +52,27 @@ function buildOutputQuestion(question, id, index, onCorrect) {
     label.append(radio, el('span', choice, 'practice-output-choice'));
     field.append(label);
   }
-  field.append(feedback);
-  field.addEventListener('change', event => {
-    const correct = event.target.value === question.answer;
+  const check = button('解答を確認', () => {
+    const selected = field.querySelector('input:checked');
+    if (!selected) {
+      feedback.dataset.tone = 'warning';
+      feedback.textContent = '選択肢を一つ選んでください。';
+      return;
+    }
+    const correct = selected.value === question.answer;
     feedback.dataset.tone = correct ? 'success' : 'warning';
-    feedback.textContent = correct ? '✓ 確認済み。' + question.explanation : 'コードを読み直して、選び直しましょう。';
+    feedback.textContent = correct ? '✓ 確認済み。' + question.explanation : '不正解です。コードを読み直して、選び直しましょう。';
     if (correct) {
       for (const option of field.querySelectorAll('input:not(:checked)')) option.disabled = true;
+      if (document.activeElement === check) selected.focus();
+      check.disabled = true;
       onCorrect();
     }
+  });
+  check.setAttribute('aria-label', questionLabel + 'の解答を確認');
+  field.append(check, feedback);
+  field.addEventListener('change', () => {
+    feedback.textContent = '';
   });
   return field;
 }
