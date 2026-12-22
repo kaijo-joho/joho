@@ -4,7 +4,7 @@ import { validateConnection, TOOLS_CONNECTION_CACHE } from './tools-store.mjs?v=
 import { validateAssessmentPolicy } from './local-assessment.mjs?v=20261221-exercise-c';
 import { PY21_ENGINE, PY21_VERSION, PY21_SET_IDS, validatePy21Policy } from './py21-assessment.mjs?v=20261215-py21-live1';
 
-import { productionTestExerciseRevision } from './production-test.mjs?v=20261221-exercise-c';
+import { productionTestExerciseRevision } from './production-test.mjs?v=20261222-py11-expressions';
 
 export const TRIAL_SCOPE = 'pythoneditor-school-trial-v1';
 export const TRIAL_PROTOCOL = 'python-editor-trial-rpc-v1';
