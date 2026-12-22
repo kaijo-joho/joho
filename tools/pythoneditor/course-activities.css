@@ -43,11 +43,18 @@ dialog.practice-dialog { width: min(760px,calc(100vw - 16px)); max-height: 92dvh
 .practice-results, .practice-history, .practice-notes { margin-block-start: 1rem; }
 .practice-results h3 { margin-block-start: 0; }
 .practice-results .practice-steps strong { display: inline-block; margin-inline-start: .7em; }
-.practice-output-question label {
-  padding: .3rem .5rem; border-radius: 6px;
+.practice-output-question > label {
+  padding: .45rem .65rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
 }
-.practice-output-question label:has(:checked) { background: var(--accent-soft); }
-.practice-output-question > button { margin-block-start: .45rem; }
+.practice-output-question > label + label { margin-block-start: .4rem; }
+.practice-output-question > label:has(:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.practice-output-question > button { margin-block-start: .7rem; }
 .practice-output-choice {
   white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
