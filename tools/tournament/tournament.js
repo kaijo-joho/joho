@@ -78,10 +78,16 @@ function onText(input, apply){
 // ① では組み合わせだけ、② では結果だけを変えられる（うっかり動かすのを防ぐ）。① にはいつでも戻れて、結果は残る
 const PHASE_NAME = {draw: '① 組み合わせ', result: '② 結果'};
 const drawing = () => doc.phase === 'draw';
-function setPhase(p){
+async function setPhase(p){
   if (p === doc.phase) return;
   if (p === 'result' && doc.entries.length < 2) return toast('参加者が 2 人以上になると、結果を入れられます');
   closePops();
+  const n = Object.keys(doc.results).length;
+  if (p === 'draw' && n){   // 結果を入れたあとで戻るときは、戻る前に 1 回確かめる
+    const v = await confirmDialog('組み合わせに戻りますか', 'すでに ' + n + ' 試合の結果が入っています。戻っただけでは結果は消えませんが、組み合わせを変えると、合わなくなった試合の結果は消えます。',
+      [['やめる', null], ['組み合わせに戻る', 'ok', true]]);
+    if (v !== 'ok') return;
+  }
   edit(() => { doc.phase = p; }, {msg: p === 'result' ? '組み合わせを確定しました。勝った人の線を押して、結果を入れます' :
     Object.keys(doc.results).length ? '組み合わせを変えられるようにしました。入れた結果は残っています' : '組み合わせを変えられるようにしました'});
   document.querySelector('#phaseSeg [data-phase="' + doc.phase + '"]').focus({preventScroll: true});   // 押したボタンが消えることがある
