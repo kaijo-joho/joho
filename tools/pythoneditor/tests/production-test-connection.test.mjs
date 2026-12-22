@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ProductionTestBridge } from '../production-test-connection.mjs';
-import { productionTestEditorURL } from '../production-test.mjs';
+import { productionTestEditorURL, productionTestUnit } from '../production-test.mjs';
 
 const hour = 60 * 60 * 1000;
 const config = {
@@ -106,6 +106,20 @@ test('a new unit rechecks authorization and keeps the original one-hour expiry',
   await assert.rejects(destination.bridge.call('getStatus', {}, actorA), { code:'binding_expired' });
   assert.equal(destination.bridge.readResume(), null);
   assert.equal(data.size, 0);
+});
+
+test('introductory exercise A and B are requested by the updated catalog only', async () => {
+  for (const id of ['py11', 'py12', 'py13', 'py21']) {
+    const unit = productionTestUnit(id);
+    const current = network(id);
+    current.bridge.unit = unit;
+    await current.bridge.connect();
+    assert.deepEqual(current.calls[1].input.body, id === 'py21' ? {exerciseC:true} : {exerciseC:true,introExerciseAB:true});
+  }
+  const previous = network('py11');
+  previous.bridge.unit = {id:'py11',exercises:['py11c']};
+  await previous.bridge.connect();
+  assert.deepEqual(previous.calls[1].input.body, {exerciseC:true});
 });
 
 test('an automatic connection rejects a different account or scope before requesting the saved work', async t => {

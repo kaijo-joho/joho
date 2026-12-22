@@ -1,6 +1,6 @@
 import { validId, validateCatalog } from './core.mjs';
 
-import { productionTestUnits } from './course-units.mjs?v=20261221-exercise-c';
+import { productionTestUnits } from './course-units.mjs?v=20261222-intro-ab';
 
 export { productionTestUnits };
 
@@ -34,7 +34,7 @@ export function productionTestExerciseRevision(unitId) {
 
 // 公開レッスンだけの更新では、学校向けの演習版や保存キーを変更しない。
 export function productionTestEditorRevision(unitId) {
-  return productionTestUnit(unitId) ? '20261222-course-examples' : undefined;
+  return productionTestUnit(unitId) ? '20261222-intro-ab' : undefined;
 }
 
 export const productionTestTabs = Object.freeze(['lesson', 'exercises', 'quiz']);

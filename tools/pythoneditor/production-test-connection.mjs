@@ -75,7 +75,10 @@ export class ProductionTestBridge {
       const authorization = { subject:this.unit.id, grade:grant.grade, binding:connection.binding };
       const body = {};
       if (this.legacyExercises) body.legacyExercises = true;
-      else if (this.unit.exercises?.includes(this.unit.id + 'c')) body.exerciseC = true;
+      else if (this.unit.exercises?.includes(this.unit.id + 'c')) {
+        body.exerciseC = true;
+        if (/^py1[123]$/.test(this.unit.id) && this.unit.exercises.includes(this.unit.id + 'a')) body.introExerciseAB = true;
+      }
       const session = await this.store.connect({ authorization, body });
       checkCurrent();
       if (session?.actorKey !== connection.actorKey || session.scopeId !== grant.scopeId || session.stage?.subject !== this.unit.id ||
