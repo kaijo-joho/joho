@@ -1,6 +1,7 @@
-import { exampleActivities } from './course-activities-data.mjs?v=20261222-practice-output';
+import { exampleActivities } from './course-activities-data.mjs?v=20261222-practice-reading';
 import { createSandbox } from './course-sandbox.mjs?v=20261222-practice-checks';
-import { matchesPracticeStep, practiceSteps } from './course-practice-checks.mjs?v=20261222-practice-output';
+import { matchesPracticeStep, practiceQuestions, practiceSteps } from './course-practice-checks.mjs?v=20261222-practice-reading';
+import { highlightPythonExample } from './python-syntax.mjs?v=20261218-lesson-code1';
 
 const $ = id => document.getElementById(id);
 function el(tag, text, cls) {
@@ -36,16 +37,15 @@ function appendTrial(history, result, number) {
   if (history.childElementCount > 12) history.lastElementChild.remove();
 }
 
-function buildOutputQuestion(step, name) {
-  const { prompt, choices, explanation } = step.outputQuestion;
+function buildOutputQuestion(question, id, index, onCorrect) {
   const field = el('fieldset', '', 'practice-output-question');
   const feedback = el('p', '', 'status-text practice-output-feedback');
   feedback.setAttribute('role', 'status');
-  field.append(el('legend', prompt));
-  for (const choice of choices) {
+  field.append(el('legend', '問' + (index + 1) + '　' + question.prompt));
+  for (const choice of question.choices) {
     const radio = el('input');
     radio.type = 'radio';
-    radio.name = name;
+    radio.name = 'practice-output-' + id + '-' + index;
     radio.value = choice;
     const label = el('label');
     label.append(radio, el('span', choice, 'practice-output-choice'));
@@ -53,11 +53,38 @@ function buildOutputQuestion(step, name) {
   }
   field.append(feedback);
   field.addEventListener('change', event => {
-    const correct = event.target.value === step.output;
+    const correct = event.target.value === question.answer;
     feedback.dataset.tone = correct ? 'success' : 'warning';
-    feedback.textContent = correct ? '正解です。' + explanation : '出力欄の各行を見比べて、選び直しましょう。';
+    feedback.textContent = correct ? '✓ 確認済み。' + question.explanation : 'コードを読み直して、選び直しましょう。';
+    if (correct) {
+      for (const option of field.querySelectorAll('input:not(:checked)')) option.disabled = true;
+      onCorrect();
+    }
   });
   return field;
+}
+
+function buildReadingPractice(item, completed) {
+  const root = el('div', '', 'practice-body');
+  const sample = el('div', '', 'prompt');
+  const block = el('pre', '', 'python');
+  const code = el('code', item.code);
+  highlightPythonExample(code);
+  block.append(code);
+  sample.append(block);
+
+  const questions = practiceQuestions(item);
+  const progress = el('p', questions.length ? '確認済み 0 / ' + questions.length
+    : '設問を取得できませんでした。ページを読み込み直してください。', 'status-text');
+  progress.setAttribute('role', 'status');
+  let passed = 0;
+  const fields = questions.map((question, index) => buildOutputQuestion(question, item.id, index, () => {
+    passed += 1;
+    progress.textContent = '確認済み ' + passed + ' / ' + questions.length;
+    if (passed === questions.length) completed();
+  }));
+  root.append(el('p', item.task), sample, ...fields, progress);
+  return { root };
 }
 
 function buildInlinePractice(item, completed) {
@@ -65,12 +92,11 @@ function buildInlinePractice(item, completed) {
   const steps = practiceSteps(item);
   const instructions = el('ol', '', 'practice-steps');
   const checks = el('ol', '', 'practice-steps');
-  const states = steps.map((step, index) => {
+  const states = steps.map(step => {
     instructions.append(el('li', step.label));
     const row = el('li');
     const state = el('strong', '未確認', 'status-text');
     row.append(el('span', step.label), state);
-    if (step.outputQuestion) row.append(buildOutputQuestion(step, 'practice-output-' + item.id + '-' + index));
     checks.append(row);
     return state;
   });
@@ -230,12 +256,12 @@ export class CourseActivities {
   }
 
   hasUnsaved() {
-    return [...this.inline.values()].some(work => work.dirty()) || !!this.review?.work.dirty();
+    return [...this.inline.values()].some(work => work.dirty?.()) || !!this.review?.work.dirty();
   }
 
   reset() {
     this.leaveInline();
-    for (const work of this.inline.values()) work.dispose();
+    for (const work of this.inline.values()) work.dispose?.();
     this.inline.clear();
     const review = this.review;
     this.review = null;
@@ -251,7 +277,7 @@ export class CourseActivities {
     for (const [id, work] of this.inline) {
       if (available.has(id)) continue;
       if (this.current === work) this.leaveInline();
-      work.dispose();
+      work.dispose?.();
       this.inline.delete(id);
       this.finished.delete(id);
     }
@@ -260,7 +286,8 @@ export class CourseActivities {
   showInline(item) {
     this.leaveInline();
     if (!this.inline.has(item.id)) {
-      this.inline.set(item.id, buildInlinePractice(item, () => {
+      const build = item.questions === undefined ? buildInlinePractice : buildReadingPractice;
+      this.inline.set(item.id, build(item, () => {
         this.finished.add(item.id);
         for (const button of $('question-list').querySelectorAll('[data-practice]')) {
           if (button.dataset.practice === item.id) button.querySelector('.question-item-state').textContent = this.status(item);
@@ -271,12 +298,12 @@ export class CourseActivities {
     $('course-practice-title').textContent = item.title;
     $('course-practice-content').replaceChildren(work.root);
     $('course-practice').hidden = false;
-    work.refresh();
+    work.refresh?.();
   }
 
   leaveInline() {
     if (!this.current) return;
-    this.current.stop();
+    this.current.stop?.();
     this.current = null;
     $('course-practice').hidden = true;
     $('course-practice-title').textContent = '';

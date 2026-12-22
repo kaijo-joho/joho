@@ -4,7 +4,7 @@ import { unitPractice } from '../course-activities.mjs';
 import { isLegacyColabGrade, legacyLinks } from '../production-course.mjs';
 import { exampleActivities } from '../course-activities-data.mjs';
 import { productionTestUnits } from '../production-test.mjs';
-import { matchesPracticeStep, practiceSteps } from '../course-practice-checks.mjs';
+import { matchesPracticeStep, practiceQuestions, practiceSteps } from '../course-practice-checks.mjs';
 
 test('旧版は公開中の同一単元の配付先だけを使う', () => {
   const nb = {id:'py21nb', fileName:'sample.ipynb', release:true,
@@ -31,15 +31,31 @@ test('旧Colabを使った2026年度の高校生を進級後も同じ範囲で�
   }
 });
 
-test('追加例文22件は個別に確認できる手順と解説を備える', () => {
+test('追加例文22件は個別に確認できる設問または手順を備える', () => {
   const examples = Object.values(exampleActivities).flat();
   assert.equal(new Set(examples.map(a=>a.id)).size,22);
   for (const a of examples) {
     assert.equal(a.kind,'example');
-    assert.ok(a.code && a.task && a.why && practiceSteps(a).length >= 2, a.id);
+    assert.ok(a.code && a.task, a.id);
+    if (a.questions) {
+      assert.equal(a.id, 'py22-1');
+      assert.equal(practiceQuestions(a).length, 2);
+      assert.equal(practiceSteps(a).length, 0);
+    } else {
+      assert.ok(a.why && practiceSteps(a).length >= 2, a.id);
+    }
     const unit = productionTestUnits.find(u=>a.id.startsWith(u.id+'-'));
     assert.ok(unitPractice(unit,undefined,[]).some(item=>item.id===a.id));
   }
+});
+
+test('コードを読む練習の設問は選択肢に含まれる正答を持つ', () => {
+  const practice = exampleActivities.py22[0];
+  const questions = practiceQuestions(practice);
+  assert.deepEqual(questions.map(question => question.answer), ['終了 10', '4\n5\n終了 6']);
+  const [first] = questions;
+  assert.deepEqual(practiceQuestions({ questions: [{ ...first, answer: '終了 6' }] }), []);
+  assert.deepEqual(practiceQuestions({ questions: [{ ...first, choices: [first.answer, first.answer] }] }), []);
 });
 
 const run = (programStdout, rest = {}) => ({
@@ -47,13 +63,13 @@ const run = (programStdout, rest = {}) => ({
 });
 
 test('条件に合う出力と入力でだけ手順を確認し、途中停止や近い値は受け入れない', () => {
-  const [initial, changed] = practiceSteps(exampleActivities.py22[0]);
-  const base = run('終了 10\n');
-  const then = run('4\n5\n終了 6\n');
+  const [initial, changed] = practiceSteps(exampleActivities.py24[0]);
+  const base = run('終了\n');
+  const then = run('5\n4\n3\n2\n終了\n');
   assert.equal(matchesPracticeStep(initial, base), true);
   assert.equal(matchesPracticeStep(changed, base), false);
   assert.equal(matchesPracticeStep(changed, then), true);
-  for (const wrong of [run('4\n5\n終了 66\n'), {...then,outcome:'error'}, {...then,outcome:'stopped'}, {...then,truncated:true}]) {
+  for (const wrong of [run('5\n4\n3\n2\n1\n終了\n'), {...then,outcome:'error'}, {...then,outcome:'stopped'}, {...then,truncated:true}]) {
     assert.equal(matchesPracticeStep(changed, wrong), false);
   }
   const [plain] = practiceSteps(exampleActivities.py21[0]);
