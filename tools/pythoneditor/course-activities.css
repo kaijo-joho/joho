@@ -43,6 +43,14 @@ dialog.practice-dialog { width: min(760px,calc(100vw - 16px)); max-height: 92dvh
 .practice-results, .practice-history, .practice-notes { margin-block-start: 1rem; }
 .practice-results h3 { margin-block-start: 0; }
 .practice-results .practice-steps strong { display: inline-block; margin-inline-start: .7em; }
+.practice-output-question label {
+  padding: .3rem .5rem; border-radius: 6px;
+}
+.practice-output-question label:has(:checked) { background: var(--accent-soft); }
+.practice-output-choice {
+  white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.practice-output-feedback:not(:empty) { margin-block: .45rem .15rem; }
 .practice-history > summary, .practice-notes > summary { cursor: pointer; }
 .practice-notes > p, .practice-notes > label { margin-block-start: .75rem; }
 .practice-sandbox .CodeMirror {

@@ -1,4 +1,4 @@
-import { productionTestEditorURL } from './production-test.mjs?v=20261222-practice-checks';
+import { productionTestEditorURL } from './production-test.mjs?v=20261222-practice-output';
 
 try {
   location.replace(productionTestEditorURL(location.href));

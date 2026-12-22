@@ -254,7 +254,7 @@ export const exampleActivities = {
   "py22": [
     {
       "step": 2,
-      "task": "本体の表示回数と、ループを抜けた後の i を分けて調べよう。",
+      "task": "初期値を変えて実行し、それぞれの出力を選びましょう。",
       "code": "i = 10\nwhile i <= 5:\n    print(i)\n    i = i + 1\nprint(\"終了\", i)",
       "predict": "10から始めると、本体は何回？ 最後の表示は出る？",
       "compare": "初期値を4に替え、表示された数と最後の i を比べよう。",
@@ -265,7 +265,7 @@ export const exampleActivities = {
         "1回・11 と 2回・6"
       ],
       "answer": 0,
-      "why": "while は本体に入る前に判定します。字下げを戻した表示は、本体を一度も通らない場合も実行されます。",
+      "why": "while は本体に入る前に条件を判定します。本体に入るたびに print(i) でそのときの i を表示してから、i を1増やします。while の外にある print は、ループを抜けた後に1回実行されます。",
       "id": "py22-1",
       "kind": "example",
       "title": "初回が偽なら0回",
@@ -274,11 +274,29 @@ export const exampleActivities = {
       "steps": [
         {
           "label": "i = 10 のまま実行する。",
-          "output": "終了 10"
+          "output": "終了 10",
+          "outputQuestion": {
+            "prompt": "i = 10 のとき、画面には何が表示されますか？",
+            "choices": [
+              "10\n終了 10",
+              "終了 10",
+              "何も表示されない"
+            ],
+            "explanation": "初めから条件が偽なので、ループ内の print(i) は0回です。while の外にある print が「終了 10」を表示します。"
+          }
         },
         {
           "label": "i = 4 に替えて実行する。",
-          "output": "4\n5\n終了 6"
+          "output": "4\n5\n終了 6",
+          "outputQuestion": {
+            "prompt": "i = 4 のとき、画面には何が表示されますか？",
+            "choices": [
+              "4\n5\n終了 6",
+              "4\n5\n6\n終了 6",
+              "4\n5\n終了 5"
+            ],
+            "explanation": "ループ内の print(i) が4と5を1行ずつ表示します。i が6になると条件が偽になり、while の外にある print が「終了 6」を表示します。"
+          }
         }
       ]
     }

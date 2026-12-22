@@ -1,5 +1,11 @@
 const isText = value => typeof value === 'string' && value.length > 0;
 
+function validOutputQuestion(question, output) {
+  return isText(question?.prompt) && isText(question.explanation) && Array.isArray(question.choices) &&
+    question.choices.length >= 2 && question.choices.length <= 5 && question.choices.every(isText) &&
+    new Set(question.choices).size === question.choices.length && question.choices.includes(output);
+}
+
 export function practiceSteps(item) {
   const steps = item.steps;
   if (!Array.isArray(steps) || steps.length < 1 || steps.length > 12) return [];
@@ -7,7 +13,8 @@ export function practiceSteps(item) {
     (step.statistic === undefined ? isText(step.output) : step.output === undefined && step.statistic === 'pi-estimates') &&
     (step.tail === undefined || step.tail === true && step.statistic === undefined) &&
     (step.inputs === undefined || Array.isArray(step.inputs) && step.inputs.every(input => typeof input === 'string')) &&
-    (step.codeLines === undefined || Array.isArray(step.codeLines) && step.codeLines.every(isText))) ? steps : [];
+    (step.codeLines === undefined || Array.isArray(step.codeLines) && step.codeLines.every(isText)) &&
+    (step.outputQuestion === undefined || validOutputQuestion(step.outputQuestion, step.output))) ? steps : [];
 }
 
 function outputLines(text) {

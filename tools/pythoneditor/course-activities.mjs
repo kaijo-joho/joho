@@ -1,6 +1,6 @@
-import { exampleActivities } from './course-activities-data.mjs?v=20261222-practice-checks';
+import { exampleActivities } from './course-activities-data.mjs?v=20261222-practice-output';
 import { createSandbox } from './course-sandbox.mjs?v=20261222-practice-checks';
-import { matchesPracticeStep, practiceSteps } from './course-practice-checks.mjs?v=20261222-practice-checks';
+import { matchesPracticeStep, practiceSteps } from './course-practice-checks.mjs?v=20261222-practice-output';
 
 const $ = id => document.getElementById(id);
 function el(tag, text, cls) {
@@ -36,16 +36,41 @@ function appendTrial(history, result, number) {
   if (history.childElementCount > 12) history.lastElementChild.remove();
 }
 
+function buildOutputQuestion(step, name) {
+  const { prompt, choices, explanation } = step.outputQuestion;
+  const field = el('fieldset', '', 'practice-output-question');
+  const feedback = el('p', '', 'status-text practice-output-feedback');
+  feedback.setAttribute('role', 'status');
+  field.append(el('legend', prompt));
+  for (const choice of choices) {
+    const radio = el('input');
+    radio.type = 'radio';
+    radio.name = name;
+    radio.value = choice;
+    const label = el('label');
+    label.append(radio, el('span', choice, 'practice-output-choice'));
+    field.append(label);
+  }
+  field.append(feedback);
+  field.addEventListener('change', event => {
+    const correct = event.target.value === step.output;
+    feedback.dataset.tone = correct ? 'success' : 'warning';
+    feedback.textContent = correct ? '正解です。' + explanation : '出力欄の各行を見比べて、選び直しましょう。';
+  });
+  return field;
+}
+
 function buildInlinePractice(item, completed) {
   const root = el('div', '', 'practice-body');
   const steps = practiceSteps(item);
   const instructions = el('ol', '', 'practice-steps');
   const checks = el('ol', '', 'practice-steps');
-  const states = steps.map(({ label }) => {
-    instructions.append(el('li', label));
+  const states = steps.map((step, index) => {
+    instructions.append(el('li', step.label));
     const row = el('li');
     const state = el('strong', '未確認', 'status-text');
-    row.append(el('span', label), state);
+    row.append(el('span', step.label), state);
+    if (step.outputQuestion) row.append(buildOutputQuestion(step, 'practice-output-' + item.id + '-' + index));
     checks.append(row);
     return state;
   });
