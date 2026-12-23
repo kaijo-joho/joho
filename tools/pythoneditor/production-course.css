@@ -432,7 +432,7 @@ body[data-production-course] #py21-practice-editor:has(> #lesson-practice:not([h
 @media (max-width: 620px) {
   body[data-production-course] #execution { --course-practice-inset: 12px; }
 }
-.py21-practice-toolbar:has(> :is(#py21-practice-steps, #course-save-toggle):not([hidden])) {
+.py21-practice-toolbar:has(> :is(#py21-practice-steps, #course-save-controls):not([hidden])) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
@@ -443,9 +443,9 @@ body[data-production-course] #py21-practice-editor:has(> #lesson-practice:not([h
   display: flex;
   flex-wrap: wrap;
 }
-.py21-practice-toolbar > #course-save-toggle { grid-column: 2; }
-.py21-practice-toolbar:has(> #py21-practice-steps[hidden]) > #course-save-toggle { margin-block: .25rem; }
-#lesson-practice-heading:has(> #course-save-toggle:not([hidden])) {
+.py21-practice-toolbar > #course-save-controls { grid-column: 2; }
+.py21-practice-toolbar:has(> #py21-practice-steps[hidden]) > #course-save-controls { margin-block: .25rem; }
+#lesson-practice-heading:has(> #course-save-controls:not([hidden])) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
@@ -454,30 +454,28 @@ body[data-production-course] #py21-practice-editor:has(> #lesson-practice:not([h
 #lesson-practice-heading:has(> #course-example-check:not([hidden])) {
   grid-template-columns: auto minmax(0, 1fr) auto;
 }
-#lesson-practice-heading > #course-save-toggle {
+#lesson-practice-heading > #course-save-controls {
   grid-column: -2;
   grid-row: 1;
 }
-#course-save-toggle {
-  display: inline-flex;
-  align-items: center;
+#course-save-controls {
+  display: flex;
   justify-self: end;
-  min-block-size: 44px;
-  gap: .15em;
-  padding: .2em .4em;
+  align-items: flex-start;
+  gap: .25rem;
 }
-#course-save-toggle[aria-expanded="true"] { background: var(--accent-soft); }
-.course-save-place {
+#py21-explanation-actions > #course-save-controls { margin-inline-start: auto; }
+.course-save-toggle {
   position: relative;
-  display: inline-grid;
+  display: grid;
   place-items: center;
-  inline-size: 32px;
-  block-size: 32px;
+  inline-size: 44px;
+  min-block-size: 44px;
+  padding: .2em;
   color: var(--message-text, var(--muted));
 }
-.course-save-place .course-state-mark { inset: 0 0 auto auto; }
-#py21-explanation-actions > #course-save-toggle { margin-inline-start: auto; }
-#course-save-panel {
+.course-save-toggle[aria-expanded="true"] { background: var(--accent-soft); }
+.course-save-panel {
   position: fixed;
   z-index: 25;
   display: grid;
@@ -492,18 +490,16 @@ body[data-production-course] #py21-practice-editor:has(> #lesson-practice:not([h
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
 }
-#course-save-panel > section {
+.course-save-heading {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: .4em .6em;
-  border-block-start: 1px solid var(--line);
-  padding-block-start: .45em;
+  gap: .25em .6em;
 }
-#course-save-panel h4 { margin: 0; }
 .course-save-actions {
   display: flex;
-  flex: 0 0 100%;
+  padding-block-start: .45em;
+  border-block-start: 1px solid var(--line);
   flex-wrap: wrap;
   gap: .3em .5em;
 }
@@ -710,9 +706,9 @@ body[data-production-course] :is(#code-cell, #lesson-practice, #course-practice-
   scroll-margin-block-start: calc(var(--course-header-height, 90px) + 12px);
 }
 body[data-production-course] #code-cell :is(textarea, .CodeMirror, .CodeMirror-scroll) { min-height: 10rem; }
-body[data-production-course] #execution:has(#course-save-toggle:not([hidden]))
+body[data-production-course] #execution:has(#course-save-controls:not([hidden]))
   .code-tools :is(#save-status, #cloud-inline-status) { display: none; }
-body[data-production-course] #execution:has(#course-save-toggle:not([hidden]))
+body[data-production-course] #execution:has(#course-save-controls:not([hidden]))
   > .code-tools:not(:has(> :not([hidden], #save-status, #cloud-inline-status))) { display: none; }
 body[data-production-course] .output-gutter { padding-block-start: 0; }
 body[data-production-course] #run {

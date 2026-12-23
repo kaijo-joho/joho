@@ -77,10 +77,13 @@ function showNotice(message, level = 'info', reveal = false) {
   $('status-menu').classList.toggle('has-alert', needsAttention);
   if (needsAttention || reveal) { closeMenus(); $('status-menu').open = true; }
 }
+function expandedCourseSaveButton() {
+  return $('course-save-controls').querySelector('.course-save-toggle[aria-expanded="true"]');
+}
 function closeCourseSave(restoreFocus = false) {
-  const panel = $('course-save-panel');
-  if (panel.hidden) return;
-  const toggle = $('course-save-toggle');
+  const toggle = expandedCourseSaveButton();
+  if (!toggle) return;
+  const panel = $(toggle.getAttribute('aria-controls'));
   const focusInside = panel.contains(document.activeElement);
   panel.hidden = true;
   toggle.setAttribute('aria-expanded', 'false');
@@ -95,9 +98,10 @@ function closeMenus(restoreFocus=false) {
   if (restoreFocus) opener?.querySelector(':scope > summary')?.focus();
 }
 function placeCourseSave() {
-  const panel = $('course-save-panel');
-  if (panel.hidden) return;
-  const anchor = $('course-save-toggle').getBoundingClientRect();
+  const toggle = expandedCourseSaveButton();
+  if (!toggle) return;
+  const panel = $(toggle.getAttribute('aria-controls'));
+  const anchor = toggle.getBoundingClientRect();
   const viewport = window.visualViewport;
   const left = viewport?.offsetLeft ?? 0;
   const right = left + (viewport?.width ?? document.documentElement.clientWidth);
@@ -120,8 +124,7 @@ function placeCourseSave() {
   panel.style.bottom = opensUp ? (innerHeight - anchor.top + gap) + 'px' : 'auto';
 }
 function setupCourseSaveMenu(tooltip) {
-  const toggle = $('course-save-toggle'), panel = $('course-save-panel');
-  const fileActions = $('course-file-actions');
+  const controls = $('course-save-controls'), fileActions = $('course-file-actions');
   $('course-save-browser-actions').append($('save-browser'), $('restore-browser'));
   $('course-save-cloud-actions').append($('save-cloud'), $('open-cloud'));
   fileActions.append($('save-file'), $('open-file'), $('finish-work'));
@@ -132,31 +135,35 @@ function setupCourseSaveMenu(tooltip) {
   info.setAttribute('aria-label', info.title);
   setWorkTooltip(info, info.title);
   $('save-help-file').textContent = 'このMacに作業の控えを残すには、右上のⓘから「ファイルに保存…」（⌘S）を選びます。';
-  $('save-help-browser').textContent = 'コード欄の「保存・読み込み」から、ブラウザやクラウドへ保存したり、下書きを開いたりできます。ブラウザの自動保存と明示保存は別に保持します。';
+  $('save-help-browser').textContent = 'コード欄のブラウザとクラウドのアイコンから、保存先ごとに保存したり、下書きを開いたりできます。ブラウザの自動保存と明示保存は別に保持します。';
   $('save-help-finish').textContent = '右上のⓘの「作業を終了…」から、作業の控えをファイルに保存できます。';
-  toggle.addEventListener('click', () => {
-    const open = panel.hidden;
-    closeMenus();
-    tooltip?.hide();
-    if (open) {
-      panel.hidden = false;
-      toggle.setAttribute('aria-expanded', 'true');
-      placeCourseSave();
-    }
-    toggle.focus({ preventScroll: true });
-  });
-  for (const element of [toggle, panel]) {
-    element.addEventListener('focusout', event => {
-      const next = event.relatedTarget;
-      if (next && next !== toggle && !panel.contains(next)) closeCourseSave();
+  const menus = [...controls.querySelectorAll('.course-save-toggle')].map(toggle =>
+    [$(toggle.getAttribute('aria-controls')), toggle]);
+  for (const [panel, toggle] of menus) {
+    toggle.addEventListener('click', () => {
+      const open = panel.hidden;
+      closeMenus();
+      tooltip?.hide();
+      if (open) {
+        panel.hidden = false;
+        toggle.setAttribute('aria-expanded', 'true');
+        placeCourseSave();
+      }
+      toggle.focus({ preventScroll: true });
     });
+    for (const element of [toggle, panel]) {
+      element.addEventListener('focusout', event => {
+        const next = event.relatedTarget;
+        if (!panel.hidden && next && next !== toggle && !panel.contains(next)) closeCourseSave();
+      });
+    }
   }
   addEventListener('resize', placeCourseSave);
   addEventListener('scroll', placeCourseSave, true);
   window.visualViewport?.addEventListener('resize', placeCourseSave);
   window.visualViewport?.addEventListener('scroll', placeCourseSave);
   // マウスクリックでボタンにフォーカスしないブラウザでも、閉じた後は入口へ戻す。
-  for (const [actions, opener] of [[panel, toggle], [fileActions, info]]) {
+  for (const [actions, opener] of [...menus, [fileActions, info]]) {
     actions.addEventListener('click', event => {
       if (event.target.closest('button')) opener.focus({ preventScroll: true });
     }, { capture: true });
@@ -1201,33 +1208,35 @@ function renderVersionControls(q) {
   if (hasVersions) setWorkTooltip(history, '版の履歴を開く（現在：' + workVersionLabel(draftQuestion(q)) + '）');
 }
 function renderCourseSave(q, ref, browser, cloud) {
-  const toggle = $('course-save-toggle'), panel = $('course-save-panel');
+  const controls = $('course-save-controls');
   const toolbar = $('course-save-toolbar'), explanation = q.kind === 'explanation';
   const header = explanation ? $('py21-explanation-actions')
     : isExampleStep(q) && !guidedPracticeSteps(q).length ? $('lesson-practice-heading') : toolbar;
-  if (toggle.parentElement !== header || toggle.nextElementSibling !== panel) {
+  if (controls.parentElement !== header) {
     closeCourseSave();
-    header.append(toggle, panel);
+    header.append(controls);
   }
-  $('course-save-context').textContent = canVersionDraft(q) ? ref.title + '　' + workVersionLabel(ref) : q.title;
-  const descriptions = ['保存・読み込み'];
+  const context = canVersionDraft(q) ? ref.title + '　' + workVersionLabel(ref) : q.title;
   for (const [place, name, state] of [['browser', 'ブラウザ', browser], ['cloud', 'クラウド', cloud]]) {
     const [text, tone = '', mark = tone === 'info' ? 'pending' : tone || 'idle'] = state ?? [];
-    const icon = toggle.querySelector('[data-save-place="' + place + '"]');
-    icon.hidden = $('course-save-' + place).hidden = !text;
-    if (!text) continue;
-    icon.dataset.tone = tone;
-    const use = icon.querySelector('[data-work-mark]');
+    const toggle = $('course-save-' + place + '-toggle');
+    toggle.hidden = !text;
+    if (!text) {
+      if (toggle.getAttribute('aria-expanded') === 'true') closeCourseSave();
+      continue;
+    }
+    toggle.dataset.tone = tone;
+    const use = toggle.querySelector('[data-work-mark]');
     const href = 'step-icons.svg?v=20261221-step-icons#' + mark;
     if (use.getAttribute('href') !== href) use.setAttribute('href', href);
+    $('course-save-' + place).querySelector('.course-save-context').textContent = context;
     setStatusText($('course-save-' + place + '-status'), text, tone);
-    descriptions.push(name + '保存　' + text);
+    const title = name + 'の保存・読み込み。' + text;
+    if (toggle.getAttribute('aria-label') !== title) toggle.setAttribute('aria-label', title);
+    setWorkTooltip(toggle, title);
   }
-  const title = descriptions.join('。');
-  if (toggle.getAttribute('aria-label') !== title) toggle.setAttribute('aria-label', title);
-  setWorkTooltip(toggle, title);
   $('course-save-connect').hidden = !cloud || !!(cloudPanel?.connected && cloudPanel.drafts?.connected);
-  toggle.hidden = false;
+  controls.hidden = false;
 }
 function renderCourseQuestionWork() {
   const q = question;
@@ -2645,7 +2654,7 @@ async function init() {
   try {
     tooltip = JohoUI.tooltip({
       keyboard: !!productionTest,
-      skip: node => node.matches(':is(#course-step-tools-toggle, #course-save-toggle)[aria-expanded="true"]')
+      skip: node => node.matches(':is(#course-step-tools-toggle, .course-save-toggle)[aria-expanded="true"]')
     });
   } catch {}
   let help;
@@ -2795,7 +2804,7 @@ async function init() {
     if (e.key === 'Escape') {closeMenus(true);closeSetPicker(true);}
   });
   document.addEventListener('click', e => {
-    if (!e.target.closest('.menu, #course-save-toggle, #course-save-panel')) closeMenus();
+    if (!e.target.closest('.menu, #course-save-controls')) closeMenus();
     if (!e.target.closest('.set-picker')) closeSetPicker();
   });
   addEventListener('beforeunload', e => {

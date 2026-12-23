@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="../../css/display-settings.css?v=display-settings-20261026-r1" integrity="sha384-IrW1qsVKYNqen4SeokdHLEIkHSyuGXASeEhOiQ7Ye5uMRD7celjRy4PTw15Prp2w" crossorigin="anonymous">
   <link rel="stylesheet" href="editor.css?v=20261223-example-lines">
   <link rel="stylesheet" href="py21.css?v=20261219-py21-reviewed1">
-  <link rel="stylesheet" href="production-course.css?v=20261224-save-popover">
+  <link rel="stylesheet" href="production-course.css?v=20261224-save-menus">
   <link rel="stylesheet" href="course-activities.css?v=20261222-practice-choices">
   <link rel="stylesheet" href="advice.css?v=20261217-error-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
@@ -27,7 +27,7 @@
   <script defer src="vendor/auto-render.min.js"></script>
   <script defer src="../../js/display_settings.js?v=display-settings-20261026-r1" integrity="sha384-mjOLf/HR609aWS9h46tGYa59S393hVpH432c5YV8/BhhXQcm1ic9yMwLAmcsLuA/" crossorigin="anonymous"></script>
   <script defer src="../../js/display_settings_ui.js?v=display-settings-20261026-r1" integrity="sha384-029272WHNXJuqSrj5agqjjZseUCfJCU6a3fm4BZjN5XxnTN6yYLGL6c8oVNWZsOc" crossorigin="anonymous"></script>
-  <script type="module" src="editor.mjs?v=20261224-save-popover"></script>
+  <script type="module" src="editor.mjs?v=20261224-save-menus"></script>
 </head>
 <body>
   <div id="editor-header">
@@ -266,17 +266,34 @@
       <div class="execution-cell" id="execution">
         <div id="course-save-toolbar" class="py21-practice-toolbar">
           <div id="py21-practice-steps" role="tablist" aria-label="確認とまとめ" hidden></div>
-          <button id="course-save-toggle" type="button" aria-label="保存・読み込み" aria-expanded="false" aria-controls="course-save-panel" hidden>
-            <span class="course-save-place" data-save-place="browser" aria-hidden="true" hidden>
-              <svg class="tool-icon" viewBox="0 0 24 24" width="22" height="22" focusable="false"><use href="step-icons.svg?v=20261221-step-icons#browser"/></svg>
-              <svg class="course-state-mark" viewBox="0 0 16 16" width="16" height="16" focusable="false"><use data-work-mark=""></use></svg>
-            </span>
-            <span class="course-save-place" data-save-place="cloud" aria-hidden="true" hidden>
-              <svg class="tool-icon" viewBox="0 0 24 24" width="22" height="22" focusable="false"><use href="step-icons.svg?v=20261221-step-icons#cloud"/></svg>
-              <svg class="course-state-mark" viewBox="0 0 16 16" width="16" height="16" focusable="false"><use data-work-mark=""></use></svg>
-            </span>
-            <span class="set-chevron" aria-hidden="true">⌄</span>
-          </button>
+          <div id="course-save-controls" role="group" aria-label="保存・読み込み" hidden>
+            <button id="course-save-browser-toggle" class="course-save-toggle" type="button" aria-label="ブラウザの保存・読み込み" aria-expanded="false" aria-controls="course-save-browser">
+              <svg class="tool-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="step-icons.svg?v=20261221-step-icons#browser"/></svg>
+              <svg class="course-state-mark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><use data-work-mark=""></use></svg>
+            </button>
+            <section id="course-save-browser" class="course-save-panel" aria-labelledby="course-save-browser-title" hidden>
+              <div class="course-save-heading">
+                <h3 id="course-save-browser-title">ブラウザ保存</h3>
+                <p id="course-save-browser-status" class="status-text" role="status"></p>
+              </div>
+              <p class="course-save-context muted"></p>
+              <div id="course-save-browser-actions" class="course-save-actions"></div>
+            </section>
+            <button id="course-save-cloud-toggle" class="course-save-toggle" type="button" aria-label="クラウドの保存・読み込み" aria-expanded="false" aria-controls="course-save-cloud">
+              <svg class="tool-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="step-icons.svg?v=20261221-step-icons#cloud"/></svg>
+              <svg class="course-state-mark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><use data-work-mark=""></use></svg>
+            </button>
+            <section id="course-save-cloud" class="course-save-panel" aria-labelledby="course-save-cloud-title" hidden>
+              <div class="course-save-heading">
+                <h3 id="course-save-cloud-title">クラウド保存</h3>
+                <p id="course-save-cloud-status" class="status-text" role="status"></p>
+              </div>
+              <p class="course-save-context muted"></p>
+              <div id="course-save-cloud-actions" class="course-save-actions">
+                <button id="course-save-connect" type="button" hidden>学校アカウントに接続</button>
+              </div>
+            </section>
+          </div>
         </div>
       <div id="py21-practice-editor">
       <section id="lesson-practice" aria-label="例文練習" hidden>
@@ -285,22 +302,6 @@
           <span id="course-example-check" role="status" hidden></span>
           <div id="py21-practice-instruction" class="prompt" tabindex="-1"></div>
         </div>
-      </section>
-      <section id="course-save-panel" aria-labelledby="course-save-title" hidden>
-        <h3 id="course-save-title">保存・読み込み</h3>
-        <p id="course-save-context" class="muted"></p>
-        <section id="course-save-browser" aria-labelledby="course-save-browser-title">
-          <h4 id="course-save-browser-title">ブラウザ</h4>
-          <p id="course-save-browser-status" class="status-text" role="status"></p>
-          <div id="course-save-browser-actions" class="course-save-actions"></div>
-        </section>
-        <section id="course-save-cloud" aria-labelledby="course-save-cloud-title">
-          <h4 id="course-save-cloud-title">クラウド</h4>
-          <p id="course-save-cloud-status" class="status-text" role="status"></p>
-          <div id="course-save-cloud-actions" class="course-save-actions">
-            <button id="course-save-connect" type="button" hidden>学校アカウントに接続</button>
-          </div>
-        </section>
       </section>
       <div class="editor-console">
         <section class="cell" id="code-cell" aria-label="Pythonコード">
