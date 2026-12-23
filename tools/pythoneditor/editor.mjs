@@ -77,12 +77,62 @@ function showNotice(message, level = 'info', reveal = false) {
   $('status-menu').classList.toggle('has-alert', needsAttention);
   if (needsAttention || reveal) { closeMenus(); $('status-menu').open = true; }
 }
+function closeCourseSave(restoreFocus = false) {
+  const panel = $('course-save-panel');
+  if (panel.hidden) return;
+  const toggle = $('course-save-toggle');
+  const focusInside = panel.contains(document.activeElement);
+  panel.hidden = true;
+  toggle.setAttribute('aria-expanded', 'false');
+  if (restoreFocus && focusInside) toggle.focus({ preventScroll: true });
+}
 function closeMenus(restoreFocus=false) {
   const focused = document.activeElement?.closest('.topbar .menu[open]');
   const settings = $('settings-menu');
   const opener = focused ?? (settings.open ? settings : null);
   for (const menu of document.querySelectorAll('.topbar .menu[open]')) menu.open = false;
+  closeCourseSave(restoreFocus);
   if (restoreFocus) opener?.querySelector(':scope > summary')?.focus();
+}
+function setupCourseSaveMenu(tooltip) {
+  const toggle = $('course-save-toggle'), panel = $('course-save-panel');
+  const fileActions = $('course-file-actions');
+  $('course-save-browser-actions').append($('save-browser'), $('restore-browser'));
+  $('course-save-cloud-actions').append($('save-cloud'), $('open-cloud'));
+  fileActions.append($('save-file'), $('open-file'), $('finish-work'));
+  fileActions.hidden = false;
+  $('file-menu').remove();
+  const info = $('status-menu').querySelector('summary');
+  info.title = '接続・採点結果とお知らせ、ファイルの保存・読み込み';
+  info.setAttribute('aria-label', info.title);
+  setWorkTooltip(info, info.title);
+  $('save-help-file').textContent = 'このMacに作業の控えを残すには、右上のⓘから「ファイルに保存…」（⌘S）を選びます。';
+  $('save-help-browser').textContent = 'コード欄の「保存・読み込み」から、ブラウザやクラウドへ保存したり、下書きを開いたりできます。ブラウザの自動保存と明示保存は別に保持します。';
+  $('save-help-finish').textContent = '右上のⓘの「作業を終了…」から、作業の控えをファイルに保存できます。';
+  toggle.addEventListener('click', () => {
+    const open = panel.hidden;
+    closeMenus();
+    tooltip?.hide();
+    panel.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+  });
+  // マウスクリックでボタンにフォーカスしないブラウザでも、閉じた後は入口へ戻す。
+  for (const [actions, opener] of [[panel, toggle], [fileActions, info]]) {
+    actions.addEventListener('click', event => {
+      if (event.target.closest('button')) opener.focus({ preventScroll: true });
+    }, { capture: true });
+  }
+  const connect = $('cloud-connect'), panelConnect = $('course-save-connect');
+  panelConnect.addEventListener('click', () => connect.click());
+  const updateConnectionAction = () => {
+    panelConnect.disabled = connect.disabled;
+    const label = connect.getAttribute('aria-label');
+    if (label && panelConnect.textContent !== label) panelConnect.textContent = label;
+  };
+  const observer = new MutationObserver(updateConnectionAction);
+  observer.observe(connect, { attributes: true, attributeFilter: ['disabled', 'aria-label'] });
+  updateConnectionAction();
+  addEventListener('pagehide', () => observer.disconnect(), { once: true });
 }
 function setupSchoolLoginGuide() {
   const login = $('cloud-login'), connect = $('cloud-connect'), guide = $('school-login-guide'), opener = $('school-login-help');
@@ -594,6 +644,7 @@ function renderGuidedPractice(steps, checks, work) {
 function showPracticeSummary(focusPanel = false) {
   const steps = guidedPracticeSteps(question);
   if (!steps.length || runner.active || trialSuspended || !productionCourse.canEdit) return;
+  closeCourseSave();
   practiceSummaryKey = questionKey(workQuestion());
   updateProgress();
   if (focusPanel) $('py21-practice-comparison').focus();
@@ -606,6 +657,7 @@ function selectPracticeCheck(index, focusInstruction = true) {
   const checks = versionExampleChecks(q, exampleChecks(q));
   if (index > position.reached && !(index === position.index + 1 && practiceNext(q, checks, position).allowed)) return;
   if (index === position.index && !practiceSummaryKey) return;
+  closeCourseSave();
   practiceSummaryKey = '';
   $('py21-practice-editor').hidden = false;
   if (index !== position.index) {
@@ -678,7 +730,7 @@ function renderExampleChecks(next, isLast) {
   const panel = $('py21-demo-check'), example = isExampleStep(question), steps = guidedPracticeSteps(question);
   const cases = example ? exampleChecks(question, productionCourse || sourceLesson ? undefined : currentEntry().code) : [];
   const singleCheck = !!productionCourse && cases.length === 1 && !steps.length;
-  const tabs = $('py21-practice-steps'), heading = $('lesson-practice-heading');
+  const tabs = $('py21-practice-steps');
   panel.hidden = !example || !!steps.length || singleCheck;
   tabs.hidden = !steps.length;
   $('lesson-practice-title').hidden = !!steps.length || singleCheck;
@@ -693,11 +745,6 @@ function renderExampleChecks(next, isLast) {
   }
   if (productionCourse) $('course-example-navigation').hidden = !example || isLast;
   if (!example) return;
-  if (productionCourse) {
-    const saveStatus = $('py21-practice-save-status');
-    const header = steps.length ? tabs.parentElement : heading;
-    if (saveStatus.parentElement !== header) header.append(saveStatus);
-  }
   // 作業版を切り替えても、教材として獲得した達成状況を表示する。
   const passed = cases.filter(test => test.passed).length;
   const work = versionExampleChecks(question, cases);
@@ -1114,6 +1161,37 @@ function renderVersionControls(q) {
   setWorkTooltip(button, fresh ? 'この版に入力するか実行してから、新しい版を始められます' : 'もう一度練習する…');
   if (hasVersions) setWorkTooltip(history, '版の履歴を開く（現在：' + workVersionLabel(draftQuestion(q)) + '）');
 }
+function renderCourseSave(q, ref, browser, cloud) {
+  const toggle = $('course-save-toggle'), panel = $('course-save-panel');
+  const toolbar = $('course-save-toolbar'), explanation = q.kind === 'explanation';
+  const header = explanation ? $('py21-explanation-actions')
+    : isExampleStep(q) && !guidedPracticeSteps(q).length ? $('lesson-practice-heading') : toolbar;
+  const panelAfter = explanation ? header : practiceSummaryKey ? toolbar : $('lesson-practice');
+  if (toggle.parentElement !== header || panel.previousElementSibling !== panelAfter) {
+    closeCourseSave();
+    if (toggle.parentElement !== header) header.append(toggle);
+    if (panel.previousElementSibling !== panelAfter) panelAfter.after(panel);
+  }
+  $('course-save-context').textContent = canVersionDraft(q) ? ref.title + '　' + workVersionLabel(ref) : q.title;
+  const descriptions = ['保存・読み込み'];
+  for (const [place, name, state] of [['browser', 'ブラウザ', browser], ['cloud', 'クラウド', cloud]]) {
+    const [text, tone = '', mark = tone === 'info' ? 'pending' : tone || 'idle'] = state ?? [];
+    const icon = toggle.querySelector('[data-save-place="' + place + '"]');
+    icon.hidden = $('course-save-' + place).hidden = !text;
+    if (!text) continue;
+    icon.dataset.tone = tone;
+    const use = icon.querySelector('[data-work-mark]');
+    const href = 'step-icons.svg?v=20261221-step-icons#' + mark;
+    if (use.getAttribute('href') !== href) use.setAttribute('href', href);
+    setStatusText($('course-save-' + place + '-status'), text, tone);
+    descriptions.push(name + '保存　' + text);
+  }
+  const title = descriptions.join('。');
+  if (toggle.getAttribute('aria-label') !== title) toggle.setAttribute('aria-label', title);
+  setWorkTooltip(toggle, title);
+  $('course-save-connect').hidden = !cloud || !!(cloudPanel?.connected && cloudPanel.drafts?.connected);
+  toggle.hidden = false;
+}
 function renderCourseQuestionWork() {
   const q = question;
   if (!productionTest || !q || !productionCourse?.canEdit) return;
@@ -1124,47 +1202,41 @@ function renderCourseQuestionWork() {
   const activity = [status, ['確認済み', 'クリア', '実行済み'].includes(status) ? 'success' : status === '編集中' ? 'info' : ''];
   const code = q.kind === 'code';
   $('course-code-link').hidden = !code;
-  const saveRow = $('course-code-save-status'), practiceSaveRow = $('py21-practice-save-status');
-  if (q.kind === 'explanation' || q.kind === 'observation') {
-    saveRow.hidden = practiceSaveRow.hidden = true;
-    renderWorkStatus(work, { activity });
-    return;
-  }
   const key = questionKey(q), example = isExampleStep(q);
+  const explanation = q.kind === 'explanation';
   const ref = draftQuestion(q);
   const drafts = cloudPanel?.drafts;
   const connected = cloudPanel?.connected && drafts?.connected;
-  let browser = ['未保存'];
+  const canSync = cloudPanel?.canSyncDraft?.(q);
+  const journalOnly = (example || explanation) && !canSync;
+  let browser = code || q.kind === 'observation' ? browserDraftStatus(ref) : ['未保存'];
   let cloudState = connected ? 'new' : 'disconnected';
-  if (code) {
-    browser = browserDraftStatus(ref);
-    if (connected) cloudState = drafts.status(ref)?.status ?? 'loading';
-  }
-  if (q.kind === 'confirmation' || example) {
+  if (code && connected && canSync) cloudState = drafts.status(ref)?.status ?? 'loading';
+  if (q.kind === 'confirmation' || example || explanation) {
     const journal = currentJournalStore(q);
     const keys = example ? exampleChecks(q).map((_, i) => exampleKey(q, i + 1)) : [key];
     const workId = example && draftWorkId(q);
     if (workId && sourceLesson?.step(q)) keys.push(exampleWorkKey(q, workId));
-    const refs = example ? [q] : q.codeRefs;
+    const refs = example ? [q] : q.codeRefs ?? [];
     const record = journal.recordState(keys, refs);
     if (record === 'waiting' || journal.lastError) browser = ['確認記録の保存を確認', 'warning'];
     else if (!code && record === 'saved') browser = ['保存済み', 'success'];
-    if (connected && cloudPanel.canSyncDraft(q) && (record !== 'new' || !code)) {
+    if (connected && (canSync || journalOnly) && (record !== 'new' || !code)) {
       const sync = drafts.confirmation;
       const matches = sync?.acknowledgedJournal && journal.recordState(keys, refs, sync.acknowledgedJournal) === 'saved';
       const state = journalCloudState(sync, record !== 'new', matches);
-      if (!code || (cloudState === 'saved' && state !== 'saved')) cloudState = state;
+      if (!code || journalOnly || (cloudState === 'saved' && state !== 'saved')) cloudState = state;
     }
   }
+  const needsJournal = explanation || q.kind === 'confirmation' || journalOnly;
+  const cloudUnavailable = connected && (!canSync && !journalOnly || needsJournal && drafts.confirmationUnavailable);
   const cloud = !productionTestSchool ? null
-    : connected && (!cloudPanel.canSyncDraft(q) || q.kind === 'confirmation' && drafts.confirmationUnavailable)
+    : cloudUnavailable
       ? ['利用できません', 'warning']
       : !connected && cloudPanel?.activeSession ? cloudWorkStatus('auth') : cloudWorkStatus(cloudState);
   const submission = cloudPanel?.hasSchoolQuestion(q) ? cloudPanel.courseSubmissionStatus(q) : null;
   renderWorkStatus(work, { activity, submission });
-  const checking = example && !$('py21-practice-editor').hidden;
-  renderWorkStatus(saveRow, example ? {} : { browser, cloud });
-  renderWorkStatus(practiceSaveRow, checking ? { browser, cloud } : {});
+  renderCourseSave(q, ref, browser, cloud);
   const checksComplete = exerciseCheckKey === key && $('course-exercise-check-count').dataset.tone === 'success';
   const [label = '', tone = ''] = submission ?? [];
   setStatusText($('course-exercise-submit-status'), checksComplete && label === '未提出' ? '動作確認済み・未提出' : label, tone);
@@ -1218,6 +1290,7 @@ function revealLessonStep() {
 }
 function selectQuestion(q, updateURL = true) {
   if (!q) return;
+  closeCourseSave();
   if (py21Quiz?.active) { reopenQuiz = false; py21Quiz.leave(); }
   if (productionPanel?.quiz.active) productionPanel.leaveQuiz();
   const previous = question;
@@ -1951,6 +2024,7 @@ function downloadDraftParts(parts, basename, target = $('draft-parts')) {
 }
 function saveBrowser() {
   if (!question || question.kind === 'explanation') return;
+  closeMenus(true);
   if (confirmationPanel.unrecorded()) { showNotice('入力中の確認問題の回答があります。「回答を記録」を押してから保存してください。', true); return; }
   try {
     if (!store) throw new Error('ブラウザ保存が利用できません。');
@@ -1961,7 +2035,6 @@ function saveBrowser() {
   }
   catch (e) { showNotice(e.message, true); }
   renderCourseQuestionWork();
-  closeMenus(true);
 }
 async function pendingRecords() {
   while (trialWrites.size) await Promise.all([...trialWrites]);
@@ -2268,6 +2341,9 @@ function openDialog(dialog, redirectsFocus = () => false) {
   const opener = document.activeElement;
   dialog.addEventListener('close', () => {
     if (redirectsFocus()) return;
+    const active = document.activeElement;
+    // closeイベントが届く前に別の操作へ移った場合は、そのフォーカスを保持する。
+    if (active !== opener && !active?.matches('body, html') && !dialog.contains(active) && active?.getClientRects().length) return;
     if(opener?.isConnected && opener.getClientRects().length) opener.focus();
     else if(cm) cm.focus();
     else $('code').focus();
@@ -2532,7 +2608,7 @@ async function init() {
   try {
     tooltip = JohoUI.tooltip({
       keyboard: !!productionTest,
-      skip: node => node.matches('#course-step-tools-toggle[aria-expanded="true"]')
+      skip: node => node.matches(':is(#course-step-tools-toggle, #course-save-toggle)[aria-expanded="true"]')
     });
   } catch {}
   let help;
@@ -2570,8 +2646,9 @@ async function init() {
   });
   $('input-settings').addEventListener('click', () => { closeMenus(); openDialog($('stdin-dialog')); });
   $('clear-stdin').addEventListener('click', () => { $('stdin').value = ''; dirty(); $('stdin').focus(); });
+  if (productionTest) setupCourseSaveMenu(tooltip);
   for (const menu of document.querySelectorAll('.topbar .menu')) menu.querySelector(':scope > summary').addEventListener('click', () => {
-    if (!menu.open) for (const other of document.querySelectorAll('.topbar .menu')) if (other !== menu) other.open = false;
+    if (!menu.open) closeMenus();
   });
   $('save-browser').addEventListener('click', saveBrowser); $('save-file').addEventListener('click', saveFile);
   if (productionTest) {
@@ -2680,7 +2757,10 @@ async function init() {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'o') { e.preventDefault(); $('file-input').click(); }
     if (e.key === 'Escape') {closeMenus(true);closeSetPicker(true);}
   });
-  document.addEventListener('click', e => {if (!e.target.closest('.menu')) closeMenus();if(!e.target.closest('.set-picker'))closeSetPicker();});
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.menu, #course-save-toggle, #course-save-panel')) closeMenus();
+    if (!e.target.closest('.set-picker')) closeSetPicker();
+  });
   addEventListener('beforeunload', e => {
     const demoPending = demoConfirmationStore?.pending.size ||
       (demoConfirmationStore?.lastError && (Object.keys(demoRead).length || demoConfirmationStore.snapshot().trials.length));

@@ -20,8 +20,10 @@ const scale = display.getByRole('slider', { name: '全体の文字サイズ' });
 const wrap = display.getByRole('checkbox', { name: '長い行を折り返す' });
 const resetDisplay = display.getByRole('button', { name: '表示設定を初期値に戻す' });
 const workState = id => page.locator('#course-question-work [data-work-state="' + id + '"]');
-const practiceSave = page.locator('#py21-practice-save-status');
-const practiceSaveIcon = id => practiceSave.locator('[data-work-state="' + id + '"] button');
+const practiceSave = page.locator('#course-save-toggle');
+const savePanel = page.locator('#course-save-panel');
+const practiceSaveIcon = id => practiceSave.locator('[data-save-place="' + id + '"]');
+const saveStatus = id => page.locator('#course-save-' + id + '-status');
 const stateIcon = id => workState(id).locator('button');
 const activeTip = page.locator('.joho-tip.show');
 const historyButton = page.getByRole('button', { name: '版の履歴', exact: true });
@@ -58,7 +60,7 @@ const assertPracticeFrame = async () => {
 const assertPracticeToolbar = async () => {
   assert.equal(await practiceSave.evaluate(status => {
     const tabs = status.previousElementSibling;
-    const buttons = [...tabs.querySelectorAll('[role="tab"]'), ...status.querySelectorAll('button')];
+    const buttons = [...tabs.querySelectorAll('[role="tab"]'), status];
     const top = tabs.getBoundingClientRect().top;
     return tabs.getAttribute('role') === 'tablist' &&
       buttons.every(button => {
@@ -84,10 +86,7 @@ const assertSinglePracticeSave = async () => {
       Math.abs(box.right - heading.getBoundingClientRect().right) <= 1 &&
       check.right <= instruction.left && instruction.right <= box.left + 1 &&
       Math.abs(box.top - instruction.top) <= 1 &&
-      [...status.querySelectorAll('button')].every(button => {
-        const target = button.getBoundingClientRect();
-        return target.width >= 44 && target.height >= 44;
-      });
+      box.width >= 44 && box.height >= 44;
   }), true);
 };
 
@@ -95,6 +94,17 @@ try {
   await page.goto(site.url + 'production-test-py21.html?set=demo-py21&question=demo-py21-if&version=demo-py21-v1');
   await current('demo-py21-if');
   assert.equal(await page.locator('#topbar h1').textContent(), 'Python講座');
+  assert.equal(await page.locator('#topbar #file-menu').count(), 0);
+  assert.equal(await savePanel.locator('#save-browser, #restore-browser, #save-cloud, #open-cloud').count(), 4);
+  const infoMenu = page.locator('#status-menu > summary');
+  await infoMenu.press('Enter');
+  const fileActions = page.locator('#status-menu #course-file-actions');
+  await fileActions.waitFor();
+  assert.deepEqual(await fileActions.getByRole('button').allTextContents(), ['ファイルに保存…', 'ファイルから開く…', '作業を終了…']);
+  await fileActions.locator('#finish-work').press('Enter');
+  await page.locator('#finish-dialog').waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(await infoMenu.evaluate(node => node === document.activeElement), true);
   assert.deepEqual(await courseTabs.allTextContents(), ['解説・例文練習', '演習問題A', '演習問題B', '演習問題C', '確認テスト']);
   await unitButton.press('ArrowDown');
   assert.equal(await unitMenu.isVisible(), true);
@@ -128,7 +138,6 @@ try {
   await current('demo-py21-syntax');
   assert.equal(await page.locator('#course-example-navigation').isHidden(), true);
   assert.equal(await stateIcon('activity').getAttribute('aria-label'), '学習状況　未確認');
-  assert.equal(await page.locator('#course-code-save-status').isHidden(), true);
   assert.equal(await historyButton.isHidden(), true);
   await groupHeading.click();
   assert.equal(await groupScore.textContent(), '★1/6');
@@ -202,9 +211,8 @@ try {
   assert.equal(await stateIcon('activity').getAttribute('aria-label'), '学習状況　未入力');
   assert.equal(await workState('browser').count(), 0);
   assert.equal(await workState('cloud').count(), 0);
-  assert.equal(await practiceSaveIcon('browser').getAttribute('aria-label'), 'ブラウザ保存　未保存');
-  assert.equal(await practiceSaveIcon('cloud').getAttribute('aria-label'), 'クラウド保存　接続が必要');
-  assert.equal(await page.locator('#course-code-save-status').isHidden(), true);
+  assert.equal(await saveStatus('browser').textContent(), '未保存');
+  assert.equal(await saveStatus('cloud').textContent(), '接続が必要');
   await assertPracticeToolbar();
   assert.equal(await page.locator('#save-status').isHidden(), true);
   assert.equal(await workState('submission').isHidden(), true);
@@ -272,15 +280,11 @@ try {
   assert.equal(await activeTip.textContent(), '学習状況　未入力');
   await page.evaluate(value => document.querySelector('.CodeMirror').CodeMirror.setValue(value), draft);
   assert.equal(await activeTip.textContent(), '学習状況　編集中');
-  assert.equal(await practiceSaveIcon('browser').getAttribute('aria-label'), 'ブラウザ保存　保存済み');
+  assert.equal(await saveStatus('browser').textContent(), '保存済み');
   assert.equal(await stateIcon('activity').getAttribute('aria-label'), '学習状況　編集中');
   assert.match(await practiceSaveIcon('browser').locator('[data-work-mark]').getAttribute('href'), /#success$/);
-  await practiceSaveIcon('browser').focus();
-  assert.equal(await activeTip.textContent(), 'ブラウザ保存　保存済み');
-  await page.keyboard.press('Escape');
-  assert.equal(await activeTip.count(), 0);
-  await practiceSaveIcon('cloud').click();
-  assert.equal(await activeTip.textContent(), 'クラウド保存　接続が必要');
+  await practiceSave.focus();
+  assert.match(await activeTip.textContent(), /保存・読み込み.*ブラウザ保存　保存済み.*クラウド保存　接続が必要/);
   await page.locator('#code-cell .cm-comment').waitFor({ state: 'attached' });
   const editor = page.locator('#code-cell .CodeMirror');
   const editorFocused = () => editor.evaluate(node => node.CodeMirror.hasFocus());
@@ -323,6 +327,21 @@ try {
   await page.keyboard.press('Backspace');
   assert.equal(await code(), nestedDraft.slice(0, -1));
   await editor.evaluate((node, value) => node.CodeMirror.setValue(value), draft);
+  await practiceSave.press('Enter');
+  await savePanel.waitFor();
+  assert.match(await savePanel.locator('#course-save-context').textContent(), /確認1.*最初の版/);
+  assert.equal(await savePanel.locator('#save-cloud').isDisabled(), true);
+  assert.equal(await savePanel.locator('#open-cloud').isDisabled(), true);
+  assert.equal(await savePanel.locator('#course-save-connect').isEnabled(), true);
+  await savePanel.locator('#save-browser').press('Enter');
+  assert.equal(await savePanel.isHidden(), true);
+  assert.equal(await practiceSave.evaluate(node => node === document.activeElement), true);
+  await practiceSave.press('Enter');
+  await savePanel.locator('#restore-browser').press('Enter');
+  await page.locator('#restore-dialog').waitFor();
+  assert.equal(await page.locator('#restore-options button').filter({ hasText: '明示保存' }).count(), 1);
+  await page.keyboard.press('Escape');
+  assert.equal(await practiceSave.evaluate(node => node === document.activeElement), true);
   await settingsButton.click();
   assert.equal(await display.getByRole('heading', { name: '表示設定' }).isVisible(), true);
   assert.equal(await scale.inputValue(), '100');
@@ -416,8 +435,8 @@ try {
   assert.match(await page.locator('#lesson-practice').textContent(), /見本を入力して実行/);
   await assertPracticeFrame();
   await assertSinglePracticeSave();
-  assert.equal(await practiceSaveIcon('browser').getAttribute('aria-label'), 'ブラウザ保存　未保存');
-  assert.equal(await practiceSaveIcon('cloud').getAttribute('aria-label'), 'クラウド保存　接続が必要');
+  assert.equal(await saveStatus('browser').textContent(), '未保存');
+  assert.equal(await saveStatus('cloud').textContent(), '接続が必要');
   const practice = page.locator('#course-practice');
   const extra = page.locator('#question-list [data-practice="py22-1"]');
   const previous = page.locator('#previous');
@@ -662,13 +681,16 @@ try {
   await summary.press('Enter');
   assert.equal(await summary.getAttribute('aria-selected'), 'true');
   assert.equal(await page.locator('#py21-practice-editor').isHidden(), true);
-  assert.equal(await practiceSave.isHidden(), true);
+  assert.equal(await practiceSave.isVisible(), true);
+  await practiceSave.press('Space');
+  assert.equal(await page.locator('#execution > #course-save-panel').isVisible(), true);
+  await page.keyboard.press('Escape');
   assert.deepEqual((await page.locator('#py21-practice-results pre').allTextContents()).map(x => x.trimEnd()), ['age = 15', 'True']);
   await choices.nth(1).click();
   assert.equal(await code(), secondDraft);
   assert.equal(await page.locator('#py21-practice-comparison').isHidden(), true);
   assert.equal(await practiceSave.isVisible(), true);
-  assert.equal(await practiceSaveIcon('browser').getAttribute('aria-label'), 'ブラウザ保存　保存済み');
+  assert.equal(await saveStatus('browser').textContent(), '保存済み');
 
   await page.setViewportSize({ width: 390, height: 850 });
   await page.goto(site.url + 'production-test-py21.html?set=demo-py21&question=demo-py21-nested&version=demo-py21-v1');
@@ -690,9 +712,12 @@ try {
   };
   await chooseLessonStep('demo-py21-less');
   await assertSinglePracticeSave();
-  await practiceSaveIcon('cloud').focus();
-  assert.equal(await activeTip.textContent(), 'クラウド保存　接続が必要');
+  await practiceSave.press('Enter');
+  assert.equal(await savePanel.isVisible(), true);
+  await savePanel.locator('#save-browser').focus();
   await page.keyboard.press('Escape');
+  assert.equal(await savePanel.isHidden(), true);
+  assert.equal(await practiceSave.evaluate(node => node === document.activeElement), true);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
   await chooseLessonStep('demo-py21-nested');
   await assertPracticeToolbar();

@@ -71,7 +71,8 @@ body[data-production-course] :is(.topbar .beta, #list-toggle),
 body[data-production-course] #question-nav :is(#set-label, .set-picker, #rating-note, #catalog-label, #progress, #py21-step-list-title, #question-nav-note),
 body[data-production-course] #py21-lesson-links,
 body[data-course-tab]:not([data-course-tab="exercises"]) #course-exercise-submit,
-body[data-course-view]:not([data-course-view="question"]) :is(#file-menu, #input-settings),
+body[data-course-view]:not([data-course-view="question"]) :is(#course-file-actions, #input-settings),
+body[data-trial-locked] #course-file-actions,
 body[data-course-view]:not(:is([data-course-view="question"], [data-course-view="practice"])) :is(.question-actions, #question-list),
 body[data-course-view]:not([data-course-view="quiz"]) #production-test-quiz-links,
 body[data-production-course][data-trial-locked] #course-navigation { display: none; }
@@ -249,7 +250,7 @@ body[data-production-course] #course-unit {
   body[data-production-course] .topbar .wide { display: none; }
   body[data-production-course] .topbar .school-actions { flex: none; }
   body[data-production-course] #cloud-connect { position: relative; }
-  body[data-production-course] .topbar :is(#cloud-connect, #file-menu > summary) {
+  body[data-production-course] .topbar #cloud-connect {
     inline-size: var(--course-icon-width);
     min-inline-size: var(--course-icon-width);
     padding-inline: 0;
@@ -420,7 +421,7 @@ body[data-production-course] #lesson-practice:not([hidden]) {
   padding-inline: 0;
   border-block-end: 0;
 }
-body[data-production-course] #lesson-practice:not([hidden]) + .editor-console {
+body[data-production-course] #py21-practice-editor:has(> #lesson-practice:not([hidden])) > .editor-console {
   border: 1px solid var(--line);
   border-radius: 8px;
   overflow: hidden;
@@ -431,7 +432,7 @@ body[data-production-course] #lesson-practice:not([hidden]) + .editor-console {
 @media (max-width: 620px) {
   body[data-production-course] #execution { --course-practice-inset: 12px; }
 }
-.py21-practice-toolbar:has(> #py21-practice-steps:not([hidden])) {
+.py21-practice-toolbar:has(> :is(#py21-practice-steps, #course-save-toggle):not([hidden])) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
@@ -442,8 +443,9 @@ body[data-production-course] #lesson-practice:not([hidden]) + .editor-console {
   display: flex;
   flex-wrap: wrap;
 }
-.py21-practice-toolbar > #py21-practice-save-status { grid-column: 2; }
-#lesson-practice-heading:has(> #py21-practice-save-status:not([hidden])) {
+.py21-practice-toolbar > #course-save-toggle { grid-column: 2; }
+.py21-practice-toolbar:has(> #py21-practice-steps[hidden]) > #course-save-toggle { margin-block: .25rem; }
+#lesson-practice-heading:has(> #course-save-toggle:not([hidden])) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
@@ -452,10 +454,64 @@ body[data-production-course] #lesson-practice:not([hidden]) + .editor-console {
 #lesson-practice-heading:has(> #course-example-check:not([hidden])) {
   grid-template-columns: auto minmax(0, 1fr) auto;
 }
-#lesson-practice-heading > #py21-practice-save-status {
+#lesson-practice-heading > #course-save-toggle {
   grid-column: -2;
   grid-row: 1;
 }
+#course-save-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-self: end;
+  min-block-size: 44px;
+  gap: .15em;
+  padding: .2em .4em;
+}
+#course-save-toggle[aria-expanded="true"] { background: var(--accent-soft); }
+.course-save-place {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  color: var(--message-text, var(--muted));
+}
+.course-save-place .course-state-mark { inset: 0 0 auto auto; }
+#py21-explanation-actions > #course-save-toggle { margin-inline-start: auto; }
+#course-save-panel {
+  display: grid;
+  gap: .5em;
+  padding: .65em .8em;
+  margin-block-end: .65rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  overflow-wrap: anywhere;
+}
+:is(#course-save-toolbar, #lesson-practice[hidden]) + #course-save-panel {
+  margin: .65rem var(--course-practice-inset, 14px);
+}
+#course-save-panel > section {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .4em .6em;
+  border-block-start: 1px solid var(--line);
+  padding-block-start: .45em;
+}
+#course-save-panel h4 { margin: 0; }
+.course-save-actions {
+  display: flex;
+  flex: 0 0 100%;
+  flex-wrap: wrap;
+  gap: .3em .5em;
+}
+#course-file-actions {
+  margin-block: .75em;
+  padding: .5em .65em;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+#course-file-actions button { margin-block-start: .25em; }
 #lesson-practice-heading:has(> #course-example-check:not([hidden])) > :is(#course-example-check, #py21-practice-instruction) {
   padding-block-start: .4rem;
 }
@@ -490,9 +546,7 @@ body[data-production-course] #lesson-practice:not([hidden]) + .editor-console {
   border-block-start: 0;
   padding: 0 var(--course-practice-inset, 14px) .65rem;
 }
-#execution:has(#py21-practice-comparison:not([hidden])) > .code-tools,
-#execution:has(#lesson-practice-heading > #py21-practice-save-status:not([hidden]))
-  > .code-tools:not(:has(> :not([hidden], #save-status, #cloud-inline-status))) { display: none; }
+#execution:has(#py21-practice-comparison:not([hidden])) > .code-tools { display: none; }
 #py21-practice-next { min-block-size: 44px; }
 #py21-practice-comparison { padding: .8rem 14px; }
 #py21-practice-comparison:focus-visible { outline-offset: -4px; }
@@ -591,8 +645,8 @@ body[data-production-course] #lesson-practice:not([hidden]) + .editor-console {
 }
 .course-work-status dt { font-weight: 650; }
 .course-work-status dd { margin: 0; color: var(--message-text, var(--muted)); }
-#workspace :is(#course-question-work, #py21-practice-save-status):not([hidden]) { gap: .2em; }
-:is(#course-question-work, #py21-practice-save-status) > div:not([hidden]) {
+#workspace #course-question-work:not([hidden]) { gap: .2em; }
+#course-question-work > div:not([hidden]) {
   border: 0;
   padding: 0;
   background: transparent;
@@ -605,12 +659,12 @@ body[data-production-course] #lesson-practice:not([hidden]) + .editor-console {
   block-size: 44px;
   padding: 0;
 }
-:is(#course-question-work, #py21-practice-save-status) .course-state-icon {
+#course-question-work .course-state-icon {
   color: var(--message-text, var(--muted));
   border-color: transparent;
   background: transparent;
 }
-:is(#course-question-work, #py21-practice-save-status) .course-state-icon:hover {
+#course-question-work .course-state-icon:hover {
   background: var(--message-bg, var(--hover));
 }
 .course-state-text { display: none; }
@@ -654,10 +708,10 @@ body[data-production-course] :is(#code-cell, #lesson-practice, #course-practice-
   scroll-margin-block-start: calc(var(--course-header-height, 90px) + 12px);
 }
 body[data-production-course] #code-cell :is(textarea, .CodeMirror, .CodeMirror-scroll) { min-height: 10rem; }
-body[data-production-course] #execution:has(
-  #course-code-save-status:not([hidden]), #py21-practice-save-status:not([hidden])
-) .code-tools :is(#save-status, #cloud-inline-status) { display: none; }
-#course-code-save-status { margin-inline-start: auto; }
+body[data-production-course] #execution:has(#course-save-toggle:not([hidden]))
+  .code-tools :is(#save-status, #cloud-inline-status) { display: none; }
+body[data-production-course] #execution:has(#course-save-toggle:not([hidden]))
+  > .code-tools:not(:has(> :not([hidden], #save-status, #cloud-inline-status))) { display: none; }
 body[data-production-course] .output-gutter { padding-block-start: 0; }
 body[data-production-course] #run {
   inline-size: 44px;
@@ -831,8 +885,8 @@ body[data-production-course] #py21-progress-status:empty { display: none; }
 }
 
 @media (max-width: 620px) {
-  body[data-production-course] .topbar :is(#status-menu, #file-menu) { position: static; }
-  body[data-production-course] .topbar :is(#status-menu, #file-menu) > .menu-body {
+  body[data-production-course] .topbar #status-menu { position: static; }
+  body[data-production-course] .topbar #status-menu > .menu-body {
     position: absolute;
     inset: calc(100% + 4px) var(--course-toolbar-inset) auto;
     inline-size: auto;
