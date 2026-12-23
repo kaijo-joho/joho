@@ -636,12 +636,31 @@ function renderExampleFeedback(cases, work, passed) {
     return line;
   }));
 }
+function renderSingleExampleCheck(earned, current) {
+  const check = $('course-example-check');
+  if (check.firstElementChild?.dataset.complete !== String(earned.passed)) {
+    const label = document.createElement('span');
+    label.className = 'sr-only';
+    label.textContent = earned.passed ? '確認済み' : '未確認';
+    check.replaceChildren(checkStar(earned.passed), label);
+  }
+  const feedback = $('course-example-feedback');
+  const review = !current.passed && current.attempted;
+  const message = review ? 'コード・出力を見直してください。'
+    : earned.passed && !current.passed ? '今回の作業版は未確認です。' : '';
+  setStatusText(feedback, message, review ? 'warning' : 'info');
+  feedback.hidden = !message;
+}
 function renderExampleChecks(next, isLast) {
   const panel = $('py21-demo-check'), example = isExampleStep(question), steps = guidedPracticeSteps(question);
+  const cases = example ? exampleChecks(question, productionCourse || sourceLesson ? undefined : currentEntry().code) : [];
+  const singleCheck = !!productionCourse && cases.length === 1 && !steps.length;
   const tabs = $('py21-practice-steps'), heading = $('lesson-practice-heading');
-  panel.hidden = !example || !!steps.length;
+  panel.hidden = !example || !!steps.length || singleCheck;
   tabs.hidden = !steps.length;
-  heading.hidden = !!steps.length;
+  $('lesson-practice-title').hidden = !!steps.length || singleCheck;
+  $('course-example-check').hidden = !singleCheck;
+  if (!singleCheck) $('course-example-feedback').hidden = true;
   if (!steps.length) {
     $('py21-practice-next').hidden = $('py21-practice-comparison').hidden = true;
     const editor = $('py21-practice-editor');
@@ -657,23 +676,16 @@ function renderExampleChecks(next, isLast) {
     if (saveStatus.parentElement !== header) header.append(saveStatus);
   }
   // 作業版を切り替えても、教材として獲得した達成状況を表示する。
-  const cases = exampleChecks(question, productionCourse || sourceLesson ? undefined : currentEntry().code);
   const passed = cases.filter(test => test.passed).length;
   const work = versionExampleChecks(question, cases);
   if (steps.length) renderGuidedPractice(steps, work ?? cases, workQuestion());
+  else if (singleCheck) renderSingleExampleCheck(cases[0], work?.[0] ?? cases[0]);
   else renderExampleFeedback(cases, work, passed);
   $('py21-demo-next').hidden = isLast;
   $('py21-demo-next').disabled = !next;
   if (productionCourse) {
-    const remaining = cases.length - passed;
-    const note = $('course-practice-remaining');
-    note.hidden = !remaining || !!steps.length;
-    note.textContent = !note.hidden ? `あと${remaining}つ確認できます。` : '';
-    const button = $('py21-demo-next');
-    const emphasize = !remaining && (!steps.length || !!practiceSummaryKey);
-    button.classList.toggle('primary', emphasize);
-    if (!note.hidden) button.setAttribute('aria-describedby', note.id);
-    else button.removeAttribute('aria-describedby');
+    const emphasize = passed === cases.length && (!steps.length || !!practiceSummaryKey);
+    $('py21-demo-next').classList.toggle('primary', emphasize);
     $('course-continue').classList.toggle('primary', isLast && emphasize);
   }
 }
@@ -693,7 +705,6 @@ function renderLessonMaterial() {
   const content = sourceLesson?.step(question) ? sourceLesson.material(question) : demoMaterial?.get(reference?.questionId)?.cloneNode(true);
   $('py21-lesson-material').hidden = !step || !content;
   $('py21-lesson-material').replaceChildren(...(step && content ? [content] : []));
-  $('course-example-link').hidden = !!guidedPracticeSteps(question).length || !courseExampleCode();
   $('py21-lesson-loading').hidden = !step || !!content;
   if (!step || content) return;
   $('py21-lesson-recovery').hidden = !demoMaterialFailed;
@@ -2499,14 +2510,6 @@ async function init() {
       if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
       event.preventDefault();
       focusCodeEditor();
-    });
-    $('course-example-link').addEventListener('click', event => {
-      const model = courseExampleCode();
-      if (!model || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-      event.preventDefault();
-      if (!model.hasAttribute('tabindex')) model.tabIndex = -1;
-      model.focus({ preventScroll: true });
-      model.scrollIntoView({ block: 'start' });
     });
   }
   $('draft-parts-dialog').addEventListener('close', () => $('draft-parts').replaceChildren());

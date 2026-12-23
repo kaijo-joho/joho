@@ -12,10 +12,10 @@ const errors = [];
 page.on('pageerror', error => errors.push(error.message));
 const codeEditor = page.locator('.CodeMirror');
 const material = page.locator('#py21-lesson-material');
-const starCount = page.locator('#py21-demo-check-count');
+const earnedStar = page.locator('#course-example-check .py21-check-star[data-complete=true]');
 async function openPractice(unit, id) {
   await page.goto(site.url + 'production-test-' + unit + '.html?question=' + id);
-  await page.locator('#py21-demo-check').waitFor();
+  await page.locator('#lesson-practice').waitFor();
   assert.equal(await page.locator('#question-id').textContent(), id);
   return material.locator('.lesson-example pre.python > code').first().textContent();
 }
@@ -38,7 +38,7 @@ try {
     if (unit.id === 'py22' || unit.id === 'py21') {
       const practice = unit.id === 'py22' ? 'loop-counter' : 'if';
       await page.goto(site.url + 'production-test-' + unit.id + '.html?tab=lesson&question=demo-' + unit.id + '-' + practice + '&version=demo-' + unit.id + '-v1');
-      await page.locator('#py21-demo-check').waitFor();
+      await page.locator('#lesson-practice').waitFor();
       assert.equal(await page.locator('#question-id').textContent(), 'demo-' + unit.id + '-' + practice);
       await page.locator('#py21-lesson-material pre.python + .lesson-example-output').first().waitFor({ state: 'attached' });
     }
@@ -62,10 +62,10 @@ try {
   const field = page.locator('#input-line');
   await field.fill('サトシ', { timeout:60000 });
   await field.press('Enter');
-  await starCount.getByText('獲得済みの★ 1 / 1').waitFor();
+  await earnedStar.waitFor();
   assert.equal((await page.locator('#output').textContent()).trimEnd(), transcripts[0]);
   await page.reload();
-  await starCount.getByText('獲得済みの★ 1 / 1').waitFor();
+  await earnedStar.waitFor();
   assert.equal(await codeEditor.evaluate(node => node.CodeMirror.getValue()), nameCode);
 
   await page.goto(site.url + 'production-test-py12.html');
@@ -95,11 +95,30 @@ try {
     assert.match(await page.locator('#setup-code').textContent(), /d = "durian"$/m);
     await page.locator('.CodeMirror').evaluate((element, code) => element.CodeMirror.setValue(code), code);
     await page.locator('#run').click();
-    await page.locator('#py21-demo-check-count').getByText('獲得済みの★ 1 / 1').waitFor({ timeout:60000 });
+    await earnedStar.waitFor({ timeout:60000 });
     assert.equal((await page.locator('#output').textContent()).trimEnd(), expected[index], id);
     assert.equal(await page.locator('#error').isHidden(), true, id);
   }
   console.log('PASS py12 Chrome/Pyodide output and star for 10 dependent print examples');
+
+  await page.goto(site.url + 'production-test-py24.html');
+  const loopStep = page.locator('#question-list button').filter({
+    has: page.getByText('for文の基本', { exact: true })
+  });
+  const loopId = await loopStep.getAttribute('data-question');
+  const loop = await openPractice('py24', loopId);
+  assert.equal(await page.locator('#py21-practice-steps').isHidden(), true);
+  assert.equal(await page.locator('#lesson-practice-title').isHidden(), true);
+  assert.equal(await page.locator('#py21-demo-check').isHidden(), true);
+  assert.equal(await page.getByRole('link', { name: '見本に戻る', exact: true }).count(), 0);
+  await codeEditor.evaluate((node, code) => node.CodeMirror.setValue(code), loop);
+  await page.locator('#run').click();
+  await earnedStar.waitFor({ timeout: 60000 });
+  assert.equal((await page.locator('#output').textContent()).trimEnd(), '0\n1\n2\n3\n4');
+  await page.reload();
+  await earnedStar.waitFor();
+  assert.equal(await codeEditor.evaluate(node => node.CodeMirror.getValue()), loop);
+  console.log('PASS py24 for-loop example displays a single star and restores its code');
 
   const selectionSort = await openPractice('py44', 'demo-py44-step-cf89bd88');
   const sortLines = selectionSort.split('\n');
@@ -115,7 +134,7 @@ try {
   await page.keyboard.press('Tab');
   assert.equal(await codeEditor.evaluate(node => node.CodeMirror.getValue()), selectionSort);
   await page.locator('#run').click();
-  await starCount.getByText('獲得済みの★ 1 / 1').waitFor({ timeout:60000 });
+  await earnedStar.waitFor({ timeout:60000 });
   assert.equal((await page.locator('#output').textContent()).trimEnd(),
     (await material.locator('pre.result code').textContent()).trimEnd());
 
@@ -126,7 +145,7 @@ try {
     input.dispatchEvent(new Event('input', { bubbles:true }));
   });
   await page.locator('#run').click();
-  await starCount.getByText('獲得済みの★ 1 / 1').waitFor({ timeout:60000 });
+  await earnedStar.waitFor({ timeout:60000 });
   const output = await page.locator('#output').textContent();
   const root = /x = ([^ \n]+) （重解）/.exec(output);
   assert.ok(root, output);

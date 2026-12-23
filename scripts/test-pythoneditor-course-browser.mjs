@@ -71,16 +71,19 @@ const assertPracticeToolbar = async () => {
 const assertSinglePracticeSave = async () => {
   await practiceSave.waitFor();
   assert.equal(await page.locator('#py21-practice-steps').isHidden(), true);
+  assert.equal(await page.locator('#lesson-practice-title').isHidden(), true);
+  assert.equal(await page.locator('#py21-demo-check').isHidden(), true);
   assert.equal(await page.locator('#execution > .code-tools').isHidden(), true);
+  assert.equal(await page.locator('#course-example-check .py21-check-star').textContent(), '☆');
   assert.equal(await practiceSave.evaluate(status => {
     const heading = status.parentElement;
     const box = status.getBoundingClientRect();
-    const title = document.getElementById('lesson-practice-title').getBoundingClientRect();
-    const modelLink = document.getElementById('course-example-link').getBoundingClientRect();
+    const check = document.getElementById('course-example-check').getBoundingClientRect();
     const instruction = document.getElementById('py21-practice-instruction').getBoundingClientRect();
     return heading.id === 'lesson-practice-heading' &&
       Math.abs(box.right - heading.getBoundingClientRect().right) <= 1 &&
-      box.left >= Math.max(title.right, modelLink.right) && box.bottom <= instruction.top &&
+      check.right <= instruction.left && instruction.right <= box.left + 1 &&
+      Math.abs(box.top - instruction.top) <= 1 &&
       [...status.querySelectorAll('button')].every(button => {
         const target = button.getBoundingClientRect();
         return target.width >= 44 && target.height >= 44;
@@ -149,8 +152,9 @@ try {
   assert.equal(await page.locator('#execution .code-tools > #py21-practice-next').isVisible(), true);
   assert.equal(await page.locator('#execution > .code-tools').evaluate(bar =>
     getComputedStyle(bar).borderBlockStartWidth), '0px');
-  assert.equal(await page.locator('#lesson-practice-heading').isHidden(), true);
-  assert.equal(await page.locator('#course-example-link').isHidden(), true);
+  assert.equal(await page.locator('#lesson-practice-title').isHidden(), true);
+  assert.equal(await page.locator('#course-example-check').isHidden(), true);
+  assert.equal(await page.getByRole('link', { name: '見本に戻る', exact: true }).count(), 0);
   assert.equal(await page.locator('#py21-demo-check').isHidden(), true);
   assert.equal(await page.locator('#py21-practice-comparison').isHidden(), true);
   assert.equal(await page.locator('#course-step-position').count(), 0);

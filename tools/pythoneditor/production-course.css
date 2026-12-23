@@ -385,7 +385,6 @@ body[data-production-course] #problem-cell > .cell-heading {
 }
 body[data-production-course] #problem-cell .problem-meta { display: none; }
 #course-question-work-row:not([hidden]) { display: contents; }
-#course-practice-remaining { margin-block: .3rem .5rem; }
 body[data-production-course] #execution { --course-practice-inset: 20px; }
 body[data-production-course] #py21-practice-editor:has(> #lesson-practice:not([hidden])) {
   padding: 0 var(--course-practice-inset) .65rem;
@@ -419,14 +418,22 @@ body[data-production-course] #lesson-practice:not([hidden]) + .editor-console {
 .py21-practice-toolbar > #py21-practice-save-status { grid-column: 2; }
 #lesson-practice-heading:has(> #py21-practice-save-status:not([hidden])) {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, max-content) auto;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: .55em;
 }
-#lesson-practice-heading:has(> #py21-practice-save-status:not([hidden])) h3 { margin-block-end: 0; }
+#lesson-practice-heading:has(> #course-example-check:not([hidden])) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
 #lesson-practice-heading > #py21-practice-save-status {
-  grid-column: 3;
+  grid-column: -2;
   grid-row: 1;
 }
+#lesson-practice-heading:has(> #course-example-check:not([hidden])) > :is(#course-example-check, #py21-practice-instruction) {
+  padding-block-start: .4rem;
+}
+#course-example-check { line-height: var(--prompt-line-height, 1.85); }
+#course-example-feedback { margin-block: .3em 0; }
 #py21-practice-steps button {
   display: inline-flex;
   align-items: center;
@@ -618,12 +625,6 @@ body[data-production-course] .joho-tip {
 }
 body[data-production-course] :is(#code-cell, #lesson-practice, #course-practice-title, #py21-lesson-material pre.python) {
   scroll-margin-block-start: calc(var(--course-header-height, 90px) + 12px);
-}
-#course-example-link:not([hidden]) {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: 44px;
-  text-underline-offset: .2em;
 }
 body[data-production-course] #code-cell :is(textarea, .CodeMirror, .CodeMirror-scroll) { min-height: 10rem; }
 body[data-production-course] #execution:has(
