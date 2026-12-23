@@ -2,6 +2,7 @@ import { joinExampleOutput } from './prompt.mjs?v=20261218-lesson-flow1';
 import { highlightPythonExample } from './python-syntax.mjs?v=20261218-lesson-code1';
 
 const DRAFT = 'py21-pilot-v1/quiz-draft';
+const LEGACY_BLANK_LABELS = 'アイウエオカキクケコサシスセソタチツテト';
 const $ = id => document.getElementById(id);
 const requestId = value => typeof value === 'string' && /^[a-f0-9]{32}$/.test(value);
 const submitted = value => requestId(value?.requestId) &&
@@ -80,17 +81,79 @@ function appendQuizImage(parent, asset) {
   img.decoding = 'async';
   parent.append(img);
 }
+function questionBlanks(item, shared, field) {
+  const local = [...field.querySelectorAll('.py21-quiz-blank')];
+  const blanks = [...shared, ...local];
+  if (!blanks.length) return [];
+  const labels = [...String(item.prompt ?? '').matchAll(/\[([ア-ン])\]|空欄\s*[「『（(]?\s*([ア-ン])/g)]
+    .map(match => match[1] ?? match[2]);
+  if (labels.length) return blanks.filter(blank => labels.includes(blank.textContent));
+
+  // 旧データの設問IDには、空欄をカナへ変換する前の番号が残っている。
+  const legacy = /^q-\d+-(\d+)$/.exec(item.id);
+  const label = legacy && LEGACY_BLANK_LABELS[Number(legacy[1]) - 1];
+  const matching = label ? blanks.filter(blank => blank.textContent === label) : [];
+  return matching.length ? matching : local;
+}
+
+function trackQuestionFocus(block, blanksByField) {
+  let active;
+  const show = field => {
+    if (field === active) return;
+    for (const blank of blanksByField.get(active) ?? []) blank.classList.remove('py21-quiz-blank--active');
+    active = field;
+    for (const blank of blanksByField.get(field) ?? []) blank.classList.add('py21-quiz-blank--active');
+  };
+  block.addEventListener('focusin', event => show(event.target.closest('.py21-quiz-item')));
+  block.addEventListener('focusout', event => {
+    if (!block.contains(event.relatedTarget)) show(null);
+  });
+  block.addEventListener('click', event => {
+    const field = event.target.closest('.py21-quiz-item');
+    if (!field) return;
+    const input = event.target.closest('label')?.control;
+    if (input && !input.matches(':disabled')) input.focus({ preventScroll: true });
+    else if (!field.contains(document.activeElement)) field.focus({ preventScroll: true });
+  });
+}
+
+function sizeRadioChoices(root) {
+  if (!root) return;
+  requestAnimationFrame(() => {
+    for (const list of root.querySelectorAll('.py21-quiz-radio-choices')) {
+      if (!list.getClientRects().length) continue;
+      const fontSize = parseFloat(getComputedStyle(list).fontSize);
+      list.classList.add('py21-quiz-radio-choices--measuring');
+      const sizes = [...list.children].map(option => [option, option.getBoundingClientRect().width]);
+      list.classList.remove('py21-quiz-radio-choices--measuring');
+
+      let width = 0;
+      for (const [option, intrinsicWidth] of sizes) {
+        const compact = intrinsicWidth <= 12 * fontSize && !option.classList.contains('py21-quiz-option--multiline');
+        option.classList.toggle('py21-quiz-option--compact', compact);
+        if (compact) width = Math.max(width, intrinsicWidth);
+      }
+      // 列幅を文字サイズに追従させ、画面幅に応じた折り返しはCSSに任せる。
+      if (width) list.style.setProperty('--quiz-compact-width', Math.ceil(width + 1) / fontSize + 'em');
+    }
+  });
+}
+
 function appendQuestions(block, section, { answers, change, review, explanations, retry = false }) {
   if (section.prompt) block.append(markdown(section.prompt));
   appendSample(block, section.code, section.output);
   appendQuizImage(block, section.image);
+  const sharedBlanks = [...block.querySelectorAll('.py21-quiz-blank')];
+  const blanksByField = new Map();
   for (const item of section.items) {
     const field = element('fieldset', undefined, 'py21-quiz-item');
+    field.tabIndex = -1;
     field.append(element('legend', '(' + item.number + ') ' + item.prompt));
-    const list = element('div', undefined, 'py21-quiz-choices');
+    const list = element('div', undefined, item.choices.length ? 'py21-quiz-radio-choices' : 'py21-quiz-choices');
     const mark = review?.get(item.id);
     appendSample(field, item.code, item.output);
     appendQuizImage(field, item.image);
+    blanksByField.set(field, questionBlanks(item, sharedBlanks, field));
     if (['NUMBER', 'FLOAT', 'TEXT'].includes(item.type)) {
       const label = element('label', undefined, 'py21-quiz-number');
       const input = element('input');
@@ -109,15 +172,15 @@ function appendQuestions(block, section, { answers, change, review, explanations
       radio.value = String(index);
       radio.checked = mark && !retry ? mark.selected === index : answers?.[item.id] === index;
       radio.addEventListener('change', () => change(item.id, index));
-      const choiceText = element(item.type === 'SELECT_STR' ? 'span' : 'code', choice);
-      if (choiceText.tagName === 'CODE' && choice.includes('\n')) {
-        label.classList.add('py21-quiz-option--multiline');
-      }
-      label.append(radio, choiceText);
+      const content = element('span', undefined, 'py21-quiz-option-content');
+      const choiceText = element(item.type === 'SELECT_STR' ? 'span' : 'code', choice, 'py21-quiz-option-text');
+      if (choiceText.textContent.includes('\n')) label.classList.add('py21-quiz-option--multiline');
+      content.append(choiceText);
       if (mark?.correct.includes(index)) {
         label.dataset.correct = 'true';
-        label.append(element('span', '正解', 'py21-quiz-correct'));
+        content.append(element('span', '正解', 'py21-quiz-correct'));
       }
+      label.append(radio, content);
       list.append(label);
     }
     field.append(list);
@@ -134,6 +197,7 @@ function appendQuestions(block, section, { answers, change, review, explanations
     }
     block.append(field);
   }
+  trackQuestionFocus(block, blanksByField);
   if (explanations?.get(section.number)) {
     block.append(element('h4', '問' + section.number + 'の解説'), markdown(explanations.get(section.number)));
   }
@@ -176,6 +240,7 @@ function quizReview(content, quiz, review, explanations) {
       if (showing) for (const field of block.querySelectorAll('fieldset')) field.disabled = true;
       questions.append(block);
     }
+    sizeRadioChoices(questions);
     reveal.textContent = bottom.textContent = showing ? '復習の回答に戻る' : '正解・解説と見比べる';
   }
   for (const button of [reveal, bottom]) button.addEventListener('click', () => {
@@ -208,6 +273,10 @@ export class Py21QuizPanel {
     $('py21-quiz-save').addEventListener('click', () => this.saveCloud());
     $('py21-quiz-lookup').addEventListener('click', () => this.load());
     $('py21-quiz-resend').addEventListener('click', () => this.submit());
+    document.addEventListener('joho:display-settings-change', () => {
+      sizeRadioChoices($('py21-quiz-questions'));
+      sizeRadioChoices(document.querySelector('.course-retry[open] .course-retry-content'));
+    });
     $('py21-quiz-form').addEventListener('submit', event => {
       event.preventDefault();
       if (!this.draft || this.draft.pending || this.busy || this.finished) return;
@@ -297,6 +366,7 @@ export class Py21QuizPanel {
     this.host.open();
     $('workspace').setAttribute('data-active-quiz', '');
     $('py21-quiz-panel').hidden = false;
+    sizeRadioChoices($('py21-quiz-questions'));
     this.opener?.setAttribute('aria-current', 'true');
     if (focusTitle) title.focus();
     else title.scrollIntoView({ block: 'start' });
@@ -506,6 +576,7 @@ export class Py21QuizPanel {
         change:(id, value) => this.change(id, value) });
       root.append(block);
     }
+    sizeRadioChoices(root);
     if (this.result) {
       const score = element('p', undefined, 'py21-quiz-score');
       score.append(element('strong', String(this.result.score)), element('span', ' / ' + this.result.maxScore + ' 点'));

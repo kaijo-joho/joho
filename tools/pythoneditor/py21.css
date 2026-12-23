@@ -117,6 +117,11 @@ body:has(#workspace[data-active-quiz]) :is(.question-actions, #formal-submit, #i
   text-align: center;
   white-space: nowrap;
 }
+.py21-quiz-blank--active {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+  background: var(--accent-soft);
+}
 .py21-quiz-item {
   min-inline-size: 0;
   margin: .85rem 0 0;
@@ -130,25 +135,50 @@ body:has(#workspace[data-active-quiz]) :is(.question-actions, #formal-submit, #i
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18em), 1fr));
   gap: .45em;
 }
-.py21-quiz-option, .py21-quiz-number {
+.py21-quiz-number {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: .55em;
   min-block-size: 44px;
 }
+.py21-quiz-radio-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: .45em;
+}
 .py21-quiz-option {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1em minmax(0, 1fr);
+  align-items: start;
+  gap: .55em;
+  inline-size: 100%;
+  min-inline-size: 44px;
+  min-block-size: 44px;
   padding: .4em .6em;
   border: 1px solid var(--line);
   border-radius: .45rem;
 }
+.py21-quiz-option--compact { inline-size: min(100%, var(--quiz-compact-width)); }
+.py21-quiz-radio-choices--measuring > .py21-quiz-option { inline-size: max-content; }
 .py21-quiz-item:enabled .py21-quiz-option { cursor: pointer; }
 .py21-quiz-item:enabled .py21-quiz-option:not(:has(input:checked)):hover { background: var(--hover); }
 .py21-quiz-option:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
 .py21-quiz-option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
 .py21-quiz-option[data-correct] { border-color: var(--success-line); }
-.py21-quiz-option input { flex: none; min-block-size: 0; margin: 0; accent-color: var(--accent); }
-.py21-quiz-option > code { flex: 1 1 8ch; min-inline-size: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.py21-quiz-option > input {
+  inline-size: 1em;
+  block-size: 1em;
+  min-block-size: 0;
+  margin: max(0px, calc((1lh - 1em) / 2)) 0 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.py21-quiz-option-content { min-inline-size: 0; }
+.py21-quiz-option-text { font-size: inherit; line-height: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.py21-quiz-option-content > .py21-quiz-correct { margin-inline-start: .55em; white-space: nowrap; }
 .py21-quiz-number input { inline-size: min(12em, 100%); }
 .py21-quiz-correct { color: var(--success-text); font-weight: 650; }
 .py21-quiz-mark {

@@ -433,8 +433,6 @@
   place-items: center;
   pointer-events: none;
 }
-.py21-quiz-option.py21-quiz-option--multiline { align-items: flex-start; }
-.py21-quiz-option.py21-quiz-option--multiline > input { margin-block-start: .35em; }
 
 /* Fit the shared display panel into the editor's toolbar menu. */
 #settings-menu > .menu-body {
