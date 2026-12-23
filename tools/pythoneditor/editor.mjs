@@ -235,14 +235,27 @@ function mountCodeMirror() {
       'Cmd-Enter': runFromKeyboard, 'Ctrl-Enter': runFromKeyboard, 'Shift-Enter': runFromKeyboard }
   });
   editor.getWrapperElement().setAttribute('aria-label', 'Pythonコード');
-  editor.getInputField().setAttribute('aria-label', 'Pythonコード');
+  const input = editor.getInputField();
+  input.setAttribute('aria-label', 'Pythonコード');
+  input.setAttribute('aria-describedby', 'code-keyboard-hint');
+  let tabMovesFocus = false;
+  editor.on('blur', () => { tabMovesFocus = false; });
   editor.on('keydown', (active, event) => {
+    if (event.key !== 'Shift') {
+      const plainKey = !event.isComposing && event.keyCode !== 229 && !event.altKey && !event.ctrlKey && !event.metaKey;
+      // Escの後のTabは、字下げより先にブラウザのフォーカス移動へ渡す。
+      if (tabMovesFocus && plainKey && event.key === 'Tab') event.codemirrorIgnore = true;
+      tabMovesFocus = plainKey && event.key === 'Escape' && !event.shiftKey;
+    }
     if (!literalQuoteKey(event) || active.isReadOnly()) return;
     event.preventDefault();
     active.replaceSelections(active.listSelections().map(() => event.key), 'end', '+input');
   });
   editor.on('renderLine', renderIndentGuides);
-  editor.on('change', dirty);
+  editor.on('change', () => {
+    tabMovesFocus = false;
+    dirty();
+  });
   editor.on('update', () => {
     // CodeMirrorのガター内にある警告ボタンを読み上げ対象にする。
     for (const marker of editor.getWrapperElement().querySelectorAll('.error-hint-marker')) marker.closest('.CodeMirror-gutter-wrapper')?.removeAttribute('aria-hidden');
@@ -636,7 +649,7 @@ function renderExampleFeedback(cases, work, passed) {
     return line;
   }));
 }
-function renderSingleExampleCheck(earned, current) {
+function renderSingleExampleCheck(earned) {
   const check = $('course-example-check');
   if (check.firstElementChild?.dataset.complete !== String(earned.passed)) {
     const label = document.createElement('span');
@@ -644,12 +657,6 @@ function renderSingleExampleCheck(earned, current) {
     label.textContent = earned.passed ? '確認済み' : '未確認';
     check.replaceChildren(checkStar(earned.passed), label);
   }
-  const feedback = $('course-example-feedback');
-  const review = !current.passed && current.attempted;
-  const message = review ? 'コード・出力を見直してください。'
-    : earned.passed && !current.passed ? '今回の作業版は未確認です。' : '';
-  setStatusText(feedback, message, review ? 'warning' : 'info');
-  feedback.hidden = !message;
 }
 function renderExampleChecks(next, isLast) {
   const panel = $('py21-demo-check'), example = isExampleStep(question), steps = guidedPracticeSteps(question);
@@ -660,7 +667,7 @@ function renderExampleChecks(next, isLast) {
   tabs.hidden = !steps.length;
   $('lesson-practice-title').hidden = !!steps.length || singleCheck;
   $('course-example-check').hidden = !singleCheck;
-  if (!singleCheck) $('course-example-feedback').hidden = true;
+  if (!example) $('course-example-feedback').hidden = true;
   if (!steps.length) {
     $('py21-practice-next').hidden = $('py21-practice-comparison').hidden = true;
     const editor = $('py21-practice-editor');
@@ -679,11 +686,23 @@ function renderExampleChecks(next, isLast) {
   const passed = cases.filter(test => test.passed).length;
   const work = versionExampleChecks(question, cases);
   if (steps.length) renderGuidedPractice(steps, work ?? cases, workQuestion());
-  else if (singleCheck) renderSingleExampleCheck(cases[0], work?.[0] ?? cases[0]);
+  else if (singleCheck) renderSingleExampleCheck(cases[0]);
   else renderExampleFeedback(cases, work, passed);
   $('py21-demo-next').hidden = isLast;
   $('py21-demo-next').disabled = !next;
   if (productionCourse) {
+    const feedback = $('course-example-feedback');
+    const diagnosis = diagnosticRun();
+    const review = diagnosis?.examplePassed === false && (diagnosis.outcome === 'success' || diagnosis.outcome === 'error');
+    let message = '';
+    if (review) {
+      message = steps.length ? '設問の指示と、実行したコード・入力値・出力を見比べましょう。'
+        : '上の見本と見比べて、コードや出力の違いを確かめましょう。';
+    } else if (singleCheck && cases[0].passed && work?.[0]?.passed === false) {
+      message = '今回の作業版は未確認です。';
+    }
+    setStatusText(feedback, message, review ? 'warning' : 'info');
+    feedback.hidden = !message;
     const emphasize = passed === cases.length && (!steps.length || !!practiceSummaryKey);
     $('py21-demo-next').classList.toggle('primary', emphasize);
     $('course-continue').classList.toggle('primary', isLast && emphasize);
@@ -705,6 +724,13 @@ function renderLessonMaterial() {
   const content = sourceLesson?.step(question) ? sourceLesson.material(question) : demoMaterial?.get(reference?.questionId)?.cloneNode(true);
   $('py21-lesson-material').hidden = !step || !content;
   $('py21-lesson-material').replaceChildren(...(step && content ? [content] : []));
+  const model = courseExampleCode();
+  if (model) {
+    const label = document.createElement('p');
+    label.className = 'lesson-model-label';
+    label.textContent = '見本';
+    model.before(label);
+  }
   $('py21-lesson-loading').hidden = !step || !!content;
   if (!step || content) return;
   $('py21-lesson-recovery').hidden = !demoMaterialFailed;
@@ -1226,7 +1252,10 @@ function loadCodeEditor(q) {
 }
 function courseExampleCode() {
   if (!productionCourse || $('lesson-practice').hidden) return null;
-  return $('py21-lesson-material').querySelector('.lesson-example > pre, pre.python');
+  const blocks = [...$('py21-lesson-material').querySelectorAll('pre.python:not(.example, .error)')];
+  const modelCode = sourceLesson?.step(question)?.modelCode;
+  const match = modelCode && blocks.find(block => block.querySelector('code')?.textContent === modelCode);
+  return match || blocks.find(block => block.parentElement.classList.contains('lesson-example')) || blocks[0] || null;
 }
 function focusCodeEditor() {
   if (practiceSummaryKey) selectPracticeCheck(practicePosition(question).index, false);
@@ -1474,7 +1503,10 @@ function renderOutput() {
   const workRun = $('course-work-run');
   workRun.hidden = !canVersionDraft(question) || isExampleStep(question) || !!exerciseStudy(question) || runner.active || !!changed;
   if (!workRun.hidden) workRun.textContent = result || currentEntry().practiced ? 'この版で実行済み' : 'この版は未実行';
-  $('find-errors').hidden = !diagnosticRun();
+  const diagnosis = diagnosticRun();
+  const review = $('find-errors');
+  review.textContent = diagnosis?.outcome === 'success' ? '出力を見直す' : 'エラーを探す';
+  review.hidden = !diagnosis;
   $('output-status').textContent = changed ? 'コードまたは入力を変更しました。下は変更前の実行結果です。' : result?.status || (prepared ? '確認用の入力値を使用します（設定から変更できます）。' : 'ここに実行結果が表示されます。');
   $('run-status').textContent = result?.status || '未実行';
   $('run').disabled = !question || !effectiveSource(question);
@@ -1684,7 +1716,8 @@ async function recordTrial(snapshot, result) {
   const { journal, lessonQuestion, lessonExample } = snapshot;
   try {
     if (lessonExample) {
-      if (matchesCourseExampleRun(lessonExample, snapshot.code, result)) {
+      result.examplePassed = matchesCourseExampleRun(lessonExample, snapshot.code, result);
+      if (result.examplePassed) {
         const key = exampleKey(lessonQuestion);
         if (journal.response(key)?.answer !== 'passed') await journal.setResponse(key, { answer: 'passed' });
         if (snapshot.workId) {
@@ -1693,9 +1726,14 @@ async function recordTrial(snapshot, result) {
         }
       }
     } else {
-      await journal.record({ source: snapshot.source, code: snapshot.code, inputs: result.inputs,
+      const trial = { source: snapshot.source, code: snapshot.code, inputs: result.inputs,
         stdout: result.programStdout, stderr: result.stderr + (result.error ? (result.stderr ? '\n' : '') + result.error : ''),
-        outcome: result.outcome, truncated: result.truncated, at: new Date().toISOString() }, { workId:snapshot.workId });
+        outcome: result.outcome, truncated: result.truncated, at: new Date().toISOString() };
+      if (lessonQuestion && snapshot.exampleCheckIndex !== undefined) {
+        const checks = py21DemoChecks(lessonQuestion, summarizePy21Demo([trial]));
+        result.examplePassed = checks[snapshot.exampleCheckIndex]?.passed;
+      }
+      await journal.record(trial, { workId:snapshot.workId });
       if (productionTestSchool && lessonQuestion && journal !== demoConfirmationStore) {
         const progress = summarizePy21Demo(journal.snapshot().trials);
         const earned = py21DemoChecks(lessonQuestion, progress).filter(check => check.passed).length;
@@ -1754,6 +1792,8 @@ function run(studyCase) {
   const setupCode = effectiveSetupCode(question) || '', runId = crypto.randomUUID();
   runGeneration++;
   const example = isExampleStep(source);
+  const steps = guidedPracticeSteps(question);
+  const exampleCheckIndex = productionCourse && example ? (steps.length ? practicePosition(question).index : 0) : undefined;
   const record = example || referencedByConfirmation(source) || py21Mode && cloudPanel.hasSchoolQuestion(source) || !!exerciseStudy(source);
   const errorContext = { workspace: errorHistoryWorkspace(),
     school: !!(productionPanel && trialStoragePrefix &&
@@ -1765,11 +1805,11 @@ function run(studyCase) {
   runSnapshot = { key: draftKey(question), code, stdin, runId, setupCode, result,
     source: { questionId: source.questionId, version: source.version }, recordTrial: record && setupCode === (source.setupCode || ''),
     journal: currentJournalStore(source), lessonQuestion: example && !py21Mode ? source : null,
-    lessonExample: sourceLesson?.step(source), workId: draftWorkId(source), errorContext };
+    lessonExample: sourceLesson?.step(source), exampleCheckIndex, workId: draftWorkId(source), errorContext };
   outputs.set(runSnapshot.key, result);
   runner.run({ code, setupCode, stdin: studyCase ? (studyCase.inputs ?? (studyCase.values ?? [studyCase.value]).map(String)) : stdinLines(stdin),
     ...(studyCase?.seed === undefined ? {} : { seed: studyCase.seed }) });
-  if (guidedPracticeSteps(question).length) {
+  if (steps.length) {
     const next = adjacentQuestion(1);
     renderExampleChecks(next, !next);
   }

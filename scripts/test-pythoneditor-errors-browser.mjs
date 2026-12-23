@@ -61,6 +61,7 @@ try{
   await page.screenshot({path:evidence+'/plain-error.png',fullPage:true});
   assert.deepEqual(await errorSearchRecords(), []);
   const firstQuestionURL = page.url();
+  assert.equal(await page.locator('#find-errors').textContent(), 'エラーを探す');
   await page.locator('#find-errors').click();assert.equal(await page.locator('.error-hint-marker').count(),1);
   const firstSearch = await errorSearchRecords();
   assert.equal(firstSearch.length, 1);
@@ -83,6 +84,7 @@ try{
   await edit('print("修正後")');assert.equal(await page.locator('.error-hint-marker').count(),0);assert.equal(await page.locator('#find-errors').isVisible(),false);
   assert.match(await page.locator('#output-status').textContent(),/変更前/);await run();assert.equal(await page.locator('#error').isVisible(),false);
   check('editing invalidates warnings and old result; rerun removes old errors');
+  assert.equal(await page.locator('#find-errors').textContent(), '出力を見直す');
   await page.locator('#find-errors').click();
   assert.match(await page.locator('#error-hint-title').textContent(), /出力の見直し/);
   await page.keyboard.press('Escape');

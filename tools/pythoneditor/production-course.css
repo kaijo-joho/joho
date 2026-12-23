@@ -384,6 +384,15 @@ body[data-production-course] #problem-cell > .cell-heading {
   align-items: center;
 }
 body[data-production-course] #problem-cell .problem-meta { display: none; }
+.prompt .lesson-model-label {
+  margin: 0;
+  padding: 6px 12px 0;
+  font-size: .85em;
+  font-weight: 650;
+  color: var(--muted);
+}
+.lesson-example > .lesson-model-label { background: var(--bg); }
+.prompt .lesson-model-label + pre.python { margin-block-start: 0; padding-block-start: 4px; }
 #course-question-work-row:not([hidden]) { display: contents; }
 body[data-production-course] #execution { --course-practice-inset: 20px; }
 body[data-production-course] #py21-practice-editor:has(> #lesson-practice:not([hidden])) {
@@ -680,8 +689,10 @@ body[data-production-course] .output-content:not(:has(
 #course-output-tools .key-hint { margin: 0; }
 #course-output-tools:has(button:not([hidden])) .key-hint { display: none; }
 #course-output-tools button { min-block-size: 44px; }
+#code-keyboard-hint { display: none; font-size: .8em; }
+#execution:has(#code-cell .CodeMirror-focused) #code-keyboard-hint { display: inline; }
 @media (max-width: 620px) {
-  #course-output-tools:not(:has(button:not([hidden]))) { display: none; }
+  #execution:not(:has(#code-cell .CodeMirror-focused)) #course-output-tools:not(:has(button:not([hidden]))) { display: none; }
 }
 #course-exercise-submit { justify-content: flex-end; align-items: center; gap: .5em .8em; }
 #course-exercise-submit-status { margin: 0; overflow-wrap: anywhere; }

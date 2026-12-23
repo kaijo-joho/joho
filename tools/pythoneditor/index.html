@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="../../css/display-settings.css?v=display-settings-20261026-r1" integrity="sha384-IrW1qsVKYNqen4SeokdHLEIkHSyuGXASeEhOiQ7Ye5uMRD7celjRy4PTw15Prp2w" crossorigin="anonymous">
   <link rel="stylesheet" href="editor.css?v=20261222-practice-checks">
   <link rel="stylesheet" href="py21.css?v=20261219-py21-reviewed1">
-  <link rel="stylesheet" href="production-course.css?v=20261223-single-practice-check">
+  <link rel="stylesheet" href="production-course.css?v=20261223-course-review-fixes">
   <link rel="stylesheet" href="course-activities.css?v=20261222-practice-choices">
   <link rel="stylesheet" href="advice.css?v=20261217-error-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
@@ -27,7 +27,7 @@
   <script defer src="vendor/auto-render.min.js"></script>
   <script defer src="../../js/display_settings.js?v=display-settings-20261026-r1" integrity="sha384-mjOLf/HR609aWS9h46tGYa59S393hVpH432c5YV8/BhhXQcm1ic9yMwLAmcsLuA/" crossorigin="anonymous"></script>
   <script defer src="../../js/display_settings_ui.js?v=display-settings-20261026-r1" integrity="sha384-029272WHNXJuqSrj5agqjjZseUCfJCU6a3fm4BZjN5XxnTN6yYLGL6c8oVNWZsOc" crossorigin="anonymous"></script>
-  <script type="module" src="editor.mjs?v=20261223-single-practice-check"></script>
+  <script type="module" src="editor.mjs?v=20261223-course-review-fixes"></script>
 </head>
 <body>
   <div id="editor-header">
@@ -293,7 +293,6 @@
           <span id="course-example-check" role="status" hidden></span>
           <div id="py21-practice-instruction" class="prompt" tabindex="-1"></div>
         </div>
-        <p id="course-example-feedback" class="status-text" role="status" hidden></p>
       </section>
       <div class="editor-console">
         <section class="cell" id="code-cell" aria-label="Pythonコード">
@@ -310,8 +309,9 @@
           <div class="output-transcript"><span id="output-placeholder" aria-hidden="true">出力</span><pre id="output" tabindex="0" aria-label="実行出力"></pre><form id="interactive-input" hidden><label class="sr-only" for="input-line">実行中の入力</label><input id="input-line" autocomplete="off" spellcheck="false" placeholder="値を入力してEnter"><button type="submit" aria-label="入力を送る" title="入力を送る（Enter）">↵</button><button id="input-eof" type="button" aria-label="入力を終了（EOF）" title="入力を終了（EOF）"><span aria-hidden="true">⏏</span></button></form></div>
           <details id="stderr-section" hidden><summary>標準エラー・ライブラリの警告</summary><pre id="stderr" tabindex="0"></pre></details>
           <pre id="error" class="error" tabindex="0" hidden></pre><div id="figures"></div>
+          <p id="course-example-feedback" class="status-text" role="status" hidden></p>
           </div>
-          <div id="course-output-tools" hidden></div>
+          <div id="course-output-tools" hidden><span id="code-keyboard-hint" class="muted">EscのあとにTab／Shift+Tabで移動</span></div>
           </div>
           </div>
         </section>
@@ -520,7 +520,7 @@
       <p>学校アカウントへ接続してから60分以内は、同じタブで単元を切り替えたり再読み込みしたりしても、接続を自動で確認します。上部に「学校アカウントに接続済み」と表示されたら、クラウド保存や提出を使えます。</p>
       <p>例文のコードと出力例は同じ枠で確認できます。条件分岐の練習に①・②などのタブがあるときは、確認を一つずつ進めます。初めて先へ進むと直前のコードが入り、番号で戻ると各確認の下書きが開きます。☆・★は番号の横で、試した値と出力は「まとめ」タブで確かめられます。確認が1つの例文では、設問の左に☆・★が表示されます。</p>
       <p>旧版Colabを使っていた学年の生徒は、学校アカウントに接続すると「演習問題」タブの「以前のColab教材を開く」から利用できます。</p>
-      <p>ステップ見出し右端のアイコンは、マウスを重ねるかキーボードで選ぶと説明が表示されます。画面が狭いときは「…」で開きます。「コード入力へ」で入力欄に移動できます。Tabで半角スペース4個分の字下げができます。実行は出力欄の左にある▶か⌘Enterです。</p>
+      <p>ステップ見出し右端のアイコンは、マウスを重ねるかキーボードで選ぶと説明が表示されます。画面が狭いときは「…」で開きます。「コード入力へ」で入力欄に移動できます。Tabで半角スペース4個分の字下げができます。EscのあとにTabまたはShift+Tabを押すと、コード欄から移動できます。実行は出力欄の左にある▶か⌘Enterです。</p>
       <p>「例題」はステップ一覧や問題一覧から開けます。選択式の例題では、見本のコードを読んで選択肢を選び、各問の「解答を確認」を押します。コード欄がある例題では、手順を試すと「練習の結果」に「確認済み」が付き、同じページ内で実行履歴を見返せます。</p>
       <p>「もう一度練習する」で新しい作業版を始め、「版の履歴」から版を選びます。履歴には版ごとのブラウザとクラウドの保存状態が出ます。「保存を確認」と出た版のコードは、ファイルにも保存できます。再読み込みすると、このタブで選んだ版が開きます。</p>
       <p>「今回の作業版」には、開いている版で実行した結果が出ます。新しい作業版を始めても、それまでに獲得した★、提出結果、最高点は問題に残ります。ファイルが分かれているときは、すべて保存し、再開時に1つずつ取り込んでください。</p>
@@ -541,7 +541,7 @@
         <p>提出結果・履歴はⓘで確認できます。送信結果が分からないときは「結果を照会」を使ってください。今年度の授業では従来のColabで提出してください。</p>
       </details>
     </section>
-    <section data-help-topic="errors" data-help-title="エラーを調べる"><h3>エラーを調べる</h3><p>実行後、コード・出力欄の下の「エラーを探す」を押します。該当する行に⚠が付いたら、クリックしてヒントを開きます。文法や字下げのエラーは、表示された行をヒントで見直し、もう一度実行します。全角や曲がった引用符を文字列の区切りに使った場合は、該当する記号に下線が付きます。行を特定できない場合や、出力が予想と違う場合にも、確認するポイントが表示されます。</p><p>「エラーを探す」を使うと、この問題での最終利用日時をブラウザに保存します。上部のⓘから確認できます。</p><p>Pythonのエラーが出たときは、実行時のコードセル全文とエラーの種類をブラウザに保存します。学校アカウントで接続した検証ページの例文練習と演習問題では、この記録を個人のクラウド保存先にも保存し、授業担当者がエラーの件数とヒントの利用状況を集計します。</p><details><summary>エラー相談室</summary><p>実行中に起きたエラーは、ヒントの下の「このエラーを相談する」から、そのときのコードとエラーを送れます。学校アカウントへの接続が必要です。出力についての相談では、期待した結果を補足できます。相談内容と回答は他の生徒も相談例として閲覧できます。</p><p>回答に示された原因を手がかりに、自分でコードを見直します。応答を確認できないときは「結果を照会」を押します。接続が準備中の間は、画面に表示されるヒントを使ってください。</p></details></section>
+    <section data-help-topic="errors" data-help-title="エラーを調べる"><h3>エラーを調べる</h3><p>実行時のエラーは「エラーを探す」で調べます。正常に終了した実行では「出力を見直す」で、期待した結果と比べるヒントを開けます。該当する行に⚠が付いたら、クリックしてヒントを開きます。文法や字下げのエラーは、表示された行をヒントで見直し、もう一度実行します。全角や曲がった引用符を文字列の区切りに使った場合は、該当する記号に下線が付きます。行を特定できない場合や、出力が予想と違う場合にも、確認するポイントが表示されます。</p><p>「エラーを探す」や「出力を見直す」を使うと、この問題での最終利用日時をブラウザに保存します。上部のⓘから確認できます。</p><p>Pythonのエラーが出たときは、実行時のコードセル全文とエラーの種類をブラウザに保存します。学校アカウントで接続した検証ページの例文練習と演習問題では、この記録を個人のクラウド保存先にも保存し、授業担当者がエラーの件数とヒントの利用状況を集計します。</p><details><summary>エラー相談室</summary><p>実行中に起きたエラーは、ヒントの下の「このエラーを相談する」から、そのときのコードとエラーを送れます。学校アカウントへの接続が必要です。出力についての相談では、期待した結果を補足できます。相談内容と回答は他の生徒も相談例として閲覧できます。</p><p>回答に示された原因を手がかりに、自分でコードを見直します。応答を確認できないときは「結果を照会」を押します。接続が準備中の間は、画面に表示されるヒントを使ってください。</p></details></section>
     <section data-help-topic="about" data-help-title="このアプリについて"><h3>このアプリについて</h3><p>Pythonエディタ 0.1.2 BETA・独立試作。海城中学高等学校 情報科 © 2026。</p><p>推奨環境：学校MacのGoogle Chrome。PythonはPyodideによりブラウザ内で実行します。GSS下書き保存・正式提出で明示したテキストを学校のGASへ送ります。Pythonと数値計算のライブラリはjsDelivrから取得し、日本語化パッケージとフォントは同梱しています。</p><p>ブラウザ保存は同じ端末・同じブラウザ内の控えです。正式提出・GSS保存とは別です。今年度のColab・従来の提出方法は引き続き使用できます。</p></section>
   </aside>
   <noscript><p>PythonエディタにはJavaScriptが必要です。現在のColab教材は引き続き利用できます。</p></noscript>

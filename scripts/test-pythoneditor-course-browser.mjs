@@ -140,6 +140,8 @@ try {
   assert.match(await example.textContent(), /^    print\("15歳未満です"\)$/m);
   assert.equal(await page.locator('#py21-lesson-material pre.result .cm-comment').count(), 0);
   const pair = page.locator('#py21-lesson-material .lesson-example');
+  assert.equal(await pair.locator('.lesson-model-label').textContent(), '見本');
+  assert.equal(await pair.locator('.lesson-model-label + pre.python').count(), 1);
   assert.equal(await pair.locator('pre.python + .lesson-example-output pre.result').count(), 1);
   assert.equal(await pair.locator('.lesson-output-label').textContent(), '出力例');
   assert.equal(await pair.evaluate(element => {
@@ -209,6 +211,8 @@ try {
   assert.equal(await activeTip.textContent(), 'コード入力欄へ移動');
   await page.keyboard.press('Enter');
   assert.equal(await page.locator('.CodeMirror').evaluate(editor => editor.CodeMirror.hasFocus()), true);
+  assert.equal(await page.locator('#code-keyboard-hint').isVisible(), true);
+  assert.equal(await page.locator('.CodeMirror textarea').getAttribute('aria-describedby'), 'code-keyboard-hint');
   assert.equal(await example.evaluate(sample => {
     const model = sample.parentElement.getBoundingClientRect();
     const run = document.querySelector('#run').getBoundingClientRect();
@@ -260,6 +264,29 @@ try {
   await practiceSaveIcon('cloud').click();
   assert.equal(await activeTip.textContent(), 'クラウド保存　接続が必要');
   await page.locator('#code-cell .cm-comment').waitFor({ state: 'attached' });
+  const editor = page.locator('#code-cell .CodeMirror');
+  const editorFocused = () => editor.evaluate(node => node.CodeMirror.hasFocus());
+  await editor.evaluate(node => {
+    node.CodeMirror.setCursor(1, 0);
+    node.CodeMirror.focus();
+  });
+  await page.keyboard.press('Tab');
+  assert.equal(await code(), draft + '    ');
+  assert.equal(await editorFocused(), true);
+  for (const key of ['Tab', 'Shift+Tab']) {
+    await editor.evaluate(node => node.CodeMirror.focus());
+    await page.keyboard.press('Escape');
+    await page.keyboard.press(key);
+    assert.equal(await editorFocused(), false, 'Escape then ' + key + ' moves focus');
+    assert.equal(await code(), draft + '    ');
+  }
+  await editor.evaluate(node => node.CodeMirror.focus());
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Tab');
+  assert.equal(await code(), draft + '        ');
+  assert.equal(await editorFocused(), true);
+  await editor.evaluate((node, value) => node.CodeMirror.setValue(value), draft);
   await settingsButton.click();
   assert.equal(await display.getByRole('heading', { name: '表示設定' }).isVisible(), true);
   assert.equal(await scale.inputValue(), '100');
