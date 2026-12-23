@@ -208,6 +208,11 @@
     return doc ? Workflow.submission(window.pages, doc.fileName, content(), window.htmlPracticeLinks, catalogState()) :
       {ready:false, message:'配付された実習ファイルを開くと、提出条件を確認できます。'};
   }
+  function finalSubmissionHelp() {
+    return window.HtmlFinalDirect?.available()
+      ? '作品を保存して「提出」を押し、学校アカウントの提出フォームで「提出する」を押します。エディタに「受付済み」と表示されたら完了です。'
+      : 'この画面から作品を直接提出できない場合は、授業で指定された提出方法を確認してください。';
+  }
   function updateSubmission() {
     if (editorMode !== 'lesson') {
       const direct = editorMode === 'final' && window.HtmlFinalDirect?.available();
@@ -1460,7 +1465,7 @@
       const about = root.querySelector('[data-help-topic="about"]');
       try {
         window.JohoToolHelpDesk.create({...helpOptions, appId:'htmleditor', mode:helpMode,
-          appVersion:'0.11.4', guideRevision:helpMode === 'final' ? 9 : 3,
+          appVersion:'0.11.4', guideRevision:helpMode === 'final' ? 10 : 3,
           storageKey:'joho.htmleditor.help.' + helpMode + '.v1',
           about, fallback:root.querySelector('[data-help-topic="' + (helpMode === 'final' ? 'intro' : 'save') + '"]'),
           createConsultation:window.HtmlEditorHelpConsultation?.create,
@@ -1672,7 +1677,10 @@
           textNode(body,'CSSを編集するときは「表示するHTML」でページを選びます。⌘Enterで、保存前のHTMLとCSSを組み合わせて確認できます。');
         } else textNode(body,'作品フォルダを接続し、階層一覧からHTML・CSSを開いて編集・保存します。Finderで素材を変更したら、一覧やプレビューを更新します。');
         textNode(body,'保存は⌘S、プレビュー更新は⌘Enterです。ページやリンク、写真の見え方は自分でも確認します。');
-        if (editorMode === 'final') textNode(body,'要項は「課題を確認」、実習の参照は「表示」→「実習を開く…」から行えます。画面が狭いときは「設定」から開けます。作品の提出機能は準備中です。');
+        if (editorMode === 'final') {
+          textNode(body,'要項は「課題を確認」、実習の参照は「表示」→「実習を開く…」から行えます。画面が狭いときは「設定」から開けます。');
+          textNode(body, finalSubmissionHelp());
+        }
         button('閉じる','close');
       }));
     });
@@ -1769,8 +1777,9 @@
         if (previewHelp) textNode(previewHelp,'作品内のリンクを開くと青い帯にファイル名が出ます。「編集中のページに戻る」で元のページに戻ります。CSSを編集中は「表示するHTML」で選んだページに戻ります。');
       }
       const note = document.createElement('p');
-      note.textContent = editorMode === 'final' ? '作品フォルダを接続し、中央の「テンプレートを取得」または上部の「テンプレート」で index.html を保存します。中央のボタンかファイル一覧から開きます。フォルダ名で開閉し、画像を選ぶと大きさを確認できます。CSSを編集するときは「表示するHTML」でページを選びます。実習の参照は「表示」→「実習を開く…」から行えます。提出機能は準備中です。' : '自由編集では授業の解説・課題取得・提出を使いません。ファイル一覧の「新しいファイル」からHTML・CSSを作成できます。';
+      note.textContent = editorMode === 'final' ? '作品フォルダを接続し、中央の「テンプレートを取得」または上部の「テンプレート」で index.html を保存します。中央のボタンかファイル一覧から開きます。フォルダ名で開閉し、画像を選ぶと大きさを確認できます。CSSを編集するときは「表示するHTML」でページを選びます。実習の参照は「表示」→「実習を開く…」から行えます。' : '自由編集では授業の解説・課題取得・提出を使いません。ファイル一覧の「新しいファイル」からHTML・CSSを作成できます。';
       panel?.append(note);
+      if (panel && editorMode === 'final') textNode(panel, finalSubmissionHelp());
     }
     setupHelp();
     if(editorMode === 'lesson' && window.HTML_LOCAL_V3_CONFIG?.enabled===true) {

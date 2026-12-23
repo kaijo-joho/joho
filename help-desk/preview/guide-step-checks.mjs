@@ -353,7 +353,19 @@ const classroomReceipt = check('課題に「提出済み」と表示されてい
   });
 
 const publishedProfiles = {
-  htmleditor: { 2: standalone, 3: practice, 4: final, 5: final, 6: final, 7: final, 8: final, 9: final },
+  htmleditor: { 2: standalone, 3: practice, 4: final, 5: final, 6: final, 7: final, 8: final, 9: final, 10: {
+    ...final,
+    'op-final-submit': { steps: [
+      final['op-final-submit'].steps[0],
+      check('エディタに作品のファイル一覧が出ましたか？', '表示された', '表示されない',
+        'エディタで作品フォルダの index.html を開き、すべて保存してから［提出］を押します。'),
+      check('提出フォームにZIPが仮添付されましたか？', '仮添付された', '仮添付できない',
+        '直接添付できない場合は［ZIPを保存］と［フォームで手動添付］を使えます。'),
+      check('提出フォームで今回のZIPを送信できましたか？', '送信した', '送信できない',
+        '学校アカウントで開いた提出フォームに表示された案内を確認します。'),
+    ], result: check('今回の受付を確認できましたか？', '受付を確認した', '受付が見つからない',
+      'エディタまたは提出フォームで今回の受付を確認します。確認できないときは再送する前に相談できます。') },
+  } },
   pythoneditor: { 2: {
     'op-run': { steps: [
       check('実行ボタンを押すと、実行が始まりましたか？', '始まった', '反応しない',
@@ -436,7 +448,7 @@ const finalEntries = {
 
 export function documentedEntry(guide, flow) {
   if (guide?.app_id !== 'htmleditor') return null;
-  const entries = { 2: practiceEntries, 3: practiceEntries, 4: finalEntries, 5: finalEntries, 6: finalEntries, 7: finalEntries, 8: finalEntries, 9: finalEntries }[guide.guide_revision];
+  const entries = { 2: practiceEntries, 3: practiceEntries, 4: finalEntries, 5: finalEntries, 6: finalEntries, 7: finalEntries, 8: finalEntries, 9: finalEntries, 10: finalEntries }[guide.guide_revision];
   const answer = flow?.history.at(-1);
   return entries?.[answer?.item_id]?.[answer?.choice_id];
 }

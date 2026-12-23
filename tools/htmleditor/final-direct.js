@@ -5,8 +5,10 @@
   const form = 'https://script.google.com/macros/s/AKfycbzqjPPf0oZL4LwpoYyrAcHaks0jLYFXIQ9C9YmZ7BTYav2tu6FZb6SVwF94A5lxH4hu1g/exec?page=submit&year=2026&grade=3&pid=htmlfinal';
   const receiverOrigin = 'https://n-zpxcwq4wwpbqczzft2vt2nwt2h4q2eoerlfovmq-0lu-script.googleusercontent.com';
   function available() {
+    const modes = new URLSearchParams(location.search).getAll('mode');
+    // Eligibility is checked independently by the signed-in submission form.
     return window.top === window && location.origin === 'https://joho.kaijo.ed.jp' &&
-      new URLSearchParams(location.search).get('fm2pilot') === '1' && !!window.crypto?.subtle && !!window.HtmlFinalProject;
+      modes.length === 1 && modes[0] === 'final' && !!window.crypto?.subtle && !!window.HtmlFinalProject;
   }
 
   function open(snapshot, update) {

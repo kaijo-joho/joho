@@ -6,7 +6,7 @@ const ID='10000000-0000-4000-8000-000000000001';
 const HASH=bytes=>createHash('sha256').update(bytes).digest('hex');
 const FP=HASH('all answers and server actor/route');
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
-test('公開連携用のdraft-2は無効のまま、限定提出は最終課題の試験URLだけで選べる',()=>{
+test('自動公開用のdraft-2は無効のまま、学校サイトの最終課題モードだけで直接提出を選べる',()=>{
  const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),scope={};
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../final-config.js'),'utf8'),scope);
  const transfer=scope.HTML_FINAL_PROJECT_CONFIG.transfer;
@@ -18,6 +18,20 @@ test('公開連携用のdraft-2は無効のまま、限定提出は最終課題�
  assert.equal(modes.resolve('https://example.test/?mode=final&fm2pilot=1'),'final');
  assert.throws(()=>modes.resolve('https://example.test/?mode=lesson&fm2pilot=1'));
  assert.throws(()=>modes.resolve('https://example.test/?mode=final&fm2pilot=2'));
+ const directScript=fs.readFileSync(path.join(__dirname,'../final-direct.js'),'utf8');
+ const visibleOn=(href,embedded=false)=>{
+  const window={crypto:webcrypto,HtmlFinalProject:{}}; window.top=embedded?{}:window;
+  vm.runInNewContext(directScript,{window,location:new URL(href),URLSearchParams});
+  return window.HtmlFinalDirect.available();
+ };
+ const site='https://joho.kaijo.ed.jp/tools/htmleditor/';
+ assert.equal(visibleOn(site+'?mode=final'),true);
+ assert.equal(visibleOn(site+'?mode=final&fm2pilot=1'),true);
+ assert.equal(visibleOn(site+'?mode=lesson'),false);
+ assert.equal(visibleOn(site),false);
+ assert.equal(visibleOn(site+'?mode=final&mode=free'),false);
+ assert.equal(visibleOn(site+'?mode=final',true),false);
+ assert.equal(visibleOn('https://example.test/?mode=final'),false);
 });
 function clock(){let serial=0;const jobs=new Map();return {setTimeout(fn){const id=++serial;jobs.set(id,fn);return id;},clearTimeout(id){jobs.delete(id);},expire(){for(const [id,fn]of [...jobs]){jobs.delete(id);fn();}},get size(){return jobs.size;}};}
 function harness(overrides={}){
