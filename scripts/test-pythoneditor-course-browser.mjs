@@ -69,6 +69,7 @@ try {
   await firstGroup.locator('[data-question="demo-py21-flow"]').click();
   await page.locator('#py21-mark-read').click();
   await current('demo-py21-syntax');
+  assert.equal(await page.locator('#course-example-navigation').isHidden(), true);
   assert.equal(await stateIcon('activity').getAttribute('aria-label'), '学習状況　未確認');
   assert.equal(await workState('browser').isHidden(), true);
   assert.equal(await historyButton.isHidden(), true);
@@ -103,8 +104,10 @@ try {
       Math.abs((title.top + title.bottom) - (icons.top + icons.bottom)) <= 2 &&
       heading.getBoundingClientRect().right - icons.right <= 1;
   }), true);
-  assert.equal(await page.locator('#py21-practice-instruction .course-practice-state[data-complete="false"]').count(), 3);
+  assert.equal(await page.locator('#py21-practice-instruction .py21-check-star').count(), 0);
+  assert.equal(await page.locator('#py21-demo-cases .py21-check-star[data-complete="false"]').count(), 3);
   assert.equal(await page.locator('#course-practice-remaining').textContent(), 'あと3つ確認できます。');
+  assert.equal(await page.locator('#execution + #course-example-navigation > #py21-demo-next').isVisible(), true);
   assert.equal(await page.locator('#py21-demo-next.primary').count(), 0);
   assert.equal(await page.locator('#lesson-check-guide').isVisible(), true);
   assert.equal(await page.locator('#py21-demo-cases li').count(), 3);
@@ -146,6 +149,10 @@ try {
       run.bottom <= innerHeight + 1;
   }), true);
   assert.equal(await page.locator('#output-heading').textContent(), '出力');
+  assert.equal(await page.locator('#output-heading').evaluate(heading => {
+    const style = getComputedStyle(heading);
+    return style.position === 'static' && style.fontWeight === '400';
+  }), true);
   await page.locator('#run').scrollIntoViewIfNeeded();
   assert.equal(await page.locator('#run').evaluate(button => {
     const { left, top, width, height } = button.getBoundingClientRect();

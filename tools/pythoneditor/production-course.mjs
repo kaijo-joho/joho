@@ -172,6 +172,7 @@ export class ProductionCourse {
     const submit = $('formal-submit');
     submit.classList.remove('toolbar-action');
     $('course-exercise-submit').append(submit);
+    $('course-example-navigation').append($('py21-demo-next'));
     $('cloud-connect').parentElement.setAttribute('aria-label', '学校アカウント');
 
     const placeUnitMenu = setupUnitMenu(unit, () => this.closeNarrowList());

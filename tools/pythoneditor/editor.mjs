@@ -390,6 +390,7 @@ function renderExerciseChecks() {
 function renderExampleChecks(next, isLast) {
   const panel = $('py21-demo-check');
   panel.hidden = !isExampleStep(question);
+  if (productionCourse) $('course-example-navigation').hidden = panel.hidden || isLast;
   if (panel.hidden) return;
   // 作業版を切り替えても、教材として獲得した達成状況を表示する。
   const cases = exampleChecks(question, productionCourse || sourceLesson ? undefined : currentEntry().code);
@@ -431,24 +432,6 @@ function renderExampleChecks(next, isLast) {
   $('py21-demo-next').hidden = isLast;
   $('py21-demo-next').disabled = !next;
   if (productionCourse) {
-    const instructions = $('py21-practice-instruction');
-    const list = [...instructions.querySelectorAll('ol > li')];
-    const lines = list.length ? list : [...instructions.querySelectorAll(':scope > p')];
-    if (lines.length === cases.length) for (const [index, line] of lines.entries()) {
-      const passed = cases[index].passed;
-      let state = line.querySelector('.course-practice-state');
-      if (state?.dataset.complete === String(passed)) continue;
-      if (!state) {
-        state = document.createElement('span');
-        state.className = 'course-practice-state';
-        (line.querySelector(':scope > p:last-child') ?? line).append(state);
-      }
-      state.dataset.complete = String(passed);
-      const text = document.createElement('span');
-      text.textContent = passed ? '獲得済み' : '未確認';
-      text.classList.toggle('sr-only', !passed);
-      state.replaceChildren(checkStar(passed), text);
-    }
     const remaining = cases.length - passed;
     const note = $('course-practice-remaining');
     note.hidden = !remaining;
@@ -2340,7 +2323,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry] = await Promise.all([
-        import('./production-course.mjs?v=20261222-course-ui'), import('./course-retry.mjs?v=20261220-work-history-fixes')
+        import('./production-course.mjs?v=20261223-output-step'), import('./course-retry.mjs?v=20261220-work-history-fixes')
       ]);
       setupCourseRetry(retry);
       const { py21ValidationLessonSet } = productionTest.id === 'py21'

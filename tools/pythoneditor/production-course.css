@@ -385,15 +385,6 @@ body[data-production-course] #problem-cell > .cell-heading {
 }
 body[data-production-course] #problem-cell .problem-meta { display: none; }
 #course-question-work-row:not([hidden]) { display: contents; }
-.course-practice-state {
-  display: inline-flex;
-  gap: .3em;
-  align-items: baseline;
-  margin-inline-start: .5em;
-  font-size: .9em;
-  font-weight: 650;
-  white-space: nowrap;
-}
 #course-practice-remaining { margin-block: .3rem .5rem; }
 #workspace .course-work-status:not([hidden]) {
   display: flex;
@@ -552,15 +543,23 @@ body[data-production-course] #run:not(:disabled):is(:hover, :focus-visible)::bef
 }
 body[data-production-course] #run svg { position: relative; }
 body[data-production-course] .output-body { padding-block: 0 2px; }
-body[data-production-course] .output-meta { align-items: center; min-block-size: 44px; }
-body[data-production-course] .output-meta :is(#output-heading, .key-hint) {
+body[data-production-course] .output-meta { align-items: center; }
+body[data-production-course] .output-meta .key-hint,
+body[data-production-course] .output-body:not(:has(
+  #output:not(:empty),
+  #interactive-input:not([hidden]),
+  #error:not([hidden]),
+  #stderr-section:not([hidden]),
+  #figures:not(:empty)
+)) #output-heading {
   position: static;
   width: auto;
   height: auto;
   overflow: visible;
   clip-path: none;
 }
-body[data-production-course] #output-heading { font-size: .9em; }
+body[data-production-course] #output-heading { color: var(--muted); font-size: .9em; font-weight: 400; line-height: 44px; }
+body[data-production-course] .output-meta .key-hint { margin-inline-start: auto; }
 #course-exercise-submit { justify-content: flex-end; align-items: center; gap: .5em .8em; }
 #course-exercise-submit-status { margin: 0; overflow-wrap: anywhere; }
 #course-exercise-submit > button { display: inline-flex; align-items: center; gap: .5em; }
