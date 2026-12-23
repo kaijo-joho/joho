@@ -6,13 +6,18 @@ const ID='10000000-0000-4000-8000-000000000001';
 const HASH=bytes=>createHash('sha256').update(bytes).digest('hex');
 const FP=HASH('all answers and server actor/route');
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
-test('現在のエディタは受渡しモジュールを読み込まず、実接続の全設定を無効のまま保つ',()=>{
+test('公開連携用のdraft-2は無効のまま、限定提出は最終課題の試験URLだけで選べる',()=>{
  const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),scope={};
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../final-config.js'),'utf8'),scope);
  const transfer=scope.HTML_FINAL_PROJECT_CONFIG.transfer;
  assert.equal(transfer.enabled,false);assert.equal(transfer.contractAgreed,false);assert.equal(transfer.frameUrl,'');assert.equal(transfer.origin,'');assert.equal(transfer.route,null);
  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
- assert.doesNotMatch(html,/<script[^>]+src="(?:final-transfer|final-pending|final-project)\.js/);
+ assert.doesNotMatch(html,/<script[^>]+src="(?:final-transfer|final-pending)\.js/);
+ assert.match(html,/<script[^>]+src="final-direct\.js[^>]+integrity="sha384-/);
+ const modes=require('../modes.js');
+ assert.equal(modes.resolve('https://example.test/?mode=final&fm2pilot=1'),'final');
+ assert.throws(()=>modes.resolve('https://example.test/?mode=lesson&fm2pilot=1'));
+ assert.throws(()=>modes.resolve('https://example.test/?mode=final&fm2pilot=2'));
 });
 function clock(){let serial=0;const jobs=new Map();return {setTimeout(fn){const id=++serial;jobs.set(id,fn);return id;},clearTimeout(id){jobs.delete(id);},expire(){for(const [id,fn]of [...jobs]){jobs.delete(id);fn();}},get size(){return jobs.size;}};}
 function harness(overrides={}){

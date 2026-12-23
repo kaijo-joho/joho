@@ -1161,7 +1161,7 @@ body.lesson-example-expanded #toast { display: none !important; }
   :is(.mode-final,.mode-free) #toolbar .brand,
   :is(.mode-final,.mode-free) #assignmentDocBtn,
   :is(.mode-final,.mode-free) #practiceStepsBtn,
-  .mode-final #submitBtn { display: none; }
+  .mode-final #submitBtn:not([data-direct="true"]) { display: none; }
   :is(.mode-final,.mode-free) #toolbar .practice-actions { flex-wrap: nowrap; }
   :is(.mode-final,.mode-free) #toolbar .practice-support-actions { margin: 0; padding: 0; border: 0; }
   :is(.mode-final,.mode-free) .compact-project-actions { display: block; }

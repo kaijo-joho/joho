@@ -210,11 +210,14 @@
   }
   function updateSubmission() {
     if (editorMode !== 'lesson') {
+      const direct = editorMode === 'final' && window.HtmlFinalDirect?.available();
       $('onboardingStatus').hidden = true;
       $('submitBtn').hidden = editorMode === 'free';
-      $('submitBtn').disabled = true;
-      $('submitLabel').textContent = '提出（準備中）';
-      $('submitBtn').dataset.tip = '最終課題の提出機能は準備中です。現在は編集とMacへの保存を行えます。';
+      $('submitBtn').disabled = !direct || busy;
+      $('submitBtn').dataset.direct = String(Boolean(direct));
+      $('submitLabel').textContent = direct ? '提出' : '提出（準備中）';
+      $('submitBtn').dataset.tip = direct ? '保存済みの作品フォルダをZIPにまとめ、提出フォームを開きます。' :
+        '最終課題の提出機能は準備中です。現在は編集とMacへの保存を行えます。';
       $('submissionState').textContent = '';
       $('submitBtn').classList.remove('success');
       return;
@@ -1278,7 +1281,54 @@
     if (editorMode === 'lesson') setLesson(doc.lessonId, Practice.taskForFile(choice.fileName) || '');
     setPane('center'); notify('控えを復旧しました。Macのファイルは変更していません。');
   }
+  async function submitFinal() {
+    const direct = window.HtmlFinalDirect;
+    if (!direct?.available()) return;
+    await exclusive(async () => {
+      if (!inCurrentFolder()) throw Error('作品フォルダを開き、フォルダ内の index.html を開いてから提出してください。');
+      if (dirty() || modifiedTabs().length) throw Error('未保存の変更があります。作品フォルダへ保存してから提出してください。');
+      const snapshot = await window.HtmlFinalProject.capture(fs);
+      let connection, phase = 'ready';
+      try {
+        await modal('HTML最終課題の提出', (body, button) => {
+          const status = textNode(body, `${snapshot.name} ／ ${snapshot.count}ファイル ／ ${snapshot.blob.size.toLocaleString('ja-JP')} バイト`);
+          status.setAttribute('role', 'status');
+          textNode(body, '作品は公開されません。フォームにZIPを仮添付し、「提出する」を押すと正式に受け付けます。');
+          const list = textNode(body, '', 'ul');
+          for (const file of snapshot.files) textNode(list, file.path, 'li');
+          const start = textNode(body, '提出フォームを開いて仮添付', 'button');
+          start.className = 'btn primary'; start.type = 'button';
+          const fallback = textNode(body, '', 'p');
+          const save = textNode(fallback, 'ZIPを保存', 'button');
+          save.className = 'btn'; save.type = 'button';
+          const manual = textNode(fallback, 'フォームで手動添付', 'a');
+          manual.className = 'btn'; manual.href = direct.manualUrl; manual.target = '_blank'; manual.rel = 'noopener noreferrer';
+          save.addEventListener('click', () => {
+            const url = URL.createObjectURL(snapshot.blob), link = document.createElement('a');
+            link.href = url; link.download = snapshot.name; body.append(link); link.click(); link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+          });
+          function update(next, message) {
+            phase = next;
+            status.textContent = message;
+            start.disabled = !['ready','closed','error'].includes(next);
+            fallback.hidden = !['ready','closed','error'].includes(next);
+            if (next === 'accepted') notify(message);
+          }
+          start.addEventListener('click', () => {
+            try {
+              connection?.close();
+              connection = direct.open(snapshot, update);
+              update('connecting', '提出フォームと接続しています。');
+            } catch (error) { update('error', errorMessage(error)); }
+          });
+          button('閉じる', 'close');
+        }, {canClose:() => phase !== 'submitting'});
+      } finally { connection?.close(); }
+    });
+  }
   async function submit() {
+    if (editorMode === 'final') return submitFinal();
     if (editorMode !== 'lesson') return;
     await exclusive(async () => {
       const state = submissionState();

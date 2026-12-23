@@ -10,12 +10,13 @@
   function resolve(href) {
     const url = new URL(href), params = url.searchParams;
     if (!/^https?:$/.test(url.protocol) || url.username || url.password) throw Error('エディタのURLを確認してください。');
-    const allowed = ['mode','lesson','task'];
+    const allowed = ['mode','lesson','task','fm2pilot'];
     for (const key of params.keys()) {
       if (!allowed.includes(key) || params.getAll(key).length !== 1 || !params.get(key)) throw Error('エディタのURL指定を確認してください。');
     }
     const mode = params.get('mode') || (params.has('lesson') || params.has('task') ? 'lesson' : 'free');
     if (!Object.hasOwn(labels, mode)) throw Error('編集モードを確認してください。');
+    if (params.has('fm2pilot') && (mode !== 'final' || params.get('fm2pilot') !== '1')) throw Error('編集モードを確認してください。');
     if (mode !== 'lesson' && (params.has('lesson') || params.has('task') || url.hash)) throw Error('このモードでは教材・課題を指定しません。');
     return mode;
   }
