@@ -9,7 +9,8 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
 
 /* Code and output share one border; the execution icon occupies the line-number column. */
-.execution-cell{--execution-gutter:calc(52px * var(--ui-k));margin:18px 0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
+#workspace { --execution-gutter: calc(52px * var(--ui-k)); }
+.execution-cell{margin:18px 0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
 .execution-cell #code-cell,.execution-cell .output-cell{margin:0;border:0;border-radius:0;padding:0}
 .code-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 12px;border-top:1px solid var(--line)}
 #code-cell>#observation-note,#code-cell>#setup{margin:0 20px 12px}

@@ -384,15 +384,34 @@ body[data-production-course] #problem-cell > .cell-heading {
   align-items: center;
 }
 body[data-production-course] #problem-cell .problem-meta { display: none; }
-.prompt .lesson-model-label {
-  margin: 0;
-  padding: 6px 12px 0;
-  font-size: .85em;
-  font-weight: 650;
-  color: var(--muted);
+#py21-lesson-material pre.lesson-numbered {
+  --lesson-code-inset: calc(var(--execution-gutter) + 8px);
+  --lesson-line-gutter: linear-gradient(to right,
+    var(--bg) calc(var(--execution-gutter) - 1px),
+    var(--line) calc(var(--execution-gutter) - 1px) var(--execution-gutter),
+    var(--lesson-code-background, var(--bg)) var(--execution-gutter));
+  padding: .35em .6em .35em var(--lesson-code-inset);
+  background-image: var(--lesson-line-gutter);
 }
-.lesson-example > .lesson-model-label { background: var(--bg); }
-.prompt .lesson-model-label + pre.python { margin-block-start: 0; padding-block-start: 4px; }
+.lesson-example-output pre.lesson-numbered { --lesson-code-background: var(--panel); }
+.lesson-line-number {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  pointer-events: none;
+  user-select: none;
+}
+.lesson-line-number::before {
+  content: attr(data-line-number);
+  box-sizing: border-box;
+  position: absolute;
+  inset-inline-end: 0;
+  inline-size: var(--lesson-code-inset);
+  padding-inline-end: 16px;
+  color: var(--muted);
+  background-image: var(--lesson-line-gutter);
+  text-align: end;
+}
 #course-question-work-row:not([hidden]) { display: contents; }
 body[data-production-course] #execution { --course-practice-inset: 20px; }
 body[data-production-course] #py21-practice-editor:has(> #lesson-practice:not([hidden])) {

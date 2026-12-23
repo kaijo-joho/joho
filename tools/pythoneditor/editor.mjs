@@ -226,6 +226,16 @@ function literalQuoteKey(event) {
   return !event.defaultPrevented && event.cancelable && !event.isComposing && event.keyCode !== 229
     && !event.altKey && !event.ctrlKey && !event.metaKey && (event.key === '"' || event.key === "'");
 }
+function deleteLeadingIndent(editor) {
+  if (editor.somethingSelected() || editor.listSelections().length !== 1) return false;
+  const cursor = editor.getCursor();
+  const leading = editor.getLine(cursor.line).slice(0, cursor.ch);
+  if (!/^ +$/.test(leading)) return false;
+  const unit = editor.getOption('indentUnit');
+  const count = cursor.ch % unit || unit;
+  editor.replaceRange('', { line: cursor.line, ch: cursor.ch - count }, cursor, '+delete');
+  return true;
+}
 function mountCodeMirror() {
   if (!globalThis.CodeMirror) return;
   const runFromKeyboard = () => run();
@@ -241,13 +251,19 @@ function mountCodeMirror() {
   let tabMovesFocus = false;
   editor.on('blur', () => { tabMovesFocus = false; });
   editor.on('keydown', (active, event) => {
+    const plainKey = !event.isComposing && event.keyCode !== 229 && !event.altKey && !event.ctrlKey && !event.metaKey;
     if (event.key !== 'Shift') {
-      const plainKey = !event.isComposing && event.keyCode !== 229 && !event.altKey && !event.ctrlKey && !event.metaKey;
       // Escの後のTabは、字下げより先にブラウザのフォーカス移動へ渡す。
       if (tabMovesFocus && plainKey && event.key === 'Tab') event.codemirrorIgnore = true;
       tabMovesFocus = plainKey && event.key === 'Escape' && !event.shiftKey;
     }
-    if (!literalQuoteKey(event) || active.isReadOnly()) return;
+    if (active.isReadOnly()) return;
+    if (plainKey && event.key === 'Backspace' && !event.shiftKey && !event.defaultPrevented &&
+        event.cancelable && deleteLeadingIndent(active)) {
+      event.preventDefault();
+      return;
+    }
+    if (!literalQuoteKey(event)) return;
     event.preventDefault();
     active.replaceSelections(active.listSelections().map(() => event.key), 'end', '+input');
   });
@@ -719,18 +735,44 @@ function renderExplanationAction(next) {
   else if (isExampleStep(next)) button.textContent = read ? '練習の続きへ' : '確認して練習の続きへ';
   else button.textContent = read ? '次のステップへ' : '確認して次へ';
 }
+function numberLessonLines(block) {
+  const code = block.querySelector(':scope > code') ?? block;
+  const length = code.textContent.length;
+  if (!length) return;
+  const text = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+  const breaks = [];
+  let start = 0;
+  for (let node = text.nextNode(); node; node = text.nextNode()) {
+    for (const match of node.data.matchAll(/\n/g)) {
+      const offset = match.index + 1;
+      if (start + offset < length) breaks.push({ node, offset });
+    }
+    start += node.length;
+  }
+  const number = index => {
+    const marker = document.createElement('span');
+    marker.className = 'lesson-line-number';
+    marker.dataset.lineNumber = String(index);
+    marker.setAttribute('aria-hidden', 'true');
+    return marker;
+  };
+  // 行番号は表示専用。空行・字下げ・色付きのトークンを保ったまま挿入する。
+  for (let index = breaks.length - 1; index >= 0; index--) {
+    const { node, offset } = breaks[index];
+    node.splitText(offset).before(number(index + 2));
+  }
+  code.prepend(number(1));
+  block.classList.add('lesson-numbered');
+}
 function renderLessonMaterial() {
   const reference = lessonReference(question), step = lessonStep(question);
   const content = sourceLesson?.step(question) ? sourceLesson.material(question) : demoMaterial?.get(reference?.questionId)?.cloneNode(true);
+  if (productionCourse && step && content) {
+    for (const label of content.querySelectorAll('.lesson-example-output > .lesson-output-label')) label.remove();
+    for (const block of content.querySelectorAll('pre.python, pre.result, .lesson-example-output pre')) numberLessonLines(block);
+  }
   $('py21-lesson-material').hidden = !step || !content;
   $('py21-lesson-material').replaceChildren(...(step && content ? [content] : []));
-  const model = courseExampleCode();
-  if (model) {
-    const label = document.createElement('p');
-    label.className = 'lesson-model-label';
-    label.textContent = '見本';
-    model.before(label);
-  }
   $('py21-lesson-loading').hidden = !step || !!content;
   if (!step || content) return;
   $('py21-lesson-recovery').hidden = !demoMaterialFailed;

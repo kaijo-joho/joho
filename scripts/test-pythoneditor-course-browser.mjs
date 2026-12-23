@@ -140,10 +140,29 @@ try {
   assert.match(await example.textContent(), /^    print\("15歳未満です"\)$/m);
   assert.equal(await page.locator('#py21-lesson-material pre.result .cm-comment').count(), 0);
   const pair = page.locator('#py21-lesson-material .lesson-example');
-  assert.equal(await pair.locator('.lesson-model-label').textContent(), '見本');
-  assert.equal(await pair.locator('.lesson-model-label + pre.python').count(), 1);
+  assert.equal(await pair.locator('.lesson-model-label, .lesson-output-label').count(), 0);
   assert.equal(await pair.locator('pre.python + .lesson-example-output pre.result').count(), 1);
-  assert.equal(await pair.locator('.lesson-output-label').textContent(), '出力例');
+  for (const block of [example, pair.locator('pre.result code')]) {
+    const content = await block.evaluate(code => {
+      const selection = getSelection(), range = new Range();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      const selected = selection.toString();
+      selection.removeAllRanges();
+      const pre = code.closest('pre');
+      const start = pre.getBoundingClientRect().left + parseFloat(getComputedStyle(pre).paddingInlineStart);
+      const markers = [...code.querySelectorAll('.lesson-line-number[aria-hidden="true"]')];
+      return {
+        text: code.textContent, selected,
+        numbers: markers.map(marker => getComputedStyle(marker, '::before').content),
+        gutterAligned: markers.every(marker => Math.abs(marker.getBoundingClientRect().left - start) < 1)
+      };
+    });
+    assert.equal(content.selected, content.text);
+    assert.deepEqual(content.numbers, content.text.split('\n').map((_, index) => '"' + (index + 1) + '"'));
+    assert.equal(content.gutterAligned, true);
+  }
   assert.equal(await pair.evaluate(element => {
     const code = element.querySelector('pre.python').getBoundingClientRect();
     const output = element.querySelector('.lesson-example-output').getBoundingClientRect();
@@ -286,6 +305,24 @@ try {
   await page.keyboard.press('Tab');
   assert.equal(await code(), draft + '        ');
   assert.equal(await editorFocused(), true);
+  const nestedDraft = 'if True:\n    if True:\n        print(1)';
+  await editor.evaluate((node, value) => {
+    node.CodeMirror.setValue(value);
+    node.CodeMirror.setCursor(2, Infinity);
+  }, nestedDraft);
+  await page.keyboard.press('Enter');
+  assert.equal(await code(), nestedDraft + '\n        ');
+  await page.keyboard.press('Backspace');
+  assert.equal(await code(), nestedDraft + '\n    ');
+  await editor.evaluate(node => node.CodeMirror.undo());
+  assert.equal(await code(), nestedDraft + '\n        ');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  assert.equal(await code(), nestedDraft + '\n');
+  await page.keyboard.press('Backspace');
+  assert.equal(await code(), nestedDraft);
+  await page.keyboard.press('Backspace');
+  assert.equal(await code(), nestedDraft.slice(0, -1));
   await editor.evaluate((node, value) => node.CodeMirror.setValue(value), draft);
   await settingsButton.click();
   assert.equal(await display.getByRole('heading', { name: '表示設定' }).isVisible(), true);
