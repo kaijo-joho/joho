@@ -59,7 +59,7 @@ const teacherPreviewMode = params.get('mode') === 'teacher-preview';
 const schoolTrialMode = params.get('mode') === 'school-trial';
 const py21Mode = schoolTrialMode && params.get('pilot') === 'py21';
 let reopenQuiz = py21Mode && params.get('view') === 'quiz';
-let productionPanel, productionPublicCatalog, productionCourse, courseRetry;
+let productionPanel, productionPublicCatalog, productionCourse, courseRetry, courseSenpai;
 let py21UI, py21Quiz, py21, py21Course, trialStoragePrefix = '', trialSuspended = false, removeJournalListener;
 const includesVersion = version => py21Mode === py21TrialVersion(version);
 const requested = { set: params.get('set'), question: params.get('question') || params.get('practice'), version: params.get('version') };
@@ -1246,6 +1246,7 @@ function renderCourseSave(q, ref, browser, cloud) {
   controls.hidden = false;
 }
 function renderCourseQuestionWork() {
+  courseSenpai?.update();
   const q = question;
   if (!productionTest || !q || !productionCourse?.canEdit) return;
   renderVersionControls(q);
@@ -1296,6 +1297,7 @@ function renderCourseQuestionWork() {
   if (historyView && sameHistory(historyView) && !historyView.opening) historyChoices(historyView);
 }
 function updateProgress() {
+  courseSenpai?.update();
   if (!selectedSet || !question || productionCourse?.view === 'practice') return;
   const lesson = isLessonSet(selectedSet);
   $('progress').classList.toggle('py21-progress', lesson);
@@ -1652,6 +1654,7 @@ function buildQuestionGroup(group, level = 3, collapsible = false) {
   return li;
 }
 function renderOutput() {
+  courseSenpai?.update();
   if (question.kind === 'explanation') {
     $('run').disabled = true;
     advicePanel?.contextChanged();
@@ -1709,11 +1712,94 @@ function diagnosticRun() {
   return result.code === effectiveCode(question) && result.setupCode === (effectiveSetupCode(question) || '') &&
     result.stdin === currentEntry().stdin ? result : null;
 }
+function courseSenpaiGuide() {
+  const course = productionCourse;
+  if (!course) return null;
+  const context = `${course.tab}/${course.view}/${course.activePractice || (question ? questionKey(workQuestion()) : '')}`;
+  const action = (key, text, target, label, face = 'normal', focusOnly = false) => ({
+    key: context + '/' + key, text, target, action: label, face, focusOnly
+  });
+  const available = id => ($(id)?.getClientRects().length && !$(id).disabled ? $(id) : null);
+  const control = (key, text, id, label, face, focusOnly) => action(key, text, available(id), label, face, focusOnly);
+  if (trialSuspended) return action('connection', '学校アカウントの接続状況を確かめよう。');
+  if (course.view === 'notice') {
+    if (available('course-connect')) return control('connect', '学校アカウントをつないで、配付された教材を開こう。', 'course-connect', '接続へ', 'normal', true);
+    return action('notice', 'この単元で開ける教材は、上のタブで確認しよう。');
+  }
+  if (course.view === 'quiz') {
+    if (available('py21-quiz-start')) return control('quiz-start', '準備ができたら、確認テストを始めよう。', 'py21-quiz-start', '開始ボタンへ', 'normal', true);
+    if (available('py21-quiz-count')) return control('quiz-progress', '回答の進み具合を確かめよう。', 'py21-quiz-count', '回答状況へ', 'normal', true);
+    return action('quiz', '確認テストの画面で、受験状況を確かめよう。');
+  }
+  if (course.view === 'practice') return action('practice', '例題の指示を読んで、順に確かめよう。');
+  if (!question || !course.canEdit) return null;
+  if (question.kind === 'explanation') {
+    return control('read', '解説を読んだら、次へ進もう。', 'py21-mark-read', '確認ボタンへ', 'normal', true);
+  }
+  if (runner.active) {
+    if (available('input-line')) return control('input', '出力欄に値を入力して、Enterで続きを実行しよう。', 'input-line', '入力欄へ', 'thinking', true);
+    return action('running', '実行中です。出力を待とう。', null, '', 'thinking');
+  }
+  const result = diagnosticRun();
+  if (result?.error && result.examplePassed !== true) {
+    return control('error', '止まった理由を、行のヒントで調べよう。', 'find-errors', 'エラーを探す', 'hint');
+  }
+  if (isExampleStep(question)) {
+    const check = available('py21-practice-next');
+    if (check?.classList.contains('primary')) {
+      return action('checked-' + check.textContent, '確認できたね。続きへ進もう。', check, check.textContent, 'resolved');
+    }
+    const next = ['py21-demo-next', 'course-continue'].map(available).find(button => button?.classList.contains('primary'));
+    if (next && (!result || result.examplePassed !== false)) {
+      return action('cleared', '確認できたね。次に進もう。', next, next.textContent, 'resolved');
+    }
+    if (result?.examplePassed === false) {
+      return control('review', '今の出力と、見本や設問の指示を見比べよう。', 'find-errors', '出力を見直す', 'hint');
+    }
+    if (practiceSummaryKey) return action('comparison', '試した値と出力を見比べよう。');
+    const index = guidedPracticeSteps(question).length ? practicePosition(question).index : 0;
+    return control('example-' + index, index ? '設問で指定された値に変えて、もう一度実行しよう。' : '見本を見ながら、コードを入力して実行しよう。', 'course-code-link', 'コード欄へ');
+  }
+  const unchecked = [...$('course-exercise-cases').children]
+    .find(item => item.lastElementChild?.dataset.tone !== 'success')?.querySelector('button');
+  const status = courseExerciseSubmission(question);
+  if (available('formal-submit') && ['未提出', '提出後に変更あり'].includes(status) &&
+      (exerciseStudy(question) ? !unchecked : result?.outcome === 'success')) {
+    return control('submit', '動作を確かめたら、設問の末尾から提出しよう。', 'formal-submit', '提出欄へ', 'resolved', true);
+  }
+  if (status === '提出済み') return action('submitted', 'この問題は提出済みです。左の一覧から次の問題を選ぼう。', null, '', 'resolved');
+  if (unchecked?.getClientRects().length && !unchecked.disabled) {
+    return action('exercise-check', 'コードを書いたら、動作確認の条件を一つずつ試そう。', unchecked, '動作確認へ', 'normal', true);
+  }
+  return control('exercise', '問題文を読んで、コードを実行して確かめよう。', 'course-code-link', 'コード欄へ');
+}
 function currentErrorLocations(result = diagnosticRun()) {
   return (result?.diagnostics?.locations || []).filter(item => Number.isInteger(item.line) && item.line > 0 &&
     item.line <= (item.source === 'setup' ? result.setupCode : result.code).split('\n').length);
 }
-function showErrorHint(location) {
+function goToErrorLine(location) {
+  if (location.source === 'setup') {
+    $('setup').open = true;
+    $('setup-code').focus();
+    $('setup').scrollIntoView({block: 'nearest'});
+    return;
+  }
+  const lines = codeValue().split('\n'), line = lines[location.line - 1] ?? '';
+  const quote = location.quoteDelimiters?.[0];
+  const from = quote ? Array.from(line).slice(0, quote.column - 1).join('').length : 0;
+  const to = quote ? from + quote.character.length : line.length;
+  if (cm) {
+    const row = location.line - 1;
+    cm.setSelection({line: row, ch: from}, {line: row, ch: quote ? to : from});
+    cm.focus();
+    cm.scrollIntoView({line: row, ch: from}, 60);
+    return;
+  }
+  const offset = lines.slice(0, location.line - 1).reduce((sum, text) => sum + text.length + 1, 0);
+  $('code').focus();
+  $('code').setSelectionRange(offset + from, offset + to);
+}
+function showErrorHint(location, opener = document.activeElement) {
   const result = diagnosticRun();
   if (!result || (location && !currentErrorLocations(result).includes(location))) return;
   const environmentError = result.outcome === 'environment_error';
@@ -1724,10 +1810,24 @@ function showErrorHint(location) {
   else if (environmentError) hint = { summary: '実行環境の準備中に止まりました。通信を確認し、もう一度実行してください。', steps: [] };
   else if (result.error) hint = { summary: 'エラーの種類と末尾の説明を読み、実行を止めた処理を確かめましょう。', steps: [] };
   else hint = { summary: '入力値と実際の出力を、問題の入出力例と見比べましょう。', steps: ['予想と違う箇所を見つけたら、その値を作る計算や条件を調べてみましょう。'] };
-  diagnosticHint = { runId: result.runId, opener: document.activeElement, canConsult };
-  $('error-hint-title').textContent = location
+  const heading = location
     ? `${location.source === 'setup' ? '共通の準備コード ' : ''}${location.line}行目のヒント`
     : result.error ? '実行エラーの確認' : '出力の見直し';
+  if (courseSenpai) {
+    const lines = new Map();
+    for (const item of currentErrorLocations(result)) {
+      const label = `${item.source === 'setup' ? '準備コード ' : ''}${item.line}行目へ`;
+      if (!lines.has(label)) lines.set(label, { ...item, label });
+    }
+    courseSenpai.localHint({
+      runId: result.runId, title: question.title, heading, error: result.error,
+      code: location?.source === 'setup' ? result.setupCode : result.code, output: result.text,
+      hint, lines: [...lines.values()], canConsult, source: opener
+    });
+    return;
+  }
+  diagnosticHint = { runId: result.runId, opener, canConsult };
+  $('error-hint-title').textContent = heading;
   $('error-hint-type').textContent = location ? `${location.name}: ${location.message}` : result.error;
   $('error-hint-type').hidden = !result.error;
   $('error-hint-summary').textContent = hint.summary;
@@ -1758,9 +1858,10 @@ function renderErrorSearchRecord() {
   record.textContent = message;
   record.hidden = !message;
 }
-function findErrors() {
+function findErrors(event) {
   const result = diagnosticRun();
   if (!result) return;
+  const opener = event.currentTarget;
   if (result.errorSearchRecord !== 'saved') {
     try {
       if (!store) throw new Error('ブラウザ保存を利用できません。');
@@ -1774,7 +1875,7 @@ function findErrors() {
   rememberErrorReview(result);
   clearErrorMarkers();
   const locations = currentErrorLocations(result);
-  if (!locations.length) return showErrorHint();
+  if (!locations.length) return showErrorHint(undefined, opener);
   const byLine = new Map();
   for (const item of locations) if (item.source === 'code' && !byLine.has(item.line)) byLine.set(item.line, item);
   if (cm && byLine.size) {
@@ -1782,7 +1883,7 @@ function findErrors() {
       const marker = document.createElement('button');
       marker.type = 'button'; marker.className = 'error-hint-marker';
       marker.setAttribute('aria-label', `${line}行目のエラーのヒントを表示`);
-      marker.setAttribute('aria-haspopup', 'dialog'); marker.setAttribute('aria-controls', 'error-hint-dialog');
+      marker.setAttribute('aria-haspopup', 'dialog'); marker.setAttribute('aria-controls', courseSenpai ? 'operation-help' : 'error-hint-dialog');
       marker.title = `${line}行目のヒントを表示`;
       const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       icon.setAttribute('viewBox', '0 0 24 24'); icon.setAttribute('aria-hidden', 'true');
@@ -1791,7 +1892,7 @@ function findErrors() {
       shape.setAttribute('fill', 'none'); shape.setAttribute('stroke', 'currentColor'); shape.setAttribute('stroke-width', '2');
       shape.setAttribute('stroke-linejoin', 'round'); icon.append(shape);
       const number = document.createElement('span'); number.textContent = line;
-      marker.append(icon, number); marker.addEventListener('click', () => showErrorHint(location));
+      marker.append(icon, number); marker.addEventListener('click', () => showErrorHint(location, marker));
       cm.setGutterMarker(line - 1, 'CodeMirror-linenumbers', marker);
       const text = Array.from(cm.getLine(line - 1));
       for (const {column, character} of location.quoteDelimiters || []) {
@@ -1804,21 +1905,15 @@ function findErrors() {
     markedErrors = true;
     const first = [...byLine.keys()][0] - 1;
     cm.scrollIntoView({line: first, ch: 0}, 60);
-    cm.getWrapperElement().querySelector('.error-hint-marker')?.focus();
+    if (!courseSenpai) cm.getWrapperElement().querySelector('.error-hint-marker')?.focus();
   } else {
     const location = locations[0];
-    if (location.source === 'setup') { $('setup').open = true; $('setup-code').focus(); $('setup').scrollIntoView({block: 'nearest'}); }
-    else {
-      const lines = codeValue().split('\n');
-      const line = lines[location.line - 1];
-      const offset = lines.slice(0, location.line - 1).reduce((sum, text) => sum + text.length + 1, 0);
-      const quote = location.quoteDelimiters?.[0];
-      const start = quote ? Array.from(line).slice(0, quote.column - 1).join('').length : 0;
-      $('code').focus(); $('code').setSelectionRange(offset + start, offset + (quote ? start + quote.character.length : line.length));
-    }
+    if (!courseSenpai) goToErrorLine(location);
     $('error-line-hint').textContent = `⚠ ${location.source === 'setup' ? '準備コード ' : ''}${location.line}行目のヒント`;
-    $('error-line-hint').hidden = false; $('error-line-hint').focus();
+    $('error-line-hint').hidden = false;
+    if (!courseSenpai) $('error-line-hint').focus();
   }
+  if (courseSenpai) showErrorHint(locations[0], opener);
 }
 function effectiveSource(q) {
   if (q.kind === 'confirmation') return confirmationPanel?.source(q);
@@ -2426,6 +2521,7 @@ function suspendTrialWorkspace() {
     $('course-reconnect-panel').hidden = false;
   }
   courseRetry?.close();
+  courseSenpai?.reset();
   $('error-history-status').textContent = '';
   renderErrorSearchRecord();
   py21Quiz?.reset();
@@ -2674,20 +2770,41 @@ async function init() {
   let help;
   $('help-button').addEventListener('click', () => closeMenus());
   if (!productionTest) $('course-help-topic').remove();
+  const helpOptions = {
+    root: $('operation-help'), opener: $('help-button'),
+    title: productionTest ? 'Python講座の使い方' : 'Pythonエディタの使い方',
+    storageKey: 'joho.pythoneditor.help.v1',
+    returnToEditor: () => {
+      if (productionCourse && !productionCourse.canEdit) $('course-tabs').querySelector('[aria-selected="true"]')?.focus();
+      else if (practiceSummaryKey) $('py21-practice-comparison').focus();
+      else if (cm) cm.focus();
+      else $('code').focus();
+    },
+    bounds: () => ({ top: $(productionTest ? 'editor-header' : 'topbar').getBoundingClientRect().bottom || 50, bottom: innerHeight - 10 })
+  };
   try {
-    help = JohoToolHelp.create({
-      root: $('operation-help'), opener: $('help-button'),
-      title: productionTest ? 'Python講座の使い方' : 'Pythonエディタの使い方',
-      storageKey: 'joho.pythoneditor.help.v1',
-      returnToEditor: () => {
-        if (productionCourse && !productionCourse.canEdit) $('course-tabs').querySelector('[aria-selected="true"]').focus();
-        else if (practiceSummaryKey) $('py21-practice-comparison').focus();
-        else if (cm) cm.focus();
-        else $('code').focus();
-      },
-      bounds: () => ({ top: $(productionTest ? 'editor-header' : 'topbar').getBoundingClientRect().bottom || 50, bottom: innerHeight - 10 })
-    });
-  } catch { $('help-button').disabled = true; }
+    if (productionTest && globalThis.JohoToolHelpResizable) {
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=20261224-senpai1');
+      courseSenpai = createCourseSenpai({
+        ...helpOptions, guide: courseSenpaiGuide, currentRun: () => diagnosticRun()?.runId,
+        goToLine: goToErrorLine, refreshEditor: () => cm?.refresh()
+      });
+      help = courseSenpai;
+      $('find-errors').setAttribute('aria-controls', help.root.id);
+      $('error-line-hint').setAttribute('aria-controls', help.root.id);
+      const changes = new MutationObserver(() => courseSenpai.update());
+      changes.observe(document.body, { attributes: true, attributeFilter: ['data-course-view', 'data-course-tab', 'data-trial-locked'] });
+      for (const id of ['course-connect', 'py21-quiz-start', 'py21-quiz-form', 'interactive-input', 'formal-submit']) {
+        changes.observe($(id), { attributes: true, attributeFilter: ['hidden', 'disabled'] });
+      }
+    }
+  } catch (error) {
+    console.warn('パイソン先輩の案内を読み込めませんでした。', error);
+  }
+  if (!help) {
+    try { help = JohoToolHelp.create(helpOptions); }
+    catch { $('help-button').disabled = true; }
+  }
   setupSchoolLoginGuide();
   const interactive = typeof WebAssembly.Suspending === 'function' || (crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined');
   $('input-mode').textContent = interactive ? '空欄のまま実行すると、出力欄からその都度入力できます。まとめて渡す場合は1回分ずつ改行してください。' : 'このブラウザでは、値を1回分ずつ改行して指定してください。出力欄での逐次入力にはGoogle Chromeを使用できます。';
@@ -2696,7 +2813,10 @@ async function init() {
   $('status-menu').addEventListener('toggle', event => {
     if (event.currentTarget.open) renderErrorSearchRecord();
   });
-  $('error-line-hint').addEventListener('click', () => { const locations = currentErrorLocations(); if (locations.length) showErrorHint(locations[0]); });
+  $('error-line-hint').addEventListener('click', event => {
+    const locations = currentErrorLocations();
+    if (locations.length) showErrorHint(locations[0], event.currentTarget);
+  });
   $('error-hint-advice').addEventListener('click', () => {
     const hint = diagnosticHint, snapshot = adviceSnapshot(), dialog = $('error-hint-dialog');
     if (hint?.canConsult && snapshot?.runId === hint.runId) dialog.addEventListener('close', () => {

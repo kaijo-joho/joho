@@ -1,0 +1,169 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { createEditorServer } from './serve-pythoneditor.mjs';
+
+const { chromium, webkit } = createRequire(import.meta.url)('playwright');
+const mode = process.env.PYTHONEDITOR_ENGINE;
+const browser = mode === 'webkit' ? await webkit.launch() : await chromium.launch({
+  executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+});
+const site = await createEditorServer({ isolate: false });
+const base = site.url;
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'dark' });
+const page = await context.newPage();
+page.setDefaultTimeout(15000);
+const errors = [], externalPosts = [];
+page.on('pageerror', error => errors.push(error.message));
+await context.route('**/*', async route => {
+  const request = route.request();
+  if (request.method() === 'POST') {
+    externalPosts.push(new URL(request.url()).hostname);
+    return route.abort();
+  }
+  return route.continue();
+});
+const id = name => page.locator('#' + name);
+const avatar = page.locator('.senpai-resident > button');
+const bubble = page.locator('.senpai-callout');
+const panel = id('operation-help');
+const hint = panel.locator('[data-help-topic="code-help"]');
+const review = id('find-errors');
+const setCode = code => page.evaluate(value => document.querySelector('#code-cell .CodeMirror').CodeMirror.setValue(value), code);
+const guide = text => page.waitForFunction(text => document.querySelector('.senpai-callout p')?.textContent.includes(text), text);
+const isFocused = locator => locator.evaluate(node => node === document.activeElement);
+
+try {
+  const unit = 'production-test-py21.html?set=demo-py21&question=demo-py21-if&version=demo-py21-v1';
+  await page.goto(base + unit);
+  await avatar.waitFor();
+  await guide('見本');
+  assert.equal(await avatar.getAttribute('aria-expanded'), 'true');
+  await avatar.press('Escape');
+  assert.equal(await bubble.isHidden(), true);
+  await avatar.press('Enter');
+  await bubble.getByRole('button', { name: 'コード欄へ' }).click();
+  assert.equal(await page.evaluate(() => document.activeElement.closest('.CodeMirror') != null), true);
+  await page.waitForFunction(() => {
+    const image = document.querySelector('.senpai-resident img');
+    return image?.complete && image.naturalWidth > 0;
+  });
+  assert.equal(await id('find-errors').count(), 1);
+  console.log('PASS resident, guidance, dismiss, focus, portrait');
+
+  const syntax = 'age = 16\nif age < 15\n    print(age)';
+  await setCode(syntax);
+  await id('run').click();
+  await guide('理由');
+  assert.match(await id('error').textContent(), /SyntaxError/);
+  await review.click();
+  await hint.waitFor();
+  assert.equal(await panel.getAttribute('aria-modal'), 'false');
+  assert.equal(await id('error-hint-dialog').evaluate(node => node.open), false);
+  assert.equal(await hint.getByRole('button', { name: 'このエラーを相談する' }).count(), 0);
+  assert.match(await hint.textContent(), /コロン/);
+  const firstMarker = page.locator('.error-hint-marker').first();
+  await firstMarker.waitFor();
+  await panel.locator('.tool-help__content').press('Escape');
+  assert.equal(await panel.isHidden(), true);
+  assert.equal(await isFocused(review), true);
+  await firstMarker.click();
+  await hint.getByRole('button', { name: /行目へ/ }).first().click();
+  assert.equal(await page.evaluate(() => document.activeElement.closest('.CodeMirror') != null), true);
+  await panel.locator('[data-help-close]').click();
+  console.log('PASS Python traceback, line marker, local syntax hint, keyboard return');
+
+  await setCode('age = "16"\nprint(age < 15)');
+  await id('run').click();
+  await review.waitFor();
+  assert.match(await id('error').textContent(), /TypeError/);
+  await review.click();
+  await hint.getByRole('button', { name: 'このエラーを相談する' }).click();
+  assert.match(await hint.textContent(), /接続準備中/);
+  const deskLink = hint.getByRole('link', { name: '情報科ヘルプデスクを開く' });
+  assert.equal(await deskLink.getAttribute('href'), 'https://joho.kaijo.ed.jp/help-desk/preview/?app=pythoneditor');
+  assert.deepEqual(externalPosts, []);
+  const guideText = await hint.textContent();
+  await panel.getByRole('button', { name: '右に固定', exact: true }).click();
+  await page.waitForFunction(() => document.body.hasAttribute('data-senpai-docked'));
+  const bounds = () => page.evaluate(() => [document.querySelector('#workspace').getBoundingClientRect().right,
+    document.querySelector('#operation-help').getBoundingClientRect().left]);
+  const [editorRight, dockLeft] = await bounds();
+  assert.ok(editorRight < dockLeft, [editorRight, dockLeft].join(' '));
+  const dock = panel.locator('.senpai-dock-width');
+  await dock.press('ArrowLeft');
+  assert.ok((await bounds())[1] < dockLeft);
+  await id('settings-menu').locator('summary').first().click();
+  await id('help-button').click();
+  await panel.getByRole('link', { name: 'Pythonエディタのヘルプを開く' }).waitFor();
+  await panel.locator('.tool-help__topics').selectOption('code-help');
+  assert.equal(await hint.textContent(), guideText);
+  await panel.getByRole('button', { name: '小窓に戻す', exact: true }).click();
+  assert.equal(await page.locator('body').getAttribute('data-senpai-docked'), null);
+  const move = panel.locator('.tool-help__move');
+  const beforeMove = (await panel.boundingBox()).x;
+  await move.press('ArrowLeft');
+  assert.ok((await panel.boundingBox()).x < beforeMove);
+  const widthBefore = (await panel.boundingBox()).width;
+  await panel.locator('[data-help-resize="se"]').press('ArrowRight');
+  assert.ok((await panel.boundingBox()).width > widthBefore);
+  await panel.locator('[data-help-minimize]').click();
+  assert.equal(await hint.isHidden(), true);
+  await avatar.press('Enter');
+  assert.equal(await hint.textContent(), guideText);
+  await setCode('print(99)');
+  await hint.getByText('表示中のヒントは前の実行についてのものです。').waitFor();
+  assert.ok(await hint.getByRole('button', { name: /行目へ/ }).first().isDisabled());
+  console.log('PASS runtime help, no submission, fixed and floating layout, native keyboard resize, minimize/reopen, outdated run guard');
+
+  await panel.locator('[data-help-close]').click();
+  await id('run').click();
+  await review.getByText('出力を見直す').waitFor();
+  await review.click();
+  assert.match(await hint.textContent(), /出力の見直し/);
+  assert.equal(await hint.locator('details pre').last().textContent(), '99\n');
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.waitForFunction(() => document.querySelector('#operation-help').dataset.compact === 'true');
+  const [rootWidth, viewport, right] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth,
+    document.querySelector('#operation-help').getBoundingClientRect().right]);
+  assert.ok(rootWidth <= viewport + 1 && right <= viewport);
+  await panel.locator('[data-help-close]').click();
+  await id('settings-menu').locator('summary').first().click();
+  await id('help-button').click();
+  await panel.getByRole('link', { name: 'Pythonエディタのヘルプを開く' }).waitFor();
+  await panel.locator('.tool-help__topics').press('Escape');
+  await page.waitForFunction(() => document.activeElement.matches('#settings-menu > summary'));
+  assert.equal(await bubble.isHidden(), true);
+  await avatar.press('Enter');
+  assert.equal(await bubble.isVisible(), true);
+  await avatar.press('Escape');
+  console.log('PASS output review, 390px dark layout, helpdesk entry, setting-button focus');
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const model = 'age = 16\n\nif age < 15:\n    print("15歳未満です")\nelse:\n    print("15歳以上です")';
+  await setCode(model);
+  await id('run').click();
+  await guide('確認できた');
+  const nextText = await id('py21-practice-next').textContent();
+  await bubble.getByRole('button', { name: nextText, exact: true }).click();
+  assert.match(await id('py21-practice-steps').locator('[aria-selected="true"]').getAttribute('aria-label'), /確認2/);
+  const secondDraft = model.replace('16', '14');
+  await setCode(secondDraft);
+  await page.reload();
+  await guide('指定された値');
+  assert.equal(await page.evaluate(() => document.querySelector('.CodeMirror').CodeMirror.getValue()), secondDraft);
+  assert.match(await id('py21-practice-steps').locator('[aria-selected="true"]').getAttribute('aria-label'), /確認2/);
+  console.log('PASS successful guidance, guided practice step, next-check draft restored');
+
+  await page.goto(base + 'index.html');
+  await id('help-button').waitFor({ state: 'attached' });
+  assert.equal(await avatar.count(), 0);
+  await id('settings-menu').locator('summary').first().click();
+  await id('help-button').click();
+  await id('operation-help').waitFor();
+  assert.ok(await id('operation-help').getByRole('heading', { name: 'Pythonエディタの使い方', exact: true }).count());
+  assert.deepEqual(errors, []);
+  console.log(mode || 'Chrome', 'verified');
+} finally {
+  await browser.close();
+  await new Promise(resolve => site.server.close(resolve));
+}

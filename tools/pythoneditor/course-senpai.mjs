@@ -1,0 +1,381 @@
+const helpDeskURL = 'https://joho.kaijo.ed.jp/help-desk/preview/?app=pythoneditor';
+const geometryKey = 'joho.pythoneditor.senpai-window.v1';
+const dockKey = 'joho.pythoneditor.senpai-dock.v1';
+const $ = id => document.getElementById(id);
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function button(label, onClick) {
+  const node = element('button', '', label);
+  node.type = 'button';
+  node.addEventListener('click', onClick);
+  return node;
+}
+
+function avatar(face) {
+  const circle = element('span', 'senpai-face');
+  const image = element('img');
+  image.alt = '';
+  image.width = image.height = 32;
+  circle.append(image);
+  setFace(image, face);
+  return circle;
+}
+
+function setFace(image, face) {
+  const src = new URL('./senpai/' + face + '.png', import.meta.url).href;
+  if (image.src !== src) image.src = src;
+}
+
+function schoolHelpLink(label) {
+  const link = element('a', '', label);
+  link.href = helpDeskURL;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  return link;
+}
+
+function topic(id, label) {
+  const section = element('section');
+  section.dataset.helpTopic = id;
+  section.dataset.helpTitle = label;
+  return section;
+}
+
+function reply(text, face = 'hint') {
+  const row = element('div', 'senpai-reply');
+  const bubble = element('div', 'senpai-message');
+  const name = element('strong', 'senpai-name', 'パイソン先輩');
+  bubble.append(name, element('p', '', text));
+  row.append(avatar(face), bubble);
+  return { row, bubble };
+}
+
+function focusVisible(node, fallback) {
+  const target = node?.isConnected && node.getClientRects().length && !node.disabled ? node : fallback;
+  target?.focus({ preventScroll: true });
+}
+
+function readDock() {
+  try {
+    const value = JSON.parse(localStorage.getItem(dockKey) ?? 'null');
+    return { docked: value?.docked === true, width: Number.isFinite(value?.width) ? value.width : 370 };
+  } catch { return { docked: false, width: 370 }; }
+}
+
+export function createCourseSenpai({ root, opener, bounds, returnToEditor, refreshEditor, currentRun, goToLine, guide }) {
+  const documentRoot = document.body;
+  const help = topic('help-desk', '情報科ヘルプデスク');
+  help.append(element('h3', '', '情報科ヘルプデスク'),
+    element('p', '', '使い方を調べるほか、学校アカウントで相談できます。'),
+    schoolHelpLink('Pythonエディタのヘルプを開く'));
+  const diagnosis = topic('code-help', 'コードの相談');
+  const noDiagnosis = element('p', '', 'コードを実行して「エラーを探す」か「出力を見直す」を押すと、ここにヒントが表示されます。');
+  diagnosis.append(noDiagnosis);
+  const legacyAdvice = $('legacy-error-advice-help');
+  legacyAdvice?.replaceWith(element('p', '', 'ヒントは「コードの相談」の小窓で確認します。先生への相談や使い方の案内は、情報科ヘルプデスクから開けます。'));
+  root.prepend(diagnosis, help);
+  root.classList.add('senpai-window');
+
+  const resident = element('aside', 'senpai-resident');
+  resident.setAttribute('aria-label', 'パイソン先輩の案内');
+  const callout = element('div', 'senpai-callout');
+  callout.id = 'senpai-callout';
+  const tip = element('p');
+  tip.setAttribute('role', 'status');
+  const autoCallout = matchMedia('(min-width: 621px) and (min-height: 641px)');
+  let suggestion, previousKey, calloutChoice;
+  const next = button('', () => {
+    const target = suggestion?.target;
+    // 現在の画面にある既存操作を実行する。画面切替などで消えた操作は押さない。
+    if (!target?.isConnected || target.disabled || !target.getClientRects().length) return;
+    if (suggestion.focusOnly) target.focus();
+    else target.click();
+  });
+  const portrait = avatar('normal');
+  const residentButton = button('', () => {
+    if (!root.hidden) {
+      if (root.dataset.minimized === 'true') root.querySelector('[data-help-minimize]').click();
+      content.focus({ preventScroll: true });
+      return;
+    }
+    calloutChoice = callout.hidden;
+    updateCallout();
+  });
+  residentButton.setAttribute('aria-label', 'パイソン先輩の案内');
+  residentButton.setAttribute('aria-controls', callout.id);
+  residentButton.dataset.tip = 'パイソン先輩の案内を開く・閉じる';
+  residentButton.append(portrait);
+  resident.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || callout.hidden || event.isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    calloutChoice = false;
+    updateCallout();
+    residentButton.focus();
+  });
+  callout.append(tip, next);
+  resident.append(callout, residentButton);
+  resident.hidden = true;
+  documentRoot.append(resident);
+
+  let origin = opener, currentDiagnosis = null, addressing = false, dockDrag, widthDrag;
+  const preferred = readDock();
+  const roomToDock = () => (window.visualViewport?.width ?? innerWidth) >= 1140;
+  const availableWidth = () => Math.min(460, innerWidth - 770);
+  const clampWidth = width => Math.max(300, Math.min(availableWidth(), width));
+  function saveDock() {
+    try { localStorage.setItem(dockKey, JSON.stringify(preferred)); } catch { /* 表示は続ける。 */ }
+  }
+
+  const dockButton = button('右に固定', () => {
+    preferred.docked = !preferred.docked;
+    updatePlacement();
+    saveDock();
+  });
+  dockButton.className = 'senpai-dock-toggle';
+  const divider = button('', () => {});
+  divider.className = 'senpai-dock-width';
+  divider.setAttribute('aria-label', 'コードの相談の幅を変更');
+  divider.dataset.tip = '矢印キーまたはドラッグで幅を変更';
+  divider.hidden = true;
+
+  // 使い方のボタンからは、前回が相談でも学校のヘルプ入口を開く。
+  opener.addEventListener('click', event => {
+    event.stopImmediatePropagation();
+    const menu = opener.closest('details');
+    if (menu) menu.open = false;
+    openHelp(opener);
+  }, true);
+
+  const shell = globalThis.JohoToolHelpResizable.create({
+    root, opener, title: '情報科ヘルプデスク', bounds, returnToEditor,
+    storageKey: geometryKey,
+    headerActions: ({ returnButton }) => {
+      const controls = element('div', 'senpai-window-tools');
+      const toHelp = button('ヘルプ', () => openHelp(origin));
+      toHelp.className = 'senpai-other-view';
+      returnButton.textContent = '実習へ';
+      returnButton.classList.add('senpai-return');
+      controls.append(toHelp, dockButton, returnButton);
+      return controls;
+    }
+  });
+  root.append(divider);
+  const heading = root.querySelector('.tool-help__heading-text');
+  const topicLabel = root.querySelector('.tool-help__topic-label');
+  const content = root.querySelector('.tool-help__content');
+  const restoreTarget = () => origin === opener ? opener.closest('details')?.querySelector('summary') ?? opener : origin;
+  opener.setAttribute('aria-label', '使い方・ヘルプデスク');
+  opener.title = '使い方・ヘルプデスク';
+  opener.lastChild.textContent = '使い方・ヘルプデスク';
+
+  let previousWidth;
+  function updatePlacement() {
+    const closed = root.hidden || root.dataset.minimized === 'true';
+    const docked = !closed && preferred.docked && roomToDock();
+    documentRoot.toggleAttribute('data-senpai-docked', docked);
+    dockButton.disabled = !roomToDock();
+    dockButton.textContent = preferred.docked && roomToDock() ? '小窓に戻す' : '右に固定';
+    dockButton.setAttribute('aria-pressed', String(docked));
+    divider.hidden = !docked;
+    const width = docked ? clampWidth(preferred.width) + 'px' : '';
+    if (docked) {
+      root.style.setProperty('--senpai-dock-top', Math.max(0, bounds().top) + 'px');
+      documentRoot.style.setProperty('--senpai-dock-width', width);
+    }
+    if (width !== previousWidth) {
+      previousWidth = width;
+      refreshEditor();
+    }
+    updateCallout();
+  }
+
+  function updateCallout() {
+    resident.hidden = !suggestion;
+    callout.hidden = !suggestion || !root.hidden || !(calloutChoice ?? autoCallout.matches);
+    const label = root.hidden ? 'パイソン先輩の案内' : 'パイソン先輩の小窓へ';
+    residentButton.setAttribute('aria-label', label);
+    residentButton.dataset.tip = root.hidden ? 'パイソン先輩の案内を開く・閉じる' : label;
+    residentButton.setAttribute('aria-controls', root.hidden ? callout.id : root.id);
+    residentButton.setAttribute('aria-expanded', String(root.hidden ? !callout.hidden : root.dataset.minimized !== 'true'));
+  }
+
+  function syncTopic() {
+    addressing = root.querySelector('.tool-help__topics').value === 'code-help';
+    heading.textContent = addressing ? 'コードの相談' : '情報科ヘルプデスク';
+    heading.closest('h2').setAttribute('aria-label', heading.textContent);
+    topicLabel.hidden = addressing;
+    content.setAttribute('aria-label', addressing ? 'パイソン先輩との相談' : '選択した項目の説明');
+    root.querySelector('.senpai-other-view').hidden = !addressing;
+  }
+
+  function open(id, source) {
+    if (source && !root.contains(source) && (root.hidden || id === 'code-help' || source === opener)) origin = source;
+    shell.open(id);
+    if (root.hidden) return;
+    syncTopic();
+    updatePlacement();
+    if (addressing) content.focus({ preventScroll: true });
+  }
+
+  function openHelp(source = opener) {
+    open('help-desk', source);
+  }
+
+  root.querySelector('.tool-help__topics').addEventListener('change', () => {
+    syncTopic();
+    if (addressing) content.focus({ preventScroll: true });
+  });
+  let restoreOnClose = true;
+  const observer = new MutationObserver(records => {
+    updatePlacement();
+    if (records.some(record => record.attributeName === 'hidden') && root.hidden) {
+      if (restoreOnClose) focusVisible(restoreTarget(), residentButton);
+      restoreOnClose = true;
+    }
+  });
+  observer.observe(root, { attributes: true, attributeFilter: ['hidden', 'data-minimized'] });
+  window.addEventListener('resize', updatePlacement);
+  window.visualViewport?.addEventListener('resize', updatePlacement);
+  autoCallout.addEventListener('change', updateCallout);
+  const header = $('editor-header');
+  if (header) new ResizeObserver(updatePlacement).observe(header);
+
+  root.addEventListener('pointerdown', event => {
+    if (event.button === 0 && roomToDock() && event.target.closest('.tool-help__move')) {
+      dockDrag = { id: event.pointerId, x: event.clientX, wasDocked: preferred.docked };
+    }
+  }, true);
+  window.addEventListener('pointermove', event => {
+    if (dockDrag?.id !== event.pointerId || !preferred.docked || dockDrag.x - event.clientX < 24) return;
+    preferred.docked = false;
+    updatePlacement();
+  }, true);
+  window.addEventListener('pointerup', event => {
+    if (dockDrag?.id !== event.pointerId) return;
+    if (roomToDock() && Math.abs(event.clientX - dockDrag.x) > 12 && event.clientX > innerWidth - 30) preferred.docked = true;
+    dockDrag = null;
+    updatePlacement();
+    saveDock();
+  }, true);
+  function cancelDock() {
+    if (!dockDrag) return;
+    preferred.docked = dockDrag.wasDocked;
+    dockDrag = null;
+    updatePlacement();
+  }
+  window.addEventListener('pointercancel', cancelDock, true);
+  window.addEventListener('blur', cancelDock);
+  root.addEventListener('keydown', event => { if (event.key === 'Escape') cancelDock(); }, true);
+
+  divider.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    widthDrag = { x: event.clientX, width: clampWidth(preferred.width) };
+    divider.setPointerCapture(event.pointerId);
+  });
+  divider.addEventListener('pointermove', event => {
+    if (!widthDrag || !divider.hasPointerCapture(event.pointerId)) return;
+    preferred.width = clampWidth(widthDrag.width + widthDrag.x - event.clientX);
+    updatePlacement();
+  });
+  divider.addEventListener('pointerup', () => { widthDrag = null; saveDock(); });
+  divider.addEventListener('pointercancel', () => {
+    if (!widthDrag) return;
+    preferred.width = widthDrag.width;
+    widthDrag = null;
+    updatePlacement();
+  });
+  divider.addEventListener('keydown', event => {
+    const direction = event.key === 'ArrowLeft' ? 1 : event.key === 'ArrowRight' ? -1 : 0;
+    if (!direction) return;
+    event.preventDefault();
+    preferred.width = clampWidth(clampWidth(preferred.width) + direction * (event.shiftKey ? 64 : 16));
+    updatePlacement();
+    saveDock();
+  });
+
+  let frame;
+  function update() {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      suggestion = guide();
+      if (previousKey !== suggestion?.key) calloutChoice = undefined;
+      previousKey = suggestion?.key;
+      if (suggestion) {
+        if (tip.textContent !== suggestion.text) tip.textContent = suggestion.text;
+        if (next.textContent !== (suggestion.action || '')) next.textContent = suggestion.action || '';
+        next.hidden = !suggestion.target;
+        setFace(portrait.querySelector('img'), suggestion.face || 'normal');
+      }
+      const stale = currentDiagnosis && currentRun() !== currentDiagnosis.runId;
+      diagnosis.querySelectorAll('[data-senpai-current]').forEach(control => { control.disabled = Boolean(stale); });
+      const note = diagnosis.querySelector('.senpai-stale');
+      if (note) note.hidden = !stale;
+      updateCallout();
+    });
+  }
+
+  function localHint({ runId, title, heading, error, code, output, hint, lines, canConsult, source }) {
+    currentDiagnosis = { runId };
+    const detail = element('details', 'senpai-run-details');
+    detail.append(element('summary', '', error ? '実行時のコードとエラー' : '実行時のコードと出力'),
+      element('pre', '', code), element('pre', '', error || output || '出力はありません。'));
+    const context = element('div', 'senpai-context');
+    context.append(element('p', '', title), detail);
+    const { row, bubble } = reply(hint.summary);
+    bubble.querySelector('p').before(element('h3', 'senpai-hint-title', heading));
+    if (hint.steps.length) {
+      const steps = element('ul');
+      steps.append(...hint.steps.map(step => element('li', '', step)));
+      bubble.append(steps);
+    }
+    if (hint.example) bubble.append(element('pre', '', hint.example));
+    const actions = element('div', 'senpai-actions');
+    for (const line of lines) {
+      const jump = button(line.label, () => { if (currentRun() === runId) goToLine(line); });
+      jump.dataset.senpaiCurrent = '';
+      actions.append(jump);
+    }
+    if (canConsult) {
+      const ask = button(error ? 'このエラーを相談する' : '出力について相談する', () => {
+        if (currentRun() !== runId) return;
+        const next = reply('AIでの相談は接続準備中です。先生への相談は情報科ヘルプデスクから開けます。');
+        next.bubble.append(schoolHelpLink('情報科ヘルプデスクを開く'));
+        ask.hidden = true;
+        diagnosis.append(next.row);
+        next.bubble.tabIndex = -1;
+        next.bubble.focus({ preventScroll: true });
+        next.row.scrollIntoView({ block: 'nearest' });
+      });
+      ask.dataset.senpaiCurrent = '';
+      actions.append(ask);
+    }
+    const stale = element('p', 'senpai-stale muted', '表示中のヒントは前の実行についてのものです。');
+    stale.hidden = true;
+    diagnosis.replaceChildren(context, stale, row, actions);
+    content.scrollTop = 0;
+    open('code-help', source);
+    update();
+  }
+
+  function reset() {
+    currentDiagnosis = null;
+    diagnosis.replaceChildren(noDiagnosis);
+    origin = opener;
+    if (addressing && !root.hidden) {
+      restoreOnClose = false;
+      shell.close(false);
+    }
+    update();
+  }
+
+  update();
+  return { root, openHelp, localHint, reset, update };
+}

@@ -1,0 +1,136 @@
+:root {
+  --senpai-circle: #fff0d8;
+  --senpai-dock-width: 370px;
+}
+:root[data-resolved-theme="dark"] { --senpai-circle: #587286; }
+
+.senpai-resident {
+  position: fixed;
+  z-index: 9;
+  inset-inline-end: max(12px, env(safe-area-inset-right));
+  inset-block-end: max(12px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: calc(100vw - 24px);
+  pointer-events: none;
+}
+.senpai-resident > * { pointer-events: auto; }
+[hidden].senpai-resident, .senpai-resident [hidden] { display: none !important; }
+body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px; }
+.senpai-resident > button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 3px;
+  border-radius: 50%;
+  box-shadow: 0 2px 10px #20364a20;
+}
+.senpai-face {
+  flex: none;
+  display: block;
+  width: 32px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--senpai-circle);
+}
+.senpai-face img { display: block; width: 100%; height: 100%; }
+.senpai-resident .senpai-face { width: 38px; }
+.senpai-callout {
+  min-width: 0;
+  max-width: 19em;
+  padding: .5em .7em;
+  border: 1px solid var(--line);
+  border-radius: 12px 12px 3px 12px;
+  box-shadow: 0 3px 14px #20364a20;
+  background: var(--panel);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.senpai-callout button {
+  margin-top: .2em;
+  padding: 4px 8px;
+  border-color: transparent;
+  background: transparent;
+  min-height: 44px;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: .16em;
+}
+
+.senpai-window { z-index: 18; }
+.senpai-window .tool-help__header { flex-wrap: wrap; }
+.senpai-window .tool-help__heading { flex: 1 1 8em; }
+.senpai-window .tool-help__header-controls { display: flex; align-items: center; margin-inline-start: auto; }
+.senpai-window-tools { display: flex; flex: none; align-items: center; gap: 4px; }
+.senpai-window .senpai-window-tools button { font-size: .9em; overflow-wrap: anywhere; }
+.senpai-window .tool-help__main:has(.tool-help__topic-label[hidden]) { grid-template-rows: minmax(0, 1fr); }
+.senpai-window .tool-help__content { padding: .9em; }
+.senpai-window .tool-help__content .senpai-message p,
+.senpai-window .tool-help__content .senpai-context p { margin: 0; }
+.senpai-context {
+  max-width: 90%;
+  margin: 0 0 12px auto;
+  padding: .55em .75em;
+  border: 1px solid var(--line);
+  border-radius: 14px 14px 4px 14px;
+  background: var(--accent-soft);
+}
+.senpai-run-details summary { cursor: pointer; }
+.senpai-run-details pre, .senpai-message pre { max-height: 12em; overflow: auto; }
+.senpai-reply { display: flex; align-items: flex-start; gap: .5em; margin-block: 12px; }
+.senpai-message {
+  min-width: 0;
+  padding: .55em .75em;
+  border: 1px solid var(--line);
+  border-radius: 14px 14px 14px 4px;
+  background: var(--bg);
+}
+.senpai-name { display: block; margin-bottom: .2em; font-size: .86em; color: var(--muted); }
+.senpai-window .senpai-hint-title { margin: 0 0 .3em; }
+.senpai-message ul { margin: .4em 0 0; padding-inline-start: 1.25em; }
+.senpai-message pre { border: 1px solid var(--line); border-radius: 6px; padding: .5em; }
+.senpai-actions { display: flex; flex-wrap: wrap; gap: .4em; margin-block: .5em; }
+
+body[data-senpai-docked] #course-content {
+  width: calc(100% - var(--senpai-dock-width) - 14px);
+  margin-inline: 0 auto;
+}
+body[data-senpai-docked] .senpai-resident {
+  inset-inline-end: calc(var(--senpai-dock-width) + 20px);
+}
+body[data-senpai-docked] .senpai-window {
+  top: var(--senpai-dock-top, 100px) !important;
+  right: 8px !important;
+  bottom: 8px;
+  left: auto !important;
+  width: var(--senpai-dock-width) !important;
+  height: auto !important;
+}
+body[data-senpai-docked] .senpai-window .tool-help__resize { display: none; }
+.senpai-window .senpai-dock-width {
+  position: absolute;
+  inset: 52px auto 0 0;
+  width: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.senpai-window .senpai-dock-width:focus-visible { width: 14px; }
+
+@media (max-width: 1139px) {
+  .senpai-window .senpai-dock-toggle { display: none; }
+}
+@media (max-width: 500px) {
+  .senpai-window .senpai-return { display: none; }
+  .senpai-callout { max-width: min(19em, calc(100vw - 80px)); }
+}
+@media print {
+  .senpai-resident { display: none !important; }
+}
