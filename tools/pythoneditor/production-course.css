@@ -386,6 +386,31 @@ body[data-production-course] #problem-cell > .cell-heading {
 body[data-production-course] #problem-cell .problem-meta { display: none; }
 #course-question-work-row:not([hidden]) { display: contents; }
 #course-practice-remaining { margin-block: .3rem .5rem; }
+.course-example-comparison {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: .35rem .65rem;
+  margin-block: .3rem .65rem;
+  padding: .45rem .6rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.course-example-comparison dt { color: var(--muted); font-size: .85em; font-weight: 650; }
+.course-example-comparison dd { margin: 0; }
+.course-example-comparison pre {
+  margin: 0;
+  padding: 0;
+  max-block-size: 10rem;
+  background: transparent;
+  white-space: pre-wrap;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.course-example-comparison-note { margin-block: .3rem .65rem; }
+@media (max-width: 620px) {
+  .course-example-comparison { grid-template-columns: minmax(0, 1fr); }
+}
 #workspace .course-work-status:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
@@ -411,8 +436,8 @@ body[data-production-course] #problem-cell .problem-meta { display: none; }
   background: var(--accent-soft);
 }
 
-/* 状態4個と操作3個を並べても、見出しの文字幅を確保できる場合に常設する。 */
-@container course-step (max-width: calc(350px + max(11em, 11rem))) {
+/* 状態2個と操作3個を並べても、見出しの文字幅を確保できる場合に常設する。 */
+@container course-step (max-width: calc(260px + max(11em, 11rem))) {
   #course-step-tools-toggle {
     display: inline-grid;
     grid-column: 2;
@@ -520,8 +545,7 @@ body[data-production-course] :is(#code-cell, #lesson-practice, #course-practice-
   text-underline-offset: .2em;
 }
 body[data-production-course] #code-cell :is(textarea, .CodeMirror, .CodeMirror-scroll) { min-height: 10rem; }
-body[data-production-course] #workspace:has(#course-question-work-row:not([hidden]) #course-question-work > div:not([hidden]) > [data-work-state="browser"]) :is(#save-status, #cloud-inline-status) { display: none; }
-body[data-production-course] #workspace:has(#course-question-work-row:not([hidden]) #course-question-work > div:not([hidden]) > [data-work-state="browser"]) .code-tools:not(:has(> :not([hidden], #save-status, #cloud-inline-status))) { display: none; }
+body[data-production-course] .code-tools:has(#course-code-save-status:not([hidden])) :is(#save-status, #cloud-inline-status) { display: none; }
 #course-code-save-status { margin-inline-start: auto; }
 body[data-production-course] .output-gutter { padding-block-start: 0; }
 body[data-production-course] #run {

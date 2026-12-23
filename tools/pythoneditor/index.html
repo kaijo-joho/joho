@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="../../css/display-settings.css?v=display-settings-20261026-r1" integrity="sha384-IrW1qsVKYNqen4SeokdHLEIkHSyuGXASeEhOiQ7Ye5uMRD7celjRy4PTw15Prp2w" crossorigin="anonymous">
   <link rel="stylesheet" href="editor.css?v=20261222-practice-checks">
   <link rel="stylesheet" href="py21.css?v=20261219-py21-reviewed1">
-  <link rel="stylesheet" href="production-course.css?v=20261223-output-step">
+  <link rel="stylesheet" href="production-course.css?v=20261223-practice-results">
   <link rel="stylesheet" href="course-activities.css?v=20261222-practice-choices">
   <link rel="stylesheet" href="advice.css?v=20261217-error-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
@@ -27,7 +27,7 @@
   <script defer src="vendor/auto-render.min.js"></script>
   <script defer src="../../js/display_settings.js?v=display-settings-20261026-r1" integrity="sha384-mjOLf/HR609aWS9h46tGYa59S393hVpH432c5YV8/BhhXQcm1ic9yMwLAmcsLuA/" crossorigin="anonymous"></script>
   <script defer src="../../js/display_settings_ui.js?v=display-settings-20261026-r1" integrity="sha384-029272WHNXJuqSrj5agqjjZseUCfJCU6a3fm4BZjN5XxnTN6yYLGL6c8oVNWZsOc" crossorigin="anonymous"></script>
-  <script type="module" src="editor.mjs?v=20261223-output-step"></script>
+  <script type="module" src="editor.mjs?v=20261223-practice-results"></script>
 </head>
 <body>
   <div id="editor-header">
@@ -226,26 +226,6 @@
                   </dd>
                 </div>
                 <div hidden>
-                  <dt class="sr-only">ブラウザ保存</dt>
-                  <dd data-work-state="browser">
-                    <button class="course-heading-icon course-state-icon" type="button">
-                      <svg class="tool-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="step-icons.svg?v=20261221-step-icons#browser"/></svg>
-                      <svg class="course-state-mark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><use data-work-mark=""></use></svg>
-                      <span class="course-state-text" data-work-label aria-hidden="true"></span>
-                    </button>
-                  </dd>
-                </div>
-                <div hidden>
-                  <dt class="sr-only">クラウド保存</dt>
-                  <dd data-work-state="cloud">
-                    <button class="course-heading-icon course-state-icon" type="button">
-                      <svg class="tool-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="step-icons.svg?v=20261221-step-icons#cloud"/></svg>
-                      <svg class="course-state-mark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><use data-work-mark=""></use></svg>
-                      <span class="course-state-text" data-work-label aria-hidden="true"></span>
-                    </button>
-                  </dd>
-                </div>
-                <div hidden>
                   <dt class="sr-only">提出</dt>
                   <dd data-work-state="submission">
                     <button class="course-heading-icon course-state-icon" type="button">
@@ -315,7 +295,7 @@
         </section>
         <div class="code-tools">
           <span id="result-note" class="muted status-text" data-tone="warning" hidden></span><span id="course-work-run" class="muted" hidden></span><button id="find-errors" type="button" hidden>エラーを探す</button><button id="error-line-hint" type="button" aria-haspopup="dialog" aria-controls="error-hint-dialog" hidden></button><span id="save-status" role="status" class="muted status-text"></span><span id="cloud-inline-status" class="muted status-text" hidden></span>
-          <dl id="course-code-save-status" class="course-work-status" hidden>
+          <dl id="course-code-save-status" class="course-work-status" aria-live="polite" hidden>
             <div><dt>ブラウザ保存</dt><dd data-work-state="browser"></dd></div>
             <div><dt>クラウド保存</dt><dd data-work-state="cloud"></dd></div>
           </dl>
@@ -499,7 +479,7 @@
             <li>「ステップ一覧」「問題一覧」「大問一覧」から進む項目を選びます。確認テストでは受験開始後に大問が表示されます。タブが隠れているときは、タブの端にある矢印で表示を移動できます。</li>
       </ol>
       <p>学校アカウントへ接続してから60分以内は、同じタブで単元を切り替えたり再読み込みしたりしても、接続を自動で確認します。上部に「学校アカウントに接続済み」と表示されたら、クラウド保存や提出を使えます。</p>
-      <p>例文のコードと出力例は同じ枠で確認できます。コード欄の上の手順に沿って実行し、出力欄の下に「練習の結果」があるときは手順ごとの☆・★を確かめます。</p>
+      <p>例文のコードと出力例は同じ枠で確認できます。コード欄の上の手順に沿って実行し、出力欄の下の「練習の結果」で☆・★を確かめます。条件分岐で複数の値を試す練習では、試した値と出力を見比べられます。</p>
       <p>旧版Colabを使っていた学年の生徒は、学校アカウントに接続すると「演習問題」タブの「以前のColab教材を開く」から利用できます。</p>
       <p>ステップ見出し右端のアイコンは、マウスを重ねるかキーボードで選ぶと説明が表示されます。画面が狭いときは「…」で開きます。「コード入力へ」は入力欄に移動し、「見本に戻る」で例文を見返せます。Tabで半角スペース4個分の字下げができます。実行は出力欄の左にある▶か⌘Enterです。</p>
       <p>「例題」はステップ一覧や問題一覧から開けます。選択式の例題では、見本のコードを読んで選択肢を選び、各問の「解答を確認」を押します。コード欄がある例題では、手順を試すと「練習の結果」に「確認済み」が付き、同じページ内で実行履歴を見返せます。</p>

@@ -207,7 +207,20 @@ function outputMatches(test, output) {
   return expected.some(value => output === comparableOutput(value));
 }
 
-export function summarizePy21Demo(trials) {
+function operandsOf(code) {
+  return code.replace(/#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '');
+}
+
+function latestTrial(previous, trial) {
+  return previous && Date.parse(previous.at) > Date.parse(trial.at) ? previous : trial;
+}
+
+function recordComparison(previous, trial, passed) {
+  return { attempted: latestTrial(previous?.attempted, trial),
+    passed: passed ? latestTrial(previous?.passed, trial) : previous?.passed };
+}
+
+export function summarizePy21Demo(trials, { includeRuns = false } = {}) {
   const progress = new Map();
   for (const trial of trials) {
     const rule = ruleFor(trial.source);
@@ -217,7 +230,7 @@ export function summarizePy21Demo(trials) {
     const input = trial.inputs[0];
     const entered = input?.value?.normalize('NFKC').trim();
     const number = !input?.eof && /^[+-]?\d+$/.test(entered || '') ? Number(entered) : null;
-    const operands = trial.code.replace(/#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '');
+    const operands = operandsOf(trial.code);
     const usesOperator = /^[<>%]$/.test(rule.operator) ? operands.includes(rule.operator)
       : new RegExp(`\\b${rule.operator}\\b`).test(operands);
 
@@ -227,15 +240,22 @@ export function summarizePy21Demo(trials) {
     const run = { number, values, operands };
     // 見本どおりの実行は、値を変えて試す前の取組として記録する。
     if (rule.exampleRun && checkMatches(rule.exampleRun, run)) {
+      const passed = usesOperator && outputMatches(rule.exampleRun, output);
       example.exampleAttempted = true;
-      if (usesOperator && outputMatches(rule.exampleRun, output)) example.examplePassed = true;
+      if (passed) example.examplePassed = true;
+      if (includeRuns) example.comparison = recordComparison(example.comparison, trial, passed);
     }
     if (!example.variants.has(variant)) example.variants.set(variant, { attempted: new Set(), passed: new Set() });
     const result = example.variants.get(variant);
     for (const [index, test] of rule.cases.entries()) {
       if (!checkMatches(test, run)) continue;
+      const passed = usesOperator && outputMatches(test, output);
       result.attempted.add(index);
-      if (usesOperator && outputMatches(test, output)) result.passed.add(index);
+      if (passed) result.passed.add(index);
+      if (includeRuns) {
+        const comparisons = result.comparisons ??= new Map();
+        comparisons.set(index, recordComparison(comparisons.get(index), trial, passed));
+      }
     }
     // 一覧には、値だけを変えて試した組のうち最も確認が進んだ記録を使う。
     if (result.passed.size > (example.best?.passed.size ?? 0)) example.best = result;
@@ -244,13 +264,31 @@ export function summarizePy21Demo(trials) {
   return progress;
 }
 
+function comparisonValues(test, trial, rule) {
+  if (test.input !== undefined) return { title: '入力した値', values: [trial.inputs[0].value] };
+  if (test.code) return { title: '実行した式', values: [test.code.exec(operandsOf(trial.code))[0].trim()] };
+  const values = Object.entries(programVariant(trial.code, rule).values)
+    .filter(([, value]) => value !== undefined)
+    .map(([name, value]) => name + ' = ' + value);
+  return { title: '代入した値', values };
+}
+
 export function py21DemoChecks(q, progress, code) {
   const rule = ruleFor(q);
   const example = progress.get(q.questionId);
   const result = code === undefined ? example?.best : example?.variants.get(programVariant(code, rule).variant);
-  const cases = rule.cases.map(({ label }, index) => ({
-    label, passed: !!result?.passed.has(index), attempted: !!result?.attempted.has(index)
-  }));
-  if (rule.exampleRun) cases.unshift({ label: exampleRunLabel, passed: !!example?.examplePassed, attempted: !!example?.exampleAttempted });
+  const check = (test, label, attempted, passed, comparison) => {
+    const evaluation = { label, passed: !!passed, attempted: !!attempted };
+    if (comparison) {
+      const trial = comparison.passed ?? comparison.attempted;
+      evaluation.comparison = { ...comparisonValues(test, trial, rule), output: trial.stdout,
+        latestMismatch: !!comparison.passed && comparison.attempted !== comparison.passed };
+    }
+    return evaluation;
+  };
+  const cases = rule.cases.map((test, index) =>
+    check(test, test.label, result?.attempted.has(index), result?.passed.has(index), result?.comparisons?.get(index)));
+  if (rule.exampleRun)
+    cases.unshift(check(rule.exampleRun, exampleRunLabel, example?.exampleAttempted, example?.examplePassed, example?.comparison));
   return cases;
 }

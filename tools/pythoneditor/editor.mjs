@@ -1,6 +1,6 @@
 import { LIMITS, APP, FORMAT, DRAFT_FILE_LIMITS, questionKey, validId, validateCatalog, validateDraft, stdinLines, readWorkVersion, newWorkVersion } from './core.mjs?v=20261220-work-history-fixes';
 import { demoCatalog } from './demo.mjs?v=20261218-lesson-code1';
-import { PY21_DEMO_SET, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks } from './demo-py21.mjs?v=20261214-py21-substeps1';
+import { PY21_DEMO_SET, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks } from './demo-py21.mjs?v=20261223-practice-results';
 import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261220-stage2';
 import { DraftStore, draftFileParts } from './storage.mjs?v=20261220-work-history-fixes';
 import { PythonRunner } from './runner.mjs?v=20261220-stage2';
@@ -261,7 +261,10 @@ function exampleWorkKey(q, workId) {
 function versionExampleChecks(q, earned) {
   const workId = draftWorkId(q);
   if (!workId) return null;
-  if (!sourceLesson?.step(q)) return py21DemoChecks(q, summarizePy21Demo(workTrials(q)), effectiveCode(q));
+  if (!sourceLesson?.step(q)) {
+    const includeRuns = productionCourse?.unit.id === 'py21' && earned.length > 1;
+    return py21DemoChecks(q, summarizePy21Demo(workTrials(q), { includeRuns }), effectiveCode(q));
+  }
   const passed = currentJournalStore(q).response(exampleWorkKey(q, workId))?.answer === 'passed';
   return [{ ...earned[0], passed, attempted: passed || !!visibleRun(q) && !runner.active }];
 }
@@ -387,6 +390,30 @@ function renderExerciseChecks() {
     setStatusText(state, label, item.passed ? 'success' : item.attempted ? 'warning' : 'info');
   }
 }
+function renderExampleComparison(line, comparison) {
+  const fields = document.createElement('dl');
+  fields.className = 'course-example-comparison';
+  for (const [title, text] of [
+    [comparison.title, comparison.values.join('\n')],
+    ['実際の出力', comparison.output || '（表示なし）']
+  ]) {
+    const field = document.createElement('div'), term = document.createElement('dt');
+    const value = document.createElement('dd'), content = document.createElement('pre');
+    term.textContent = title;
+    content.textContent = text;
+    if (title === '実際の出力') content.tabIndex = 0;
+    value.append(content);
+    field.append(term, value);
+    fields.append(field);
+  }
+  line.append(fields);
+  if (comparison.latestMismatch) {
+    const note = document.createElement('p');
+    note.className = 'course-example-comparison-note status-text';
+    setStatusText(note, '確認済みの出力を表示中。直近の実行は出力を見直してください。', 'warning');
+    line.append(note);
+  }
+}
 function renderExampleChecks(next, isLast) {
   const panel = $('py21-demo-check');
   panel.hidden = !isExampleStep(question);
@@ -427,6 +454,7 @@ function renderExampleChecks(next, isLast) {
       setStatusText(detail, text, current.passed ? 'success' : current.attempted ? 'warning' : 'info');
       line.append(detail);
     }
+    if (current?.comparison) renderExampleComparison(line, current.comparison);
     return line;
   }));
   $('py21-demo-next').hidden = isLast;
@@ -835,8 +863,8 @@ function renderCourseQuestionWork() {
       ? ['利用できません', 'warning']
       : !connected && cloudPanel?.activeSession ? cloudWorkStatus('auth') : cloudWorkStatus(cloudState);
   const submission = cloudPanel?.hasSchoolQuestion(q) ? cloudPanel.courseSubmissionStatus(q) : null;
-  renderWorkStatus(work, { activity, browser, cloud, submission });
-  renderWorkStatus(saveRow, code ? { browser, cloud } : {});
+  renderWorkStatus(work, { activity, submission });
+  renderWorkStatus(saveRow, { browser, cloud });
   const checksComplete = exerciseCheckKey === key && $('course-exercise-check-count').dataset.tone === 'success';
   const [label = '', tone = ''] = submission ?? [];
   setStatusText($('course-exercise-submit-status'), checksComplete && label === '未提出' ? '動作確認済み・未提出' : label, tone);
@@ -1958,7 +1986,7 @@ function useTrialStorage(scoped) {
   unpersistedDrafts.clear(); updatedInAnotherTab.clear();
   for (const id of ['import-preview', 'restore-options', 'legacy-restore-options', 'legacy-restore-status', 'cloud-preview', 'cloud-options',
     'conflict-code-rows', 'conflict-diff-status', 'conflict-cloud-time', 'conflict-local-time', 'confirmation-cloud-local-preview', 'confirmation-cloud-remote-preview', 'submit-preview',
-    'py21-progress-rows', 'py21-teacher-rows', 'py21-teacher-detail-rows', 'py21-teacher-detail-title', 'py21-checks', 'py21-receipt',
+    'py21-progress-rows', 'py21-teacher-rows', 'py21-teacher-detail-rows', 'py21-teacher-detail-title', 'py21-checks', 'py21-receipt', 'py21-demo-cases',
     'question-list', 'prompt', 'py21-practice-instruction', 'setup-code', 'output', 'error', 'stderr', 'figures']) $(id).replaceChildren();
   confirmationPanel.store = confirmationStore;
   confirmationPanel.selected.clear(); confirmationPanel.answerDrafts.clear();

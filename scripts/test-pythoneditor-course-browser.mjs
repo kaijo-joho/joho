@@ -18,6 +18,7 @@ const scale = display.getByRole('slider', { name: '全体の文字サイズ' });
 const wrap = display.getByRole('checkbox', { name: '長い行を折り返す' });
 const resetDisplay = display.getByRole('button', { name: '表示設定を初期値に戻す' });
 const workState = id => page.locator('#course-question-work [data-work-state="' + id + '"]');
+const saveState = id => page.locator('#course-code-save-status [data-work-state="' + id + '"]');
 const stateIcon = id => workState(id).locator('button');
 const activeTip = page.locator('.joho-tip.show');
 const historyButton = page.getByRole('button', { name: '版の履歴', exact: true });
@@ -71,7 +72,7 @@ try {
   await current('demo-py21-syntax');
   assert.equal(await page.locator('#course-example-navigation').isHidden(), true);
   assert.equal(await stateIcon('activity').getAttribute('aria-label'), '学習状況　未確認');
-  assert.equal(await workState('browser').isHidden(), true);
+  assert.equal(await page.locator('#course-code-save-status').isHidden(), true);
   assert.equal(await historyButton.isHidden(), true);
   await groupHeading.click();
   assert.equal(await groupScore.textContent(), '★1/6');
@@ -115,9 +116,11 @@ try {
     await page.locator('#py21-practice-instruction ol').evaluate(list => getComputedStyle(list).listStyleType));
   assert.equal(await page.locator('#lesson-practice').isVisible(), true);
   assert.equal(await stateIcon('activity').getAttribute('aria-label'), '学習状況　未入力');
-  assert.equal(await stateIcon('browser').getAttribute('aria-label'), 'ブラウザ保存　未保存');
-  assert.equal(await stateIcon('cloud').getAttribute('aria-label'), 'クラウド保存　接続が必要');
-  assert.match(await workState('cloud').locator('[data-work-mark]').getAttribute('href'), /#offline$/);
+  assert.equal(await workState('browser').count(), 0);
+  assert.equal(await workState('cloud').count(), 0);
+  assert.equal(await saveState('browser').innerText(), '未保存');
+  assert.equal(await saveState('cloud').innerText(), '接続が必要');
+  assert.equal(await page.locator('#save-status').isHidden(), true);
   assert.equal(await workState('submission').isHidden(), true);
   await stateIcon('activity').scrollIntoViewIfNeeded();
   await stateIcon('activity').hover();
@@ -125,9 +128,7 @@ try {
   await stateIcon('activity').focus();
   // WebKitの既定ではOption+Tabでボタンを含めて移動する。
   await page.keyboard.press(process.env.PYTHONEDITOR_ENGINE === 'webkit' ? 'Alt+Tab' : 'Tab');
-  assert.equal(await stateIcon('browser').evaluate(node => node === document.activeElement), true);
-  assert.equal(await activeTip.textContent(), 'ブラウザ保存　未保存');
-  await historyButton.focus();
+  assert.equal(await historyButton.evaluate(node => node === document.activeElement), true);
   assert.match(await activeTip.textContent(), /版の履歴を開く.*最初の版/);
   await page.keyboard.press('Enter');
   const historyDialog = page.locator('#course-history-dialog');
@@ -166,14 +167,14 @@ try {
     window.scrollTo(0, 0);
     return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   });
-  await stateIcon('browser').focus();
-  assert.equal(await activeTip.textContent(), 'ブラウザ保存　未保存');
+  await stateIcon('activity').focus();
+  assert.equal(await activeTip.textContent(), '学習状況　未入力');
   await page.evaluate(value => document.querySelector('.CodeMirror').CodeMirror.setValue(value), draft);
-  assert.equal(await activeTip.textContent(), 'ブラウザ保存　保存済み');
-  assert.equal(await page.locator('#course-code-save-status [data-work-state="browser"]').textContent(), '保存済み');
+  assert.equal(await activeTip.textContent(), '学習状況　編集中');
+  assert.equal(await saveState('browser').innerText(), '保存済み');
   assert.equal(await stateIcon('activity').getAttribute('aria-label'), '学習状況　編集中');
-  assert.match(await workState('browser').locator('[data-work-mark]').getAttribute('href'), /#success$/);
-  assert.equal(await stateIcon('cloud').getAttribute('aria-label'), 'クラウド保存　接続が必要');
+  assert.equal(await saveState('browser').evaluate(state => state.parentElement.dataset.tone), 'success');
+  assert.equal(await saveState('cloud').innerText(), '接続が必要');
   await page.locator('#code-cell .cm-comment').waitFor({ state: 'attached' });
   await settingsButton.click();
   assert.equal(await display.getByRole('heading', { name: '表示設定' }).isVisible(), true);
@@ -391,7 +392,7 @@ try {
       assert.equal(await activeTip.count(), 0);
     } else assert.equal(await stepToolsToggle.isHidden(), true);
     assert.equal(await stepTools.locator('.course-heading-icon:visible').evaluateAll(icons =>
-      icons.length === 5 && icons.every(icon => {
+      icons.length === 3 && icons.every(icon => {
         const box = icon.getBoundingClientRect();
         return box.left >= 0 && box.right <= innerWidth + 1 && box.width >= 44 && box.height >= 44;
       })), true);
