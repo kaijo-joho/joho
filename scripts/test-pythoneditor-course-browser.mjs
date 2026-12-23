@@ -22,6 +22,8 @@ const resetDisplay = display.getByRole('button', { name: '表示設定を初期�
 const workState = id => page.locator('#course-question-work [data-work-state="' + id + '"]');
 const practiceSave = page.locator('#course-save-toggle');
 const savePanel = page.locator('#course-save-panel');
+const consoleBounds = () => page.locator('#code-cell, #output-cell').evaluateAll(cells =>
+  cells.map(cell => cell.getBoundingClientRect().toJSON()));
 const practiceSaveIcon = id => practiceSave.locator('[data-save-place="' + id + '"]');
 const saveStatus = id => page.locator('#course-save-' + id + '-status');
 const stateIcon = id => workState(id).locator('button');
@@ -327,13 +329,19 @@ try {
   await page.keyboard.press('Backspace');
   assert.equal(await code(), nestedDraft.slice(0, -1));
   await editor.evaluate((node, value) => node.CodeMirror.setValue(value), draft);
-  await practiceSave.press('Enter');
+  await practiceSave.scrollIntoViewIfNeeded();
+  await practiceSave.focus();
+  const beforeSave = await consoleBounds();
+  await page.keyboard.press('Enter');
   await savePanel.waitFor();
+  assert.deepEqual(await consoleBounds(), beforeSave, 'The save menu leaves the code and output in place');
   assert.match(await savePanel.locator('#course-save-context').textContent(), /確認1.*最初の版/);
   assert.equal(await savePanel.locator('#save-cloud').isDisabled(), true);
   assert.equal(await savePanel.locator('#open-cloud').isDisabled(), true);
   assert.equal(await savePanel.locator('#course-save-connect').isEnabled(), true);
-  await savePanel.locator('#save-browser').press('Enter');
+  await page.keyboard.press(process.env.PYTHONEDITOR_ENGINE === 'webkit' ? 'Alt+Tab' : 'Tab');
+  assert.equal(await savePanel.locator('#save-browser').evaluate(node => node === document.activeElement), true);
+  await page.keyboard.press('Enter');
   assert.equal(await savePanel.isHidden(), true);
   assert.equal(await practiceSave.evaluate(node => node === document.activeElement), true);
   await practiceSave.press('Enter');
@@ -683,7 +691,7 @@ try {
   assert.equal(await page.locator('#py21-practice-editor').isHidden(), true);
   assert.equal(await practiceSave.isVisible(), true);
   await practiceSave.press('Space');
-  assert.equal(await page.locator('#execution > #course-save-panel').isVisible(), true);
+  assert.equal(await savePanel.isVisible(), true);
   await page.keyboard.press('Escape');
   assert.deepEqual((await page.locator('#py21-practice-results pre').allTextContents()).map(x => x.trimEnd()), ['age = 15', 'True']);
   await choices.nth(1).click();
@@ -719,6 +727,18 @@ try {
   assert.equal(await savePanel.isHidden(), true);
   assert.equal(await practiceSave.evaluate(node => node === document.activeElement), true);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+
+  await page.setViewportSize({ width: 390, height: 560 });
+  await practiceSave.evaluate(node => window.scrollBy(0, node.getBoundingClientRect().bottom - innerHeight + 52));
+  await practiceSave.click();
+  const anchor = await practiceSave.boundingBox(), popup = await savePanel.boundingBox();
+  const header = await page.locator('#editor-header').boundingBox();
+  assert.ok(popup.x >= 0 && popup.x + popup.width <= 390 && popup.y >= header.y + header.height);
+  assert.ok(popup.y + popup.height < anchor.y, 'The save menu opens above an anchor near the viewport bottom');
+  await page.mouse.click(4, anchor.y + anchor.height / 2);
+  assert.equal(await savePanel.isHidden(), true);
+  assert.equal(await practiceSave.getAttribute('aria-expanded'), 'false');
+
   await chooseLessonStep('demo-py21-nested');
   await assertPracticeToolbar();
   assert.deepEqual(errors, []);

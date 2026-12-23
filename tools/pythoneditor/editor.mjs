@@ -94,6 +94,31 @@ function closeMenus(restoreFocus=false) {
   closeCourseSave(restoreFocus);
   if (restoreFocus) opener?.querySelector(':scope > summary')?.focus();
 }
+function placeCourseSave() {
+  const panel = $('course-save-panel');
+  if (panel.hidden) return;
+  const anchor = $('course-save-toggle').getBoundingClientRect();
+  const viewport = window.visualViewport;
+  const left = viewport?.offsetLeft ?? 0;
+  const right = left + (viewport?.width ?? document.documentElement.clientWidth);
+  const viewportTop = viewport?.offsetTop ?? 0;
+  const top = Math.max(viewportTop, $('editor-header').getBoundingClientRect().bottom);
+  const bottom = viewportTop + (viewport?.height ?? innerHeight);
+  if (!anchor.width || anchor.bottom <= top || anchor.top >= bottom) {
+    closeCourseSave(true);
+    return;
+  }
+
+  const margin = 8, gap = 6;
+  const above = Math.max(0, anchor.top - gap - top - margin);
+  const below = Math.max(0, bottom - margin - anchor.bottom - gap);
+  panel.style.maxWidth = (right - left - 2 * margin) + 'px';
+  const opensUp = below < panel.scrollHeight && above > below;
+  panel.style.maxHeight = (opensUp ? above : below) + 'px';
+  panel.style.left = Math.max(left + margin, Math.min(anchor.right, right - margin) - panel.offsetWidth) + 'px';
+  panel.style.top = opensUp ? 'auto' : (anchor.bottom + gap) + 'px';
+  panel.style.bottom = opensUp ? (innerHeight - anchor.top + gap) + 'px' : 'auto';
+}
 function setupCourseSaveMenu(tooltip) {
   const toggle = $('course-save-toggle'), panel = $('course-save-panel');
   const fileActions = $('course-file-actions');
@@ -113,9 +138,23 @@ function setupCourseSaveMenu(tooltip) {
     const open = panel.hidden;
     closeMenus();
     tooltip?.hide();
-    panel.hidden = !open;
-    toggle.setAttribute('aria-expanded', String(open));
+    if (open) {
+      panel.hidden = false;
+      toggle.setAttribute('aria-expanded', 'true');
+      placeCourseSave();
+    }
+    toggle.focus({ preventScroll: true });
   });
+  for (const element of [toggle, panel]) {
+    element.addEventListener('focusout', event => {
+      const next = event.relatedTarget;
+      if (next && next !== toggle && !panel.contains(next)) closeCourseSave();
+    });
+  }
+  addEventListener('resize', placeCourseSave);
+  addEventListener('scroll', placeCourseSave, true);
+  window.visualViewport?.addEventListener('resize', placeCourseSave);
+  window.visualViewport?.addEventListener('scroll', placeCourseSave);
   // マウスクリックでボタンにフォーカスしないブラウザでも、閉じた後は入口へ戻す。
   for (const [actions, opener] of [[panel, toggle], [fileActions, info]]) {
     actions.addEventListener('click', event => {
@@ -1166,11 +1205,9 @@ function renderCourseSave(q, ref, browser, cloud) {
   const toolbar = $('course-save-toolbar'), explanation = q.kind === 'explanation';
   const header = explanation ? $('py21-explanation-actions')
     : isExampleStep(q) && !guidedPracticeSteps(q).length ? $('lesson-practice-heading') : toolbar;
-  const panelAfter = explanation ? header : practiceSummaryKey ? toolbar : $('lesson-practice');
-  if (toggle.parentElement !== header || panel.previousElementSibling !== panelAfter) {
+  if (toggle.parentElement !== header || toggle.nextElementSibling !== panel) {
     closeCourseSave();
-    if (toggle.parentElement !== header) header.append(toggle);
-    if (panel.previousElementSibling !== panelAfter) panelAfter.after(panel);
+    header.append(toggle, panel);
   }
   $('course-save-context').textContent = canVersionDraft(q) ? ref.title + '　' + workVersionLabel(ref) : q.title;
   const descriptions = ['保存・読み込み'];
