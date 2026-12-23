@@ -638,9 +638,10 @@ function renderExampleFeedback(cases, work, passed) {
 }
 function renderExampleChecks(next, isLast) {
   const panel = $('py21-demo-check'), example = isExampleStep(question), steps = guidedPracticeSteps(question);
+  const tabs = $('py21-practice-steps'), heading = $('lesson-practice-heading');
   panel.hidden = !example || !!steps.length;
-  $('py21-practice-steps').hidden = !steps.length;
-  $('lesson-practice-heading').hidden = !!steps.length;
+  tabs.hidden = !steps.length;
+  heading.hidden = !!steps.length;
   if (!steps.length) {
     $('py21-practice-next').hidden = $('py21-practice-comparison').hidden = true;
     const editor = $('py21-practice-editor');
@@ -650,6 +651,11 @@ function renderExampleChecks(next, isLast) {
   }
   if (productionCourse) $('course-example-navigation').hidden = !example || isLast;
   if (!example) return;
+  if (productionCourse) {
+    const saveStatus = $('py21-practice-save-status');
+    const header = steps.length ? tabs.parentElement : heading;
+    if (saveStatus.parentElement !== header) header.append(saveStatus);
+  }
   // 作業版を切り替えても、教材として獲得した達成状況を表示する。
   const cases = exampleChecks(question, productionCourse || sourceLesson ? undefined : currentEntry().code);
   const passed = cases.filter(test => test.passed).length;
@@ -1077,9 +1083,8 @@ function renderCourseQuestionWork() {
       : !connected && cloudPanel?.activeSession ? cloudWorkStatus('auth') : cloudWorkStatus(cloudState);
   const submission = cloudPanel?.hasSchoolQuestion(q) ? cloudPanel.courseSubmissionStatus(q) : null;
   renderWorkStatus(work, { activity, submission });
-  const hasCheckTabs = !$('py21-practice-steps').hidden;
-  const checking = hasCheckTabs && !$('py21-practice-editor').hidden;
-  renderWorkStatus(saveRow, hasCheckTabs ? {} : { browser, cloud });
+  const checking = example && !$('py21-practice-editor').hidden;
+  renderWorkStatus(saveRow, example ? {} : { browser, cloud });
   renderWorkStatus(practiceSaveRow, checking ? { browser, cloud } : {});
   const checksComplete = exerciseCheckKey === key && $('course-exercise-check-count').dataset.tone === 'success';
   const [label = '', tone = ''] = submission ?? [];

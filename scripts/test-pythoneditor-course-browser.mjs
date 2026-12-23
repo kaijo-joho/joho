@@ -20,7 +20,6 @@ const scale = display.getByRole('slider', { name: '全体の文字サイズ' });
 const wrap = display.getByRole('checkbox', { name: '長い行を折り返す' });
 const resetDisplay = display.getByRole('button', { name: '表示設定を初期値に戻す' });
 const workState = id => page.locator('#course-question-work [data-work-state="' + id + '"]');
-const saveState = id => page.locator('#course-code-save-status [data-work-state="' + id + '"]');
 const practiceSave = page.locator('#py21-practice-save-status');
 const practiceSaveIcon = id => practiceSave.locator('[data-work-state="' + id + '"] button');
 const stateIcon = id => workState(id).locator('button');
@@ -52,7 +51,7 @@ const assertPracticeFrame = async () => {
       frameBox.left > card.getBoundingClientRect().left &&
       Math.abs(frameBox.left - sampleBox.left) <= 1 && Math.abs(frameBox.right - sampleBox.right) <= 1 &&
       inputBox.left === outputBox.left && inputBox.right === outputBox.right && inputBox.bottom === outputBox.top &&
-      frameBox.bottom < footer.getBoundingClientRect().top;
+      (getComputedStyle(footer).display === 'none' || frameBox.bottom < footer.getBoundingClientRect().top);
   }), true, 'Code and output share an inset frame aligned with the sample, with the footer below it');
 };
 
@@ -66,6 +65,26 @@ const assertPracticeToolbar = async () => {
         const box = button.getBoundingClientRect();
         return Math.abs(box.top - top) <= 1 && box.width >= 44 && box.height >= 44;
       }) && status.getBoundingClientRect().right <= status.parentElement.getBoundingClientRect().right;
+  }), true);
+};
+
+const assertSinglePracticeSave = async () => {
+  await practiceSave.waitFor();
+  assert.equal(await page.locator('#py21-practice-steps').isHidden(), true);
+  assert.equal(await page.locator('#execution > .code-tools').isHidden(), true);
+  assert.equal(await practiceSave.evaluate(status => {
+    const heading = status.parentElement;
+    const box = status.getBoundingClientRect();
+    const title = document.getElementById('lesson-practice-title').getBoundingClientRect();
+    const modelLink = document.getElementById('course-example-link').getBoundingClientRect();
+    const instruction = document.getElementById('py21-practice-instruction').getBoundingClientRect();
+    return heading.id === 'lesson-practice-heading' &&
+      Math.abs(box.right - heading.getBoundingClientRect().right) <= 1 &&
+      box.left >= Math.max(title.right, modelLink.right) && box.bottom <= instruction.top &&
+      [...status.querySelectorAll('button')].every(button => {
+        const target = button.getBoundingClientRect();
+        return target.width >= 44 && target.height >= 44;
+      });
   }), true);
 };
 
@@ -329,8 +348,9 @@ try {
   assert.equal((await page.locator('#py21-lesson-material .lesson-example > pre + .lesson-example-output pre').first().textContent()).trim(), '1 2 3 4 5');
   assert.match(await page.locator('#lesson-practice').textContent(), /見本を入力して実行/);
   await assertPracticeFrame();
-  assert.equal(await practiceSave.isHidden(), true);
-  assert.equal(await saveState('browser').innerText(), '未保存');
+  await assertSinglePracticeSave();
+  assert.equal(await practiceSaveIcon('browser').getAttribute('aria-label'), 'ブラウザ保存　未保存');
+  assert.equal(await practiceSaveIcon('cloud').getAttribute('aria-label'), 'クラウド保存　接続が必要');
   const practice = page.locator('#course-practice');
   const extra = page.locator('#question-list [data-practice="py22-1"]');
   const previous = page.locator('#previous');
@@ -592,8 +612,25 @@ try {
   assert.equal(await page.locator('#py21-practice-steps [data-check]').count(), 4);
   await assertPracticeToolbar();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
-  assert.deepEqual(errors, []);
   console.log('PASS guided practice restores edits and opens the summary in a separate keyboard-accessible tab');
+
+  const chooseLessonStep = async id => {
+    await listToggle.click();
+    const step = list.locator('[data-question="' + id + '"]');
+    if (!await step.isVisible()) await step.locator('xpath=ancestor::details[1]').locator('summary').click();
+    await step.click();
+    await current(id);
+  };
+  await chooseLessonStep('demo-py21-less');
+  await assertSinglePracticeSave();
+  await practiceSaveIcon('cloud').focus();
+  assert.equal(await activeTip.textContent(), 'クラウド保存　接続が必要');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+  await chooseLessonStep('demo-py21-nested');
+  await assertPracticeToolbar();
+  assert.deepEqual(errors, []);
+  console.log('PASS single-check save icons fit without tabs and return beside the tabs after switching steps');
 } finally {
   await browser.close();
   await new Promise(resolve => site.server.close(resolve));
