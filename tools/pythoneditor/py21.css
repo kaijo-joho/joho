@@ -104,6 +104,19 @@ body:has(#workspace[data-active-quiz]) :is(.question-actions, #formal-submit, #i
 }
 .py21-quiz-section > h3 { margin: 0 0 .45em; font-size: 1.15em; }
 .py21-quiz-text { overflow-wrap: anywhere; }
+.py21-quiz-blank {
+  display: inline-block;
+  min-inline-size: 3em;
+  padding-inline: .35em;
+  margin-inline: .1em;
+  border: 1px solid var(--muted);
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+}
 .py21-quiz-item {
   min-inline-size: 0;
   margin: .85rem 0 0;

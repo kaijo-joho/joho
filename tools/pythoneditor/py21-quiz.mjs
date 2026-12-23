@@ -22,6 +22,32 @@ function markdown(text) {
   } else node.textContent = text;
   return node;
 }
+function renderCodeBlanks(code) {
+  const blanks = [...code.textContent.matchAll(/\[([ア-ン])\]/g)];
+  if (!blanks.length) return;
+  const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  let offset = 0;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    nodes.push({ node, start: offset, end: offset + node.length });
+    offset += node.length;
+  }
+
+  // ハイライトで別の要素に分かれた角括弧とカナを、後ろから一つの空欄にする。
+  const range = document.createRange();
+  for (const match of blanks.reverse()) {
+    const start = match.index, end = start + match[0].length;
+    const first = nodes.find(part => start < part.end);
+    const last = nodes.find(part => end <= part.end);
+    const blank = element('span', match[1], 'py21-quiz-blank');
+    blank.setAttribute('role', 'img');
+    blank.setAttribute('aria-label', '空欄 ' + match[1]);
+    range.setStart(first.node, start - first.start);
+    range.setEnd(last.node, end - last.start);
+    range.deleteContents();
+    range.insertNode(blank);
+  }
+}
 function appendSample(parent, source, output) {
   if (!source && !output) return;
   const sample = element('div', undefined, 'prompt');
@@ -32,6 +58,7 @@ function appendSample(parent, source, output) {
     program.setAttribute('aria-label', 'コード');
     const code = element('code', source);
     highlightPythonExample(code);
+    renderCodeBlanks(code);
     program.append(code);
     sample.append(program);
   }
