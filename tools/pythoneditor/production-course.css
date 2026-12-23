@@ -389,11 +389,10 @@ body[data-production-course] #problem-cell .problem-meta { display: none; }
   --lesson-line-gutter: linear-gradient(to right,
     var(--bg) calc(var(--execution-gutter) - 1px),
     var(--line) calc(var(--execution-gutter) - 1px) var(--execution-gutter),
-    var(--lesson-code-background, var(--bg)) var(--execution-gutter));
+    var(--bg) var(--execution-gutter));
   padding: .35em .6em .35em var(--lesson-code-inset);
   background-image: var(--lesson-line-gutter);
 }
-.lesson-example-output pre.lesson-numbered { --lesson-code-background: var(--panel); }
 .lesson-line-number {
   position: sticky;
   inset-inline-start: 0;

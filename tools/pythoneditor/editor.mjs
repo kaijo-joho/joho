@@ -769,7 +769,7 @@ function renderLessonMaterial() {
   const content = sourceLesson?.step(question) ? sourceLesson.material(question) : demoMaterial?.get(reference?.questionId)?.cloneNode(true);
   if (productionCourse && step && content) {
     for (const label of content.querySelectorAll('.lesson-example-output > .lesson-output-label')) label.remove();
-    for (const block of content.querySelectorAll('pre.python, pre.result, .lesson-example-output pre')) numberLessonLines(block);
+    for (const block of content.querySelectorAll('pre.python:not(.result, .lesson-example-output pre)')) numberLessonLines(block);
   }
   $('py21-lesson-material').hidden = !step || !content;
   $('py21-lesson-material').replaceChildren(...(step && content ? [content] : []));

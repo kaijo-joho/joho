@@ -142,27 +142,26 @@ try {
   const pair = page.locator('#py21-lesson-material .lesson-example');
   assert.equal(await pair.locator('.lesson-model-label, .lesson-output-label').count(), 0);
   assert.equal(await pair.locator('pre.python + .lesson-example-output pre.result').count(), 1);
-  for (const block of [example, pair.locator('pre.result code')]) {
-    const content = await block.evaluate(code => {
-      const selection = getSelection(), range = new Range();
-      range.selectNodeContents(code);
-      selection.removeAllRanges();
-      selection.addRange(range);
-      const selected = selection.toString();
-      selection.removeAllRanges();
-      const pre = code.closest('pre');
-      const start = pre.getBoundingClientRect().left + parseFloat(getComputedStyle(pre).paddingInlineStart);
-      const markers = [...code.querySelectorAll('.lesson-line-number[aria-hidden="true"]')];
-      return {
-        text: code.textContent, selected,
-        numbers: markers.map(marker => getComputedStyle(marker, '::before').content),
-        gutterAligned: markers.every(marker => Math.abs(marker.getBoundingClientRect().left - start) < 1)
-      };
-    });
-    assert.equal(content.selected, content.text);
-    assert.deepEqual(content.numbers, content.text.split('\n').map((_, index) => '"' + (index + 1) + '"'));
-    assert.equal(content.gutterAligned, true);
-  }
+  const content = await example.evaluate(code => {
+    const selection = getSelection(), range = new Range();
+    range.selectNodeContents(code);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const selected = selection.toString();
+    selection.removeAllRanges();
+    const pre = code.closest('pre');
+    const start = pre.getBoundingClientRect().left + parseFloat(getComputedStyle(pre).paddingInlineStart);
+    const markers = [...code.querySelectorAll('.lesson-line-number[aria-hidden="true"]')];
+    return {
+      text: code.textContent, selected,
+      numbers: markers.map(marker => getComputedStyle(marker, '::before').content),
+      gutterAligned: markers.every(marker => Math.abs(marker.getBoundingClientRect().left - start) < 1)
+    };
+  });
+  assert.equal(content.selected, content.text);
+  assert.deepEqual(content.numbers, content.text.split('\n').map((_, index) => '"' + (index + 1) + '"'));
+  assert.equal(content.gutterAligned, true);
+  assert.equal(await pair.locator('.lesson-example-output :is(.lesson-numbered, .lesson-line-number)').count(), 0);
   assert.equal(await pair.evaluate(element => {
     const code = element.querySelector('pre.python').getBoundingClientRect();
     const output = element.querySelector('.lesson-example-output').getBoundingClientRect();
