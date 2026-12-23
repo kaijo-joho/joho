@@ -1,4 +1,4 @@
-const helpDeskURL = 'https://joho.kaijo.ed.jp/help-desk/preview/?app=pythoneditor';
+import { courseHelpURL, mountCourseHelpDesk } from './course-help-desk.mjs?v=python-course-help-r1';
 const geometryKey = 'joho.pythoneditor.senpai-window.v1';
 const dockKey = 'joho.pythoneditor.senpai-dock.v1';
 const $ = id => document.getElementById(id);
@@ -32,12 +32,19 @@ function setFace(image, face) {
   if (image.src !== src) image.src = src;
 }
 
-function schoolHelpLink(label) {
-  const link = element('a', '', label);
-  link.href = helpDeskURL;
+function independentHelpLink() {
+  const link = element('a', '', '↗');
+  link.href = courseHelpURL;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
+  labelHelpIcon(link, 'Python講座のヘルプを別タブで開く');
   return link;
+}
+
+function labelHelpIcon(control, label) {
+  control.classList.add('senpai-desk-icon');
+  control.setAttribute('aria-label', label);
+  control.dataset.tip = label;
 }
 
 function topic(id, label) {
@@ -71,14 +78,17 @@ function readDock() {
 export function createCourseSenpai({ root, opener, bounds, returnToEditor, refreshEditor, currentRun, goToLine, guide }) {
   const documentRoot = document.body;
   const help = topic('help-desk', '情報科ヘルプデスク');
-  help.append(element('h3', '', '情報科ヘルプデスク'),
-    element('p', '', '使い方を調べるほか、学校アカウントで相談できます。'),
-    schoolHelpLink('Pythonエディタのヘルプを開く'));
   const diagnosis = topic('code-help', 'コードの相談');
   const noDiagnosis = element('p', '', 'コードを実行して「エラーを探す」か「出力を見直す」を押すと、ここにヒントが表示されます。');
   diagnosis.append(noDiagnosis);
   const legacyAdvice = $('legacy-error-advice-help');
   legacyAdvice?.replaceWith(element('p', '', 'ヒントは「コードの相談」の小窓で確認します。先生への相談や使い方の案内は、情報科ヘルプデスクから開けます。'));
+  root.querySelector('[data-help-topic="about"]').replaceChildren(
+    element('h3', '', 'このアプリについて'),
+    element('p', '', 'Python講座 0.1.2 BETA・本番前検証版。海城中学高等学校 情報科 © 2026。'),
+    element('p', '', '学校のMacのGoogle Chromeを推奨します。Pythonはブラウザ内で実行します。'),
+    element('p', '', '作業はブラウザに保存します。学校アカウントへの接続中は、教材に応じてクラウドへの保存と試用提出が使えます。学校への相談はヘルプデスクの相談フォームから送信します。')
+  );
   root.prepend(diagnosis, help);
   root.classList.add('senpai-window');
 
@@ -101,7 +111,8 @@ export function createCourseSenpai({ root, opener, bounds, returnToEditor, refre
   const residentButton = button('', () => {
     if (!root.hidden) {
       if (root.dataset.minimized === 'true') root.querySelector('[data-help-minimize]').click();
-      content.focus({ preventScroll: true });
+      if (root.dataset.topic === 'help-desk') desk.open();
+      else content.focus({ preventScroll: true });
       return;
     }
     calloutChoice = callout.hidden;
@@ -144,6 +155,9 @@ export function createCourseSenpai({ root, opener, bounds, returnToEditor, refre
   divider.setAttribute('aria-label', 'コードの相談の幅を変更');
   divider.dataset.tip = '矢印キーまたはドラッグで幅を変更';
   divider.hidden = true;
+  const toCode = button('ヒント', () => open('code-help', origin));
+  toCode.setAttribute('aria-label', 'コードの相談に戻る');
+  toCode.hidden = true;
 
   // 使い方のボタンからは、前回が相談でも学校のヘルプ入口を開く。
   opener.addEventListener('click', event => {
@@ -155,14 +169,25 @@ export function createCourseSenpai({ root, opener, bounds, returnToEditor, refre
 
   const shell = globalThis.JohoToolHelpResizable.create({
     root, opener, title: '情報科ヘルプデスク', bounds, returnToEditor,
-    storageKey: geometryKey,
-    headerActions: ({ returnButton }) => {
+    storageKey: geometryKey, wideHeightRatio: .85,
+    headerActions: ({ reset, returnButton }) => {
       const controls = element('div', 'senpai-window-tools');
       const toHelp = button('ヘルプ', () => openHelp(origin));
       toHelp.className = 'senpai-other-view';
+      const about = button('ⓘ', () => open('about', origin));
+      labelHelpIcon(about, 'このアプリについて');
+      labelHelpIcon(reset, '位置を戻す');
+      if (window.JohoIcons) reset.replaceChildren(JohoIcons.create('restart'));
+      else reset.textContent = '↺';
+      reset.addEventListener('click', () => {
+        preferred.docked = false;
+        preferred.width = 370;
+        saveDock();
+        updatePlacement();
+      });
       returnButton.textContent = '実習へ';
       returnButton.classList.add('senpai-return');
-      controls.append(toHelp, dockButton, returnButton);
+      controls.append(toHelp, toCode, about, independentHelpLink(), reset, dockButton, returnButton);
       return controls;
     }
   });
@@ -170,6 +195,10 @@ export function createCourseSenpai({ root, opener, bounds, returnToEditor, refre
   const heading = root.querySelector('.tool-help__heading-text');
   const topicLabel = root.querySelector('.tool-help__topic-label');
   const content = root.querySelector('.tool-help__content');
+  const desk = mountCourseHelpDesk(help, {
+    isActive: () => !root.hidden && root.dataset.minimized !== 'true' && root.dataset.topic === 'help-desk',
+    onClose: () => shell.close(false)
+  });
   const restoreTarget = () => origin === opener ? opener.closest('details')?.querySelector('summary') ?? opener : origin;
   opener.setAttribute('aria-label', '使い方・ヘルプデスク');
   opener.title = '使い方・ヘルプデスク';
@@ -207,12 +236,16 @@ export function createCourseSenpai({ root, opener, bounds, returnToEditor, refre
   }
 
   function syncTopic() {
-    addressing = root.querySelector('.tool-help__topics').value === 'code-help';
+    const topicId = root.querySelector('.tool-help__topics').value;
+    root.dataset.topic = topicId;
+    addressing = topicId === 'code-help';
     heading.textContent = addressing ? 'コードの相談' : '情報科ヘルプデスク';
     heading.closest('h2').setAttribute('aria-label', heading.textContent);
     topicLabel.hidden = addressing;
     content.setAttribute('aria-label', addressing ? 'パイソン先輩との相談' : '選択した項目の説明');
-    root.querySelector('.senpai-other-view').hidden = !addressing;
+    root.querySelector('.senpai-other-view').hidden = topicId === 'help-desk';
+    toCode.hidden = topicId !== 'help-desk' || !currentDiagnosis;
+    if (topicId === 'help-desk') desk.open();
   }
 
   function open(id, source) {
@@ -347,7 +380,7 @@ export function createCourseSenpai({ root, opener, bounds, returnToEditor, refre
       const ask = button(error ? 'このエラーを相談する' : '出力について相談する', () => {
         if (currentRun() !== runId) return;
         const next = reply('AIでの相談は接続準備中です。先生への相談は情報科ヘルプデスクから開けます。');
-        next.bubble.append(schoolHelpLink('情報科ヘルプデスクを開く'));
+        next.bubble.append(button('情報科ヘルプデスクを開く', () => openHelp(origin)));
         ask.hidden = true;
         diagnosis.append(next.row);
         next.bubble.tabIndex = -1;
@@ -368,6 +401,8 @@ export function createCourseSenpai({ root, opener, bounds, returnToEditor, refre
   function reset() {
     currentDiagnosis = null;
     diagnosis.replaceChildren(noDiagnosis);
+    toCode.hidden = true;
+    desk.reset();
     origin = opener;
     if (addressing && !root.hidden) {
       restoreOnClose = false;

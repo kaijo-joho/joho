@@ -27,6 +27,7 @@ const avatar = page.locator('.senpai-resident > button');
 const bubble = page.locator('.senpai-callout');
 const panel = id('operation-help');
 const hint = panel.locator('[data-help-topic="code-help"]');
+const independent = panel.locator('.senpai-help-notice a');
 const review = id('find-errors');
 const setCode = code => page.evaluate(value => document.querySelector('#code-cell .CodeMirror').CodeMirror.setValue(value), code);
 const guide = text => page.waitForFunction(text => document.querySelector('.senpai-callout p')?.textContent.includes(text), text);
@@ -79,8 +80,10 @@ try {
   await review.click();
   await hint.getByRole('button', { name: 'このエラーを相談する' }).click();
   assert.match(await hint.textContent(), /接続準備中/);
-  const deskLink = hint.getByRole('link', { name: '情報科ヘルプデスクを開く' });
-  assert.equal(await deskLink.getAttribute('href'), 'https://joho.kaijo.ed.jp/help-desk/preview/?app=pythoneditor');
+  await hint.getByRole('button', { name: '情報科ヘルプデスクを開く' }).click();
+  await independent.waitFor();
+  assert.equal(await independent.getAttribute('href'), 'https://joho.kaijo.ed.jp/help-desk/preview/?app=pythoneditor&mode=course');
+  await panel.locator('.tool-help__topics').selectOption('code-help');
   assert.deepEqual(externalPosts, []);
   const guideText = await hint.textContent();
   await panel.getByRole('button', { name: '右に固定', exact: true }).click();
@@ -94,7 +97,7 @@ try {
   assert.ok((await bounds())[1] < dockLeft);
   await id('settings-menu').locator('summary').first().click();
   await id('help-button').click();
-  await panel.getByRole('link', { name: 'Pythonエディタのヘルプを開く' }).waitFor();
+  await independent.waitFor();
   await panel.locator('.tool-help__topics').selectOption('code-help');
   assert.equal(await hint.textContent(), guideText);
   await panel.getByRole('button', { name: '小窓に戻す', exact: true }).click();
@@ -129,7 +132,7 @@ try {
   await panel.locator('[data-help-close]').click();
   await id('settings-menu').locator('summary').first().click();
   await id('help-button').click();
-  await panel.getByRole('link', { name: 'Pythonエディタのヘルプを開く' }).waitFor();
+  await independent.waitFor();
   await panel.locator('.tool-help__topics').press('Escape');
   await page.waitForFunction(() => document.activeElement.matches('#settings-menu > summary'));
   assert.equal(await bubble.isHidden(), true);

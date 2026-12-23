@@ -6,26 +6,28 @@ import { procedurePlan, startProcedure, procedureMessage, answerProcedure, revis
 import { findFaqs, makeFaqHandoff, validateFaqHandoff, courseFilters, makeCourseHandoff, validateCourseHandoff, legacyLocation } from './faq-core.mjs?v=target-tabs-20261116';
 import { mountDisplayControls } from './display-ui.mjs?v=readable-guides-20261116';
 import { LIVE_DESK, deskHandoffUrl, deskCasesUrl } from './handoff.mjs?v=live-handoff-20261118';
-import { readEmbedRequest, embedGuide, connectEmbed } from './embed-bridge.mjs?v=desk-browse-solved-20261210-r1';
+import { readEmbedRequest, embedGuide, connectEmbed } from './embed-bridge.mjs?v=python-course-help-r1';
 
 const pageUrl = new URL(location.href);
 const embedded = document.body?.hasAttribute('data-help-embed') === true;
 const request = embedded ? readEmbedRequest(pageUrl) : null;
 const publicSite = LIVE_DESK && pageUrl.origin === 'https://joho.kaijo.ed.jp';
-const standaloneFinal = publicSite && !embedded && window.parent === window &&
-  pageUrl.searchParams.get('app') === 'htmleditor' && pageUrl.searchParams.get('mode') === 'final';
-const embeddedMode = publicSite && request && window.parent !== window && window.origin === 'null'
-  ? request.mode : '';
-const guideMode = standaloneFinal ? 'final' : embeddedMode;
+const standaloneMode = publicSite && !embedded && window.parent === window
+  ? [{ appId: 'htmleditor', mode: 'final' }, { appId: 'pythoneditor', mode: 'course' }]
+    .find(({ appId, mode }) => pageUrl.searchParams.get('app') === appId && pageUrl.searchParams.get('mode') === mode)
+  : null;
+const guideTarget = standaloneMode || (publicSite && window.parent !== window && window.origin === 'null' ? request : null);
 let modeGuide = null;
-if (guideMode === 'final') {
+if (guideTarget?.mode === 'final') {
   modeGuide = await import('./html-final-guide.mjs?v=html-final-help-20261220-r5').then(module => module.htmlFinalGuide, () => null);
-} else if (guideMode === 'practice') {
+} else if (guideTarget?.mode === 'practice') {
   modeGuide = await import('./html-practice-guide.mjs?v=html-lesson-help-20261120-r1').then(module => module.htmlPracticeGuide, () => null);
+} else if (guideTarget?.mode === 'course') {
+  modeGuide = await import('./python-course-guide.mjs?v=python-course-help-r1').then(module => module.pythonCourseGuide, () => null);
 }
 const embedding = embedGuide(request, modeGuide);
-const draftGuides = embedding ? {htmleditor: modeGuide}
-  : standaloneFinal ? { ...publicGuides, htmleditor: modeGuide } : publicGuides;
+const draftGuides = embedding ? { [request.appId]: modeGuide }
+  : standaloneMode ? { ...publicGuides, [standaloneMode.appId]: modeGuide } : publicGuides;
 if (embedding) validateGuide(modeGuide);
 if (!embedded) {
   validateGuide(sampleGuide);
@@ -35,9 +37,11 @@ const appIds = apps.map(app => app.id);
 const appName = id => apps.find(app => app.id === id)?.name || '分からない・その他';
 const guideFor = id => draftGuides[id] || sampleGuide;
 const isFinalHelp = id => draftGuides[id]?.mode === 'final';
+const isCourseHelp = id => draftGuides[id]?.mode === 'course';
 const publicTargets = [
   ...apps.map(app => ({ key: 'app:' + app.id, kind: 'app', id: app.id,
-    label: standaloneFinal && app.id === 'htmleditor' ? app.name + '（最終課題モード）' : app.name })),
+    label: isCourseHelp(app.id) || standaloneMode?.mode === 'course' && app.id === 'pythoneditor' ? 'Python講座' :
+      standaloneMode?.mode === 'final' && app.id === 'htmleditor' ? app.name + '（最終課題モード）' : app.name })),
   ...[...new Map(legacyFaq.entries.map(entry => [entry.course, entry.course_label]))].map(([id, label]) => ({ key: 'course:' + id, kind: 'course', id, label })),
 ];
 const main = document.querySelector('#main');
@@ -176,7 +180,9 @@ function applyPublicLocation(href, preserve = false) {
 function addPublicRoute(url) {
   const target = targetDetails();
   if (target) url.searchParams.set(target.kind === 'course' ? 'course' : 'app', target.id);
-  if (standaloneFinal && target?.kind === 'app' && target.id === 'htmleditor') url.searchParams.set('mode', 'final');
+  if (standaloneMode && target?.kind === 'app' && target.id === standaloneMode.appId) {
+    url.searchParams.set('mode', standaloneMode.mode);
+  }
   const operation = state.publicMode === 'search' ? state.searchItem : state.publicMode === 'browse' ? state.browseItem : null;
   if (target?.kind === 'app' && operation?.appId === target.id) url.searchParams.set('operation', operation.itemId);
   if (target?.kind === 'course') {
@@ -216,9 +222,11 @@ function publicPage(beforeReply) {
       state.targetPickerOpen = !state.targetPickerOpen; render();
       document.querySelector(state.targetPickerOpen ? '#public-target' : '#change-target')?.focus();
     }, false, { id: 'change-target', class: 'quiet-button', 'aria-controls': 'target-picker', 'aria-expanded': String(state.targetPickerOpen) }));
-  if (standaloneFinal && target.kind === 'app' && target.id === 'htmleditor' && !modeGuide) {
-    return [heading, picker, card(p('最終課題のヘルプを読み込めませんでした。'),
-      el('a', { href: '/tools/htmleditor/?mode=final' }, '最終課題モードを開く'))];
+  if (standaloneMode && target.kind === 'app' && target.id === standaloneMode.appId && !modeGuide) {
+    const course = standaloneMode.mode === 'course';
+    return [heading, picker, card(p(course ? 'Python講座のヘルプを読み込めませんでした。' : '最終課題のヘルプを読み込めませんでした。'),
+      course ? el('a', { href: '/tools/pythoneditor/production-test-py21.html' }, 'Python講座を開く')
+        : el('a', { href: '/tools/htmleditor/?mode=final' }, '最終課題モードを開く'))];
   }
   if (noGuide) return [heading, picker, card(el('h2', {}, '困っていることを教えてください'),
     p('学校アカウント専用の相談画面で、内容を入力できます。送信前に確認できます。'),
@@ -668,7 +676,7 @@ function faqNode(node) {
 function prepareConsultation(context, showSchoolPage = openSchoolPage) {
   if (LIVE_DESK) {
     let route = { targetId: context.appId };
-    if (context.kind === 'guide' && !isFinalHelp(context.appId)) {
+    if (context.kind === 'guide' && !isFinalHelp(context.appId) && !isCourseHelp(context.appId)) {
       const guide = draftGuides[context.appId];
       const opId = context.payload.viewed_item_id;
       if (guide && Object.hasOwn(guide.operations, opId)) route = { ...route, guideId: context.appId + ':' + opId, guideRevision: guide.guide_revision };
@@ -1019,7 +1027,15 @@ const finalOperations = [
   ['編集・保存・表示', 'final-edit final-save final-preview final-display final-restore'],
   ['提出方法を確認', 'final-submit'],
 ];
-const groupsFor = id => isFinalHelp(id) ? finalOperations : operationGroups[id] || [];
+const courseOperations = [
+  ['単元を選ぶ・学校アカウントに接続する', 'select-question trial-connect'],
+  ['例文を試す・コードを実行する', 'example run input find-error'],
+  ['保存する・続きから始める', 'save-browser cloud-restore save-file'],
+  ['演習を提出する・確認テストを受ける', 'trial-submit trial-result quiz'],
+  ['調べる・相談する', 'help'],
+];
+const groupsFor = id => isFinalHelp(id) ? finalOperations
+  : isCourseHelp(id) ? courseOperations : operationGroups[id] || [];
 
 function showOperationList() {
   if (state.publicMode !== 'browse') {

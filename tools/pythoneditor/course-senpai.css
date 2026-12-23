@@ -64,11 +64,37 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
 .senpai-window { z-index: 18; }
 .senpai-window .tool-help__header { flex-wrap: wrap; }
 .senpai-window .tool-help__heading { flex: 1 1 8em; }
-.senpai-window .tool-help__header-controls { display: flex; align-items: center; margin-inline-start: auto; }
-.senpai-window-tools { display: flex; flex: none; align-items: center; gap: 4px; }
+.senpai-window .tool-help__header-controls { display: flex; align-items: center; max-width: 100%; margin-inline-start: auto; }
+.senpai-window-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 4px; }
 .senpai-window .senpai-window-tools button { font-size: .9em; overflow-wrap: anywhere; }
+.senpai-window .senpai-desk-icon {
+  display: inline-grid;
+  place-items: center;
+  min-width: 34px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  color: inherit;
+  text-decoration: none;
+}
+.senpai-window .senpai-desk-icon:is(:hover, :focus-visible) { background: var(--hover); }
+.senpai-window .senpai-desk-icon[aria-label="位置を戻す"] svg { width: 19px; height: 19px; }
+.senpai-window[data-topic="code-help"] .senpai-desk-icon { display: none; }
 .senpai-window .tool-help__main:has(.tool-help__topic-label[hidden]) { grid-template-rows: minmax(0, 1fr); }
+.senpai-window[data-topic="help-desk"]:has(.senpai-help-desk[data-state="ready"]) .tool-help__main {
+  grid-template-rows: minmax(0, 1fr);
+}
+.senpai-window[data-topic="help-desk"]:has(.senpai-help-desk[data-state="ready"]) .tool-help__topic-label {
+  display: none;
+}
 .senpai-window .tool-help__content { padding: .9em; }
+.senpai-window[data-topic="help-desk"] .tool-help__content { padding: 0; overflow: hidden; scrollbar-gutter: auto; }
+.senpai-help-desk,
+.senpai-help-desk iframe { width: 100%; height: 100%; }
+.senpai-help-desk iframe { display: block; border: 0; }
+.senpai-help-notice { height: 100%; padding: .9em; overflow: auto; }
+.senpai-help-notice a { display: block; margin-top: .5em; }
 .senpai-window .tool-help__content .senpai-message p,
 .senpai-window .tool-help__content .senpai-context p { margin: 0; }
 .senpai-context {
@@ -128,8 +154,10 @@ body[data-senpai-docked] .senpai-window .tool-help__resize { display: none; }
   .senpai-window .senpai-dock-toggle { display: none; }
 }
 @media (max-width: 500px) {
-  .senpai-window .senpai-return { display: none; }
   .senpai-callout { max-width: min(19em, calc(100vw - 80px)); }
+}
+@media (pointer: coarse) {
+  .senpai-window .senpai-desk-icon { min-width: 44px; }
 }
 @media print {
   .senpai-resident { display: none !important; }

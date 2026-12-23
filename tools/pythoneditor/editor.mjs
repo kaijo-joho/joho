@@ -2784,7 +2784,7 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=20261224-senpai1');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=python-course-help-r1');
       courseSenpai = createCourseSenpai({
         ...helpOptions, guide: courseSenpaiGuide, currentRun: () => diagnosticRun()?.runId,
         goToLine: goToErrorLine, refreshEditor: () => cm?.refresh()
