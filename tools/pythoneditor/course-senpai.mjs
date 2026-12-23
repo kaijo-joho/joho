@@ -1,5 +1,5 @@
 import { courseHelpURL, mountCourseHelpDesk } from './course-help-desk.mjs?v=python-course-help-r1';
-import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=1';
+import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=2';
 const geometryKey = 'joho.pythoneditor.senpai-window.v1';
 const dockKey = 'joho.pythoneditor.senpai-dock.v1';
 const $ = id => document.getElementById(id);

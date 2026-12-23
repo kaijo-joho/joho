@@ -146,6 +146,9 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
   font-size: 1em;
   resize: vertical;
 }
+.senpai-advice-count { font-size: .85em; color: var(--muted); }
+.senpai-advice-count[data-over-limit] { color: var(--danger); }
+.senpai-advice-quota { font-weight: 650; }
 .senpai-private-advice button { justify-self: start; margin-block: .15em; }
 .senpai-private-advice [role="status"]:empty { display: none; }
 .senpai-window [data-help-topic="ai-history"] details { margin-block: .6em; }
