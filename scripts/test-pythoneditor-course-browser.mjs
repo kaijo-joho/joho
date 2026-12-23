@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { createEditorServer } from './serve-pythoneditor.mjs';
 import { productionTestUnits } from '../tools/pythoneditor/course-units.mjs';
+import { productionTestStoragePrefix, productionTestUnit } from '../tools/pythoneditor/production-test.mjs';
 
 const { chromium, webkit } = createRequire(import.meta.url)('playwright');
 const site = await createEditorServer({ isolate: false });
@@ -92,9 +93,9 @@ try {
     return code.left === output.left && code.width === output.width && code.bottom === output.top;
   }), true);
   assert.equal(await page.locator('#workspace > #py21-practice-warning').isHidden(), true);
-  assert.equal(await page.locator('#execution > #output-cell + #py21-demo-check').isVisible(), true);
-  assert.equal(await page.locator('#py21-demo-check-count').textContent(), '0 / 3 確認済み');
-  assert.equal(await page.locator('#course-example-earned-count').isHidden(), true);
+  assert.equal(await page.locator('#execution > #output-cell + #py21-practice-actions').isVisible(), true);
+  assert.equal(await page.locator('#py21-demo-check').isHidden(), true);
+  assert.equal(await page.locator('#py21-practice-comparison').isHidden(), true);
   assert.equal(await page.locator('#course-step-position').count(), 0);
   assert.equal(await stepToolsToggle.isHidden(), true);
   assert.equal(await stepTools.evaluate(tools => {
@@ -106,14 +107,15 @@ try {
       heading.getBoundingClientRect().right - icons.right <= 1;
   }), true);
   assert.equal(await page.locator('#py21-practice-instruction .py21-check-star').count(), 0);
-  assert.equal(await page.locator('#py21-demo-cases .py21-check-star[data-complete="false"]').count(), 3);
-  assert.equal(await page.locator('#course-practice-remaining').textContent(), 'あと3つ確認できます。');
+  const checks = page.locator('#py21-practice-steps button');
+  assert.deepEqual(await checks.allTextContents(), ['①☆', '②☆', '③☆']);
+  assert.equal(await checks.first().getAttribute('aria-current'), 'step');
+  assert.equal(await checks.nth(1).isDisabled(), true);
+  assert.equal(await page.locator('#py21-practice-next').isDisabled(), true);
   assert.equal(await page.locator('#execution + #course-example-navigation > #py21-demo-next').isVisible(), true);
   assert.equal(await page.locator('#py21-demo-next.primary').count(), 0);
-  assert.equal(await page.locator('#lesson-check-guide').isVisible(), true);
-  assert.equal(await page.locator('#py21-demo-cases li').count(), 3);
-  assert.equal(await page.locator('#py21-demo-cases').evaluate(list => getComputedStyle(list).listStyleType),
-    await page.locator('#py21-practice-instruction ol').evaluate(list => getComputedStyle(list).listStyleType));
+  assert.match(await page.locator('#py21-practice-instruction').textContent(), /^①.*age = 16/s);
+  assert.doesNotMatch(await page.locator('#py21-practice-instruction').textContent(), /age = 14|age = 15/);
   assert.equal(await page.locator('#lesson-practice').isVisible(), true);
   assert.equal(await stateIcon('activity').getAttribute('aria-label'), '学習状況　未入力');
   assert.equal(await workState('browser').count(), 0);
@@ -223,7 +225,7 @@ try {
   await page.locator('#previous').click();
   await current('demo-py21-if');
   assert.equal(await warning.isHidden(), true);
-  console.log('PASS connected examples, practice results below output, and warning above the next step');
+  console.log('PASS connected examples, guided practice, and warning above the next step');
   await tab('lesson').focus();
   await page.keyboard.press('ArrowRight');
   assert.equal(await tab('exercises-py21a').evaluate(button => button === document.activeElement), true);
@@ -470,8 +472,42 @@ try {
   assert.equal(await tab('exercises-py11a').getAttribute('aria-selected'), 'true');
   assert.equal(await newEdition.count(), 0);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
-  assert.deepEqual(errors, []);
   console.log('PASS responsive sidebar, overflow, progress list, quiz destination and signed-out archive navigation');
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(site.url + 'production-test-py21.html?set=demo-py21&question=demo-py21-or&version=demo-py21-v1');
+  await current('demo-py21-or');
+  const source = 'age = 15\nprint(age <= 17 or age >= 65)\n';
+  await page.evaluate(async ({ prefix, source }) => {
+    const { ConfirmationStore } = await import('./confirmation-store.mjs?v=20261220-work-history-fixes');
+    const { DraftStore } = await import('./storage.mjs?v=20261220-work-history-fixes');
+    const ref = { questionId: 'demo-py21-or', version: 'demo-py21-v1' };
+    const drafts = new DraftStore(undefined, { keyPrefix: prefix });
+    drafts.write({ ...ref, code: source, updatedAt: new Date().toISOString() });
+    drafts.last({ index: 0, reached: 0 }, 'checks.' + ref.version + '/' + ref.questionId);
+    await new ConfirmationStore(undefined, { keyPrefix: prefix + 'demo-py21.' }).record({
+      source: ref, code: source, inputs: [], stdout: 'True\n', stderr: '', outcome: 'success', truncated: false
+    }, { workId: 'first' });
+  }, { prefix: productionTestStoragePrefix(productionTestUnit('py21')), source });
+  await page.reload();
+  await current('demo-py21-or');
+  const choices = page.locator('#py21-practice-steps button');
+  await choices.first().locator('[data-complete="true"]').waitFor();
+  await page.locator('#py21-practice-next').press('Enter');
+  assert.equal(await code(), source);
+  assert.equal(await choices.nth(1).getAttribute('aria-current'), 'step');
+  const secondDraft = source.replace('age = 15', 'age = 40');
+  await page.evaluate(second => document.querySelector('.CodeMirror').CodeMirror.setValue(second), secondDraft);
+  await choices.first().click();
+  assert.equal(await code(), source);
+  await choices.nth(1).click();
+  assert.equal(await code(), secondDraft);
+  await page.reload();
+  await choices.nth(1).and(page.locator('[aria-current="step"]')).waitFor();
+  assert.equal(await code(), secondDraft);
+  assert.equal(await choices.first().locator('[data-complete="true"]').count(), 1);
+  assert.deepEqual(errors, []);
+  console.log('PASS guided practice carries the first draft and restores unexecuted check edits after reload');
 } finally {
   await browser.close();
   await new Promise(resolve => site.server.close(resolve));

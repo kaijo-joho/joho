@@ -1,3 +1,5 @@
+import { readWorkVersion } from './core.mjs?v=20261220-work-history-fixes';
+
 export const PY21_DEMO_SET = 'demo-py21';
 export const PY21_DEMO_VERSION = 'demo-py21-v1';
 const exampleRunLabel = '上記の例文を入力・実行';
@@ -183,6 +185,40 @@ export function isPy21DemoQuestion(q) {
   return !!ruleFor(q);
 }
 
+export function py21PracticeSteps(q) {
+  const rule = ruleFor(q);
+  if (!rule) return [];
+  const steps = rule.exampleRun ? [rule.exampleRun, ...rule.cases] : rule.cases;
+  return steps.length > 1 ? steps.map(test => test.instruction) : [];
+}
+
+const checkVersionDigits = 'cdef';
+const firstWorkId = '00000000000040000000000000000000';
+const uuidVersionIndex = 12;
+const withVersionDigit = (id, digit) => id.slice(0, uuidVersionIndex) + digit + id.slice(uuidVersionIndex + 1);
+const draftVersion = (time, id, material) => 'work-' + String(time).padStart(13, '0') + '-' + id + '.' + material;
+
+export function py21PracticeParent(ref) {
+  const version = readWorkVersion(ref?.version);
+  if (!version) return null;
+  const index = checkVersionDigits.indexOf(version.id[uuidVersionIndex]);
+  if (index < 0 || index >= py21PracticeSteps({ ...ref, version: version.materialVersion }).length) return null;
+  const id = withVersionDigit(version.id, '4');
+  const first = version.createdAt === 0 && id === firstWorkId;
+  return { index, version: first ? version.materialVersion : draftVersion(version.createdAt, id, version.materialVersion) };
+}
+
+export function py21PracticeRef(work, index) {
+  const info = readWorkVersion(work.version);
+  // 通常の作業版は UUID v4 を使う。確認ごとの下書きは、その版を示す桁だけで区別する。
+  // 既存の保存先は従来どおり同じ教材ID・教材版で照合できる。
+  const parentId = info?.id ?? firstWorkId;
+  if (parentId[uuidVersionIndex] !== '4' || !checkVersionDigits[index]) return null;
+  const version = draftVersion(info?.createdAt ?? 0, withVersionDigit(parentId, checkVersionDigits[index]),
+    info?.materialVersion ?? work.version);
+  return { ...work, version, title: work.title + '（確認' + (index + 1) + '）' };
+}
+
 function programVariant(code, rule) {
   const values = {};
   let variant = code;
@@ -211,6 +247,22 @@ function operandsOf(code) {
   return code.replace(/#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '');
 }
 
+function programRun(trial, rule) {
+  const { variant, values } = programVariant(trial.code, rule);
+  const input = trial.inputs[0];
+  const entered = input?.value?.normalize('NFKC').trim();
+  const number = !input?.eof && /^[+-]?\d+$/.test(entered || '') ? Number(entered) : null;
+  return { variant, values, number, operands: operandsOf(trial.code) };
+}
+
+export function py21PracticeTrialIndex(trial) {
+  const rule = ruleFor(trial.source);
+  if (!rule) return -1;
+  const steps = rule.exampleRun ? [rule.exampleRun, ...rule.cases] : rule.cases;
+  const run = programRun(trial, rule);
+  return steps.findIndex(step => checkMatches(step, run));
+}
+
 function latestTrial(previous, trial) {
   return previous && Date.parse(previous.at) > Date.parse(trial.at) ? previous : trial;
 }
@@ -225,19 +277,15 @@ export function summarizePy21Demo(trials, { includeRuns = false } = {}) {
   for (const trial of trials) {
     const rule = ruleFor(trial.source);
     if (!rule || trial.outcome !== 'success' || trial.truncated) continue;
-    const { variant, values } = programVariant(trial.code, rule);
+    const run = programRun(trial, rule);
+    const { variant, operands } = run;
     const output = comparableOutput(trial.stdout.trimEnd().split(/\r?\n/).at(-1));
-    const input = trial.inputs[0];
-    const entered = input?.value?.normalize('NFKC').trim();
-    const number = !input?.eof && /^[+-]?\d+$/.test(entered || '') ? Number(entered) : null;
-    const operands = operandsOf(trial.code);
     const usesOperator = /^[<>%]$/.test(rule.operator) ? operands.includes(rule.operator)
       : new RegExp(`\\b${rule.operator}\\b`).test(operands);
 
     if (!progress.has(trial.source.questionId))
       progress.set(trial.source.questionId, { variants: new Map(), cleared: false, exampleAttempted: false, examplePassed: false });
     const example = progress.get(trial.source.questionId);
-    const run = { number, values, operands };
     // 見本どおりの実行は、値を変えて試す前の取組として記録する。
     if (rule.exampleRun && checkMatches(rule.exampleRun, run)) {
       const passed = usesOperator && outputMatches(rule.exampleRun, output);
@@ -259,6 +307,9 @@ export function summarizePy21Demo(trials, { includeRuns = false } = {}) {
     }
     // 一覧には、値だけを変えて試した組のうち最も確認が進んだ記録を使う。
     if (result.passed.size > (example.best?.passed.size ?? 0)) example.best = result;
+    // 表示用の集計では、未確認のうちも試した条件と出力を見返せるようにする。
+    if (includeRuns && (!example.best || !example.best.passed.size && result.attempted.size > example.best.attempted.size))
+      example.best = result;
     if (result.passed.size === rule.cases.length) example.cleared = true;
   }
   return progress;

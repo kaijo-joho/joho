@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="../../css/display-settings.css?v=display-settings-20261026-r1" integrity="sha384-IrW1qsVKYNqen4SeokdHLEIkHSyuGXASeEhOiQ7Ye5uMRD7celjRy4PTw15Prp2w" crossorigin="anonymous">
   <link rel="stylesheet" href="editor.css?v=20261222-practice-checks">
   <link rel="stylesheet" href="py21.css?v=20261219-py21-reviewed1">
-  <link rel="stylesheet" href="production-course.css?v=20261223-practice-results">
+  <link rel="stylesheet" href="production-course.css?v=20261223-practice-check-drafts">
   <link rel="stylesheet" href="course-activities.css?v=20261222-practice-choices">
   <link rel="stylesheet" href="advice.css?v=20261217-error-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
@@ -27,7 +27,7 @@
   <script defer src="vendor/auto-render.min.js"></script>
   <script defer src="../../js/display_settings.js?v=display-settings-20261026-r1" integrity="sha384-mjOLf/HR609aWS9h46tGYa59S393hVpH432c5YV8/BhhXQcm1ic9yMwLAmcsLuA/" crossorigin="anonymous"></script>
   <script defer src="../../js/display_settings_ui.js?v=display-settings-20261026-r1" integrity="sha384-029272WHNXJuqSrj5agqjjZseUCfJCU6a3fm4BZjN5XxnTN6yYLGL6c8oVNWZsOc" crossorigin="anonymous"></script>
-  <script type="module" src="editor.mjs?v=20261223-practice-results"></script>
+  <script type="module" src="editor.mjs?v=20261223-practice-check-drafts"></script>
 </head>
 <body>
   <div id="editor-header">
@@ -266,7 +266,8 @@
           <h3 id="lesson-practice-title">入力して試す</h3>
           <a id="course-example-link" href="#py21-lesson-material" hidden>見本に戻る</a>
         </div>
-        <div id="py21-practice-instruction" class="prompt"></div>
+        <div id="py21-practice-steps" role="group" aria-label="確認の順番" hidden></div>
+        <div id="py21-practice-instruction" class="prompt" tabindex="-1"></div>
       </section>
       <section class="cell" id="code-cell" aria-label="Pythonコード">
         <div id="observation-note" class="notice" hidden></div>
@@ -282,6 +283,11 @@
         <pre id="error" class="error" tabindex="0" hidden></pre><div id="figures"></div>
         </div>
       </section>
+        <div id="py21-practice-actions" hidden><button id="py21-practice-next" type="button" disabled></button></div>
+        <details id="py21-practice-comparison" hidden>
+          <summary>試した値と出力を見る</summary>
+          <ol id="py21-practice-results" aria-label="手順ごとの実行結果"></ol>
+        </details>
         <section id="py21-demo-check" aria-labelledby="py21-demo-check-title" hidden>
           <div class="lesson-check-heading">
             <h3 id="py21-demo-check-title">練習の結果</h3>
@@ -479,7 +485,7 @@
             <li>「ステップ一覧」「問題一覧」「大問一覧」から進む項目を選びます。確認テストでは受験開始後に大問が表示されます。タブが隠れているときは、タブの端にある矢印で表示を移動できます。</li>
       </ol>
       <p>学校アカウントへ接続してから60分以内は、同じタブで単元を切り替えたり再読み込みしたりしても、接続を自動で確認します。上部に「学校アカウントに接続済み」と表示されたら、クラウド保存や提出を使えます。</p>
-      <p>例文のコードと出力例は同じ枠で確認できます。コード欄の上の手順に沿って実行し、出力欄の下の「練習の結果」で☆・★を確かめます。条件分岐で複数の値を試す練習では、試した値と出力を見比べられます。</p>
+      <p>例文のコードと出力例は同じ枠で確認できます。条件分岐の練習に①・②などのボタンがあるときは、確認を一つずつ進めます。初めて先へ進むと直前のコードが入り、番号で戻ると各確認の下書きが開きます。☆・★は上の番号で、実行記録は「試した値と出力を見る」で確かめられます。</p>
       <p>旧版Colabを使っていた学年の生徒は、学校アカウントに接続すると「演習問題」タブの「以前のColab教材を開く」から利用できます。</p>
       <p>ステップ見出し右端のアイコンは、マウスを重ねるかキーボードで選ぶと説明が表示されます。画面が狭いときは「…」で開きます。「コード入力へ」は入力欄に移動し、「見本に戻る」で例文を見返せます。Tabで半角スペース4個分の字下げができます。実行は出力欄の左にある▶か⌘Enterです。</p>
       <p>「例題」はステップ一覧や問題一覧から開けます。選択式の例題では、見本のコードを読んで選択肢を選び、各問の「解答を確認」を押します。コード欄がある例題では、手順を試すと「練習の結果」に「確認済み」が付き、同じページ内で実行履歴を見返せます。</p>

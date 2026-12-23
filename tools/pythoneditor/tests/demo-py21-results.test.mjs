@@ -1,12 +1,33 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { py21DemoChecks, py21ExampleQuestions, summarizePy21Demo } from '../demo-py21.mjs';
+import { py21DemoChecks, py21ExampleQuestions, summarizePy21Demo, py21PracticeSteps,
+  py21PracticeParent, py21PracticeRef } from '../demo-py21.mjs';
+import { newWorkVersion, readWorkVersion, validateDraft, APP, FORMAT } from '../core.mjs';
 
 const question = id => py21ExampleQuestions.find(q => q.questionId === 'demo-py21-' + id);
 const run = (source, code, stdout, second, inputs = []) => ({
   source, code, stdout, at: new Date(second * 1000).toISOString(), inputs, outcome: 'success', truncated: false
 });
 const ages = age => 'age = ' + age + '\nif age < 15:\n    print("15歳未満です")\nelse:\n    print("15歳以上です")\n';
+
+test('8件の確認別下書きは元の教材IDで保存でき、最初の版とやり直しの版を復元できる', () => {
+  const questions = py21ExampleQuestions.filter(q => py21PracticeSteps(q).length);
+  assert.equal(questions.length, 8);
+  assert.equal(questions.reduce((sum, q) => sum + py21PracticeSteps(q).length, 0), 24);
+  for (const q of questions) {
+    const retry = { ...q, version: newWorkVersion(q.version, 1797987600000, '1'.repeat(12) + '4' + '1'.repeat(19)) };
+    assert.equal(py21PracticeParent(q), null);
+    assert.equal(py21PracticeParent(retry), null);
+    const entries = [q, retry].flatMap(work => py21PracticeSteps(q).map((_, index) => {
+      const ref = py21PracticeRef(work, index);
+      assert.deepEqual(py21PracticeParent(ref), { version: work.version, index });
+      assert.equal(ref.questionId, q.questionId);
+      assert.equal(readWorkVersion(ref.version).materialVersion, q.version);
+      return { questionId: ref.questionId, version: ref.version, code: 'print(1)' };
+    }));
+    assert.equal(validateDraft({ app: APP, version: FORMAT, entries }).entries.length, entries.length);
+  }
+});
 
 test('境界値は同じプログラムで比べ、確認済みの出力と★は直近の不一致でも残る', () => {
   const q = question('if');

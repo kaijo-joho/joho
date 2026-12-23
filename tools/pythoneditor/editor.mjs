@@ -1,6 +1,7 @@
 import { LIMITS, APP, FORMAT, DRAFT_FILE_LIMITS, questionKey, validId, validateCatalog, validateDraft, stdinLines, readWorkVersion, newWorkVersion } from './core.mjs?v=20261220-work-history-fixes';
 import { demoCatalog } from './demo.mjs?v=20261218-lesson-code1';
-import { PY21_DEMO_SET, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks } from './demo-py21.mjs?v=20261223-practice-results';
+import { PY21_DEMO_SET, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks,
+  py21PracticeSteps, py21PracticeParent, py21PracticeRef, py21PracticeTrialIndex } from './demo-py21.mjs?v=20261223-practice-check-drafts';
 import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261220-stage2';
 import { DraftStore, draftFileParts } from './storage.mjs?v=20261220-work-history-fixes';
 import { PythonRunner } from './runner.mjs?v=20261220-stage2';
@@ -33,6 +34,8 @@ const entries = new Map(), outputs = new Map(), docs = new Map(), questionGroupT
 let catalog, selectedSet, question, cm, store, runSnapshot, busy = false, pendingImport, pendingLegacySession;
 const unpersistedDrafts = new Set(), updatedInAnotherTab = new Set();
 const selectedDraftVersions = new Map();
+const practicePositions = new Map();
+let practiceComparisonRows = '';
 let historyView;
 let cloudPanel, confirmationStore, confirmationPanel, pendingConfirmationJournal, pendingJournalStore, advicePanel;
 let demoConfirmationStore, demoProgress = new Map(), sourceLesson;
@@ -117,14 +120,17 @@ function rememberWorkSelection(q, version) {
   selectedDraftVersions.set(questionKey(q), version);
   sessionStorage.setItem(tabSelectionKey(q), version);
 }
-function draftQuestion(q = question) {
+function guidedPracticeSteps(q, work = workQuestion(q)) {
+  return productionCourse?.unit.id === 'py21' && work && py21PracticeRef(work, 0) ? py21PracticeSteps(q) : [];
+}
+function workQuestion(q = question) {
   if (!canVersionDraft(q) || readWorkVersion(q.version)) return q;
   const key = questionKey(q);
   if (!selectedDraftVersions.has(key)) {
     let selected = q.version;
     try {
       const choice = sessionStorage.getItem(tabSelectionKey(q)) ?? store?.last(undefined, draftSelectionKey(q))?.version;
-      if (readWorkVersion(choice)?.materialVersion === q.version && store?.readRecord({ ...q, version: choice }))
+      if (readWorkVersion(choice)?.materialVersion === q.version && hasWorkDraft(q, { ...q, version: choice }))
         selected = choice;
       rememberWorkSelection(q, selected);
     } catch { selectedDraftVersions.set(key, selected); }
@@ -132,18 +138,58 @@ function draftQuestion(q = question) {
   const version = selectedDraftVersions.get(key);
   return version === q.version ? q : { ...q, version };
 }
+function practiceReferences(q, work) {
+  return guidedPracticeSteps(q, work).map((_, index) => py21PracticeRef(work, index));
+}
+function hasWorkDraft(q, work) {
+  return [work, ...practiceReferences(q, work)].some(ref => localDraftExists(ref));
+}
+function practicePosition(q, work = workQuestion(q), steps = guidedPracticeSteps(q, work)) {
+  const key = questionKey(work);
+  if (!practicePositions.has(key)) {
+    let saved;
+    try { saved = store?.last(undefined, 'checks.' + key); }
+    catch (error) { showNotice('確認の再開位置を読み込めませんでした。' + error.message, true); }
+    const trials = workTrials(q, work);
+    const complete = py21DemoChecks(q, summarizePy21Demo(trials));
+    const firstPending = complete.findIndex(check => !check.passed);
+    const resume = firstPending === -1 ? steps.length - 1 : firstPending;
+    const index = Number.isInteger(saved?.index) && saved.index >= 0 && saved.index < steps.length ? saved.index : resume;
+    const reached = Number.isInteger(saved?.reached) && saved.reached >= index && saved.reached < steps.length ? saved.reached : index;
+    const existing = practiceReferences(q, work).reduce((last, ref, number) => localDraftExists(ref) ? number : last, -1);
+    const legacyReached = saved ? -1 : trials.reduce((last, trial) => Math.max(last, py21PracticeTrialIndex(trial)), -1);
+    practicePositions.set(key, { index, reached: Math.max(reached, existing, legacyReached) });
+  }
+  return practicePositions.get(key);
+}
+function rememberPracticePosition(work, position) {
+  const key = questionKey(work);
+  practicePositions.set(key, position);
+  try { store?.last(position, 'checks.' + key); }
+  catch (error) { showNotice('確認の再開位置を保存できません。コードは保持しています。' + error.message, true); }
+}
+function draftQuestion(q = question) {
+  const work = workQuestion(q), steps = guidedPracticeSteps(q, work);
+  return steps.length ? py21PracticeRef(work, practicePosition(q, work, steps).index) : work;
+}
 function draftKey(q = question) { return questionKey(draftQuestion(q)); }
 function materialQuestion(ref) {
   const work = readWorkVersion(ref?.version);
+  const check = py21PracticeParent(ref);
   if (!work) return ref;
   return catalog?.sets.flatMap(set => set.questions)
-    .find(q => canVersionDraft(q) && q.questionId === ref.questionId && q.version === work.materialVersion);
+    .find(q => canVersionDraft(q) && q.questionId === ref.questionId && q.version === work.materialVersion &&
+      (!check || check.index < guidedPracticeSteps(q, q).length));
 }
 function findDraftQuestion(ref) {
   const canonical = materialQuestion(ref);
   if (!canonical) return undefined;
   const q = catalog?.sets.flatMap(set => set.questions).find(q => questionKey(q) === questionKey(canonical));
-  return q && (q.version === ref.version ? q : { ...q, version: ref.version });
+  if (!q) return;
+  const check = py21PracticeParent(ref);
+  const version = check?.version ?? ref.version;
+  const work = q.version === version ? q : { ...q, version };
+  return check ? py21PracticeRef(work, check.index) : work;
 }
 function currentEntry(q = question) { return draftEntry(draftQuestion(q)); }
 function draftEntry(q) {
@@ -156,6 +202,24 @@ function draftEntry(q) {
   return entries.get(key);
 }
 function visibleRun(q) { return outputs.get(draftKey(q)); }
+function preparePracticeDraft(q, inherited) {
+  const steps = guidedPracticeSteps(q);
+  if (!steps.length) return;
+  const work = workQuestion(q), { index } = practicePosition(q, work, steps);
+  const ref = py21PracticeRef(work, index);
+  if (localDraftExists(ref)) return;
+  const legacy = draftEntry(work);
+  const fromLegacy = legacy.updatedAt && !practiceReferences(q, work).some(localDraftExists);
+  const previousTrial = !inherited && !fromLegacy
+    ? workTrials(q, work).filter(trial => py21PracticeTrialIndex(trial) === index).sort((a, b) => b.at.localeCompare(a.at))[0]
+    : null;
+  const seed = inherited ?? (fromLegacy ? legacy : previousTrial);
+  if (seed) {
+    const entry = draftEntry(ref);
+    Object.assign(entry, { code: seed.code, stdin: seed.stdin || '', updatedAt: new Date().toISOString() });
+    saveAuto(entry);
+  }
+}
 function codeValue() { return cm ? cm.getValue() : $('code').value; }
 function literalQuoteKey(event) {
   return !event.defaultPrevented && event.cancelable && !event.isComposing && event.keyCode !== 229
@@ -249,7 +313,7 @@ function exampleKey(q, index = 1) {
   return questionKey(q) + '-practice-' + index;
 }
 function draftWorkId(q, ref = draftQuestion(q)) {
-  return canVersionDraft(q) ? readWorkVersion(ref.version)?.id ?? 'first' : undefined;
+  return canVersionDraft(q) ? readWorkVersion(py21PracticeParent(ref)?.version ?? ref.version)?.id ?? 'first' : undefined;
 }
 function workTrials(q, ref = draftQuestion(q)) {
   return currentJournalStore(q).trials([q], { workId: draftWorkId(q, ref) });
@@ -263,7 +327,8 @@ function versionExampleChecks(q, earned) {
   if (!workId) return null;
   if (!sourceLesson?.step(q)) {
     const includeRuns = productionCourse?.unit.id === 'py21' && earned.length > 1;
-    return py21DemoChecks(q, summarizePy21Demo(workTrials(q), { includeRuns }), effectiveCode(q));
+    const code = guidedPracticeSteps(q).length ? undefined : effectiveCode(q);
+    return py21DemoChecks(q, summarizePy21Demo(workTrials(q), { includeRuns }), code);
   }
   const passed = currentJournalStore(q).response(exampleWorkKey(q, workId))?.answer === 'passed';
   return [{ ...earned[0], passed, attempted: passed || !!visibleRun(q) && !runner.active }];
@@ -414,15 +479,104 @@ function renderExampleComparison(line, comparison) {
     line.append(note);
   }
 }
-function renderExampleChecks(next, isLast) {
-  const panel = $('py21-demo-check');
-  panel.hidden = !isExampleStep(question);
-  if (productionCourse) $('course-example-navigation').hidden = panel.hidden || isLast;
-  if (panel.hidden) return;
-  // 作業版を切り替えても、教材として獲得した達成状況を表示する。
-  const cases = exampleChecks(question, productionCourse || sourceLesson ? undefined : currentEntry().code);
-  const passed = cases.filter(test => test.passed).length;
-  const work = versionExampleChecks(question, cases);
+const checkNumbers = ['①', '②', '③', '④'];
+function practiceNext(q, checks, position) {
+  const result = visibleRun(q), next = position.index + 1;
+  const complete = checks[position.index]?.passed;
+  const attempted = checks[position.index]?.attempted ||
+    !!result?.code.trim() && ['success', 'error'].includes(result.outcome);
+  return { next, complete, allowed: next < checks.length && !runner.active &&
+    (complete || attempted || next <= position.reached) };
+}
+function renderGuidedPractice(steps, checks, work) {
+  const q = question, { index, reached } = practicePosition(q, work, steps);
+  const position = { index, reached }, key = questionKey(work);
+  const group = $('py21-practice-steps'), instruction = $('py21-practice-instruction');
+  if (group.dataset.work !== key || group.children.length !== steps.length) {
+    group.dataset.work = key;
+    group.replaceChildren(...steps.map((_, number) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.check = number;
+      button.append(checkNumbers[number], checkStar(false));
+      return button;
+    }));
+  }
+  if (instruction.dataset.check !== key + '/' + index) {
+    instruction.dataset.check = key + '/' + index;
+    renderPrompt(instruction, checkNumbers[index] + ' ' + steps[index]);
+  }
+  for (const [number, button] of [...group.children].entries()) {
+    const passed = checks[number]?.passed, star = button.lastElementChild;
+    star.dataset.complete = String(!!passed);
+    star.textContent = passed ? '★' : '☆';
+    button.disabled = number > reached || runner.active;
+    button.setAttribute('aria-label', '確認' + (number + 1) + '　' + (passed ? '確認済み' : '未確認'));
+    if (number === index) button.setAttribute('aria-current', 'step');
+    else button.removeAttribute('aria-current');
+  }
+  const next = practiceNext(q, checks, position), button = $('py21-practice-next');
+  $('py21-practice-actions').hidden = next.next >= steps.length;
+  button.textContent = next.allowed && !next.complete && next.next > reached
+    ? '未確認のまま' + checkNumbers[next.next] + 'へ' : (checkNumbers[next.next] ?? '') + 'の確認へ';
+  button.disabled = !next.allowed;
+  button.classList.toggle('primary', !!next.complete);
+
+  const details = $('py21-practice-comparison'), comparisons = $('py21-practice-results');
+  const rows = checks.flatMap((item, number) => item.comparison ? [[number, item.comparison]] : []);
+  if (details.dataset.work !== key) {
+    details.open = false;
+    details.dataset.work = key;
+    delete details.dataset.opened;
+  }
+  details.hidden = rows.length < 2;
+  const result = visibleRun(q);
+  const reveal = index === steps.length - 1 && (result?.outcome === 'success' || result?.outcome === 'error' || checks[index]?.passed);
+  const revealKey = result?.runId ?? 'saved';
+  if (!details.hidden && reveal && !runner.active && details.dataset.opened !== revealKey) {
+    details.open = true;
+    details.dataset.opened = revealKey;
+  }
+  const serialized = JSON.stringify(rows);
+  if (practiceComparisonRows !== serialized) {
+    // 実行や保存の通知だけでは、比較欄のキーボードフォーカスを作り直さない。
+    practiceComparisonRows = serialized;
+    comparisons.replaceChildren(...rows.map(([number, comparison]) => {
+      const line = document.createElement('li');
+      line.append(checkNumbers[number]);
+      renderExampleComparison(line, comparison);
+      return line;
+    }));
+  }
+}
+function selectPracticeCheck(index) {
+  const q = question, steps = guidedPracticeSteps(q);
+  if (!steps.length || runner.active || trialSuspended || !productionCourse.canEdit) return;
+  const work = workQuestion(q), position = practicePosition(q, work, steps);
+  if (!Number.isInteger(index) || index < 0 || index >= steps.length) return;
+  const checks = versionExampleChecks(q, exampleChecks(q));
+  if (index > position.reached && !(index === position.index + 1 && practiceNext(q, checks, position).allowed)) return;
+  if (index === position.index) return;
+  const inherited = index > position.reached ? { code: currentEntry(q).code } : undefined;
+  const target = py21PracticeRef(work, index);
+  try { readLatestBrowserDraft(target); }
+  catch (error) { showNotice(error.message, true); }
+  rememberPracticePosition(work, { index, reached: Math.max(index, position.reached) });
+  busy = true;
+  try {
+    preparePracticeDraft(q, inherited);
+    outputs.delete(questionKey(target));
+    clearErrorMarkers();
+    loadCodeEditor(q);
+    $('stderr-section').open = false;
+  } finally { busy = false; }
+  updateProgress();
+  renderOutput();
+  renderErrorSearchRecord();
+  cloudPanel?.render();
+  $('py21-practice-instruction').focus();
+}
+function renderExampleFeedback(cases, work, passed) {
   const completed = work ? work.filter(test => test.passed).length : passed;
   const showEarned = work?.some((test, index) => test.passed !== cases[index]?.passed);
   const scope = work && readWorkVersion(draftQuestion(question).version) ? '今回の作業版　'
@@ -457,16 +611,32 @@ function renderExampleChecks(next, isLast) {
     if (current?.comparison) renderExampleComparison(line, current.comparison);
     return line;
   }));
+}
+function renderExampleChecks(next, isLast) {
+  const panel = $('py21-demo-check'), example = isExampleStep(question), steps = guidedPracticeSteps(question);
+  panel.hidden = !example || !!steps.length;
+  $('py21-practice-steps').hidden = !steps.length;
+  if (!steps.length) {
+    $('py21-practice-actions').hidden = $('py21-practice-comparison').hidden = true;
+  }
+  if (productionCourse) $('course-example-navigation').hidden = !example || isLast;
+  if (!example) return;
+  // 作業版を切り替えても、教材として獲得した達成状況を表示する。
+  const cases = exampleChecks(question, productionCourse || sourceLesson ? undefined : currentEntry().code);
+  const passed = cases.filter(test => test.passed).length;
+  const work = versionExampleChecks(question, cases);
+  if (steps.length) renderGuidedPractice(steps, work ?? cases, workQuestion());
+  else renderExampleFeedback(cases, work, passed);
   $('py21-demo-next').hidden = isLast;
   $('py21-demo-next').disabled = !next;
   if (productionCourse) {
     const remaining = cases.length - passed;
     const note = $('course-practice-remaining');
-    note.hidden = !remaining;
-    note.textContent = remaining ? `あと${remaining}つ確認できます。` : '';
+    note.hidden = !remaining || !!steps.length;
+    note.textContent = !note.hidden ? `あと${remaining}つ確認できます。` : '';
     const button = $('py21-demo-next');
     button.classList.toggle('primary', !remaining);
-    if (remaining) button.setAttribute('aria-describedby', note.id);
+    if (!note.hidden) button.setAttribute('aria-describedby', note.id);
     else button.removeAttribute('aria-describedby');
     $('course-continue').classList.toggle('primary', isLast && !remaining);
   }
@@ -558,12 +728,12 @@ function setupCourseRetry(module) {
   addEventListener('storage', onBrowserDraftChange);
 }
 function workVersionLabel(ref) {
-  const work = readWorkVersion(ref.version);
+  const work = readWorkVersion(py21PracticeParent(ref)?.version ?? ref.version);
   return work ? 'やり直し ' + new Date(work.createdAt).toLocaleString('ja-JP') : '最初の版';
 }
 function freshWorkVersion(q) {
   const ref = draftQuestion(q);
-  if (!readWorkVersion(ref.version)) return false;
+  if (!readWorkVersion(workQuestion(q).version)) return false;
   const e = draftEntry(ref);
   return e.code === q.templateCode && !e.stdin && !e.practiced && !outputs.has(questionKey(ref));
 }
@@ -573,10 +743,11 @@ function startWorkVersion() {
   try {
     if (!store) throw new Error('ブラウザ保存を利用できません。');
     const ref = { ...q, version: newWorkVersion(q.version) };
-    const entry = { questionId: q.questionId, version: ref.version, code: q.templateCode, stdin: '',
+    const first = practiceReferences(q, ref)[0] ?? ref;
+    const entry = { questionId: first.questionId, version: first.version, code: q.templateCode, stdin: '',
       updatedAt: new Date().toISOString(), practiced: false };
     store.write(entry, 'auto');
-    entries.set(questionKey(ref), entry);
+    entries.set(questionKey(first), entry);
     selectWorkVersion(q, ref);
     cloudPanel?.edited(entry);
     focusCodeEditor();
@@ -618,7 +789,7 @@ function draftLeaving(ref) {
   return { ...draftEntry(ref) };
 }
 function selectWorkVersion(q, ref, refreshed = false) {
-  const former = draftQuestion(q), changed = former.version !== ref.version;
+  const former = draftQuestion(q), changed = workQuestion(q).version !== ref.version;
   if (!changed && !refreshed) return;
   const formerEntry = changed ? draftLeaving(former) : undefined;
   if (changed) setWorkSelection(q, ref);
@@ -654,7 +825,9 @@ function availableDraftQuestions() {
 }
 function localDraftExists(ref) {
   const e = entries.get(questionKey(ref));
-  return !!(e?.updatedAt || e?.practiced || store?.storage.getItem(store.key(ref)));
+  if (e?.updatedAt || e?.practiced) return true;
+  try { return !!store?.storage.getItem(store.key(ref)); }
+  catch { return false; }
 }
 function browserDraftStatus(ref, inspect = false) {
   const key = questionKey(ref), e = entries.get(key);
@@ -693,24 +866,26 @@ function onBrowserDraftChange(event) {
 }
 function historyChoices(view) {
   const { q, remote } = view, byVersion = new Map([[q.version, { ref:q }]]);
-  for (const ref of workReferences()) {
-    const work = readWorkVersion(ref.version);
-    if (ref.questionId === q.questionId && work.materialVersion === q.version) byVersion.set(ref.version, { ref:{ ...q, version:ref.version } });
+  for (const entry of [...workReferences(), ...remote]) {
+    if (questionKey(materialQuestion(entry) ?? entry) !== questionKey(q) &&
+        (entry.questionId !== q.questionId || entry.version !== q.version)) continue;
+    const version = py21PracticeParent(entry)?.version ?? entry.version;
+    if (!byVersion.has(version)) byVersion.set(version, { ref:{ ...q, version } });
   }
-  for (const entry of remote) {
-    const work = readWorkVersion(entry.version);
-    if (entry.questionId !== q.questionId || entry.version !== q.version && work?.materialVersion !== q.version) continue;
-    byVersion.set(entry.version, { ref:{ ...q, version:entry.version }, remote:true });
-  }
-  const root = $('course-history-choices'), active = draftQuestion(q);
+  const remoteKeys = new Set(remote.map(questionKey));
+  const root = $('course-history-choices'), active = workQuestion(q);
   const focused = root.contains(document.activeElement) ? document.activeElement.dataset.version : null;
   const choices = [...byVersion.values()].sort((a, b) => (readWorkVersion(a.ref.version)?.createdAt ?? 0) -
     (readWorkVersion(b.ref.version)?.createdAt ?? 0) || a.ref.version.localeCompare(b.ref.version));
   const buttons = choices.map(choice => {
     const button = document.createElement('button');
     const { ref } = choice;
-    const [browser, tone] = browserDraftStatus(ref, true);
-    const cloudState = cloudPanel?.drafts?.status(ref)?.status;
+    const drafts = [ref, ...practiceReferences(q, ref)];
+    const known = drafts.filter(localDraftExists);
+    const status = known.length ? known.map(item => browserDraftStatus(item, true)) : [browserDraftStatus(ref, true)];
+    const [browser, tone] = status.find(([, level]) => level === 'error' || level === 'warning') ?? status[0];
+    const cloudRef = drafts.find(item => remoteKeys.has(questionKey(item))) ?? known.at(-1) ?? ref;
+    const cloudState = cloudPanel?.drafts?.status(cloudRef)?.status;
     const [cloud, cloudTone] = cloudWorkStatus(cloudState);
     const selected = ref.version === active.version;
     const title = document.createElement('span'), details = document.createElement('span');
@@ -720,7 +895,7 @@ function historyChoices(view) {
     setStatusText(browserStatus, 'ブラウザ ' + browser, tone ?? '');
     details.className = 'course-draft-places';
     details.append(browserStatus);
-    if (cloudState && cloudState !== 'new' || choice.remote) {
+    if (cloudState && cloudState !== 'new' || remoteKeys.has(questionKey(cloudRef))) {
       const state = document.createElement('span');
       state.className = 'status-text';
       setStatusText(state, cloudState && cloudState !== 'new' ? 'クラウド ' + cloud : 'クラウドに保存あり', cloudTone ?? 'info');
@@ -729,7 +904,8 @@ function historyChoices(view) {
     button.append(title, details);
     button.type = 'button';
     button.dataset.version = ref.version;
-    button.disabled = selected && browser !== '別タブに更新あり' || view.opening;
+    const missing = drafts.some(item => remoteKeys.has(questionKey(item)) && !localDraftExists(item));
+    button.disabled = selected && browser !== '別タブに更新あり' && !missing || view.opening;
     if (selected) button.setAttribute('aria-current', 'true');
     button.addEventListener('click', () => openHistoryVersion(view, choice).catch(error => {
       if (sameHistory(view)) setStatusText($('course-history-status'), error.message, 'warning');
@@ -739,31 +915,36 @@ function historyChoices(view) {
   root.replaceChildren(...buttons);
   if (focused) (buttons.find(button => button.dataset.version === focused && !button.disabled) ?? $('course-history-heading')).focus();
 }
-async function openHistoryVersion(view, { ref, remote }) {
+async function openHistoryVersion(view, { ref }) {
   if (!sameHistory(view) || view.opening || runner.active || cloudPanel?.working) return;
-  const { q, client } = view, key = questionKey(ref);
+  const { q, client } = view;
   view.opening = true;
   for (const button of $('course-history-choices').querySelectorAll('button')) button.disabled = true;
   try {
-    let refreshed = readLatestBrowserDraft(ref);
-    if (remote && !localDraftExists(ref)) {
+    const drafts = [ref, ...practiceReferences(q, ref)];
+    const refreshed = drafts.map(readLatestBrowserDraft).some(Boolean);
+    const remoteKeys = new Set(view.remote.map(questionKey));
+    const downloads = [];
+    for (const target of drafts) {
+      if (!remoteKeys.has(questionKey(target)) || localDraftExists(target)) continue;
       if (!client || !cloudPanel.connected || cloudPanel.drafts?.client !== client) throw new Error('学校アカウントに再接続して、クラウドの作業版を開いてください。');
       setStatusText($('course-history-status'), 'クラウドから作業版を読み込んでいます。', 'info');
-      const { draft } = await client.call('getDraft', { questionId: ref.questionId, version: ref.version });
+      const { draft } = await client.call('getDraft', { questionId: target.questionId, version: target.version });
       if (!sameHistory(view) || client !== cloudPanel.drafts?.client || !cloudPanel.connected) return;
-      if (!draft || questionKey(draft) !== key) throw new Error('選んだ作業版を取得できませんでした。');
+      if (!draft || questionKey(draft) !== questionKey(target)) throw new Error('選んだ作業版を取得できませんでした。');
       const entry = validateDraft({ app:APP, version:FORMAT, entries:[draft] }).entries[0];
-      refreshed = readLatestBrowserDraft(ref);
-      if (!localDraftExists(ref)) {
-        if (!store) throw new Error('ブラウザ保存を利用できません。');
-        store.write(entry, 'auto');
-        replaceDraft(ref, entry);
-        client.adopt(ref,draft);
-        refreshed = true;
-      }
+      downloads.push({ target, entry, draft });
     }
     if (!sameHistory(view)) return;
-    selectWorkVersion(q, ref, refreshed);
+    for (const { target, entry, draft } of downloads) {
+      if (readLatestBrowserDraft(target) || localDraftExists(target)) continue;
+      if (!store) throw new Error('ブラウザ保存を利用できません。');
+      store.write(entry, 'auto');
+      replaceDraft(target, entry);
+      client.adopt(target, draft);
+    }
+    if (downloads.length) practicePositions.delete(questionKey(ref));
+    selectWorkVersion(q, ref, refreshed || !!downloads.length);
     $('course-history-dialog').close();
   } finally {
     view.opening = false;
@@ -807,7 +988,7 @@ function renderVersionControls(q) {
   const button = $('course-retry-code'), history = $('course-work-history');
   history.hidden = !hasVersions;
   button.hidden = !hasVersions || !(
-    readWorkVersion(draftQuestion(q).version) || currentEntry(q).practiced || visibleRun(q) ||
+    readWorkVersion(workQuestion(q).version) || currentEntry(q).practiced || visibleRun(q) ||
     (isExampleStep(q) ? exampleChecks(q).some(check => check.passed) : ratingFor(q)?.earned != null)
   );
   history.disabled = runner.active || trialSuspended || !!cloudPanel?.working;
@@ -943,7 +1124,8 @@ function selectQuestion(q, updateURL = true) {
   $('lesson-practice').hidden = !practice;
   if (practice) {
     prompt.replaceChildren();
-    renderPrompt(instruction, view.prompt);
+    delete instruction.dataset.check;
+    if (!guidedPracticeSteps(q).length) renderPrompt(instruction, view.prompt);
   } else {
     renderPrompt(prompt, view.prompt);
     instruction.textContent = '';
@@ -975,6 +1157,7 @@ function selectQuestion(q, updateURL = true) {
   cloudPanel?.refreshCurrent().catch(e=>cloudPanel.fail(e));
 }
 function loadCodeEditor(q) {
+  preparePracticeDraft(q);
   const e = currentEntry(q);
   const setupCode = effectiveSetupCode(q);
   $('setup').hidden = !setupCode; $('setup-code').textContent = setupCode;
@@ -1026,11 +1209,16 @@ function updateNavigationRatings() {
   if (!catalog) return;
   py21UI?.render();
   if (py21Mode && selectedSet) renderLessonProgress(selectedSet);
-  const cloudWarnings = productionTest && cloudPanel?.drafts?.workWarnings();
+  const courseKey = key => {
+    const [version, questionId] = key.split('/');
+    const ref = { version, questionId };
+    return questionKey(materialQuestion(ref) ?? ref);
+  };
+  const draftWarnings = productionTest && cloudPanel?.drafts?.workWarnings();
+  const cloudWarnings = new Map([...(draftWarnings || [])].map(([key, warning]) => [courseKey(key), warning]));
   const browserWarnings = new Set();
   if (productionTest) for (const key of [...unpersistedDrafts, ...updatedInAnotherTab]) {
-    const [version, questionId] = key.split('/');
-    browserWarnings.add(questionKey({ questionId, version: readWorkVersion(version)?.materialVersion ?? version }));
+    browserWarnings.add(courseKey(key));
   }
   for (const button of $('question-list').querySelectorAll('button[data-key]')) {
     const q=selectedSet?.questions.find(q=>questionKey(q)===button.dataset.key);
@@ -1054,7 +1242,7 @@ function updateNavigationRatings() {
     const browserBadge = browserWarnings.has(questionKey(q)) ? { text:'⚠', label:'作業版のブラウザ保存を確認してください' } : null;
     const journalBadge = journal?.lastError && (lesson || py21Mode || q.kind === 'confirmation' || referencedByConfirmation(q))
       ? { text:'⚠', label:'確認記録のブラウザ保存を確認してください' } : null;
-    const badge = browserBadge ?? journalBadge ?? cloudWarnings?.get(questionKey(q)) ?? cloudPanel?.draftBadge(q);
+    const badge = browserBadge ?? journalBadge ?? cloudWarnings.get(questionKey(q)) ?? cloudPanel?.draftBadge(q);
     const marker = button.querySelector('.question-item-cloud');
     if(marker){marker.textContent=badge?.text||'';marker.hidden=!badge;marker.setAttribute('aria-label',badge?.label||'');marker.title=badge?.label||'';}
   }
@@ -1527,6 +1715,10 @@ function run(studyCase) {
   outputs.set(runSnapshot.key, result);
   runner.run({ code, setupCode, stdin: studyCase ? (studyCase.inputs ?? (studyCase.values ?? [studyCase.value]).map(String)) : stdinLines(stdin),
     ...(studyCase?.seed === undefined ? {} : { seed: studyCase.seed }) });
+  if (guidedPracticeSteps(question).length) {
+    const next = adjacentQuestion(1);
+    renderExampleChecks(next, !next);
+  }
   renderExerciseChecks();
   renderOutput();
   cloudPanel?.render();
@@ -1591,7 +1783,13 @@ function importCloudDraft(incoming, { keepSelection = false } = {}) {
     return;
   }
   if (runner.active) runner.stop('クラウドの下書きを取り込むため停止しました。');
-  if (canVersionDraft(q)) setWorkSelection(q, ref);
+  const check = py21PracticeParent(ref);
+  const work = { ...q, version: check?.version ?? ref.version };
+  if (canVersionDraft(q)) setWorkSelection(q, work);
+  if (check) {
+    const position = practicePosition(q, work);
+    rememberPracticePosition(work, { index: check.index, reached: Math.max(position.reached, check.index) });
+  }
   selectSet(set, q);
 }
 function download(blob, name) {
@@ -1920,7 +2118,9 @@ async function applyImport() {
       const e = {...incoming, updatedAt: new Date().toISOString(), practiced: false};
       entries.set(questionKey(e), e);
       docs.delete(questionKey(e));
-      if (readWorkVersion(e.version)) outputs.delete(questionKey(e));
+      const check = py21PracticeParent(e);
+      if (check) practicePositions.delete(questionKey({ ...e, version: check.version }));
+      if (check || readWorkVersion(e.version)) outputs.delete(questionKey(e));
       saveAuto(e);
     }
     const failed = importing.some(entry => unpersistedDrafts.has(questionKey(entry))) || !!journal?.hasUnpersistedChanges();
@@ -1973,7 +2173,9 @@ function useTrialStorage(scoped) {
   confirmationStore = new ConfirmationStore(scoped, { includesVersion });
   trialStoragePrefix = scoped.prefix;
   catalog = null; selectedSet = null; question = null;
-  entries.clear(); docs.clear(); outputs.clear(); selectedDraftVersions.clear(); questionGroupTitles.clear();
+  entries.clear(); docs.clear(); outputs.clear(); selectedDraftVersions.clear(); practicePositions.clear(); questionGroupTitles.clear();
+  practiceComparisonRows = '';
+  delete $('py21-practice-comparison').dataset.work;
   runSnapshot = null;
   // 切替直後が解説でも、非表示の描画に元の利用者のコードを残さない。
   cm?.toTextArea();
@@ -1987,6 +2189,7 @@ function useTrialStorage(scoped) {
   for (const id of ['import-preview', 'restore-options', 'legacy-restore-options', 'legacy-restore-status', 'cloud-preview', 'cloud-options',
     'conflict-code-rows', 'conflict-diff-status', 'conflict-cloud-time', 'conflict-local-time', 'confirmation-cloud-local-preview', 'confirmation-cloud-remote-preview', 'submit-preview',
     'py21-progress-rows', 'py21-teacher-rows', 'py21-teacher-detail-rows', 'py21-teacher-detail-title', 'py21-checks', 'py21-receipt', 'py21-demo-cases',
+    'py21-practice-steps', 'py21-practice-results',
     'question-list', 'prompt', 'py21-practice-instruction', 'setup-code', 'output', 'error', 'stderr', 'figures']) $(id).replaceChildren();
   confirmationPanel.store = confirmationStore;
   confirmationPanel.selected.clear(); confirmationPanel.answerDrafts.clear();
@@ -2304,6 +2507,14 @@ async function init() {
   $('previous').addEventListener('click', () => moveToStep(adjacentQuestion(-1)));
   $('next').addEventListener('click', () => moveToStep(adjacentQuestion(1)));
   $('py21-demo-next').addEventListener('click', () => moveToStep(adjacentQuestion(1)));
+  $('py21-practice-steps').addEventListener('click', event => {
+    const button = event.target.closest('button[data-check]');
+    if (button) selectPracticeCheck(Number(button.dataset.check));
+  });
+  $('py21-practice-next').addEventListener('click', () => {
+    const steps = guidedPracticeSteps(question);
+    if (steps.length) selectPracticeCheck(practicePosition(question).index + 1);
+  });
   $('py21-mark-read').addEventListener('click', markExplanationRead);
   $('py21-lesson-retry').addEventListener('click', requestLessonMaterial);
   $('list-toggle').addEventListener('click', () => { closeSetPicker();const hidden = !$('question-nav').hidden; $('question-nav').hidden = hidden; document.querySelector('.layout').classList.toggle('nav-hidden',hidden); $('list-toggle').setAttribute('aria-expanded',String(!hidden)); closeMenus(); });

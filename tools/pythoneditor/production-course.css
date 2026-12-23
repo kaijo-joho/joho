@@ -386,6 +386,36 @@ body[data-production-course] #problem-cell > .cell-heading {
 body[data-production-course] #problem-cell .problem-meta { display: none; }
 #course-question-work-row:not([hidden]) { display: contents; }
 #course-practice-remaining { margin-block: .3rem .5rem; }
+#py21-practice-steps:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  margin: .25rem 0 .6rem;
+}
+#py21-practice-steps button {
+  display: inline-flex;
+  align-items: center;
+  gap: .3em;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  justify-content: center;
+}
+#py21-practice-steps button[aria-current="step"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  font-weight: 700;
+}
+#py21-practice-actions:not([hidden]) {
+  display: flex;
+  justify-content: flex-end;
+  padding: .55rem 14px;
+  border-block-start: 1px solid var(--line);
+}
+#py21-practice-comparison {
+  padding: .55rem 14px;
+  border-block-start: 1px solid var(--line);
+}
+#py21-practice-results { padding: 0; margin: .6rem 0 0; list-style: none; }
 .course-example-comparison {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
