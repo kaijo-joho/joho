@@ -1039,9 +1039,9 @@ function renderCourseQuestionWork() {
   const activity = [status, ['確認済み', 'クリア', '実行済み'].includes(status) ? 'success' : status === '編集中' ? 'info' : ''];
   const code = q.kind === 'code';
   $('course-code-link').hidden = !code;
-  const saveRow = $('course-code-save-status');
+  const saveRow = $('course-code-save-status'), practiceSaveRow = $('py21-practice-save-status');
   if (q.kind === 'explanation' || q.kind === 'observation') {
-    saveRow.hidden = true;
+    saveRow.hidden = practiceSaveRow.hidden = true;
     renderWorkStatus(work, { activity });
     return;
   }
@@ -1077,7 +1077,10 @@ function renderCourseQuestionWork() {
       : !connected && cloudPanel?.activeSession ? cloudWorkStatus('auth') : cloudWorkStatus(cloudState);
   const submission = cloudPanel?.hasSchoolQuestion(q) ? cloudPanel.courseSubmissionStatus(q) : null;
   renderWorkStatus(work, { activity, submission });
-  renderWorkStatus(saveRow, { browser, cloud });
+  const hasCheckTabs = !$('py21-practice-steps').hidden;
+  const checking = hasCheckTabs && !$('py21-practice-editor').hidden;
+  renderWorkStatus(saveRow, hasCheckTabs ? {} : { browser, cloud });
+  renderWorkStatus(practiceSaveRow, checking ? { browser, cloud } : {});
   const checksComplete = exerciseCheckKey === key && $('course-exercise-check-count').dataset.tone === 'success';
   const [label = '', tone = ''] = submission ?? [];
   setStatusText($('course-exercise-submit-status'), checksComplete && label === '未提出' ? '動作確認済み・未提出' : label, tone);
@@ -2480,7 +2483,7 @@ async function init() {
     shortcut.setAttribute('aria-hidden', 'true');
     tools.append(shortcut, $('find-errors'), $('error-line-hint'));
     tools.hidden = false;
-    $('course-question-work').addEventListener('click', event => {
+    $('workspace').addEventListener('click', event => {
       const icon = event.target.closest('.course-state-icon');
       if (!icon) return;
       // ツールチップが閉じた後、同じアイコンをタップしても説明を開く。

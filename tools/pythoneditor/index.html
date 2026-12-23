@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="../../css/display-settings.css?v=display-settings-20261026-r1" integrity="sha384-IrW1qsVKYNqen4SeokdHLEIkHSyuGXASeEhOiQ7Ye5uMRD7celjRy4PTw15Prp2w" crossorigin="anonymous">
   <link rel="stylesheet" href="editor.css?v=20261222-practice-checks">
   <link rel="stylesheet" href="py21.css?v=20261219-py21-reviewed1">
-  <link rel="stylesheet" href="production-course.css?v=20261223-practice-console-frame">
+  <link rel="stylesheet" href="production-course.css?v=20261223-practice-save-icons">
   <link rel="stylesheet" href="course-activities.css?v=20261222-practice-choices">
   <link rel="stylesheet" href="advice.css?v=20261217-error-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
@@ -27,7 +27,7 @@
   <script defer src="vendor/auto-render.min.js"></script>
   <script defer src="../../js/display_settings.js?v=display-settings-20261026-r1" integrity="sha384-mjOLf/HR609aWS9h46tGYa59S393hVpH432c5YV8/BhhXQcm1ic9yMwLAmcsLuA/" crossorigin="anonymous"></script>
   <script defer src="../../js/display_settings_ui.js?v=display-settings-20261026-r1" integrity="sha384-029272WHNXJuqSrj5agqjjZseUCfJCU6a3fm4BZjN5XxnTN6yYLGL6c8oVNWZsOc" crossorigin="anonymous"></script>
-  <script type="module" src="editor.mjs?v=20261223-practice-tabs"></script>
+  <script type="module" src="editor.mjs?v=20261223-practice-save-icons"></script>
 </head>
 <body>
   <div id="editor-header">
@@ -261,7 +261,31 @@
         <section id="confirmation-panel" class="confirmation-panel" aria-label="試行を伴う確認" hidden></section>
       </section>
       <div class="execution-cell" id="execution">
-      <div id="py21-practice-steps" role="tablist" aria-label="確認とまとめ" hidden></div>
+        <div class="py21-practice-toolbar">
+          <div id="py21-practice-steps" role="tablist" aria-label="確認とまとめ" hidden></div>
+          <dl id="py21-practice-save-status" class="course-work-status" aria-live="polite" hidden>
+            <div hidden>
+              <dt class="sr-only">ブラウザ保存</dt>
+              <dd data-work-state="browser">
+                <button class="course-heading-icon course-state-icon" type="button">
+                  <svg class="tool-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="step-icons.svg?v=20261221-step-icons#browser"/></svg>
+                  <svg class="course-state-mark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><use data-work-mark=""></use></svg>
+                  <span class="sr-only" data-work-label aria-hidden="true"></span>
+                </button>
+              </dd>
+            </div>
+            <div hidden>
+              <dt class="sr-only">クラウド保存</dt>
+              <dd data-work-state="cloud">
+                <button class="course-heading-icon course-state-icon" type="button">
+                  <svg class="tool-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="step-icons.svg?v=20261221-step-icons#cloud"/></svg>
+                  <svg class="course-state-mark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><use data-work-mark=""></use></svg>
+                  <span class="sr-only" data-work-label aria-hidden="true"></span>
+                </button>
+              </dd>
+            </div>
+          </dl>
+        </div>
       <div id="py21-practice-editor">
       <section id="lesson-practice" aria-labelledby="lesson-practice-title" hidden>
         <div id="lesson-practice-heading" class="lesson-check-heading">

@@ -405,12 +405,18 @@ body[data-production-course] #lesson-practice:not([hidden]) + .editor-console {
 @media (max-width: 620px) {
   body[data-production-course] #execution { --course-practice-inset: 12px; }
 }
+.py21-practice-toolbar:has(> #py21-practice-steps:not([hidden])) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  border-block-end: 1px solid var(--line);
+  padding-inline: .5rem var(--course-practice-inset, 14px);
+}
 #py21-practice-steps:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
-  border-block-end: 1px solid var(--line);
-  padding-inline: .5rem;
 }
+#py21-practice-save-status { grid-column: 2; }
 #py21-practice-steps button {
   display: inline-flex;
   align-items: center;
@@ -430,8 +436,15 @@ body[data-production-course] #lesson-practice:not([hidden]) + .editor-console {
   border-block-end-color: var(--accent);
   font-weight: 700;
 }
+@media (max-width: 620px) {
+  #py21-practice-steps button {
+    gap: .2em;
+    padding-inline: .2em;
+  }
+}
 #execution:has(#py21-practice-steps:not([hidden])) > .code-tools {
-  padding: .35rem var(--course-practice-inset, 14px);
+  border-block-start: 0;
+  padding: 0 var(--course-practice-inset, 14px) .65rem;
 }
 #execution:has(#py21-practice-comparison:not([hidden])) > .code-tools { display: none; }
 #py21-practice-next { min-block-size: 44px; }
@@ -532,8 +545,8 @@ body[data-production-course] #lesson-practice:not([hidden]) + .editor-console {
 }
 .course-work-status dt { font-weight: 650; }
 .course-work-status dd { margin: 0; color: var(--message-text, var(--muted)); }
-#workspace #course-question-work:not([hidden]) { gap: .2em; }
-#course-question-work > div:not([hidden]) {
+#workspace :is(#course-question-work, #py21-practice-save-status):not([hidden]) { gap: .2em; }
+:is(#course-question-work, #py21-practice-save-status) > div:not([hidden]) {
   border: 0;
   padding: 0;
   background: transparent;
@@ -546,12 +559,12 @@ body[data-production-course] #lesson-practice:not([hidden]) + .editor-console {
   block-size: 44px;
   padding: 0;
 }
-#course-question-work .course-state-icon {
+:is(#course-question-work, #py21-practice-save-status) .course-state-icon {
   color: var(--message-text, var(--muted));
   border-color: transparent;
   background: transparent;
 }
-#course-question-work .course-state-icon:hover {
+:is(#course-question-work, #py21-practice-save-status) .course-state-icon:hover {
   background: var(--message-bg, var(--hover));
 }
 .course-state-text { display: none; }
@@ -601,7 +614,9 @@ body[data-production-course] :is(#code-cell, #lesson-practice, #course-practice-
   text-underline-offset: .2em;
 }
 body[data-production-course] #code-cell :is(textarea, .CodeMirror, .CodeMirror-scroll) { min-height: 10rem; }
-body[data-production-course] .code-tools:has(#course-code-save-status:not([hidden])) :is(#save-status, #cloud-inline-status) { display: none; }
+body[data-production-course] #execution:has(
+  #course-code-save-status:not([hidden]), #py21-practice-save-status:not([hidden])
+) .code-tools :is(#save-status, #cloud-inline-status) { display: none; }
 #course-code-save-status { margin-inline-start: auto; }
 body[data-production-course] .output-gutter { padding-block-start: 0; }
 body[data-production-course] #run {

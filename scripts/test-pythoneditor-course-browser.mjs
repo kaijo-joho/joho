@@ -21,6 +21,8 @@ const wrap = display.getByRole('checkbox', { name: '長い行を折り返す' })
 const resetDisplay = display.getByRole('button', { name: '表示設定を初期値に戻す' });
 const workState = id => page.locator('#course-question-work [data-work-state="' + id + '"]');
 const saveState = id => page.locator('#course-code-save-status [data-work-state="' + id + '"]');
+const practiceSave = page.locator('#py21-practice-save-status');
+const practiceSaveIcon = id => practiceSave.locator('[data-work-state="' + id + '"] button');
 const stateIcon = id => workState(id).locator('button');
 const activeTip = page.locator('.joho-tip.show');
 const historyButton = page.getByRole('button', { name: '版の履歴', exact: true });
@@ -52,6 +54,19 @@ const assertPracticeFrame = async () => {
       inputBox.left === outputBox.left && inputBox.right === outputBox.right && inputBox.bottom === outputBox.top &&
       frameBox.bottom < footer.getBoundingClientRect().top;
   }), true, 'Code and output share an inset frame aligned with the sample, with the footer below it');
+};
+
+const assertPracticeToolbar = async () => {
+  assert.equal(await practiceSave.evaluate(status => {
+    const tabs = status.previousElementSibling;
+    const buttons = [...tabs.querySelectorAll('[role="tab"]'), ...status.querySelectorAll('button')];
+    const top = tabs.getBoundingClientRect().top;
+    return tabs.getAttribute('role') === 'tablist' &&
+      buttons.every(button => {
+        const box = button.getBoundingClientRect();
+        return Math.abs(box.top - top) <= 1 && box.width >= 44 && box.height >= 44;
+      }) && status.getBoundingClientRect().right <= status.parentElement.getBoundingClientRect().right;
+  }), true);
 };
 
 try {
@@ -113,6 +128,8 @@ try {
   await assertPracticeFrame();
   assert.equal(await page.locator('#workspace > #py21-practice-warning').isHidden(), true);
   assert.equal(await page.locator('#execution .code-tools > #py21-practice-next').isVisible(), true);
+  assert.equal(await page.locator('#execution > .code-tools').evaluate(bar =>
+    getComputedStyle(bar).borderBlockStartWidth), '0px');
   assert.equal(await page.locator('#lesson-practice-heading').isHidden(), true);
   assert.equal(await page.locator('#course-example-link').isHidden(), true);
   assert.equal(await page.locator('#py21-demo-check').isHidden(), true);
@@ -142,8 +159,10 @@ try {
   assert.equal(await stateIcon('activity').getAttribute('aria-label'), '学習状況　未入力');
   assert.equal(await workState('browser').count(), 0);
   assert.equal(await workState('cloud').count(), 0);
-  assert.equal(await saveState('browser').innerText(), '未保存');
-  assert.equal(await saveState('cloud').innerText(), '接続が必要');
+  assert.equal(await practiceSaveIcon('browser').getAttribute('aria-label'), 'ブラウザ保存　未保存');
+  assert.equal(await practiceSaveIcon('cloud').getAttribute('aria-label'), 'クラウド保存　接続が必要');
+  assert.equal(await page.locator('#course-code-save-status').isHidden(), true);
+  await assertPracticeToolbar();
   assert.equal(await page.locator('#save-status').isHidden(), true);
   assert.equal(await workState('submission').isHidden(), true);
   await stateIcon('activity').scrollIntoViewIfNeeded();
@@ -208,10 +227,15 @@ try {
   assert.equal(await activeTip.textContent(), '学習状況　未入力');
   await page.evaluate(value => document.querySelector('.CodeMirror').CodeMirror.setValue(value), draft);
   assert.equal(await activeTip.textContent(), '学習状況　編集中');
-  assert.equal(await saveState('browser').innerText(), '保存済み');
+  assert.equal(await practiceSaveIcon('browser').getAttribute('aria-label'), 'ブラウザ保存　保存済み');
   assert.equal(await stateIcon('activity').getAttribute('aria-label'), '学習状況　編集中');
-  assert.equal(await saveState('browser').evaluate(state => state.parentElement.dataset.tone), 'success');
-  assert.equal(await saveState('cloud').innerText(), '接続が必要');
+  assert.match(await practiceSaveIcon('browser').locator('[data-work-mark]').getAttribute('href'), /#success$/);
+  await practiceSaveIcon('browser').focus();
+  assert.equal(await activeTip.textContent(), 'ブラウザ保存　保存済み');
+  await page.keyboard.press('Escape');
+  assert.equal(await activeTip.count(), 0);
+  await practiceSaveIcon('cloud').click();
+  assert.equal(await activeTip.textContent(), 'クラウド保存　接続が必要');
   await page.locator('#code-cell .cm-comment').waitFor({ state: 'attached' });
   await settingsButton.click();
   assert.equal(await display.getByRole('heading', { name: '表示設定' }).isVisible(), true);
@@ -305,6 +329,8 @@ try {
   assert.equal((await page.locator('#py21-lesson-material .lesson-example > pre + .lesson-example-output pre').first().textContent()).trim(), '1 2 3 4 5');
   assert.match(await page.locator('#lesson-practice').textContent(), /見本を入力して実行/);
   await assertPracticeFrame();
+  assert.equal(await practiceSave.isHidden(), true);
+  assert.equal(await saveState('browser').innerText(), '未保存');
   const practice = page.locator('#course-practice');
   const extra = page.locator('#question-list [data-practice="py22-1"]');
   const previous = page.locator('#previous');
@@ -549,12 +575,23 @@ try {
   await summary.press('Enter');
   assert.equal(await summary.getAttribute('aria-selected'), 'true');
   assert.equal(await page.locator('#py21-practice-editor').isHidden(), true);
-  assert.equal(await page.locator('#course-code-save-status').isHidden(), true);
+  assert.equal(await practiceSave.isHidden(), true);
   assert.deepEqual((await page.locator('#py21-practice-results pre').allTextContents()).map(x => x.trimEnd()), ['age = 15', 'True']);
   await choices.nth(1).click();
   assert.equal(await code(), secondDraft);
   assert.equal(await page.locator('#py21-practice-comparison').isHidden(), true);
-  assert.equal(await page.locator('#course-code-save-status').isVisible(), true);
+  assert.equal(await practiceSave.isVisible(), true);
+  assert.equal(await practiceSaveIcon('browser').getAttribute('aria-label'), 'ブラウザ保存　保存済み');
+
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.goto(site.url + 'production-test-py21.html?set=demo-py21&question=demo-py21-nested&version=demo-py21-v1');
+  await current('demo-py21-nested');
+  await settingsButton.click();
+  await display.getByRole('button', { name: '特大：120%' }).click();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#py21-practice-steps [data-check]').count(), 4);
+  await assertPracticeToolbar();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
   assert.deepEqual(errors, []);
   console.log('PASS guided practice restores edits and opens the summary in a separate keyboard-accessible tab');
 } finally {
