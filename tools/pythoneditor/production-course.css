@@ -389,33 +389,40 @@ body[data-production-course] #problem-cell .problem-meta { display: none; }
 #py21-practice-steps:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
-  gap: .35rem;
-  margin: .25rem 0 .6rem;
+  border-block-end: 1px solid var(--line);
+  padding-inline: .5rem;
 }
 #py21-practice-steps button {
   display: inline-flex;
   align-items: center;
-  gap: .3em;
+  gap: .35em;
   min-block-size: 44px;
   min-inline-size: 44px;
   justify-content: center;
+  padding-inline: .7em;
+  background: transparent;
+  border: 0;
+  border-block-end: 2px solid transparent;
+  border-radius: 0;
+  outline-offset: -3px;
 }
-#py21-practice-steps button[aria-current="step"] {
-  background: var(--accent-soft);
-  border-color: var(--accent);
+#py21-practice-steps button[aria-selected="true"] {
+  color: var(--accent);
+  border-block-end-color: var(--accent);
   font-weight: 700;
 }
-#py21-practice-actions:not([hidden]) {
-  display: flex;
-  justify-content: flex-end;
-  padding: .55rem 14px;
-  border-block-start: 1px solid var(--line);
+#execution:has(#py21-practice-steps:not([hidden])) > .code-tools {
+  padding: .35rem 14px;
 }
-#py21-practice-comparison {
-  padding: .55rem 14px;
-  border-block-start: 1px solid var(--line);
-}
-#py21-practice-results { padding: 0; margin: .6rem 0 0; list-style: none; }
+#execution:has(#py21-practice-comparison:not([hidden])) > .code-tools { display: none; }
+#py21-practice-next { min-block-size: 44px; }
+#py21-practice-comparison { padding: .8rem 14px; }
+#py21-practice-comparison:focus-visible { outline-offset: -4px; }
+#py21-practice-no-results { margin: .25rem 0; }
+#py21-practice-results { display: grid; gap: .6rem; padding: 0; margin: 0; list-style: none; }
+#py21-practice-results li { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; gap: .3rem .6rem; }
+#py21-practice-results .course-example-comparison { margin: 0; }
+#py21-practice-results .course-example-comparison-note { grid-column: 2; margin: 0; }
 .course-example-comparison {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
@@ -596,24 +603,39 @@ body[data-production-course] #run:not(:disabled):is(:hover, :focus-visible)::bef
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 body[data-production-course] #run svg { position: relative; }
-body[data-production-course] .output-body { padding-block: 0 2px; }
-body[data-production-course] .output-meta { align-items: center; }
-body[data-production-course] .output-meta .key-hint,
-body[data-production-course] .output-body:not(:has(
+body[data-production-course] .output-body { padding-block: 0; }
+body[data-production-course] .output-meta { display: contents; }
+body[data-production-course] .output-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 .65rem;
+  min-block-size: 44px;
+}
+body[data-production-course] .output-content { flex: 1 1 12em; min-inline-size: 0; padding-block: .55em; }
+#output-placeholder { display: none; color: var(--muted); }
+body[data-production-course] .output-content:not(:has(
   #output:not(:empty),
   #interactive-input:not([hidden]),
   #error:not([hidden]),
   #stderr-section:not([hidden]),
   #figures:not(:empty)
-)) #output-heading {
-  position: static;
-  width: auto;
-  height: auto;
-  overflow: visible;
-  clip-path: none;
+)) #output-placeholder { display: inline; }
+#course-output-tools:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .3rem;
+  min-block-size: 44px;
+  margin-inline-start: auto;
 }
-body[data-production-course] #output-heading { color: var(--muted); font-size: .9em; font-weight: 400; line-height: 44px; }
-body[data-production-course] .output-meta .key-hint { margin-inline-start: auto; }
+#course-output-tools .key-hint { margin: 0; }
+#course-output-tools:has(button:not([hidden])) .key-hint { display: none; }
+#course-output-tools button { min-block-size: 44px; }
+@media (max-width: 620px) {
+  #course-output-tools:not(:has(button:not([hidden]))) { display: none; }
+}
 #course-exercise-submit { justify-content: flex-end; align-items: center; gap: .5em .8em; }
 #course-exercise-submit-status { margin: 0; overflow-wrap: anywhere; }
 #course-exercise-submit > button { display: inline-flex; align-items: center; gap: .5em; }

@@ -36,6 +36,7 @@ const unpersistedDrafts = new Set(), updatedInAnotherTab = new Set();
 const selectedDraftVersions = new Map();
 const practicePositions = new Map();
 let practiceComparisonRows = '';
+let practiceSummaryKey = '';
 let historyView;
 let cloudPanel, confirmationStore, confirmationPanel, pendingConfirmationJournal, pendingJournalStore, advicePanel;
 let demoConfirmationStore, demoProgress = new Map(), sourceLesson;
@@ -485,58 +486,70 @@ function practiceNext(q, checks, position) {
   const complete = checks[position.index]?.passed;
   const attempted = checks[position.index]?.attempted ||
     !!result?.code.trim() && ['success', 'error'].includes(result.outcome);
-  return { next, complete, allowed: next < checks.length && !runner.active &&
+  return { next, complete, allowed: !runner.active &&
     (complete || attempted || next <= position.reached) };
 }
 function renderGuidedPractice(steps, checks, work) {
   const q = question, { index, reached } = practicePosition(q, work, steps);
   const position = { index, reached }, key = questionKey(work);
   const group = $('py21-practice-steps'), instruction = $('py21-practice-instruction');
-  if (group.dataset.work !== key || group.children.length !== steps.length) {
+  if (group.dataset.work !== key || group.children.length !== steps.length + 1) {
     group.dataset.work = key;
-    group.replaceChildren(...steps.map((_, number) => {
+    const tabs = steps.map((_, number) => {
       const button = document.createElement('button');
       button.type = 'button';
+      button.id = 'py21-practice-tab-' + (number + 1);
       button.dataset.check = number;
+      button.setAttribute('role', 'tab');
+      button.setAttribute('aria-controls', 'py21-practice-editor');
       button.append(checkNumbers[number], checkStar(false));
       return button;
-    }));
+    });
+    const summary = document.createElement('button');
+    summary.type = 'button';
+    summary.id = 'py21-practice-summary-tab';
+    summary.setAttribute('role', 'tab');
+    summary.setAttribute('aria-controls', 'py21-practice-comparison');
+    summary.textContent = 'まとめ';
+    group.replaceChildren(...tabs, summary);
   }
   if (instruction.dataset.check !== key + '/' + index) {
     instruction.dataset.check = key + '/' + index;
     renderPrompt(instruction, checkNumbers[index] + ' ' + steps[index]);
   }
-  for (const [number, button] of [...group.children].entries()) {
+  const next = practiceNext(q, checks, position), tabs = [...group.children];
+  const summaryTab = tabs.pop(), showingSummary = practiceSummaryKey === key;
+  const activeTab = showingSummary ? summaryTab : tabs[index];
+  const focusedTab = group.contains(document.activeElement) ? document.activeElement : null;
+  for (const [number, button] of tabs.entries()) {
     const passed = checks[number]?.passed, star = button.lastElementChild;
     star.dataset.complete = String(!!passed);
     star.textContent = passed ? '★' : '☆';
-    button.disabled = number > reached || runner.active;
+    button.disabled = runner.active || number > reached && (number !== next.next || !next.allowed);
     button.setAttribute('aria-label', '確認' + (number + 1) + '　' + (passed ? '確認済み' : '未確認'));
-    if (number === index) button.setAttribute('aria-current', 'step');
-    else button.removeAttribute('aria-current');
   }
-  const next = practiceNext(q, checks, position), button = $('py21-practice-next');
-  $('py21-practice-actions').hidden = next.next >= steps.length;
-  button.textContent = next.allowed && !next.complete && next.next > reached
-    ? '未確認のまま' + checkNumbers[next.next] + 'へ' : (checkNumbers[next.next] ?? '') + 'の確認へ';
+  summaryTab.disabled = runner.active;
+  const tabStop = focusedTab && !focusedTab.disabled ? focusedTab : activeTab;
+  for (const button of group.children) {
+    button.setAttribute('aria-selected', String(button === activeTab));
+    button.tabIndex = button === tabStop ? 0 : -1;
+  }
+  const editor = $('py21-practice-editor');
+  editor.setAttribute('role', 'tabpanel');
+  editor.setAttribute('aria-labelledby', tabs[index].id);
+  editor.hidden = showingSummary;
+
+  const button = $('py21-practice-next'), last = next.next === steps.length;
+  button.textContent = last ? 'まとめへ' : next.allowed && !next.complete && next.next > reached
+    ? '未確認のまま' + checkNumbers[next.next] + 'へ' : checkNumbers[next.next] + 'の確認へ';
+  button.hidden = showingSummary || last && !next.allowed;
   button.disabled = !next.allowed;
   button.classList.toggle('primary', !!next.complete);
 
-  const details = $('py21-practice-comparison'), comparisons = $('py21-practice-results');
+  const panel = $('py21-practice-comparison'), comparisons = $('py21-practice-results');
   const rows = checks.flatMap((item, number) => item.comparison ? [[number, item.comparison]] : []);
-  if (details.dataset.work !== key) {
-    details.open = false;
-    details.dataset.work = key;
-    delete details.dataset.opened;
-  }
-  details.hidden = rows.length < 2;
-  const result = visibleRun(q);
-  const reveal = index === steps.length - 1 && (result?.outcome === 'success' || result?.outcome === 'error' || checks[index]?.passed);
-  const revealKey = result?.runId ?? 'saved';
-  if (!details.hidden && reveal && !runner.active && details.dataset.opened !== revealKey) {
-    details.open = true;
-    details.dataset.opened = revealKey;
-  }
+  panel.hidden = !showingSummary;
+  $('py21-practice-no-results').hidden = !!rows.length;
   const serialized = JSON.stringify(rows);
   if (practiceComparisonRows !== serialized) {
     // 実行や保存の通知だけでは、比較欄のキーボードフォーカスを作り直さない。
@@ -549,32 +562,43 @@ function renderGuidedPractice(steps, checks, work) {
     }));
   }
 }
-function selectPracticeCheck(index) {
+function showPracticeSummary(focusPanel = false) {
+  const steps = guidedPracticeSteps(question);
+  if (!steps.length || runner.active || trialSuspended || !productionCourse.canEdit) return;
+  practiceSummaryKey = questionKey(workQuestion());
+  updateProgress();
+  if (focusPanel) $('py21-practice-comparison').focus();
+}
+function selectPracticeCheck(index, focusInstruction = true) {
   const q = question, steps = guidedPracticeSteps(q);
   if (!steps.length || runner.active || trialSuspended || !productionCourse.canEdit) return;
   const work = workQuestion(q), position = practicePosition(q, work, steps);
   if (!Number.isInteger(index) || index < 0 || index >= steps.length) return;
   const checks = versionExampleChecks(q, exampleChecks(q));
   if (index > position.reached && !(index === position.index + 1 && practiceNext(q, checks, position).allowed)) return;
-  if (index === position.index) return;
-  const inherited = index > position.reached ? { code: currentEntry(q).code } : undefined;
-  const target = py21PracticeRef(work, index);
-  try { readLatestBrowserDraft(target); }
-  catch (error) { showNotice(error.message, true); }
-  rememberPracticePosition(work, { index, reached: Math.max(index, position.reached) });
-  busy = true;
-  try {
-    preparePracticeDraft(q, inherited);
-    outputs.delete(questionKey(target));
-    clearErrorMarkers();
-    loadCodeEditor(q);
-    $('stderr-section').open = false;
-  } finally { busy = false; }
+  if (index === position.index && !practiceSummaryKey) return;
+  practiceSummaryKey = '';
+  $('py21-practice-editor').hidden = false;
+  if (index !== position.index) {
+    const inherited = index > position.reached ? { code: currentEntry(q).code } : undefined;
+    const target = py21PracticeRef(work, index);
+    try { readLatestBrowserDraft(target); }
+    catch (error) { showNotice(error.message, true); }
+    rememberPracticePosition(work, { index, reached: Math.max(index, position.reached) });
+    busy = true;
+    try {
+      preparePracticeDraft(q, inherited);
+      outputs.delete(questionKey(target));
+      clearErrorMarkers();
+      loadCodeEditor(q);
+      $('stderr-section').open = false;
+    } finally { busy = false; }
+  } else cm?.refresh();
   updateProgress();
   renderOutput();
   renderErrorSearchRecord();
   cloudPanel?.render();
-  $('py21-practice-instruction').focus();
+  if (focusInstruction) $('py21-practice-instruction').focus();
 }
 function renderExampleFeedback(cases, work, passed) {
   const completed = work ? work.filter(test => test.passed).length : passed;
@@ -616,8 +640,13 @@ function renderExampleChecks(next, isLast) {
   const panel = $('py21-demo-check'), example = isExampleStep(question), steps = guidedPracticeSteps(question);
   panel.hidden = !example || !!steps.length;
   $('py21-practice-steps').hidden = !steps.length;
+  $('lesson-practice-heading').hidden = !!steps.length;
   if (!steps.length) {
-    $('py21-practice-actions').hidden = $('py21-practice-comparison').hidden = true;
+    $('py21-practice-next').hidden = $('py21-practice-comparison').hidden = true;
+    const editor = $('py21-practice-editor');
+    editor.hidden = false;
+    editor.removeAttribute('role');
+    editor.removeAttribute('aria-labelledby');
   }
   if (productionCourse) $('course-example-navigation').hidden = !example || isLast;
   if (!example) return;
@@ -635,10 +664,11 @@ function renderExampleChecks(next, isLast) {
     note.hidden = !remaining || !!steps.length;
     note.textContent = !note.hidden ? `あと${remaining}つ確認できます。` : '';
     const button = $('py21-demo-next');
-    button.classList.toggle('primary', !remaining);
+    const emphasize = !remaining && (!steps.length || !!practiceSummaryKey);
+    button.classList.toggle('primary', emphasize);
     if (!note.hidden) button.setAttribute('aria-describedby', note.id);
     else button.removeAttribute('aria-describedby');
-    $('course-continue').classList.toggle('primary', isLast && !remaining);
+    $('course-continue').classList.toggle('primary', isLast && emphasize);
   }
 }
 function renderExplanationAction(next) {
@@ -657,7 +687,7 @@ function renderLessonMaterial() {
   const content = sourceLesson?.step(question) ? sourceLesson.material(question) : demoMaterial?.get(reference?.questionId)?.cloneNode(true);
   $('py21-lesson-material').hidden = !step || !content;
   $('py21-lesson-material').replaceChildren(...(step && content ? [content] : []));
-  $('course-example-link').hidden = !courseExampleCode();
+  $('course-example-link').hidden = !!guidedPracticeSteps(question).length || !courseExampleCode();
   $('py21-lesson-loading').hidden = !step || !!content;
   if (!step || content) return;
   $('py21-lesson-recovery').hidden = !demoMaterialFailed;
@@ -793,6 +823,8 @@ function selectWorkVersion(q, ref, refreshed = false) {
   if (!changed && !refreshed) return;
   const formerEntry = changed ? draftLeaving(former) : undefined;
   if (changed) setWorkSelection(q, ref);
+  practiceSummaryKey = '';
+  $('py21-practice-editor').hidden = false;
   editGeneration++;
   busy = true;
   try {
@@ -1109,6 +1141,8 @@ function selectQuestion(q, updateURL = true) {
     cloudPanel?.flushDrafts?.(ref, entry).catch(error => showNotice(error.message, true));
   }
   clearErrorMarkers();
+  practiceSummaryKey = '';
+  $('py21-practice-editor').hidden = false;
   busy = true; question = q;
   productionCourse?.questionOpened(selectedSet, q, updateURL);
   renderErrorSearchRecord();
@@ -1176,6 +1210,7 @@ function courseExampleCode() {
   return $('py21-lesson-material').querySelector('.lesson-example > pre, pre.python');
 }
 function focusCodeEditor() {
+  if (practiceSummaryKey) selectPracticeCheck(practicePosition(question).index, false);
   const target = $('lesson-practice').hidden ? $('code-cell') : $('lesson-practice');
   (cm?.getInputField() ?? $('code')).focus({ preventScroll: true });
   const model = courseExampleCode();
@@ -1691,7 +1726,7 @@ const runner = new PythonRunner(event => {
   }
 });
 function run(studyCase) {
-  if (trialSuspended || !question || question.kind === 'explanation' || runner.active ||
+  if (trialSuspended || !question || question.kind === 'explanation' || runner.active || practiceSummaryKey ||
       productionCourse && !productionCourse.canEdit) return;
   const code = effectiveCode(question), stdin = currentEntry().stdin;
   if (code.length > LIMITS.code || stdin.length > LIMITS.code) return showNotice('コードまたは入力値が長すぎます。', true);
@@ -2175,7 +2210,7 @@ function useTrialStorage(scoped) {
   catalog = null; selectedSet = null; question = null;
   entries.clear(); docs.clear(); outputs.clear(); selectedDraftVersions.clear(); practicePositions.clear(); questionGroupTitles.clear();
   practiceComparisonRows = '';
-  delete $('py21-practice-comparison').dataset.work;
+  practiceSummaryKey = '';
   runSnapshot = null;
   // 切替直後が解説でも、非表示の描画に元の利用者のコードを残さない。
   cm?.toTextArea();
@@ -2409,6 +2444,7 @@ async function init() {
       storageKey: 'joho.pythoneditor.help.v1',
       returnToEditor: () => {
         if (productionCourse && !productionCourse.canEdit) $('course-tabs').querySelector('[aria-selected="true"]').focus();
+        else if (practiceSummaryKey) $('py21-practice-comparison').focus();
         else if (cm) cm.focus();
         else $('code').focus();
       },
@@ -2438,6 +2474,12 @@ async function init() {
   });
   $('save-browser').addEventListener('click', saveBrowser); $('save-file').addEventListener('click', saveFile);
   if (productionTest) {
+    const tools = $('course-output-tools');
+    const shortcut = $('output-cell').querySelector('.key-hint');
+    shortcut.classList.remove('sr-only');
+    shortcut.setAttribute('aria-hidden', 'true');
+    tools.append(shortcut, $('find-errors'), $('error-line-hint'));
+    tools.hidden = false;
     $('course-question-work').addEventListener('click', event => {
       const icon = event.target.closest('.course-state-icon');
       if (!icon) return;
@@ -2507,13 +2549,32 @@ async function init() {
   $('previous').addEventListener('click', () => moveToStep(adjacentQuestion(-1)));
   $('next').addEventListener('click', () => moveToStep(adjacentQuestion(1)));
   $('py21-demo-next').addEventListener('click', () => moveToStep(adjacentQuestion(1)));
-  $('py21-practice-steps').addEventListener('click', event => {
-    const button = event.target.closest('button[data-check]');
-    if (button) selectPracticeCheck(Number(button.dataset.check));
+  const practiceTabs = $('py21-practice-steps');
+  practiceTabs.addEventListener('click', event => {
+    const button = event.target.closest('button[role="tab"]');
+    if (button?.id === 'py21-practice-summary-tab') showPracticeSummary();
+    else if (button) selectPracticeCheck(Number(button.dataset.check), false);
+  });
+  practiceTabs.addEventListener('keydown', event => {
+    const tabs = [...practiceTabs.querySelectorAll('button:not(:disabled)')];
+    const current = tabs.indexOf(event.target), last = tabs.length - 1;
+    const next = { ArrowLeft: current === 0 ? last : current - 1, ArrowRight: current === last ? 0 : current + 1,
+      Home: 0, End: last }[event.key];
+    if (current < 0 || !Number.isInteger(next)) return;
+    event.preventDefault();
+    for (const tab of tabs) tab.tabIndex = tab === tabs[next] ? 0 : -1;
+    tabs[next].focus();
+  });
+  practiceTabs.addEventListener('focusout', event => {
+    if (practiceTabs.contains(event.relatedTarget)) return;
+    for (const tab of practiceTabs.children) tab.tabIndex = tab.getAttribute('aria-selected') === 'true' ? 0 : -1;
   });
   $('py21-practice-next').addEventListener('click', () => {
     const steps = guidedPracticeSteps(question);
-    if (steps.length) selectPracticeCheck(practicePosition(question).index + 1);
+    if (!steps.length) return;
+    const next = practicePosition(question).index + 1;
+    if (next === steps.length) showPracticeSummary(true);
+    else selectPracticeCheck(next);
   });
   $('py21-mark-read').addEventListener('click', markExplanationRead);
   $('py21-lesson-retry').addEventListener('click', requestLessonMaterial);

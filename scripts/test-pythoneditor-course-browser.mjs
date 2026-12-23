@@ -12,6 +12,7 @@ const page = await browser.newPage({ viewport: { width: 1320, height: 900 } });
 const errors = [];
 page.on('pageerror', error => errors.push(error.message));
 const tab = id => page.locator('#course-tab-' + id);
+const courseTabs = page.locator('#course-tabs').getByRole('tab');
 const list = page.locator('#question-nav');
 const settingsButton = page.locator('#settings-menu > summary');
 const display = page.locator('#python-display-settings');
@@ -40,7 +41,7 @@ try {
   await page.goto(site.url + 'production-test-py21.html?set=demo-py21&question=demo-py21-if&version=demo-py21-v1');
   await current('demo-py21-if');
   assert.equal(await page.locator('#topbar h1').textContent(), 'Python講座');
-  assert.deepEqual(await page.getByRole('tab').allTextContents(), ['解説・例文練習', '演習問題A', '演習問題B', '演習問題C', '確認テスト']);
+  assert.deepEqual(await courseTabs.allTextContents(), ['解説・例文練習', '演習問題A', '演習問題B', '演習問題C', '確認テスト']);
   await unitButton.press('ArrowDown');
   assert.equal(await unitMenu.isVisible(), true);
   assert.equal(await unitMenu.getByRole('link').count(), productionTestUnits.length);
@@ -93,7 +94,9 @@ try {
     return code.left === output.left && code.width === output.width && code.bottom === output.top;
   }), true);
   assert.equal(await page.locator('#workspace > #py21-practice-warning').isHidden(), true);
-  assert.equal(await page.locator('#execution > #output-cell + #py21-practice-actions').isVisible(), true);
+  assert.equal(await page.locator('#execution .code-tools > #py21-practice-next').isVisible(), true);
+  assert.equal(await page.locator('#lesson-practice-heading').isHidden(), true);
+  assert.equal(await page.locator('#course-example-link').isHidden(), true);
   assert.equal(await page.locator('#py21-demo-check').isHidden(), true);
   assert.equal(await page.locator('#py21-practice-comparison').isHidden(), true);
   assert.equal(await page.locator('#course-step-position').count(), 0);
@@ -107,9 +110,10 @@ try {
       heading.getBoundingClientRect().right - icons.right <= 1;
   }), true);
   assert.equal(await page.locator('#py21-practice-instruction .py21-check-star').count(), 0);
-  const checks = page.locator('#py21-practice-steps button');
+  const checks = page.locator('#py21-practice-steps button[data-check]');
   assert.deepEqual(await checks.allTextContents(), ['①☆', '②☆', '③☆']);
-  assert.equal(await checks.first().getAttribute('aria-current'), 'step');
+  assert.equal(await checks.first().getAttribute('aria-selected'), 'true');
+  assert.equal(await page.getByRole('tab', { name: 'まとめ', exact: true }).isVisible(), true);
   assert.equal(await checks.nth(1).isDisabled(), true);
   assert.equal(await page.locator('#py21-practice-next').isDisabled(), true);
   assert.equal(await page.locator('#execution + #course-example-navigation > #py21-demo-next').isVisible(), true);
@@ -151,11 +155,24 @@ try {
     return model.top >= document.querySelector('#editor-header').getBoundingClientRect().bottom &&
       run.bottom <= innerHeight + 1;
   }), true);
-  assert.equal(await page.locator('#output-heading').textContent(), '出力');
-  assert.equal(await page.locator('#output-heading').evaluate(heading => {
-    const style = getComputedStyle(heading);
-    return style.position === 'static' && style.fontWeight === '400';
-  }), true);
+  const placeholder = page.locator('#output-placeholder');
+  assert.equal(await placeholder.isVisible(), true);
+  assert.equal(await placeholder.textContent(), '出力');
+  assert.deepEqual(await placeholder.evaluate(node => {
+    const output = document.getElementById('output');
+    const bounds = element => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const rect = range.getBoundingClientRect();
+      return [Math.round(rect.left), Math.round(rect.top)];
+    };
+    const before = bounds(node);
+    output.textContent = 'True';
+    const after = bounds(output);
+    const hidden = getComputedStyle(node).display === 'none';
+    output.textContent = '';
+    return { same: before.every((position, i) => position === after[i]), hidden };
+  }), { same: true, hidden: true });
   await page.locator('#run').scrollIntoViewIfNeeded();
   assert.equal(await page.locator('#run').evaluate(button => {
     const { left, top, width, height } = button.getBoundingClientRect();
@@ -261,7 +278,7 @@ try {
   await chooseUnit('py22');
   await page.locator('.course-step-group[open] [data-question="demo-py22-loop-counter"]').click();
   await current('demo-py22-loop-counter');
-  assert.deepEqual(await page.getByRole('tab').allTextContents(),
+  assert.deepEqual(await courseTabs.allTextContents(),
     ['解説・例文練習', '演習問題A', '演習問題B', '演習問題C', '確認テストA', '確認テストB']);
   const loopExample = page.locator('#py21-lesson-material .lesson-example > pre.python code').first();
   assert.match(await loopExample.textContent(), /^    print\(i, end=" "\)  # ※1$/m);
@@ -427,7 +444,7 @@ try {
     }), true);
     await page.keyboard.press('Escape');
     assert.equal(await unitMenu.isHidden(), true);
-    assert.equal(await page.getByRole('tab').evaluateAll(tabs => {
+    assert.equal(await courseTabs.evaluateAll(tabs => {
       const top = tabs[0].getBoundingClientRect().top;
       return tabs.every(button => button.getBoundingClientRect().top === top);
     }), true);
@@ -491,11 +508,11 @@ try {
   }, { prefix: productionTestStoragePrefix(productionTestUnit('py21')), source });
   await page.reload();
   await current('demo-py21-or');
-  const choices = page.locator('#py21-practice-steps button');
+  const choices = page.locator('#py21-practice-steps button[data-check]');
   await choices.first().locator('[data-complete="true"]').waitFor();
   await page.locator('#py21-practice-next').press('Enter');
   assert.equal(await code(), source);
-  assert.equal(await choices.nth(1).getAttribute('aria-current'), 'step');
+  assert.equal(await choices.nth(1).getAttribute('aria-selected'), 'true');
   const secondDraft = source.replace('age = 15', 'age = 40');
   await page.evaluate(second => document.querySelector('.CodeMirror').CodeMirror.setValue(second), secondDraft);
   await choices.first().click();
@@ -503,11 +520,24 @@ try {
   await choices.nth(1).click();
   assert.equal(await code(), secondDraft);
   await page.reload();
-  await choices.nth(1).and(page.locator('[aria-current="step"]')).waitFor();
+  await choices.nth(1).and(page.locator('[aria-selected="true"]')).waitFor();
   assert.equal(await code(), secondDraft);
   assert.equal(await choices.first().locator('[data-complete="true"]').count(), 1);
+  const summary = page.getByRole('tab', { name: 'まとめ', exact: true });
+  await choices.nth(1).press('End');
+  assert.equal(await summary.evaluate(tab => tab === document.activeElement), true);
+  assert.equal(await choices.nth(1).getAttribute('aria-selected'), 'true');
+  await summary.press('Enter');
+  assert.equal(await summary.getAttribute('aria-selected'), 'true');
+  assert.equal(await page.locator('#py21-practice-editor').isHidden(), true);
+  assert.equal(await page.locator('#course-code-save-status').isHidden(), true);
+  assert.deepEqual((await page.locator('#py21-practice-results pre').allTextContents()).map(x => x.trimEnd()), ['age = 15', 'True']);
+  await choices.nth(1).click();
+  assert.equal(await code(), secondDraft);
+  assert.equal(await page.locator('#py21-practice-comparison').isHidden(), true);
+  assert.equal(await page.locator('#course-code-save-status').isVisible(), true);
   assert.deepEqual(errors, []);
-  console.log('PASS guided practice carries the first draft and restores unexecuted check edits after reload');
+  console.log('PASS guided practice restores edits and opens the summary in a separate keyboard-accessible tab');
 } finally {
   await browser.close();
   await new Promise(resolve => site.server.close(resolve));
