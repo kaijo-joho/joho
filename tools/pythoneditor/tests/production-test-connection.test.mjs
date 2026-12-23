@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ProductionTestBridge } from '../production-test-connection.mjs';
+import { TrialPanel } from '../trial-ui.mjs';
 import { productionTestEditorURL, productionTestUnit } from '../production-test.mjs';
 
 const hour = 60 * 60 * 1000;
@@ -106,6 +107,27 @@ test('a new unit rechecks authorization and keeps the original one-hour expiry',
   await assert.rejects(destination.bridge.call('getStatus', {}, actorA), { code:'binding_expired' });
   assert.equal(destination.bridge.readResume(), null);
   assert.equal(data.size, 0);
+});
+
+test('returning during a save rechecks the connection after that save finishes', async () => {
+  let finishSave;
+  const pendingSave = new Promise(resolve => { finishSave = resolve; });
+  const grant = { actorKey: actorA, scopeId: scope, expiresAt: Date.now() + hour };
+  const calls = [];
+  const panel = Object.assign(Object.create(TrialPanel.prototype), {
+    stageUnit: { id: 'py21' }, config,
+    bridge: { readResume: () => grant },
+    render() {},
+    connect(resume) {
+      return this.withWork(() => calls.push(resume), { connecting: true });
+    }
+  });
+  const saving = panel.withWork(() => pendingSave);
+  await panel.resume();
+  assert.deepEqual(calls, []);
+  finishSave();
+  await saving;
+  assert.deepEqual(calls, [grant]);
 });
 
 test('introductory exercise A and B are requested by the updated catalog only', async () => {

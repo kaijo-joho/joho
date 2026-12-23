@@ -98,6 +98,7 @@ try {
   await page.goto(site.url + 'production-test-py21.html?set=demo-py21&question=demo-py21-if&version=demo-py21-v1');
   await current('demo-py21-if');
   assert.equal(await page.locator('#topbar h1').textContent(), 'Python講座');
+  assert.equal(await page.locator('#course-reconnect-panel').isHidden(), true);
   assert.equal(await page.locator('#topbar #file-menu').count(), 0);
   assert.equal(await browserSavePanel.locator('#save-browser, #restore-browser').count(), 2);
   assert.equal(await cloudSavePanel.locator('#save-cloud, #open-cloud').count(), 2);
@@ -177,9 +178,14 @@ try {
   assert.equal(content.gutterAligned, true);
   assert.equal(await pair.locator('.lesson-example-output :is(.lesson-numbered, .lesson-line-number)').count(), 0);
   assert.equal(await pair.evaluate(element => {
-    const code = element.querySelector('pre.python').getBoundingClientRect();
-    const output = element.querySelector('.lesson-example-output').getBoundingClientRect();
-    return code.left === output.left && code.width === output.width && code.bottom === output.top;
+    const source = element.querySelector('pre.python');
+    const result = element.querySelector('.lesson-example-output pre');
+    const code = source.getBoundingClientRect();
+    const output = result.parentElement.getBoundingClientRect();
+    const textStart = pre => pre.getBoundingClientRect().left + parseFloat(getComputedStyle(pre).paddingInlineStart);
+    return code.left === output.left && code.width === output.width && code.bottom === output.top &&
+      Math.abs(textStart(source) - textStart(result)) < 1 &&
+      getComputedStyle(source).backgroundImage === getComputedStyle(result).backgroundImage;
   }), true);
   await assertPracticeFrame();
   assert.equal(await page.locator('#workspace > #py21-practice-warning').isHidden(), true);

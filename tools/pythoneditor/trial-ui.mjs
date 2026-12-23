@@ -24,7 +24,12 @@ export class TrialPanel {
     Object.assign(this, { host, config, validatePolicy, evaluateAssessment: evaluate, stageUnit });
     this.bridge = bridge ?? new GoogleBridge(config, { protocol: TRIAL_PROTOCOL, kind: TRIAL_KIND, title: 'Pythonエディタの限定試用' });
     this.connected = false; this.working = false; this.connecting = false; this.generation = 0; this.keys = new Set(); this.states = new Map(); this.ratings = new Map(); this.readEpochs = new Map(); this.comparisons = new Map();
-    $('cloud-connect').addEventListener('click', () => { host.closeMenus(); this.connect(); });
+    const connect = $('cloud-connect');
+    connect.addEventListener('click', () => { host.closeMenus(); this.connect(); });
+    if (stageUnit) $('course-reconnect').addEventListener('click', () => {
+      $('course-reconnect-title').focus({ preventScroll: true });
+      connect.click();
+    });
     $('save-cloud').addEventListener('click', () => {
       host.closeMenus();
       const q = this.draftQuestion(host.question());
@@ -69,6 +74,7 @@ export class TrialPanel {
     if (stageUnit) $('trial-mode-note').textContent = '本番前検証の提出は検証用のGSSへ記録します。';
     this.render();
     addEventListener('pagehide', event => {
+      this.resumeAfterWork = false;
       this.generation++;
       clearTimeout(this.connectionTimer);
       this.bridge.dispose();
@@ -83,7 +89,19 @@ export class TrialPanel {
   async withWork(fn, { connecting = false } = {}) {
     if (this.working) return;
     this.working = true; this.connecting = connecting; this.render();
-    try { return await fn(); } catch (error) { this.fail(error); } finally { this.working = false; this.connecting = false; this.render(); }
+    try {
+      return await fn();
+    } catch (error) {
+      this.fail(error);
+    } finally {
+      this.working = false;
+      this.connecting = false;
+      this.render();
+      if (this.resumeAfterWork) {
+        this.resumeAfterWork = false;
+        void this.resume();
+      }
+    }
   }
   fail(error) {
     this.drafts?.fail(error);
@@ -110,6 +128,7 @@ export class TrialPanel {
     return this.withWork(async () => {
       const generation = ++this.generation;
       const previous = this.activeSession;
+      if (this.stageUnit) $('course-reconnect-issue').hidden = true;
       const unreadableLegacy = !this.client && ['storage', 'storage_invalid'].includes(this.host.confirmationStore?.lastError?.code);
       clearTimeout(this.connectionTimer);
       this.pauseCloud();
@@ -292,6 +311,15 @@ export class TrialPanel {
       status.hidden = !(this.connecting || connected || this.activeSession);
       if (status.textContent !== label) status.textContent = label;
       status.dataset.tone = tone;
+      if (!$('course-reconnect-panel').hidden) {
+        const checking = this.connecting || this.resumeAfterWork;
+        const recovery = $('course-reconnect-status');
+        const message = checking ? '学校アカウントを確認しています。'
+          : '作業の続きを開くには、元の学校アカウントで再接続してください。';
+        if (recovery.textContent !== message) recovery.textContent = message;
+        recovery.dataset.tone = checking ? 'info' : 'warning';
+        $('course-reconnect').disabled = connect.disabled;
+      }
       $('cloud-account').textContent = connected ? this.client.session.account : this.activeSession ? '本番前検証・オフライン' : '本番前検証・未接続';
     } else {
       $('cloud-connect-label').textContent = this.working ? '試用アカウントを確認中…' : this.connected || this.activeSession ? '試用アカウントに再接続' : '試用アカウントに接続';
@@ -490,6 +518,12 @@ export class TrialPanel {
   draftBadge(q) { return this.drafts?.badge(q); }
   async resume() {
     if (!this.stageUnit || !this.config.enabled) return;
+    // ページに戻る直前の処理が終わってから、タブの接続情報を確認する。
+    if (this.working) {
+      this.resumeAfterWork = true;
+      this.render();
+      return;
+    }
     const resume = this.bridge.readResume();
     if (resume) await this.connect(resume);
   }

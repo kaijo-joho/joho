@@ -347,6 +347,12 @@ body[data-production-course] #question-nav #production-test-quiz-links {
 #workspace[data-course-view="practice"] > :not(#course-legacy-colab, #course-practice, #course-next-activity),
 #workspace[data-course-view="quiz"] > :not(#py21-quiz-panel, .practice-suggestions) { display: none; }
 body[data-production-course] :is(#course-notice, #py21-quiz-panel) { margin-block-start: 0; }
+#course-reconnect-panel {
+  max-inline-size: min(42rem, calc(100% - 24px));
+  margin: clamp(12px, 4vw, 28px) auto;
+  overflow-wrap: anywhere;
+}
+#course-reconnect { margin-block-start: .8em; }
 #course-notice .py21-actions:has(> button[hidden]) { display: none; }
 #course-legacy-colab {
   margin-block-end: .6rem;
@@ -385,13 +391,19 @@ body[data-production-course] #problem-cell > .cell-heading {
   align-items: center;
 }
 body[data-production-course] #problem-cell .problem-meta { display: none; }
-#py21-lesson-material pre.lesson-numbered {
+#py21-lesson-material {
   --lesson-code-inset: calc(var(--execution-gutter) + 8px);
   --lesson-line-gutter: linear-gradient(to right,
     var(--bg) calc(var(--execution-gutter) - 1px),
     var(--line) calc(var(--execution-gutter) - 1px) var(--execution-gutter),
     var(--bg) var(--execution-gutter));
-  padding: .35em .6em .35em var(--lesson-code-inset);
+}
+#py21-lesson-material pre.lesson-numbered {
+  padding-block: .35em;
+  padding-inline-end: .6em;
+}
+#py21-lesson-material :is(pre.lesson-numbered, pre.lesson-numbered + .lesson-example-output > pre) {
+  padding-inline-start: var(--lesson-code-inset);
   background-image: var(--lesson-line-gutter);
 }
 .lesson-line-number {

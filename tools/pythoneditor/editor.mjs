@@ -75,7 +75,14 @@ function showNotice(message, level = 'info', reveal = false) {
   setStatusText($('notice'), message, tone);
   $('status-menu').dataset.tone = tone;
   $('status-menu').classList.toggle('has-alert', needsAttention);
-  if (needsAttention || reveal) { closeMenus(); $('status-menu').open = true; }
+  if (needsAttention || reveal) {
+    closeMenus();
+    if (needsAttention && !$('course-reconnect-panel').hidden) {
+      const issue = $('course-reconnect-issue');
+      setStatusText(issue, message, tone);
+      issue.hidden = false;
+    } else $('status-menu').open = true;
+  }
 }
 function expandedCourseSaveButton() {
   return $('course-save-controls').querySelector('.course-save-toggle[aria-expanded="true"]');
@@ -2413,13 +2420,17 @@ function bindJournal() {
 function suspendTrialWorkspace() {
   if (trialSuspended) return;
   trialSuspended = true;
+  document.body.dataset.trialLocked = '';
+  if (productionTestSchool) {
+    $('course-reconnect-issue').hidden = true;
+    $('course-reconnect-panel').hidden = false;
+  }
   courseRetry?.close();
   $('error-history-status').textContent = '';
   renderErrorSearchRecord();
   py21Quiz?.reset();
   productionCourse?.activities.reset();
   productionPanel?.reset();
-  document.body.dataset.trialLocked = '';
   if (runner.active) runner.stop('試用アカウントの接続を確認するため停止しました。');
   for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
   closeSetPicker();
@@ -2601,7 +2612,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261222-course-ui')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261224-course-recovery')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     renderCourseWork: () => {
       renderCourseQuestionWork();
@@ -2625,6 +2636,8 @@ async function init() {
     workspaceHasUnsaved: () => !!(unpersistedDrafts.size || trialRecordFailures.size || confirmationStore.hasUnpersistedChanges() || confirmationPanel.unrecorded()),
     onTrialReady: (session, { offline = false } = {}) => {
       trialSuspended = false;
+      const recovery = $('course-reconnect-panel'), recovering = recovery.contains(document.activeElement);
+      recovery.hidden = true;
       delete document.body.dataset.trialLocked;
       if (py21Mode) {
         document.body.dataset.py21Ready = '';
@@ -2635,6 +2648,7 @@ async function init() {
       }
       if (productionPanel) productionPanel.connect(session, offline ? null : cloudPanel.client, offline, errorHistoryWorkspace());
       productionCourse?.resume();
+      if (recovering) $('course-tabs').querySelector('[aria-selected="true"]')?.focus({ preventScroll: true });
       if (question) renderExerciseChecks();
       cm?.refresh();
       advicePanel.useTrialWorkspace(trialStoragePrefix);
