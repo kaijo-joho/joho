@@ -36,6 +36,23 @@ const chooseUnit = async id => {
   await page.waitForURL(url => url.pathname.endsWith('production-test-' + id + '.html'));
 };
 const code = () => page.evaluate(() => document.querySelector('.CodeMirror').CodeMirror.getValue());
+const assertPracticeFrame = async () => {
+  const frame = page.locator('#py21-practice-editor > .editor-console');
+  await frame.waitFor();
+  assert.equal(await frame.evaluate(element => {
+    const frameBox = element.getBoundingClientRect();
+    const sampleBox = document.querySelector('#py21-lesson-material .lesson-example').getBoundingClientRect();
+    const inputBox = element.querySelector(':scope > #code-cell').getBoundingClientRect();
+    const outputBox = element.querySelector(':scope > #output-cell').getBoundingClientRect();
+    const card = element.closest('#execution');
+    const footer = card.querySelector(':scope > .code-tools');
+    return getComputedStyle(element).borderTopWidth === '1px' &&
+      frameBox.left > card.getBoundingClientRect().left &&
+      Math.abs(frameBox.left - sampleBox.left) <= 1 && Math.abs(frameBox.right - sampleBox.right) <= 1 &&
+      inputBox.left === outputBox.left && inputBox.right === outputBox.right && inputBox.bottom === outputBox.top &&
+      frameBox.bottom < footer.getBoundingClientRect().top;
+  }), true, 'Code and output share an inset frame aligned with the sample, with the footer below it');
+};
 
 try {
   await page.goto(site.url + 'production-test-py21.html?set=demo-py21&question=demo-py21-if&version=demo-py21-v1');
@@ -93,6 +110,7 @@ try {
     const output = element.querySelector('.lesson-example-output').getBoundingClientRect();
     return code.left === output.left && code.width === output.width && code.bottom === output.top;
   }), true);
+  await assertPracticeFrame();
   assert.equal(await page.locator('#workspace > #py21-practice-warning').isHidden(), true);
   assert.equal(await page.locator('#execution .code-tools > #py21-practice-next').isVisible(), true);
   assert.equal(await page.locator('#lesson-practice-heading').isHidden(), true);
@@ -286,6 +304,7 @@ try {
   assert.equal(await page.locator('#py21-lesson-material pre.result code').first().locator('.cm-comment').count(), 0);
   assert.equal((await page.locator('#py21-lesson-material .lesson-example > pre + .lesson-example-output pre').first().textContent()).trim(), '1 2 3 4 5');
   assert.match(await page.locator('#lesson-practice').textContent(), /見本を入力して実行/);
+  await assertPracticeFrame();
   const practice = page.locator('#course-practice');
   const extra = page.locator('#question-list [data-practice="py22-1"]');
   const previous = page.locator('#previous');

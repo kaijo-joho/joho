@@ -386,6 +386,25 @@ body[data-production-course] #problem-cell > .cell-heading {
 body[data-production-course] #problem-cell .problem-meta { display: none; }
 #course-question-work-row:not([hidden]) { display: contents; }
 #course-practice-remaining { margin-block: .3rem .5rem; }
+body[data-production-course] #execution { --course-practice-inset: 20px; }
+body[data-production-course] #py21-practice-editor:has(> #lesson-practice:not([hidden])) {
+  padding: 0 var(--course-practice-inset) .65rem;
+}
+body[data-production-course] #lesson-practice:not([hidden]) {
+  padding-inline: 0;
+  border-block-end: 0;
+}
+body[data-production-course] #lesson-practice:not([hidden]) + .editor-console {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+@media (max-width: 850px) {
+  body[data-production-course] #execution { --course-practice-inset: 14px; }
+}
+@media (max-width: 620px) {
+  body[data-production-course] #execution { --course-practice-inset: 12px; }
+}
 #py21-practice-steps:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
@@ -412,7 +431,7 @@ body[data-production-course] #problem-cell .problem-meta { display: none; }
   font-weight: 700;
 }
 #execution:has(#py21-practice-steps:not([hidden])) > .code-tools {
-  padding: .35rem 14px;
+  padding: .35rem var(--course-practice-inset, 14px);
 }
 #execution:has(#py21-practice-comparison:not([hidden])) > .code-tools { display: none; }
 #py21-practice-next { min-block-size: 44px; }

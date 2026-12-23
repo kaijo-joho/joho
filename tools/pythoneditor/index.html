@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="../../css/display-settings.css?v=display-settings-20261026-r1" integrity="sha384-IrW1qsVKYNqen4SeokdHLEIkHSyuGXASeEhOiQ7Ye5uMRD7celjRy4PTw15Prp2w" crossorigin="anonymous">
   <link rel="stylesheet" href="editor.css?v=20261222-practice-checks">
   <link rel="stylesheet" href="py21.css?v=20261219-py21-reviewed1">
-  <link rel="stylesheet" href="production-course.css?v=20261223-practice-tabs">
+  <link rel="stylesheet" href="production-course.css?v=20261223-practice-console-frame">
   <link rel="stylesheet" href="course-activities.css?v=20261222-practice-choices">
   <link rel="stylesheet" href="advice.css?v=20261217-error-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
@@ -270,25 +270,27 @@
         </div>
         <div id="py21-practice-instruction" class="prompt" tabindex="-1"></div>
       </section>
-      <section class="cell" id="code-cell" aria-label="Pythonコード">
-        <div id="observation-note" class="notice" hidden></div>
-        <details id="setup"><summary>共通の準備コード</summary><pre id="setup-code" tabindex="0"></pre></details>
-        <label class="sr-only" for="code">Pythonコード</label><textarea id="code" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"></textarea>
-      </section>
-      <section class="cell output-cell" id="output-cell" aria-labelledby="output-heading">
-        <div class="output-gutter"><button id="run" class="primary run-icon" type="button" data-state="run" aria-label="コードを実行（⌘Enter）" title="コードを実行（⌘Enter）"><svg class="tool-icon play-icon" data-joho-icon="play" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#play"/></svg><svg class="tool-icon stop-icon" data-joho-icon="stop" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#stop"/></svg></button></div>
-        <div class="output-body">
-        <div class="output-meta"><h3 id="output-heading" class="sr-only">出力</h3><span id="run-status" class="sr-only" role="status">未実行</span><p id="output-status" class="sr-only">ここに実行結果が表示されます。</p><span class="key-hint sr-only">⌘Enterで実行</span></div>
-        <div class="output-strip">
-        <div class="output-content">
-        <div class="output-transcript"><span id="output-placeholder" aria-hidden="true">出力</span><pre id="output" tabindex="0" aria-label="実行出力"></pre><form id="interactive-input" hidden><label class="sr-only" for="input-line">実行中の入力</label><input id="input-line" autocomplete="off" spellcheck="false" placeholder="値を入力してEnter"><button type="submit" aria-label="入力を送る" title="入力を送る（Enter）">↵</button><button id="input-eof" type="button" aria-label="入力を終了（EOF）" title="入力を終了（EOF）"><span aria-hidden="true">⏏</span></button></form></div>
-        <details id="stderr-section" hidden><summary>標準エラー・ライブラリの警告</summary><pre id="stderr" tabindex="0"></pre></details>
-        <pre id="error" class="error" tabindex="0" hidden></pre><div id="figures"></div>
-        </div>
-        <div id="course-output-tools" hidden></div>
-        </div>
-        </div>
-      </section>
+      <div class="editor-console">
+        <section class="cell" id="code-cell" aria-label="Pythonコード">
+          <div id="observation-note" class="notice" hidden></div>
+          <details id="setup"><summary>共通の準備コード</summary><pre id="setup-code" tabindex="0"></pre></details>
+          <label class="sr-only" for="code">Pythonコード</label><textarea id="code" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"></textarea>
+        </section>
+        <section class="cell output-cell" id="output-cell" aria-labelledby="output-heading">
+          <div class="output-gutter"><button id="run" class="primary run-icon" type="button" data-state="run" aria-label="コードを実行（⌘Enter）" title="コードを実行（⌘Enter）"><svg class="tool-icon play-icon" data-joho-icon="play" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#play"/></svg><svg class="tool-icon stop-icon" data-joho-icon="stop" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#stop"/></svg></button></div>
+          <div class="output-body">
+          <div class="output-meta"><h3 id="output-heading" class="sr-only">出力</h3><span id="run-status" class="sr-only" role="status">未実行</span><p id="output-status" class="sr-only">ここに実行結果が表示されます。</p><span class="key-hint sr-only">⌘Enterで実行</span></div>
+          <div class="output-strip">
+          <div class="output-content">
+          <div class="output-transcript"><span id="output-placeholder" aria-hidden="true">出力</span><pre id="output" tabindex="0" aria-label="実行出力"></pre><form id="interactive-input" hidden><label class="sr-only" for="input-line">実行中の入力</label><input id="input-line" autocomplete="off" spellcheck="false" placeholder="値を入力してEnter"><button type="submit" aria-label="入力を送る" title="入力を送る（Enter）">↵</button><button id="input-eof" type="button" aria-label="入力を終了（EOF）" title="入力を終了（EOF）"><span aria-hidden="true">⏏</span></button></form></div>
+          <details id="stderr-section" hidden><summary>標準エラー・ライブラリの警告</summary><pre id="stderr" tabindex="0"></pre></details>
+          <pre id="error" class="error" tabindex="0" hidden></pre><div id="figures"></div>
+          </div>
+          <div id="course-output-tools" hidden></div>
+          </div>
+          </div>
+        </section>
+      </div>
       </div>
         <section id="py21-practice-comparison" role="tabpanel" aria-labelledby="py21-practice-summary-tab" tabindex="0" hidden>
           <p id="py21-practice-no-results" class="muted" hidden>記録された出力はまだありません。各確認でコードを実行すると、ここで見比べられます。</p>
