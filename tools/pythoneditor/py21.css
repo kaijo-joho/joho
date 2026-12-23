@@ -163,8 +163,9 @@ body:has(#workspace[data-active-quiz]) :is(.question-actions, #formal-submit, #i
 }
 .py21-quiz-option--compact { inline-size: min(100%, var(--quiz-compact-width)); }
 .py21-quiz-radio-choices--measuring > .py21-quiz-option { inline-size: max-content; }
-.py21-quiz-item:enabled .py21-quiz-option { cursor: pointer; }
-.py21-quiz-item:enabled .py21-quiz-option:not(:has(input:checked)):hover { background: var(--hover); }
+.py21-quiz-radio-choices--measuring .py21-quiz-correct { display: none; }
+.py21-quiz-option:has(> input:enabled) { cursor: pointer; }
+.py21-quiz-option:has(> input:enabled:not(:checked)):hover { background: var(--hover); }
 .py21-quiz-option:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
 .py21-quiz-option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
 .py21-quiz-option[data-correct] { border-color: var(--success-line); }
@@ -178,7 +179,12 @@ body:has(#workspace[data-active-quiz]) :is(.question-actions, #formal-submit, #i
 }
 .py21-quiz-option-content { min-inline-size: 0; }
 .py21-quiz-option-text { font-size: inherit; line-height: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
-.py21-quiz-option-content > .py21-quiz-correct { margin-inline-start: .55em; white-space: nowrap; }
+.py21-quiz-option > .py21-quiz-correct {
+  grid-column: 1 / -1;
+  justify-self: start;
+  font-size: .8em;
+}
+.py21-quiz-item input:disabled { pointer-events: none; }
 .py21-quiz-number input { inline-size: min(12em, 100%); }
 .py21-quiz-correct { color: var(--success-text); font-weight: 650; }
 .py21-quiz-mark {

@@ -1,6 +1,6 @@
 import { authErrors } from './tools-store.mjs?v=20261215-py21-live1';
 import { ErrorHistorySync } from './error-history.mjs?v=20261218-error-history1';
-import { Py21QuizPanel, storedQuizDraft } from './py21-quiz.mjs?v=20261224-quiz-focus';
+import { Py21QuizPanel, storedQuizDraft } from './py21-quiz.mjs?v=20261224-quiz-review';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus } from './course-work-status.mjs?v=20261221-step-icons';
 
 const $ = id => document.getElementById(id);
