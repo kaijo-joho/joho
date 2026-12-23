@@ -1819,10 +1819,21 @@ function showErrorHint(location, opener = document.activeElement) {
       const label = `${item.source === 'setup' ? '準備コード ' : ''}${item.line}行目へ`;
       if (!lines.has(label)) lines.set(label, { ...item, label });
     }
+    const safeErrorName = /^[A-Za-z][A-Za-z0-9_.]{0,79}$/.test(errorName ?? '') ? errorName : 'Exception';
+    const maySend = canConsult && !result.truncated &&
+      !['SyntaxError', 'IndentationError', 'TabError'].includes(safeErrorName.split('.').at(-1)) &&
+      !result.diagnostics?.locations?.some(item => item.source === 'setup');
+    const consultation = maySend ? {
+      runId: result.runId, code: result.code, kind: result.error ? 'error' : 'output',
+      errorName: result.error ? safeErrorName : '',
+      evidence: result.error
+        ? [safeErrorName, location?.message || result.diagnostics?.message].filter(Boolean).join(': ')
+        : result.programStdout
+    } : null;
     courseSenpai.localHint({
       runId: result.runId, title: question.title, heading, error: result.error,
       code: location?.source === 'setup' ? result.setupCode : result.code, output: result.text,
-      hint, lines: [...lines.values()], canConsult, source: opener
+      hint, lines: [...lines.values()], consultation, source: opener
     });
     return;
   }
@@ -2708,7 +2719,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261224-course-recovery')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261224-private-advice')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     renderCourseWork: () => {
       renderCourseQuestionWork();
@@ -2784,10 +2795,14 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=python-course-help-r1');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=python-course-private-advice1');
       courseSenpai = createCourseSenpai({
         ...helpOptions, guide: courseSenpaiGuide, currentRun: () => diagnosticRun()?.runId,
-        goToLine: goToErrorLine, refreshEditor: () => cm?.refresh()
+        goToLine: goToErrorLine, refreshEditor: () => cm?.refresh(),
+        privateAdviceClient: () => productionTestSchool && !trialSuspended &&
+          cloudPanel?.connected && cloudPanel.drafts?.connected && cloudPanel.client?.session.stage?.privateAdvice === true
+          ? cloudPanel.client : null,
+        privateAdviceFailure: (client, error) => cloudPanel?.privateAdviceFailure(client, error)
       });
       help = courseSenpai;
       $('find-errors').setAttribute('aria-controls', help.root.id);

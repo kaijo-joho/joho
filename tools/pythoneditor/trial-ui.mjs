@@ -1,7 +1,7 @@
 import { questionKey } from './core.mjs';
 import { CloudError, GoogleBridge, bridgeURL, codeHash, submissionText, confirmationSubmission } from './cloud.mjs?v=20261215-py21-live1';
 import { ToolsDraftPanel, verifyDraftConnection } from './tools-store-ui.mjs?v=20261220-work-history-fixes';
-import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession, TRIAL_PROTOCOL, TRIAL_KIND } from './trial.mjs?v=20261222-py11-expressions';
+import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession, TRIAL_PROTOCOL, TRIAL_KIND } from './trial.mjs?v=20261224-private-advice';
 import { authErrors, retryErrors } from './tools-store.mjs?v=20261220-work-history-fixes';
 import { trialConfig } from './trial-config.mjs?v=20261017-school-trial1';
 import { validateAssessmentPolicy, evaluateAssessment, studyResults } from './local-assessment.mjs?v=20261221-exercise-c';
@@ -115,6 +115,9 @@ export class TrialPanel {
       if (this.client) this.host.suspendTrialWorkspace();
     } else if (error.code === 'disconnected') this.connected = false;
     this.host.notice(error.message || '試用の通信を確認できません。コードと送信控えは保持しています。', true); this.render();
+  }
+  privateAdviceFailure(client, error) {
+    if (this.client === client && (authErrors.has(error.code) || error.code === 'disconnected')) this.fail(error);
   }
   pauseCloud() {
     this.connected = false;

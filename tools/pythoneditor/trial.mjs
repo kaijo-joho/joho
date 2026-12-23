@@ -89,6 +89,7 @@ export async function validateTrialSession(raw, { validatePolicy = validateAsses
         stage?.errorHistory !== undefined && typeof stage.errorHistory !== 'boolean' ||
         stage?.lessonDrafts !== undefined && typeof stage.lessonDrafts !== 'boolean' ||
         stage?.lessonProgress !== undefined && typeof stage.lessonProgress !== 'boolean' ||
+        stage?.privateAdvice !== undefined && typeof stage.privateAdvice !== 'boolean' ||
         stage?.lessonProgress && (!stage.canCollect || stage.lessonDrafts !== true)) throw invalid();
     if (stage?.exerciseArchive !== undefined && (!productionTestExerciseRevision(stageUnit.id) || stage.exerciseArchive !== true ||
         typeof stage.legacyExercises !== 'boolean') ||

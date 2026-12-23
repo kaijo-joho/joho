@@ -1,4 +1,5 @@
 import { courseHelpURL, mountCourseHelpDesk } from './course-help-desk.mjs?v=python-course-help-r1';
+import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=1';
 const geometryKey = 'joho.pythoneditor.senpai-window.v1';
 const dockKey = 'joho.pythoneditor.senpai-dock.v1';
 const $ = id => document.getElementById(id);
@@ -75,10 +76,14 @@ function readDock() {
   } catch { return { docked: false, width: 370 }; }
 }
 
-export function createCourseSenpai({ root, opener, bounds, returnToEditor, refreshEditor, currentRun, goToLine, guide }) {
+export function createCourseSenpai({ root, opener, bounds, returnToEditor, refreshEditor, currentRun, goToLine, guide, privateAdviceClient, privateAdviceFailure }) {
   const documentRoot = document.body;
   const help = topic('help-desk', '情報科ヘルプデスク');
   const diagnosis = topic('code-help', 'コードの相談');
+  const adviceHistory = topic('ai-history', '自分のAI相談');
+  const privateAdvice = createCoursePrivateAdvice({
+    getClient: privateAdviceClient, onRpcError: privateAdviceFailure, history: adviceHistory, currentRun, openHelp: () => openHelp(origin)
+  });
   const noDiagnosis = element('p', '', 'コードを実行して「エラーを探す」か「出力を見直す」を押すと、ここにヒントが表示されます。');
   diagnosis.append(noDiagnosis);
   const legacyAdvice = $('legacy-error-advice-help');
@@ -89,7 +94,7 @@ export function createCourseSenpai({ root, opener, bounds, returnToEditor, refre
     element('p', '', '学校のMacのGoogle Chromeを推奨します。Pythonはブラウザ内で実行します。'),
     element('p', '', '作業はブラウザに保存します。学校アカウントへの接続中は、教材に応じてクラウドへの保存と試用提出が使えます。学校への相談はヘルプデスクの相談フォームから送信します。')
   );
-  root.prepend(diagnosis, help);
+  root.prepend(diagnosis, help, adviceHistory);
   root.classList.add('senpai-window');
 
   const resident = element('aside', 'senpai-resident');
@@ -158,6 +163,13 @@ export function createCourseSenpai({ root, opener, bounds, returnToEditor, refre
   const toCode = button('ヒント', () => open('code-help', origin));
   toCode.setAttribute('aria-label', 'コードの相談に戻る');
   toCode.hidden = true;
+  const historyButton = button('自分のAI相談', () => {
+    opener.closest('details').open = false;
+    open('ai-history', historyButton);
+  });
+  historyButton.hidden = true;
+  historyButton.setAttribute('aria-controls', root.id);
+  opener.after(historyButton);
 
   // 使い方のボタンからは、前回が相談でも学校のヘルプ入口を開く。
   opener.addEventListener('click', event => {
@@ -199,7 +211,10 @@ export function createCourseSenpai({ root, opener, bounds, returnToEditor, refre
     isActive: () => !root.hidden && root.dataset.minimized !== 'true' && root.dataset.topic === 'help-desk',
     onClose: () => shell.close(false)
   });
-  const restoreTarget = () => origin === opener ? opener.closest('details')?.querySelector('summary') ?? opener : origin;
+  const restoreTarget = () => {
+    const menu = origin.closest('details');
+    return menu && !menu.open ? menu.querySelector('summary') : origin;
+  };
   opener.setAttribute('aria-label', '使い方・ヘルプデスク');
   opener.title = '使い方・ヘルプデスク';
   opener.lastChild.textContent = '使い方・ヘルプデスク';
@@ -239,22 +254,24 @@ export function createCourseSenpai({ root, opener, bounds, returnToEditor, refre
     const topicId = root.querySelector('.tool-help__topics').value;
     root.dataset.topic = topicId;
     addressing = topicId === 'code-help';
-    heading.textContent = addressing ? 'コードの相談' : '情報科ヘルプデスク';
+    const readingHistory = topicId === 'ai-history';
+    heading.textContent = addressing ? 'コードの相談' : readingHistory ? '自分のAI相談' : '情報科ヘルプデスク';
     heading.closest('h2').setAttribute('aria-label', heading.textContent);
-    topicLabel.hidden = addressing;
-    content.setAttribute('aria-label', addressing ? 'パイソン先輩との相談' : '選択した項目の説明');
+    topicLabel.hidden = addressing || readingHistory;
+    content.setAttribute('aria-label', addressing ? 'パイソン先輩との相談' : readingHistory ? 'この単元のAI相談履歴' : '選択した項目の説明');
     root.querySelector('.senpai-other-view').hidden = topicId === 'help-desk';
-    toCode.hidden = topicId !== 'help-desk' || !currentDiagnosis;
+    toCode.hidden = addressing || !currentDiagnosis;
     if (topicId === 'help-desk') desk.open();
+    if (readingHistory) privateAdvice.showHistory();
   }
 
   function open(id, source) {
-    if (source && !root.contains(source) && (root.hidden || id === 'code-help' || source === opener)) origin = source;
+    if (source && !root.contains(source) && (root.hidden || id === 'code-help' || source === opener || source === historyButton)) origin = source;
     shell.open(id);
     if (root.hidden) return;
     syncTopic();
     updatePlacement();
-    if (addressing) content.focus({ preventScroll: true });
+    if (topicLabel.hidden) content.focus({ preventScroll: true });
   }
 
   function openHelp(source = opener) {
@@ -263,7 +280,7 @@ export function createCourseSenpai({ root, opener, bounds, returnToEditor, refre
 
   root.querySelector('.tool-help__topics').addEventListener('change', () => {
     syncTopic();
-    if (addressing) content.focus({ preventScroll: true });
+    if (topicLabel.hidden) content.focus({ preventScroll: true });
   });
   let restoreOnClose = true;
   const observer = new MutationObserver(records => {
@@ -336,6 +353,11 @@ export function createCourseSenpai({ root, opener, bounds, returnToEditor, refre
 
   let frame;
   function update() {
+    const changed = privateAdvice.refresh();
+    historyButton.hidden = !privateAdvice.allowed();
+    const historyOption = root.querySelector('option[value="ai-history"]');
+    historyOption.hidden = historyOption.disabled = historyButton.hidden;
+    if (changed && !root.hidden && root.dataset.topic === 'ai-history') privateAdvice.showHistory();
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
       suggestion = guide();
@@ -355,7 +377,7 @@ export function createCourseSenpai({ root, opener, bounds, returnToEditor, refre
     });
   }
 
-  function localHint({ runId, title, heading, error, code, output, hint, lines, canConsult, source }) {
+  function localHint({ runId, title, heading, error, code, output, hint, lines, consultation, source }) {
     currentDiagnosis = { runId };
     const detail = element('details', 'senpai-run-details');
     detail.append(element('summary', '', error ? '実行時のコードとエラー' : '実行時のコードと出力'),
@@ -376,19 +398,19 @@ export function createCourseSenpai({ root, opener, bounds, returnToEditor, refre
       jump.dataset.senpaiCurrent = '';
       actions.append(jump);
     }
-    if (canConsult) {
+    if (consultation) {
       const ask = button(error ? 'このエラーを相談する' : '出力について相談する', () => {
         if (currentRun() !== runId) return;
-        const next = reply('AIでの相談は接続準備中です。先生への相談は情報科ヘルプデスクから開けます。');
-        next.bubble.append(button('情報科ヘルプデスクを開く', () => openHelp(origin)));
-        ask.hidden = true;
-        diagnosis.append(next.row);
-        next.bubble.tabIndex = -1;
-        next.bubble.focus({ preventScroll: true });
-        next.row.scrollIntoView({ block: 'nearest' });
+        const panel = privateAdvice.card(consultation);
+        diagnosis.querySelector('.senpai-private-advice')?.remove();
+        diagnosis.append(panel);
+        panel.tabIndex = -1;
+        panel.focus({ preventScroll: true });
+        panel.scrollIntoView({ block: 'nearest' });
       });
       ask.dataset.senpaiCurrent = '';
       actions.append(ask);
+      if (privateAdvice.allowed()) actions.append(button('自分のAI相談', () => open('ai-history', origin)));
     }
     const stale = element('p', 'senpai-stale muted', '表示中のヒントは前の実行についてのものです。');
     stale.hidden = true;
@@ -400,11 +422,12 @@ export function createCourseSenpai({ root, opener, bounds, returnToEditor, refre
 
   function reset() {
     currentDiagnosis = null;
+    privateAdvice.reset();
     diagnosis.replaceChildren(noDiagnosis);
     toCode.hidden = true;
     desk.reset();
     origin = opener;
-    if (addressing && !root.hidden) {
+    if ((addressing || root.dataset.topic === 'ai-history') && !root.hidden) {
       restoreOnClose = false;
       shell.close(false);
     }

@@ -120,6 +120,36 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
 .senpai-message ul { margin: .4em 0 0; padding-inline-start: 1.25em; }
 .senpai-message pre { border: 1px solid var(--line); border-radius: 6px; padding: .5em; }
 .senpai-actions { display: flex; flex-wrap: wrap; gap: .4em; margin-block: .5em; }
+.senpai-private-advice,
+.senpai-private-answer {
+  min-width: 0;
+  margin-block: .7em;
+  padding: .65em .8em;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  overflow-wrap: anywhere;
+}
+.senpai-private-advice form:not([hidden]) { display: grid; gap: .65em; }
+.senpai-private-advice form h4,
+.senpai-private-advice form p,
+.senpai-private-answer h4 { margin: 0; }
+.senpai-private-advice label { display: grid; min-width: 0; gap: .25em; }
+.senpai-private-advice textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: .5em;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: inherit;
+  font-size: 1em;
+  resize: vertical;
+}
+.senpai-private-advice button { justify-self: start; margin-block: .15em; }
+.senpai-private-advice [role="status"]:empty { display: none; }
+.senpai-window [data-help-topic="ai-history"] details { margin-block: .6em; }
+.senpai-window [data-help-topic="ai-history"] summary { cursor: pointer; }
 
 body[data-senpai-docked] #course-content {
   width: calc(100% - var(--senpai-dock-width) - 14px);
