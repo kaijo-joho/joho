@@ -8,6 +8,15 @@ const requestId = value => typeof value === 'string' && /^[a-f0-9]{32}$/.test(va
 const submitted = value => requestId(value?.requestId) &&
   Number.isInteger(value.score) && Number.isInteger(value.maxScore) &&
   value.maxScore > 0 && value.score >= 0 && value.score <= value.maxScore;
+const receiptDate = new Intl.DateTimeFormat('ja-JP', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Tokyo' });
+const scoreText = result => result.score + ' / ' + result.maxScore + ' 点';
+
+function reviewDetails(result) {
+  return {
+    review: new Map((result?.details ?? []).map(item => [item.id, item])),
+    explanations: new Map((result?.explanations ?? []).map(item => [item.number, item.text]))
+  };
+}
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -286,9 +295,10 @@ export function storedQuizDraft(store, key) {
 }
 
 export class Py21QuizPanel {
-  constructor(host, { opener = $('py21-quiz-open') } = {}) {
+  constructor(host, { opener = $('py21-quiz-open'), attemptHistory = false } = {}) {
     this.host = host;
     this.opener = opener;
+    this.attemptHistory = attemptHistory;
     this.draftKey = DRAFT;
     this.active = false;
     this.reset();
@@ -297,9 +307,15 @@ export class Py21QuizPanel {
     $('py21-quiz-save').addEventListener('click', () => this.saveCloud());
     $('py21-quiz-lookup').addEventListener('click', () => this.load());
     $('py21-quiz-resend').addEventListener('click', () => this.submit());
+    if (attemptHistory) $('py21-quiz-history-dialog').addEventListener('close', () => {
+      if ($('py21-quiz-history-dialog').open) return;
+      this.historySelection = null;
+      $('py21-quiz-history-result').replaceChildren();
+    });
     document.addEventListener('joho:display-settings-change', () => {
       requestAnimationFrame(() => {
         sizeRadioChoices($('py21-quiz-questions'));
+        if (attemptHistory) sizeRadioChoices($('py21-quiz-history-result'));
         sizeRadioChoices(document.querySelector('.course-retry[open] .course-retry-content'));
       });
     });
@@ -336,6 +352,8 @@ export class Py21QuizPanel {
     this.quiz = null;
     this.result = null;
     this.latest = null;
+    this.historyEntries = [];
+    this.historySelection = null;
     this.statusKnown = false;
     this.finished = false;
     this.expired = false;
@@ -351,6 +369,10 @@ export class Py21QuizPanel {
     $('py21-quiz-jumps').hidden = true;
     $('py21-quiz-status').textContent = '';
     $('py21-quiz-results').replaceChildren();
+    if (this.attemptHistory) {
+      $('py21-quiz-history').open = false;
+      this.renderHistory();
+    }
   }
   connect(client, available, { draftKey = DRAFT, title = '確認テスト', position } = {}) {
     this.reset();
@@ -390,6 +412,7 @@ export class Py21QuizPanel {
     if (this.active) { if (focusTitle) title.focus(); return; }
     this.active = true;
     this.host.open();
+    if (this.attemptHistory) $('py21-quiz-history').open = false;
     $('workspace').setAttribute('data-active-quiz', '');
     $('py21-quiz-panel').hidden = false;
     this.opener?.setAttribute('aria-current', 'true');
@@ -400,6 +423,7 @@ export class Py21QuizPanel {
   close() {
     if (!this.active) return;
     this.active = false;
+    if (this.attemptHistory && $('py21-quiz-history-dialog').open) $('py21-quiz-history-dialog').close();
     $('workspace').removeAttribute('data-active-quiz');
     $('py21-quiz-panel').hidden = true;
     $('py21-quiz-jumps').hidden = true;
@@ -423,11 +447,19 @@ export class Py21QuizPanel {
     }
     const store = this.host.store();
     const draft = this.draft ?? storedQuizDraft(store, this.draftKey);
+    const overview = this.attemptHistory && !start && !draft?.pending;
     this.busy = true;
+    if (overview && this.finished) {
+      // 採点済み画面から戻ったときも、受験の入口を表示する。
+      this.quiz = this.result = this.draft = null;
+      this.finished = false;
+      this.renderFields();
+    }
     this.render();
     this.note('確認テストを読み込んでいます…');
     try {
       const value = await client.call('py21QuizOpen', { scopeId: client.session.scopeId,
+        ...(overview ? { overview: true } : {}),
         ...(start ? { start: true } : draft ? { attempt: draft.attempt } : {}) });
       if (client !== this.client) return;
       this.quiz = value.quiz;
@@ -437,9 +469,13 @@ export class Py21QuizPanel {
       this.finished = !!value.result;
       this.expired = value.expired;
       this.unavailable = false;
-      this.draft = start ? { attempt: value.attempt, answers: {}, pending: false } : draft;
+      this.draft = start ? { attempt: value.attempt, answers: {}, pending: false } : value.completed ? null : draft;
       if (this.result && this.draft?.attempt.requestId === this.result.requestId) {
         this.draft = { ...this.draft, pending: false };
+      }
+      if (this.attemptHistory) {
+        this.historyEntries = (Array.isArray(value.history) ? value.history : [this.latest]).filter(submitted);
+        this.renderHistory();
       }
       this.renderFields();
       if (start || this.result && draft?.pending) {
@@ -542,6 +578,12 @@ export class Py21QuizPanel {
       this.finished = true;
       this.draft = { ...frozen, pending: false };
       this.note('試用提出を受け付け、採点結果を保存しました。', 'success');
+      if (this.attemptHistory) {
+        const { requestId, version, receivedAt, score, maxScore } = result;
+        this.historyEntries = [{ requestId, version, receivedAt, score, maxScore },
+          ...this.historyEntries.filter(entry => entry.requestId !== result.requestId)];
+        this.renderHistory();
+      }
       this.renderFields();
       this.render();
       sizeRadioChoices($('py21-quiz-questions'));
@@ -569,8 +611,7 @@ export class Py21QuizPanel {
     if (!this.quiz || !(this.draft || this.result)) return;
     const attemptId = this.result?.requestId ?? this.draft?.attempt.requestId;
     const position = this.sectionPosition?.();
-    const review = new Map((this.result?.details ?? []).map(item => [item.id, item]));
-    const explanations = new Map((this.result?.explanations ?? []).map(item => [item.number, item.text]));
+    const { review, explanations } = reviewDetails(this.result);
     for (const section of this.quiz.sections) {
       const block = element('section', undefined, 'py21-quiz-section');
       const heading = element('h3', '問' + section.number);
@@ -623,10 +664,75 @@ export class Py21QuizPanel {
       }
     }
   }
+  renderHistory() {
+    const history = $('py21-quiz-history');
+    const list = $('py21-quiz-history-list');
+    history.hidden = !this.historyEntries.length;
+    list.replaceChildren();
+    if (history.hidden) return;
+    $('py21-quiz-history-summary').textContent = '受験履歴　直近 ' + scoreText(this.historyEntries[0]);
+    for (const entry of this.historyEntries) {
+      const row = element('li');
+      const time = new Date(entry.receivedAt);
+      const label = Number.isNaN(time.getTime()) ? '' : receiptDate.format(time) + '　';
+      const button = element('button', label + scoreText(entry) + 'の結果を見る');
+      button.type = 'button';
+      button.setAttribute('aria-haspopup', 'dialog');
+      button.addEventListener('click', () => this.openHistoryResult(entry.requestId));
+      row.append(button);
+      list.append(row);
+    }
+  }
+  async openHistoryResult(id) {
+    const client = this.client;
+    const modal = $('py21-quiz-history-dialog');
+    if (!client || !this.active || modal.open || !this.historyEntries.some(entry => entry.requestId === id)) return;
+    const selection = this.historySelection = Symbol();
+    const heading = $('py21-quiz-history-title');
+    const status = $('py21-quiz-history-status');
+    const content = $('py21-quiz-history-result');
+    heading.textContent = $('py21-quiz-title').textContent + 'の受験結果';
+    status.dataset.tone = 'info';
+    status.textContent = '受験結果を読み込んでいます…';
+    content.replaceChildren();
+    this.host.openDialog(modal);
+    const current = () => this.active && this.client === client && this.historySelection === selection && modal.open;
+    try {
+      const { quiz, result } = await client.call('py21QuizOpen', { scopeId: client.session.scopeId, resultId: id });
+      if (!current()) return;
+      if (!quiz || !submitted(result) || result.requestId !== id) throw new Error('この受験の結果を確認できません。');
+      const { review, explanations } = reviewDetails(result);
+      status.textContent = '';
+      content.append(element('p', scoreText(result), 'py21-quiz-score'));
+      if (this.host.retryQuiz && quiz.sections.every(section => section.items.every(item => review.has(item.id)))) {
+        const retry = element('button', 'もう一度解く（復習）');
+        retry.type = 'button';
+        retry.setAttribute('aria-haspopup', 'dialog');
+        retry.addEventListener('click', () => {
+          if (!current()) return;
+          modal.close();
+          this.host.retryQuiz(quiz.title, page => quizReview(page, quiz, review, explanations));
+        });
+        content.append(retry);
+      }
+      for (const section of quiz.sections) {
+        const block = element('section', undefined, 'py21-quiz-section');
+        block.append(element('h3', '問' + section.number));
+        appendQuestions(block, section, { review, explanations, change: () => {} });
+        for (const field of block.querySelectorAll('fieldset')) setQuestionLocked(field, true);
+        content.append(block);
+      }
+      sizeRadioChoices(content);
+    } catch (error) {
+      if (!current()) return;
+      status.dataset.tone = 'error';
+      status.textContent = error.message || 'この受験の結果を確認できません。';
+    }
+  }
   render() {
     this.host.renderWork?.();
     const pending = !!this.draft?.pending;
-    const taking = !!this.draft && !this.finished && !this.expired && !this.unavailable;
+    const taking = !!this.quiz && !!this.draft && !this.finished && !this.expired && !this.unavailable;
     $('py21-quiz-form').hidden = !taking && !this.finished;
     for (const field of $('py21-quiz-questions').querySelectorAll('fieldset')) setQuestionLocked(field, !taking || this.busy || pending);
     const begin = $('py21-quiz-start');

@@ -53,7 +53,43 @@ body:has(#workspace[data-active-quiz]) :is(.question-actions, #formal-submit, #i
   cursor: pointer;
 }
 .py21-quiz-help p { margin-block: .35em .75em; }
-#py21-quiz-status:empty, #py21-quiz-results:empty { display: none; }
+#py21-quiz-status:empty, #py21-quiz-results:empty, #py21-quiz-history-status:empty { display: none; }
+
+#py21-quiz-history {
+  margin-block: .5em .75em;
+  padding-inline: .75em;
+  border: 1px solid var(--line);
+  border-radius: .6rem;
+}
+#py21-quiz-history summary {
+  min-block-size: 44px;
+  padding-block: .6em;
+  cursor: pointer;
+}
+#py21-quiz-history-list {
+  display: grid;
+  gap: .35em;
+  max-block-size: 36vh;
+  margin: 0 0 .7em;
+  padding: .2em;
+  overflow: auto;
+  list-style: none;
+}
+#py21-quiz-history-list button {
+  inline-size: 100%;
+  min-block-size: 44px;
+  text-align: start;
+}
+#py21-quiz-history-dialog { inline-size: min(52rem, calc(100vw - 24px)); }
+.py21-quiz-history-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5em;
+  margin-block-end: .6em;
+}
+.py21-quiz-history-heading h2 { margin: 0; }
 
 #py21-quiz-progress, #py21-quiz-results {
   margin-block: .75em 1em;

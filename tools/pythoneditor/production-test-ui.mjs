@@ -1,6 +1,6 @@
 import { authErrors } from './tools-store.mjs?v=20261215-py21-live1';
 import { ErrorHistorySync } from './error-history.mjs?v=20261218-error-history1';
-import { Py21QuizPanel, storedQuizDraft } from './py21-quiz.mjs?v=20261224-quiz-review';
+import { Py21QuizPanel, storedQuizDraft } from './py21-quiz.mjs?v=20261224-quiz-entry';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus } from './course-work-status.mjs?v=20261221-step-icons';
 
 const $ = id => document.getElementById(id);
@@ -27,7 +27,7 @@ export class ProductionTestPanel {
     this.host = host;
     $('production-test-quiz-links').append($('py21-quiz-jumps'));
     this.quiz = new Py21QuizPanel({ ...host, changed: () => this.updateActiveQuiz(),
-      renderWork: () => this.renderQuizWork() }, { opener: null });
+      renderWork: () => this.renderQuizWork() }, { opener: null, attemptHistory: true });
     this.available = [];
     this.quizSelection = 0;
     $('production-test-collect').addEventListener('click', () => this.collect());
@@ -139,9 +139,10 @@ export class ProductionTestPanel {
     const matches = sameQuizAnswers(draft, sync?.acknowledgedJournal?.responses[draftKey]?.answer);
     const cloud = client ? cloudWorkStatus(journalCloudState(sync, !!draft, matches)) : cloudWorkStatus('auth');
     let submission;
-    if (finished || latest && (!draft || draft.attempt.requestId === latest.requestId)) submission = ['提出済み', 'success'];
+    if (finished) submission = ['提出済み', 'success'];
     else if (draft?.pending) submission = ['受付確認中', 'warning'];
     else if (!client) submission = ['再接続が必要', 'warning'];
+    else if (latest && !draft) submission = ['前回提出済み', 'success'];
     else if (statusKnown) submission = [latest ? '未提出・前回提出済み' : '未提出'];
     else submission = unavailable ? ['受付を確認できません', 'warning'] : ['受付状況を確認中', 'info'];
     renderWorkStatus($('course-quiz-work'), { browser, cloud, submission });
