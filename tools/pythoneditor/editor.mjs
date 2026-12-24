@@ -6,7 +6,7 @@ import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, p
 import { DraftStore, draftFileParts } from './storage.mjs?v=20261220-work-history-fixes';
 import { PythonRunner } from './runner.mjs?v=20261220-stage2';
 import { studyResults } from './local-assessment.mjs?v=20261221-exercise-c';
-import { classifyPythonError, errorHints } from './diagnostics.mjs?v=20261218-error-history1';
+import { classifyPythonError, errorFollowUps, errorHints } from './diagnostics.mjs?v=senpai-follow-up1';
 import { ErrorHistoryStore } from './error-history.mjs?v=20261218-error-history1';
 import { renderPrompt } from './prompt.mjs?v=20261218-lesson-flow1';
 import { CloudPanel } from './cloud-ui.mjs?v=20261218-lesson-flow1';
@@ -1836,11 +1836,12 @@ function showErrorHint(location, opener = document.activeElement, newConversatio
         ? [safeErrorName, location?.message || result.diagnostics?.message].filter(Boolean).join(': ')
         : result.programStdout
     } : null;
+    const followUps = result.error && !consultation ? errorFollowUps({ location, diagnostics: result.diagnostics, environmentError }) : [];
     courseSenpai.localHint({
       runId: result.runId, title: question.title, heading, error: result.error, errorName, newConversation,
       line: location?.line, locationSource: location?.source,
       code: location?.source === 'setup' ? result.setupCode : result.code, output: result.text,
-      hint, consultation, source: opener
+      hint, followUps, consultation, source: opener
     });
     return;
   }
@@ -2817,7 +2818,7 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=senpai-typing2');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=senpai-follow-up1');
       courseSenpai = createCourseSenpai({
         ...helpOptions, closeMenus, guide: courseSenpaiGuide, currentRun: () => diagnosticRun()?.runId,
         refreshEditor: () => cm?.refresh(), unitTitle: productionTest.title,

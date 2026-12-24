@@ -184,3 +184,62 @@ export function errorHints({name, message = '', quoteDelimiters = []}) {
   const [summary, step] = hints[name] || ['エラー末尾の種類と説明を読み、この行で何が起きたか調べましょう。', '必要な値を処理の直前でprint()し、予想と実際の値を比べてみてください。'];
   return {summary, steps: [step], example: name === 'TypeError' ? 'print(repr(value), type(value))' : ''};
 }
+
+const followUpTopics = {
+  colon: [
+    {
+      question: 'コロンはどこに付ける？',
+      reply: 'if や elif では条件式の直後、else では else の直後に半角のコロン（:）を付けます。行末にコメントがあるときは、コメントの手前です。',
+      example: 'if 3 > 0:\n    print("正の数")'
+    },
+    {
+      question: 'コロンは何のため？',
+      reply: 'この後にひとまとまりの処理が続くことを示す記号です。次の行から字下げすることで、どの処理がそのまとまりに入るかを Python に伝えます。'
+    }
+  ],
+  quote: [
+    {
+      question: 'どの引用符を確認すればいい？',
+      reply: '文字列の中身を囲む、いちばん外側の2つを見比べましょう。始めが半角のダブルクォートなら終わりも同じ記号にそろえます。シングルクォートでも同じです。'
+    },
+    {
+      question: '引用符が合わないとどうなる？',
+      reply: 'Python は最初の引用符から文字列を読み始めます。対応する閉じの引用符を見つけられないと、文字列がどこで終わるか分からず、実行前に止まります。'
+    }
+  ],
+  indentation: [
+    {
+      question: 'どの行の字下げを見ればいい？',
+      reply: 'エラーが示す行と、その直前の行を見比べましょう。コロンの次にひとまとまりの処理が始まるときは1段深くします。同じまとまりの行頭はそろえます。'
+    },
+    {
+      question: '字下げは何文字分？',
+      reply: 'この講座では半角スペース4個で1段です。そろって見えてもエラーになるときは、行頭のタブや全角スペースを半角スペースに直して確かめましょう。'
+    }
+  ]
+};
+
+export function errorFollowUps({ location, diagnostics, environmentError }) {
+  if (environmentError) return [
+    {
+      question: '実行する前に何を確認すればいい？',
+      reply: '通信につながっているか確かめて、▶を押して実行環境の準備をやり直しましょう。続けて同じ表示が出るときは、出力欄の末尾に出る案内を確認してください。'
+    }
+  ];
+  const info = location ? { ...location, locations: [location] } : diagnostics ?? {};
+  const { category } = classifyPythonError(info);
+  const readLocation = {
+    question: 'エラーの表示はどう読めばいい？',
+    reply: 'まず最後の行でエラー名とその右の説明を読みます。行番号や矢印は Python が止まった場所の手がかりです。括弧の閉じ忘れなどは、その前の行も確認しましょう。'
+  };
+  const checkAgain = {
+    question: '直ったかどうやって確かめる？',
+    reply: '同じ入力値で▶を押してもう一度実行しましょう。最後まで動いたら見本と出力を比べます。新しいエラーが出たら「エラーを探す」で次の場所を確認できます。'
+  };
+  const topics = followUpTopics[category] ?? [readLocation];
+  if (location?.source === 'setup') return [...topics, {
+    question: '準備コードはどう確認する？',
+    reply: '相談文の「実行時のコードとエラー」を開くと、エラー発生時の準備コードを読めます。もう一度実行して同じエラーが出るときは、教材の準備手順を確認してください。'
+  }];
+  return [...topics, checkAgain];
+}

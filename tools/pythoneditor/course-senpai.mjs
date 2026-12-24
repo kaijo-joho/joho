@@ -1,6 +1,6 @@
 import { helpChatChoices, helpChatTyping } from '../shared/help-chat.mjs?v=1';
 import { CourseChatArchive } from './course-chat-archive.mjs?v=1';
-import { createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=guided-error1';
+import { createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=senpai-follow-up1';
 import { chatAvatar as avatar, chatButton as button, chatElement as element, archiveChatMessage, chatMessage, codeSnapshot, replyDelay, setChatFace as setFace, showArchivedChatMessage } from './course-chat.mjs?v=2';
 import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=senpai-typing2';
 import { setWorkTooltip } from './course-work-status.mjs?v=20261221-step-icons';
@@ -84,7 +84,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     openHelp: handoff, openHistory, openAuthorization: openAdviceAuthorization, problemTitle: privateAdviceProblemTitle
   });
   const legacyAdvice = $('legacy-error-advice-help');
-  legacyAdvice?.replaceWith(element('p', '', '「エラーを探す」で強調した行か行番号の⚠を押すと、パイソン先輩がヒントを出します。AI相談を利用できる実行エラーでは「それでもわからない」でAIに聞けます。AIの回答でも解決しないときは、同じ小窓で情報科ヘルプデスクへ進めます。以前の会話は小窓上部の「自分の相談」で確認できます。学校アカウントに接続中は、このブラウザに7日間保存します。未接続の会話はこのタブの履歴に残ります。'));
+  legacyAdvice?.replaceWith(element('p', '', '「エラーを探す」で強調した行か行番号の⚠を押すと、パイソン先輩がヒントを出します。構文や字下げなどのヒントでは、下に出る質問を選んで詳しく聞けます。AI相談を利用できる実行エラーでは「それでもわからない」でAIに聞けます。AIの回答でも解決しないときは、同じ小窓で情報科ヘルプデスクへ進めます。以前の会話は小窓上部の「自分の相談」で確認できます。学校アカウントに接続中は、このブラウザに7日間保存します。未接続の会話はこのタブの履歴に残ります。'));
   root.querySelector('[data-help-topic="about"]').replaceChildren(
     element('h3', '', 'このアプリについて'),
     element('p', '', 'Python講座 0.1.2 BETA・本番前検証版。海城中学高等学校 情報科 © 2026。'),
@@ -609,12 +609,46 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
         const stale = currentRun() !== currentDiagnosis.runId;
         currentDiagnosis.stale.hidden = !stale;
         if (currentDiagnosis.ask) currentDiagnosis.ask.disabled = stale;
+        if (currentDiagnosis.followUps) currentDiagnosis.followUps.hidden = stale;
       }
       updateCallout();
     });
   }
 
-  async function localHint({ runId, title, heading, error, errorName, line, locationSource, code, output, hint, consultation, source, newConversation }) {
+  function showFollowUps(row, diagnosis, conversation, questions) {
+    if (!questions.length) return;
+    const options = element('div', 'choices');
+    const group = helpChatChoices(options);
+    diagnosis.followUps = group;
+    group.hidden = currentRun() !== diagnosis.runId;
+    options.append(...questions.map(item => button(item.question, async () => {
+      if (!group.isConnected || !conversationVisible() || currentDiagnosis !== diagnosis ||
+          currentRun() !== diagnosis.runId || conversation.owner !== getConversationOwner()) return;
+      group.remove();
+      diagnosis.followUps = null;
+      const question = chatMessage('student', item.question);
+      appendMessage(question.row);
+      rememberMessage(question.row, conversation);
+
+      const reply = chatMessage('senpai');
+      reply.body.append(helpChatTyping());
+      appendMessage(reply.row, true);
+      await replyDelay();
+      if (conversation.owner !== getConversationOwner()) return;
+      reply.body.replaceChildren(element('p', '', item.reply));
+      if (item.example) reply.body.append(element('pre', '', item.example));
+      rememberMessage(reply.row, conversation);
+      if (currentDiagnosis !== diagnosis) return;
+
+      reply.body.append(diagnosis.stale);
+      showFollowUps(reply.row, diagnosis, conversation, questions.filter(question => question !== item));
+      if (document.activeElement === reply.row) revealMessage(reply.row);
+      update();
+    })));
+    row.after(group);
+  }
+
+  async function localHint({ runId, title, heading, error, errorName, line, locationSource, code, output, hint, followUps, consultation, source, newConversation }) {
     syncArchiveOwner();
     open('conversation', source);
     if (!conversationVisible()) return;
@@ -683,6 +717,8 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
       }
       actions.append(helpChatChoices(options));
       row.after(actions);
+    } else if (followUps?.length) {
+      showFollowUps(row, diagnosis, conversation, followUps);
     }
     update();
   }

@@ -1,7 +1,7 @@
 import { helpChatChoices, helpChatComposer, helpChatTyping } from '../shared/help-chat.mjs?v=1';
 import { choose, findArticles, startFlow, validateGuide } from '../../help-desk/preview/core.mjs';
 import { deskCasesUrl, deskHandoffUrl } from '../../help-desk/preview/handoff.mjs';
-import { pythonCourseGuide as guide } from '../../help-desk/preview/python-course-guide.mjs?v=guided-error1';
+import { pythonCourseGuide as guide } from '../../help-desk/preview/python-course-guide.mjs?v=senpai-follow-up1';
 import { chatButton, chatElement, chatLink, chatMessage, replyDelay } from './course-chat.mjs?v=2';
 
 const appId = guide.app_id;

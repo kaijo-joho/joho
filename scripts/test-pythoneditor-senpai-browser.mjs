@@ -117,8 +117,40 @@ try {
   assert.equal(await isFocused(marker), true);
   await marker.press('Enter');
   assert.equal(await log.getByRole('heading', { name: /行目のヒント/ }).count(), 1);
+
+  const where = log.getByRole('button', { name: 'コロンはどこに付ける？', exact: true });
+  assert.ok(await where.evaluate(control => control.closest('.help-chat-choices') && !control.closest('.senpai-message')));
+  await log.evaluate(transcript => {
+    const timing = transcript.followUpTiming = {};
+    const observer = new MutationObserver(() => {
+      const dots = transcript.querySelectorAll('[data-speaker="senpai"] .help-chat-typing-dots > span');
+      if (dots.length && timing.typing === undefined) {
+        timing.typing = performance.now();
+        timing.dots = dots.length;
+      }
+      if (transcript.querySelector('[data-speaker="senpai"] pre')) {
+        timing.reply = performance.now();
+        observer.disconnect();
+      }
+    });
+    observer.observe(transcript, { subtree: true, childList: true });
+  });
+  await where.click();
+  await log.getByText(/else の直後に半角のコロン/).waitFor();
+  const followUpTiming = await log.evaluate(transcript => transcript.followUpTiming);
+  assert.ok(followUpTiming.reply - followUpTiming.typing >= 1950, JSON.stringify(followUpTiming));
+  assert.equal(followUpTiming.dots, 3);
+  assert.equal(await student.getByText('コロンはどこに付ける？', { exact: true }).count(), 1);
+  assert.equal(await where.count(), 0);
+  await log.getByRole('button', { name: 'コロンは何のため？', exact: true }).press('Enter');
+  await log.getByText(/ひとまとまりの処理が続くことを示す記号/).waitFor();
+  assert.equal(await log.locator('details pre[aria-label="コード"]').textContent(), syntax);
+  await setCode(syntax.replace('if age < 15', 'if age < 15:'));
+  await log.getByText('前の実行についてのヒントです。', { exact: true }).waitFor();
+  assert.equal(await log.getByRole('button', { name: '直ったかどうやって確かめる？', exact: true }).count(), 0);
+  assert.deepEqual(externalPosts, []);
   await panel.locator('[data-help-close]').click();
-  console.log('PASS Python traceback, line marker, local syntax hint, keyboard return');
+  console.log('PASS Python traceback, local syntax follow-ups, reply timing, keyboard return, outdated follow-up guard');
 
   await setCode('age = "16"\nprint(age < 15)');
   await id('run').click();
@@ -230,8 +262,13 @@ try {
   const history = panel.getByRole('button', { name: '自分の相談', exact: true });
   await history.click();
   const archiveList = panel.locator('.senpai-archive-list');
-  await archiveList.getByRole('button', { name: /TypeError/ }).click();
   const archived = panel.locator('.senpai-archive-detail');
+  await archiveList.getByRole('button', { name: /SyntaxError/ }).click();
+  await archived.getByText(/ひとまとまりの処理が続くことを示す記号/).waitFor();
+  assert.equal(await archived.getByText('コロンはどこに付ける？', { exact: true }).count(), 1);
+  assert.equal(await archived.getByRole('group', { name: '選択肢' }).count(), 0);
+  await archived.getByRole('button', { name: '履歴一覧に戻る' }).click();
+  await archiveList.getByRole('button', { name: /TypeError/ }).click();
   await archived.getByText(/Python講座の使い方を案内します/).waitFor();
   assert.equal(await archived.getByRole('button', { name: 'ヘルプデスクに引き継ぐ' }).count(), 0);
   await archived.getByRole('button', { name: '履歴一覧に戻る' }).click();
