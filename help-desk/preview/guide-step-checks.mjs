@@ -365,6 +365,18 @@ const publishedProfiles = {
         '学校アカウントで開いた提出フォームに表示された案内を確認します。'),
     ], result: check('今回の受付を確認できましたか？', '受付を確認した', '受付が見つからない',
       'エディタまたは提出フォームで今回の受付を確認します。確認できないときは再送する前に相談できます。') },
+  }, 11: {
+    ...final,
+    'op-final-submit': { steps: [
+      final['op-final-submit'].steps[0],
+      check('エディタ内に提出フォームが表示されましたか？', '表示された', '表示されない',
+        'フォームが表示されないときは［別タブで提出］を押し、学校アカウントを確認します。'),
+      check('ZIPとフォームの入力内容を確認できましたか？', '確認できた', '確認できない',
+        '生成AIを利用した場合は、名称・モデル・使い方も入力します。ZIPが添付できない場合は［ZIPを保存］と［フォームで手動添付］を使えます。'),
+      check('今回の作品を送信できましたか？', '送信した', '送信できない',
+        '提出フォームに表示された案内を確認します。'),
+    ], result: check('今回の受付を確認できましたか？', '受付を確認した', '受付が見つからない',
+      '受付を確認できない場合は、再提出の前に提出状況を確認してください。') },
   } },
   pythoneditor: { 2: {
     'op-run': { steps: [
@@ -448,7 +460,7 @@ const finalEntries = {
 
 export function documentedEntry(guide, flow) {
   if (guide?.app_id !== 'htmleditor') return null;
-  const entries = { 2: practiceEntries, 3: practiceEntries, 4: finalEntries, 5: finalEntries, 6: finalEntries, 7: finalEntries, 8: finalEntries, 9: finalEntries, 10: finalEntries }[guide.guide_revision];
+  const entries = { 2: practiceEntries, 3: practiceEntries, 4: finalEntries, 5: finalEntries, 6: finalEntries, 7: finalEntries, 8: finalEntries, 9: finalEntries, 10: finalEntries, 11: finalEntries }[guide.guide_revision];
   const answer = flow?.history.at(-1);
   return entries?.[answer?.item_id]?.[answer?.choice_id];
 }

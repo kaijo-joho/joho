@@ -21,7 +21,7 @@ test('自動公開用のdraft-2は無効のまま、学校サイトの最終課�
  const directScript=fs.readFileSync(path.join(__dirname,'../final-direct.js'),'utf8');
  const visibleOn=(href,embedded=false)=>{
   const window={crypto:webcrypto,HtmlFinalProject:{}}; window.top=embedded?{}:window;
-  vm.runInNewContext(directScript,{window,location:new URL(href),URLSearchParams});
+  vm.runInNewContext(directScript,{window,location:new URL(href),URL,URLSearchParams});
   return window.HtmlFinalDirect.available();
  };
  const site='https://joho.kaijo.ed.jp/tools/htmleditor/';

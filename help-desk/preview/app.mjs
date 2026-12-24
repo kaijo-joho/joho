@@ -2,7 +2,7 @@ import { apps, guide as sampleGuide, sampleCases } from './data.mjs?v=worksheet-
 import { draftGuides as publicGuides } from './draft-guides.mjs?v=readable-guides-20261116';
 import { legacyFaq } from './legacy-faq.mjs';
 import { validateGuide, startFlow, choose, returnToQuestion, answeredQuestions, makeHandoff, validateHandoff, findArticles, guideConditionBlocks } from './core.mjs?v=html-lesson-help-20261120-r1';
-import { procedurePlan, startProcedure, procedureMessage, answerProcedure, revisitProcedure } from './guide-steps.mjs?v=html-final-fm2-class-20261224-r1';
+import { procedurePlan, startProcedure, procedureMessage, answerProcedure, revisitProcedure } from './guide-steps.mjs?v=html-final-inline-20261224-r1';
 import { findFaqs, makeFaqHandoff, validateFaqHandoff, courseFilters, makeCourseHandoff, validateCourseHandoff, legacyLocation } from './faq-core.mjs?v=target-tabs-20261116';
 import { mountDisplayControls } from './display-ui.mjs?v=readable-guides-20261116';
 import { LIVE_DESK, deskHandoffUrl, deskCasesUrl } from './handoff.mjs?v=live-handoff-20261118';
@@ -19,7 +19,7 @@ const standaloneMode = publicSite && !embedded && window.parent === window
 const guideTarget = standaloneMode || (publicSite && window.parent !== window && window.origin === 'null' ? request : null);
 let modeGuide = null;
 if (guideTarget?.mode === 'final') {
-  modeGuide = await import('./html-final-guide.mjs?v=html-final-fm2-class-20261224-r1').then(module => module.htmlFinalGuide, () => null);
+  modeGuide = await import('./html-final-guide.mjs?v=html-final-inline-20261224-r1').then(module => module.htmlFinalGuide, () => null);
 } else if (guideTarget?.mode === 'practice') {
   modeGuide = await import('./html-practice-guide.mjs?v=html-lesson-help-20261120-r1').then(module => module.htmlPracticeGuide, () => null);
 } else if (guideTarget?.mode === 'course') {

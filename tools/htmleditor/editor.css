@@ -1006,6 +1006,31 @@ select { font: inherit; color: var(--text); background: var(--panel); border: 1p
 #actionDialog h2 { font-size: 1.2rem; margin: 0 0 12px; }
 #actionBody { overflow-wrap: anywhere; }
 #actionBody p { line-height: 1.6; }
+#actionDialog.final-direct-open[open] {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(940px, calc(100vw - 20px));
+  height: min(840px, calc(100dvh - 20px));
+  max-height: calc(100dvh - 20px);
+  padding: clamp(10px, 2vw, 20px);
+  overflow: hidden;
+}
+.final-direct-open #actionBody { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 8px; }
+.final-direct-open .final-direct-status { margin: 0; }
+.final-direct-details { flex: none; }
+.final-direct-details ul { max-height: min(18dvh, 140px); overflow: auto; margin: .25rem 0; }
+.final-direct-frame {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.final-direct-open #actionButtons { flex-wrap: wrap; }
+.final-direct-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.final-direct-open [hidden] { display: none !important; }
 #actionBody li { line-height: 1.7; margin-block: 10px; }
 #actionBody .file-entry { display: block; width: 100%; margin: 6px 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 #actionDialog .btn, #practiceBar .btn, .menu-item { min-height: 44px; }

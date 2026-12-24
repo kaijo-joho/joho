@@ -11,37 +11,60 @@
       modes.length === 1 && modes[0] === 'final' && !!window.crypto?.subtle && !!window.HtmlFinalProject;
   }
 
-  function open(snapshot, update) {
+  // Apps Script renders its UI in nested frames. The emitting document must
+  // belong to this specific iframe, even when it has the expected origin.
+  function withinFrame(source, frameWindow) {
+    try {
+      for (let node = source, depth = 0; node && depth < 8; depth++) {
+        if (node === frameWindow) return true;
+        if (node === window || node.parent === node) return false;
+        node = node.parent;
+      }
+    } catch (_) { return false; }
+    return false;
+  }
+
+  function open(snapshot, update, frame) {
     if (!available()) throw Error('このページから直接提出は利用できません。');
     const nonce = crypto.randomUUID();
     const href = new URL(form);
     href.searchParams.set('editorTransfer', nonce);
-    const popup = window.open(href.href, '_blank');
-    if (!popup) throw Error('提出フォームを開けませんでした。ポップアップを許可するか、ZIPを保存して手動で添付してください。');
-    let peer = null, attached = false, requestId = '', ended = false;
-    let watch = null, timeout = null;
+    if (frame) href.searchParams.set('editorEmbed', '1');
+    const target = frame ? frame.contentWindow : window.open(href.href, '_blank');
+    if (!target) throw Error(frame ? 'エディタ内の提出フォームを開けません。'
+      : '提出フォームを開けませんでした。ポップアップを許可するか、ZIPを保存して手動で添付してください。');
+    let peer = null, ready = false, attached = false, requestId = '', ended = false;
+    let watch = null, timeout = null, processing = null;
+    const unknownMessage = 'まだ受付を確認できません。再提出せず、フォームまたは提出状況で今回の受付を確認してください。';
     function close() {
       ended = true;
       window.removeEventListener('message', receive);
       window.clearInterval(watch);
       window.clearTimeout(timeout);
+      window.clearTimeout(processing);
     }
     function disconnected() {
       close();
       update(requestId ? 'unknown' : 'closed', requestId
-        ? '提出の受付が確認できませんでした。再提出の前に、提出状況を確認してください。'
+        ? unknownMessage
         : '提出フォームが閉じられました。エディタから正式受付は行っていません。');
     }
     async function receive(event) {
       const data = event.data;
       if (ended || event.origin !== receiverOrigin || data?.protocol !== protocol || data.nonce !== nonce) return;
-      if (data.type === 'ready' && !peer) {
+      if (frame && data.type === 'embed-hello' && !peer) {
+        if (!frame.isConnected || !withinFrame(event.source, target)) return;
+        peer = event.source;
+        peer.postMessage({protocol, nonce, type:'embed-connect'}, receiverOrigin);
+        return;
+      }
+      if (data.type === 'ready' && !ready) {
         try {
-          if (!event.source || event.source.top !== popup) return;
+          if (!event.source || (frame ? event.source !== peer : event.source.top !== target)) return;
           peer = event.source;
-          window.clearTimeout(timeout);
+          ready = true;
           const bytes = await snapshot.blob.arrayBuffer();
-          if (ended || popup.closed) return;
+          if (ended || target.closed || (frame && !frame.isConnected)) return;
           peer.postMessage({protocol, nonce, type:'attach', name:snapshot.name, sha256:snapshot.sha256, bytes}, receiverOrigin);
         } catch (_) {
           close();
@@ -50,21 +73,43 @@
         return;
       }
       if (!peer || event.source !== peer) return;
+      if (frame && data.type === 'unavailable' && !attached) {
+        close();
+        update('unavailable', 'エディタ内で提出できません。フォームの案内を確認するか、別タブで開いてください。');
+        return;
+      }
       if (data.type === 'removed' || data.type === 'unable') {
         close();
         update('closed', 'エディタからの仮添付は終了しました。必要ならフォームでZIPを手動添付してください。');
         return;
       }
+      if (frame && attached && data.type === 'draft') { update('draft'); return; }
+      if (frame && attached && data.type === 'preparing') {
+        update('preparing', '提出する内容を確認しています…');
+        window.clearTimeout(processing);
+        processing = window.setTimeout(() => update('unknown', unknownMessage), 90000);
+        return;
+      }
+      if (frame && attached && data.type === 'input') {
+        window.clearTimeout(processing);
+        if (requestId) update('unknown', unknownMessage);
+        else update('attached', 'まだ提出されていません。フォームの案内を確認してください。');
+        return;
+      }
       if (data.sha256 !== snapshot.sha256) return;
       if (data.type === 'attached' && !attached) {
+        if (!ready) return;
         attached = true;
-        update('attached', 'フォームにZIPを仮添付しました。内容を確認し、フォームで「提出する」を押してください。');
+        window.clearTimeout(timeout);
+        update('attached', frame ? 'まだ提出されていません。下のフォームに入力し、「提出する」を押してください。'
+          : '別タブのフォームにZIPを添付しました。入力し、「提出する」を押してください。');
       } else if (attached && data.type === 'submitting' && /^hd[a-f0-9]{32}_[a-f0-9]{64}$/.test(data.requestId || '') &&
           data.requestId.startsWith('hd' + nonce.replace(/-/g, '') + '_') && (!requestId || requestId === data.requestId)) {
         requestId = data.requestId;
         update('submitting', 'フォームから送信中です。この画面で受付をお待ちください。');
       } else if (attached && requestId && data.requestId === requestId && data.type === 'uncertain') {
-        update('unknown', 'まだ受付を確認できません。再提出の前に、フォームまたは教員に状況を確認してください。');
+        window.clearTimeout(processing);
+        update('unknown', unknownMessage);
       } else if (attached && requestId && data.requestId === requestId && data.type === 'receipt' &&
           /^[A-Za-z0-9_-]{1,100}$/.test(data.attemptId || '') && /^[0-9T :+/.Z-]{1,40}$/.test(data.submittedAt || '')) {
         close();
@@ -72,13 +117,16 @@
       }
     }
     window.addEventListener('message', receive);
-    watch = window.setInterval(() => { if (popup.closed) disconnected(); }, 1000);
+    if (!frame) watch = window.setInterval(() => { if (target.closed) disconnected(); }, 1000);
     timeout = window.setTimeout(() => {
       close();
-      update('closed', '仮添付できませんでした。学校アカウントのログインを確認し、必要ならZIPを保存して手動で添付してください。');
-    }, 60000);
+      update('closed', '提出フォームに接続できませんでした。学校アカウントを確認し、別タブで開くか、ZIPを保存して手動で添付してください。');
+    }, frame ? 35000 : 60000);
+    if (frame) frame.src = href.href;
     return Object.freeze({close});
   }
 
-  window.HtmlFinalDirect = Object.freeze({ available, open, manualUrl: form });
+  const status = new URL(form);
+  status.searchParams.set('page','status');
+  window.HtmlFinalDirect = Object.freeze({ available, open, manualUrl: form, statusUrl: status.href });
 })();

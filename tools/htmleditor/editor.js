@@ -210,7 +210,7 @@
   }
   function finalSubmissionHelp() {
     return window.HtmlFinalDirect?.available()
-      ? '作品を保存して「提出」を押し、学校アカウントの提出フォームで「提出する」を押します。エディタに「受付済み」と表示されたら完了です。'
+      ? '作品を保存して「提出」を押します。エディタ内のフォームに入力して「提出する」を押し、「受付済み」を確認してください。'
       : 'この画面から作品を直接提出できない場合は、授業で指定された提出方法を確認してください。';
   }
   function updateSubmission() {
@@ -221,7 +221,7 @@
       $('submitBtn').disabled = !direct || busy;
       $('submitBtn').dataset.direct = String(Boolean(direct));
       $('submitLabel').textContent = direct ? '提出' : '提出（準備中）';
-      $('submitBtn').dataset.tip = direct ? '保存済みの作品フォルダをZIPにまとめ、提出フォームを開きます。' :
+      $('submitBtn').dataset.tip = direct ? '保存済みの作品フォルダをZIPにまとめ、エディタ内に提出フォームを表示します。' :
         '最終課題の提出機能は準備中です。現在は編集とMacへの保存を行えます。';
       $('submissionState').textContent = '';
       $('submitBtn').classList.remove('success');
@@ -1293,43 +1293,93 @@
       if (!inCurrentFolder()) throw Error('作品フォルダを開き、フォルダ内の index.html を開いてから提出してください。');
       if (dirty() || modifiedTabs().length) throw Error('未保存の変更があります。作品フォルダへ保存してから提出してください。');
       const snapshot = await window.HtmlFinalProject.capture(fs);
-      let connection, phase = 'ready';
+      const dialog = $('actionDialog');
+      let connection, phase = 'connecting', draft = false, embedded = true, startEmbedded;
+      const inFlight = () => phase === 'preparing' || phase === 'submitting';
+      const confirmLeave = () => {
+        if (inFlight()) return false;
+        if (phase === 'unknown') return window.confirm('まだ受付を確認できません。閉じた後は、再提出せず提出状況で確認してください。閉じますか？');
+        return !draft || phase === 'accepted' || window.confirm('フォームに入力した内容はまだ送信されていません。入力を破棄しますか？');
+      };
+      dialog.classList.add('final-direct-open');
       try {
         await modal('HTML最終課題の提出', (body, button) => {
-          const status = textNode(body, `${snapshot.name} ／ ${snapshot.count}ファイル ／ ${snapshot.blob.size.toLocaleString('ja-JP')} バイト`);
+          const status = textNode(body, '提出フォームを読み込んでいます…');
+          status.className = 'final-direct-status';
           status.setAttribute('role', 'status');
-          textNode(body, '作品は公開されません。フォームにZIPを仮添付し、「提出する」を押すと正式に受け付けます。');
-          const list = textNode(body, '', 'ul');
+          const details = textNode(body, '', 'details');
+          details.className = 'final-direct-details';
+          textNode(details, `${snapshot.name} ／ ${snapshot.count}ファイル ／ ${snapshot.blob.size.toLocaleString('ja-JP')} バイト`, 'summary');
+          const list = textNode(details, '', 'ul');
           for (const file of snapshot.files) textNode(list, file.path, 'li');
-          const start = textNode(body, '提出フォームを開いて仮添付', 'button');
-          start.className = 'btn primary'; start.type = 'button';
-          const fallback = textNode(body, '', 'p');
+          const frame = document.createElement('iframe');
+          frame.className = 'final-direct-frame';
+          frame.title = 'HTML最終課題の提出フォーム';
+          frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups');
+          frame.referrerPolicy = 'no-referrer';
+          frame.hidden = true;
+          body.append(frame);
+
+          const fallback = textNode($('actionButtons'), '', 'div');
+          fallback.className = 'final-direct-actions';
+          const separate = textNode(fallback, '別タブで提出', 'button');
+          separate.className = 'btn'; separate.type = 'button';
           const save = textNode(fallback, 'ZIPを保存', 'button');
           save.className = 'btn'; save.type = 'button';
           const manual = textNode(fallback, 'フォームで手動添付', 'a');
           manual.className = 'btn'; manual.href = direct.manualUrl; manual.target = '_blank'; manual.rel = 'noopener noreferrer';
+          const receipt = textNode($('actionButtons'), '提出状況を確認', 'a');
+          receipt.className = 'btn'; receipt.href = direct.statusUrl; receipt.target = '_blank'; receipt.rel = 'noopener noreferrer';
+          receipt.hidden = true;
           save.addEventListener('click', () => {
             const url = URL.createObjectURL(snapshot.blob), link = document.createElement('a');
             link.href = url; link.download = snapshot.name; body.append(link); link.click(); link.remove();
             setTimeout(() => URL.revokeObjectURL(url), 60000);
           });
           function update(next, message) {
+            if (next === 'draft') { draft = true; return; }
             phase = next;
             status.textContent = message;
-            start.disabled = !['ready','closed','error'].includes(next);
-            fallback.hidden = !['ready','closed','error'].includes(next);
-            if (next === 'accepted') notify(message);
+            if (embedded && ['attached', 'unavailable'].includes(next)) frame.hidden = false;
+            fallback.hidden = inFlight() || next === 'unknown' || next === 'accepted' || (!embedded && ['connecting','attached'].includes(next));
+            closeButton.disabled = inFlight();
+            receipt.hidden = next !== 'unknown';
+            if (next === 'accepted') { draft = false; notify(message); status.focus(); }
           }
-          start.addEventListener('click', () => {
+          status.tabIndex = -1;
+          const closeButton = button('閉じる', 'close');
+          startEmbedded = () => {
             try {
-              connection?.close();
-              connection = direct.open(snapshot, update);
-              update('connecting', '提出フォームと接続しています。');
+              connection = direct.open(snapshot, update, frame);
             } catch (error) { update('error', errorMessage(error)); }
+            closeButton.focus();
+          };
+          separate.addEventListener('click', () => {
+            if (!confirmLeave()) return;
+            try {
+              const popup = direct.open(snapshot, update);
+              connection?.close();
+              connection = popup;
+              draft = false;
+              embedded = false;
+              frame.remove();
+              update('connecting', '別タブの提出フォームに接続しています…');
+              status.focus();
+            } catch (error) {
+              // Keep the existing frame and its draft if the browser blocked the popup.
+              $('actionError').textContent = errorMessage(error);
+              $('actionError').hidden = false;
+            }
           });
-          button('閉じる', 'close');
-        }, {canClose:() => phase !== 'submitting'});
-      } finally { connection?.close(); }
+          manual.addEventListener('click', event => {
+            if (draft && !window.confirm('入力内容は別タブへ引き継がれません。同じ作品を両方のフォームで送信しないでください。手動添付のフォームを開きますか？')) event.preventDefault();
+          });
+        }, {canClose:confirmLeave, onShown:() => startEmbedded()});
+      } finally {
+        connection?.close();
+        $('actionBody').querySelector('iframe.final-direct-frame')?.remove();
+        dialog.classList.remove('final-direct-open');
+      }
     });
   }
   async function submit() {
@@ -1465,7 +1515,7 @@
       const about = root.querySelector('[data-help-topic="about"]');
       try {
         window.JohoToolHelpDesk.create({...helpOptions, appId:'htmleditor', mode:helpMode,
-          appVersion:'0.11.4', guideRevision:helpMode === 'final' ? 10 : 3,
+          appVersion:'0.11.4', guideRevision:helpMode === 'final' ? 11 : 3,
           storageKey:'joho.htmleditor.help.' + helpMode + '.v1',
           about, fallback:root.querySelector('[data-help-topic="' + (helpMode === 'final' ? 'intro' : 'save') + '"]'),
           createConsultation:window.HtmlEditorHelpConsultation?.create,
