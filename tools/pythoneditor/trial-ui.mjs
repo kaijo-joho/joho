@@ -5,6 +5,7 @@ import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession,
 import { authErrors, retryErrors } from './tools-store.mjs?v=20261220-work-history-fixes';
 import { trialConfig } from './trial-config.mjs?v=20261017-school-trial1';
 import { validateAssessmentPolicy, evaluateAssessment, studyResults } from './local-assessment.mjs?v=20261221-exercise-c';
+import { setWorkTooltip } from './course-work-status.mjs?v=20261221-step-icons';
 import { py21TrialVersion } from './confirmation-store.mjs?v=20261215-py21-live1';
 import { PY21_ENGINE, evaluatePy21, py21Evidence } from './py21-assessment.mjs?v=20261215-py21-live1';
 
@@ -304,16 +305,15 @@ export class TrialPanel {
       const labelNode = $('cloud-connect-label');
       if (labelNode.textContent !== label) labelNode.textContent = label;
       connect.setAttribute('aria-label', label);
-      connect.title = connected ? '学校アカウントに接続済み。押すと接続を更新します。'
-        : this.activeSession || this.connecting ? label : '学校アカウントは未接続です。押すと接続します。';
+      connect.removeAttribute('title');
+      setWorkTooltip(connect, connected ? '学校アカウントに接続済み。押すと接続を更新します。'
+        : this.activeSession || this.connecting ? label : '学校アカウントは未接続です。押すと接続します。');
       connect.dataset.tone = tone;
       const mark = $('course-account-mark');
       mark.hidden = false;
       mark.textContent = this.connecting ? '…' : connected ? '✓' : this.activeSession ? '!' : '○';
       const status = $('course-connection-status');
-      status.hidden = !(this.connecting || connected || this.activeSession);
       if (status.textContent !== label) status.textContent = label;
-      status.dataset.tone = tone;
       if (!$('course-reconnect-panel').hidden) {
         const checking = this.connecting || this.resumeAfterWork;
         const recovery = $('course-reconnect-status');

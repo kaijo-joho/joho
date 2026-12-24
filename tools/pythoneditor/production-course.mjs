@@ -168,15 +168,25 @@ export class ProductionCourse {
       edition.hidden = false;
     }
     $('course-content').setAttribute('role', 'tabpanel');
-    $('course-nav-actions').prepend(document.querySelector('.question-actions'));
     const submit = $('formal-submit');
     submit.classList.remove('toolbar-action');
     $('course-exercise-submit').append(submit);
     $('course-example-navigation').append($('py21-demo-next'));
-    $('cloud-connect').parentElement.setAttribute('aria-label', '学校アカウント');
+    const schoolActions = $('cloud-connect').parentElement;
+    schoolActions.setAttribute('aria-label', '学校アカウント');
+    const progress = $('course-progress-open');
+    progress.before(schoolActions);
+    progress.hidden = false;
+    const help = $('help-button');
+    help.classList.add('toolbar-icon');
+    progress.after(help);
+    const settings = $('settings-menu').querySelector('summary');
+    settings.setAttribute('aria-label', '表示設定');
+    settings.title = '表示設定';
 
     const placeUnitMenu = setupUnitMenu(unit, () => this.closeNarrowList());
     $('course-navigation').hidden = false;
+    $('course-list-heading').hidden = false;
     const header = $('editor-header');
     const headerSize = new ResizeObserver(() => {
       document.body.style.setProperty('--course-header-height', header.getBoundingClientRect().height + 'px');
@@ -216,19 +226,20 @@ export class ProductionCourse {
       if (tablist.contains(event.relatedTarget)) return;
       for (const button of this.tabs) button.tabIndex = button.getAttribute('aria-selected') === 'true' ? 0 : -1;
     });
-    $('course-list-toggle').addEventListener('click', () => {
-      this.setListOpen($('question-nav').hidden);
-      if (this.narrow.matches && !$('question-nav').hidden) $('course-list-title').focus();
-    });
+    const list = $('question-nav'), listToggle = $('course-list-toggle');
+    listToggle.addEventListener('click', () => this.setListOpen(true, { focus: true }));
+    $('course-list-close').addEventListener('click', () => this.setListOpen(false, { focus: true }));
     this.setListOpen(!this.narrow.matches);
     this.narrow.addEventListener('change', event => this.setListOpen(!event.matches));
     document.addEventListener('keydown', event => {
-      if (event.key !== 'Escape' || !this.narrow.matches || $('question-nav').hidden || document.querySelector('dialog[open]')) return;
-      this.setListOpen(false);
-      $('course-list-toggle').focus();
+      if (event.key !== 'Escape' || event.defaultPrevented || !this.narrow.matches || list.hidden ||
+          document.body.hasAttribute('data-trial-locked') || document.querySelector('dialog[open]')) return;
+      this.setListOpen(false, { focus: true });
     });
     document.addEventListener('click', event => {
-      if (this.narrow.matches && !$('question-nav').hidden && !event.target.closest('#question-nav, #course-list-toggle')) this.setListOpen(false);
+      if (this.narrow.matches && !list.hidden && !list.contains(event.target) && !listToggle.contains(event.target)) {
+        this.setListOpen(false);
+      }
     });
     const connect = $('cloud-connect');
     const copyConnectStatus = () => {
@@ -241,7 +252,7 @@ export class ProductionCourse {
     connectionObserver.observe(connect, { attributes: true, attributeFilter: ['disabled'] });
     connectionObserver.observe($('cloud-connect-label'), { childList: true, characterData: true, subtree: true });
     copyConnectStatus();
-    $('course-progress-open').addEventListener('click', () => this.openProgress());
+    progress.addEventListener('click', () => this.openProgress());
     $('course-legacy-colab').addEventListener('toggle', event => {
       if (event.currentTarget.open && this.canShowLegacyColab()) this.loadLegacyLinks();
     });
@@ -413,10 +424,15 @@ export class ProductionCourse {
     if (active) this.revealTab(active);
   }
 
-  setListOpen(open) {
-    $('question-nav').hidden = !open;
+  setListOpen(open, { focus = false } = {}) {
+    const list = $('question-nav'), toggle = $('course-list-toggle');
+    const active = document.activeElement;
+    const moveFocus = focus || (open ? active === toggle : list.contains(active));
+    list.hidden = !open;
+    toggle.hidden = open;
+    toggle.setAttribute('aria-expanded', String(open));
     $('course-content').classList.toggle('nav-hidden', !open);
-    $('course-list-toggle').setAttribute('aria-expanded', String(open));
+    if (moveFocus) (open ? $('course-list-title') : toggle).focus({ preventScroll: true });
   }
 
   closeNarrowList() { if (this.narrow.matches) this.setListOpen(false); }
@@ -506,14 +522,7 @@ export class ProductionCourse {
     for (const button of buttons) button.setAttribute('aria-current', String(button === current));
     const group = current?.closest('.course-step-group');
     if (group) group.open = true;
-    const context = $('course-list-context');
-    context.hidden = false;
-    context.title = step.title;
     const steps = this.steps(set);
-    if (this.tab === 'lesson') {
-      const rows = group ? [...group.querySelectorAll('button[data-question]')] : buttons;
-      context.textContent = (rows.indexOf(current) + 1) + '/' + rows.length + '　' + step.title;
-    } else context.textContent = step.title;
     const target = { set: set.setId, question: step.questionId, version: step.version };
     this.host.position(this.tab, target);
     if (this.tab === 'exercises') this.host.position(set.setId, target);
@@ -559,9 +568,12 @@ export class ProductionCourse {
     const listTitle = view === 'quiz' ? '大問一覧' : listTitles[tab];
     $('question-nav').setAttribute('aria-label', listTitle);
     $('course-list-title').textContent = listTitle;
-    $('course-list-label').textContent = tab === 'quiz' ? '大問一覧' : listTitle;
-    $('course-list-context').hidden = true;
-    $('course-list-title').hidden = false;
+    const listLabel = tab === 'quiz' ? '大問一覧' : listTitle;
+    for (const [button, action] of [[$('course-list-toggle'), '開く'], [$('course-list-close'), '閉じる']]) {
+      const label = listLabel + 'を' + action;
+      button.setAttribute('aria-label', label);
+      button.dataset.tip = label;
+    }
     $('course-notice').hidden = $('course-list-note').hidden = view !== 'notice';
     this.renderLegacyColab();
   }

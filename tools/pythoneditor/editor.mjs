@@ -2724,7 +2724,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261224-private-advice')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261224-course-header')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     renderCourseWork: () => {
       renderCourseQuestionWork();
@@ -2800,9 +2800,9 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=python-course-advice-recovery1');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=20261224-course-header');
       courseSenpai = createCourseSenpai({
-        ...helpOptions, guide: courseSenpaiGuide, currentRun: () => diagnosticRun()?.runId,
+        ...helpOptions, closeMenus, guide: courseSenpaiGuide, currentRun: () => diagnosticRun()?.runId,
         goToLine: goToErrorLine, refreshEditor: () => cm?.refresh(),
         privateAdviceClient: () => productionTestSchool && !trialSuspended &&
           cloudPanel?.connected && cloudPanel.drafts?.connected && cloudPanel.client?.session.stage?.privateAdvice === true
@@ -3003,7 +3003,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry] = await Promise.all([
-        import('./production-course.mjs?v=20261223-output-step'), import('./course-retry.mjs?v=20261220-work-history-fixes')
+        import('./production-course.mjs?v=20261224-course-header'), import('./course-retry.mjs?v=20261220-work-history-fixes')
       ]);
       setupCourseRetry(retry);
       const { py21ValidationLessonSet } = productionTest.id === 'py21'

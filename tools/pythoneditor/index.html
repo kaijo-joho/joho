@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="../../css/display-settings.css?v=display-settings-20261026-r1" integrity="sha384-IrW1qsVKYNqen4SeokdHLEIkHSyuGXASeEhOiQ7Ye5uMRD7celjRy4PTw15Prp2w" crossorigin="anonymous">
   <link rel="stylesheet" href="editor.css?v=20261224-quiz-focus">
   <link rel="stylesheet" href="py21.css?v=20261224-quiz-icons">
-  <link rel="stylesheet" href="production-course.css?v=20261224-quiz-icons">
+  <link rel="stylesheet" href="production-course.css?v=20261224-course-header">
   <link rel="stylesheet" href="course-activities.css?v=20261222-practice-choices">
   <link rel="stylesheet" href="advice.css?v=20261217-error-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
@@ -29,7 +29,7 @@
   <script defer src="vendor/auto-render.min.js"></script>
   <script defer src="../../js/display_settings.js?v=display-settings-20261026-r1" integrity="sha384-mjOLf/HR609aWS9h46tGYa59S393hVpH432c5YV8/BhhXQcm1ic9yMwLAmcsLuA/" crossorigin="anonymous"></script>
   <script defer src="../../js/display_settings_ui.js?v=display-settings-20261026-r1" integrity="sha384-029272WHNXJuqSrj5agqjjZseUCfJCU6a3fm4BZjN5XxnTN6yYLGL6c8oVNWZsOc" crossorigin="anonymous"></script>
-  <script type="module" src="editor.mjs?v=20261224-quiz-icons"></script>
+  <script type="module" src="editor.mjs?v=20261224-course-header"></script>
 </head>
 <body>
   <div id="editor-header">
@@ -61,6 +61,7 @@
       <button id="formal-submit" class="primary toolbar-action" type="button" disabled aria-label="提出（自動採点）" title="提出（自動採点）" aria-haspopup="dialog" aria-controls="submit-dialog"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 3 18 9-18 9 3-9-3-9Zm3 9h15"/></svg><span id="formal-submit-label" class="wide">提出（自動採点）</span></button>
     </div>
     <span class="toolbar-spacer"></span>
+    <button id="course-progress-open" class="toolbar-icon" type="button" aria-label="進捗一覧" data-tip="進捗一覧" aria-haspopup="dialog" aria-controls="py21-progress-dialog" hidden><svg class="tool-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="step-icons.svg?v=20261224-course-header#progress"/></svg></button>
     <details id="status-menu" class="menu"><summary aria-label="接続・採点結果とお知らせ" title="接続・採点結果とお知らせ"><span aria-hidden="true">ⓘ</span></summary><div class="menu-body status-body">
       <h2>接続・採点結果とお知らせ</h2>
       <div class="notice" id="notice" role="status">エディタを準備しています…</div>
@@ -116,26 +117,22 @@
       <button class="with-icon" id="list-toggle" type="button" aria-controls="question-nav" aria-expanded="true" title="問題一覧の表示切替"><svg class="tool-icon" data-joho-icon="view" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#view"/></svg><span id="list-toggle-label">問題一覧の表示切替</span></button>
       <button id="input-settings" type="button" aria-haspopup="dialog" aria-controls="stdin-dialog">確認用の入力値…<span id="stdin-indicator"></span></button>
       <button id="school-login-help" type="button" hidden>表示・ログインで困ったとき…</button>
-      <hr><button class="with-icon" id="help-button" type="button" aria-label="使い方" title="使い方"><svg class="tool-icon" data-joho-icon="help" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#help"/></svg>使い方</button>
+      <hr><button class="with-icon" id="help-button" type="button" aria-label="使い方" title="使い方"><svg class="tool-icon" data-joho-icon="help" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#help"/></svg><span class="help-button-label">使い方</span></button>
     </div></details>
   </header>
+    <p id="course-connection-status" class="sr-only" role="status"></p>
     <div id="course-navigation" hidden>
-      <p id="course-connection-status" class="status-text" role="status" hidden></p>
       <div class="course-nav-inner">
         <div id="course-tab-strip">
           <button id="course-scroll-tabs-left" class="course-scroll-tabs" type="button" aria-controls="course-tabs" aria-label="左側のタブを表示" title="左側のタブを表示" hidden><span aria-hidden="true">‹</span></button>
           <div id="course-tabs" role="tablist" aria-label="学習内容"></div>
           <button id="course-scroll-tabs-right" class="course-scroll-tabs" type="button" aria-controls="course-tabs" aria-label="右側のタブを表示" title="右側のタブを表示" hidden><span aria-hidden="true">›</span></button>
         </div>
-        <div id="course-nav-actions">
-          <button id="course-list-toggle" type="button" aria-controls="question-nav" aria-expanded="true">
-            <svg class="tool-icon" data-joho-icon="view" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#view"/></svg>
-            <span><span id="course-list-label">ステップ一覧</span><span id="course-list-context" class="muted" hidden></span></span>
-          </button>
-          <button id="course-progress-open" type="button" aria-haspopup="dialog">進捗一覧</button>
-        </div>
       </div>
     </div>
+    <button id="course-list-toggle" type="button" aria-controls="question-nav" aria-expanded="false" aria-label="ステップ一覧を開く" data-tip="ステップ一覧を開く" hidden>
+      <span class="course-list-handle"><svg class="tool-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><use href="step-icons.svg?v=20261224-course-header#list-open"/></svg></span>
+    </button>
   </div>
   <section id="course-reconnect-panel" class="cell" aria-labelledby="course-reconnect-title" hidden>
     <div class="cell-heading"><h2 id="course-reconnect-title" tabindex="-1">学校アカウントの確認</h2></div>
@@ -145,7 +142,10 @@
   </section>
   <div class="layout" id="course-content">
     <nav id="question-nav" aria-label="問題一覧">
-      <h2 id="course-list-title" class="set-label" tabindex="-1" hidden></h2>
+      <div id="course-list-heading" hidden>
+        <h2 id="course-list-title" class="set-label" tabindex="-1">ステップ一覧</h2>
+        <button id="course-list-close" type="button" aria-controls="question-nav" aria-label="ステップ一覧を閉じる" data-tip="ステップ一覧を閉じる"><svg class="tool-icon" data-joho-icon="close" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#close"/></svg></button>
+      </div>
       <p id="course-list-note" class="muted" hidden></p>
       <h2 id="py21-course-title" class="set-label" hidden></h2>
       <span id="set-label" class="set-label">問題セット</span>
@@ -572,9 +572,9 @@
       <ol>
         <li>画面左上の単元名を押し、分野ごとの一覧から開きます。</li>
         <li>上部の「演習問題A」「確認テストB」などのタブで、取り組むセットを選びます。画面が狭いときはタブを横にスクロールできます。演習問題と確認テストには学校アカウントで接続します。</li>
-            <li>「ステップ一覧」「問題一覧」「大問一覧」から進む項目を選びます。確認テストでは受験開始後に大問が表示されます。タブが隠れているときは、タブの端にある矢印で表示を移動できます。</li>
+        <li>左側の「ステップ一覧」「問題一覧」「大問一覧」から進む項目を選びます。一覧を閉じたあとは画面左端のボタンで開けます。確認テストでは受験開始後に大問が表示されます。タブが隠れているときはタブの端の矢印で表示できます。</li>
       </ol>
-      <p>学校アカウントへ接続してから60分以内は、同じタブで単元を切り替えたり再読み込みしたりしても、接続を自動で確認します。上部に「学校アカウントに接続済み」と表示されたら、クラウド保存や提出を使えます。</p>
+      <p>学校アカウントへ接続してから60分以内は、同じタブで単元を切り替えたり再読み込みしたりしても、接続を自動で確認します。右上の学校アカウントのアイコンにチェックが付くと、クラウド保存や提出を使えます。アイコンにマウスを重ねるか、キーボードで選ぶと接続状態を読めます。</p>
       <p>例文のコードと出力例は同じ枠で確認できます。条件分岐の練習に①・②などのタブがあるときは、確認を一つずつ進めます。初めて先へ進むと直前のコードが入り、番号で戻ると各確認の下書きが開きます。☆・★は番号の横で、試した値と出力は「まとめ」タブで確かめられます。確認が1つの例文では、設問の左に☆・★が表示されます。</p>
       <p>旧版Colabを使っていた学年の生徒は、学校アカウントに接続すると「演習問題」タブの「以前のColab教材を開く」から利用できます。</p>
       <p>ステップ見出し右端のアイコンは、マウスを重ねるかキーボードで選ぶと説明が表示されます。画面が狭いときは「…」で開きます。「コード入力へ」で入力欄に移動できます。Tabで半角スペース4個分の字下げができます。行頭の字下げをBackspaceで1段戻せます。EscのあとにTabまたはShift+Tabを押すと、コード欄から移動できます。実行は出力欄の左にある▶か⌘Enterです。</p>
@@ -583,7 +583,7 @@
       <p>「今回の作業版」には、開いている版で実行した結果が出ます。新しい作業版を始めても、それまでに獲得した★、提出結果、最高点は問題に残ります。ファイルが分かれているときは、すべて保存し、再開時に1つずつ取り込んでください。</p>
       <p>設問欄のブラウザとクラウドのアイコンで保存状態を確認できます。クラウドに保存した作業は、同じ学校アカウントで別の端末から開けます。演習の提出ボタンは小問末尾にあります。動作確認を終えたら、送信するコードを確認して提出します。受付状況は提出ボタンの横でも確認できます。</p>
       <p>解説の確認と例文練習の★は自分の進捗です。学校アカウントに接続して取り組むと、進捗をクラウドから復元できます。以前の保存ファイルの記録を学校用に取り込むときは、接続してから「ファイルから開く」を選びます。</p>
-      <p>「進捗一覧」で、例文の動作確認、演習の提出と★、確認テストの結果を確かめます。</p>
+      <p>右上の「進捗一覧」アイコンから、例文の動作確認、演習の提出と★、確認テストの結果を確かめます。使い方や学校への相談は「ヘルプデスク」アイコンから開けます。</p>
       <p>演習問題タブの★はセット全体の合計です。採点後は確認テストタブで得点を確認できます。</p>
     </section>
     <section data-help-topic="run" data-help-title="実行する"><h3>実行する</h3><ol><li>問題を選び、コードを入力します。</li><li>出力セル左の▶または⌘Enterで実行します。</li><li>input()で止まったら出力欄へ入力し、Enterで続けます。</li></ol><details><summary>停止と再実行</summary><p>実行中は同じ位置の■で計算を終了します。コードは残ります。再実行は共通の準備コードと現在の問題を新しい変数で実行します。</p></details><details><summary>入力を待っているとき</summary><p>Google Chromeでは、出力欄から1回ずつ入力を続けられます。⏏は入力終了（EOF）を渡します。逐次入力が使えない環境や、同じ値で繰り返し確認する場合は、設定の「確認用の入力値」を使用できます。</p></details></section>

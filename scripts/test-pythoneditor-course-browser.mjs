@@ -14,6 +14,8 @@ page.on('pageerror', error => errors.push(error.message));
 const tab = id => page.locator('#course-tab-' + id);
 const courseTabs = page.locator('#course-tabs').getByRole('tab');
 const list = page.locator('#question-nav');
+const listToggle = page.locator('#course-list-toggle');
+const listClose = list.locator('#course-list-close');
 const settingsButton = page.locator('#settings-menu > summary');
 const display = page.locator('#python-display-settings');
 const scale = display.getByRole('slider', { name: '全体の文字サイズ' });
@@ -98,6 +100,20 @@ try {
   await page.goto(site.url + 'production-test-py21.html?set=demo-py21&question=demo-py21-if&version=demo-py21-v1');
   await current('demo-py21-if');
   assert.equal(await page.locator('#topbar h1').textContent(), 'Python講座');
+  const toolbarIds = ['cloud-connect', 'course-progress-open', 'help-button', 'status-menu', 'settings-menu'];
+  assert.deepEqual(await page.locator('#topbar').evaluate((bar, ids) => {
+    return [...bar.querySelectorAll('[id]')].map(node => node.id).filter(id => ids.includes(id));
+  }, toolbarIds), toolbarIds);
+  assert.equal(await page.locator('#cloud-connect-label').isHidden(), true);
+  assert.equal(await page.locator('#previous').isHidden(), true);
+  assert.equal(await page.locator('#next').isHidden(), true);
+  assert.equal(await listToggle.isHidden(), true);
+  await listClose.press('Enter');
+  assert.equal(await list.isHidden(), true);
+  assert.equal(await listToggle.evaluate(button => button === document.activeElement), true);
+  await listToggle.press('Enter');
+  assert.equal(await list.isVisible(), true);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'course-list-title');
   assert.equal(await page.locator('#course-reconnect-panel').isHidden(), true);
   assert.equal(await page.locator('#topbar #file-menu').count(), 0);
   assert.equal(await browserSavePanel.locator('#save-browser, #restore-browser').count(), 2);
@@ -420,7 +436,7 @@ try {
       bounds.top >= document.querySelector('#editor-header').getBoundingClientRect().bottom;
   }), true);
   assert.equal(await page.locator('#py21-lesson-material .lesson-example[data-tone="error"]').count(), 2);
-  await page.locator('#previous').click();
+  await list.locator('[data-question="demo-py21-if"]').click();
   await current('demo-py21-if');
   assert.equal(await warning.isHidden(), true);
   console.log('PASS connected examples, guided practice, and warning above the next step');
@@ -473,8 +489,6 @@ try {
   assert.equal(await saveStatus('cloud').textContent(), '接続が必要');
   const practice = page.locator('#course-practice');
   const extra = page.locator('#question-list [data-practice="py22-1"]');
-  const previous = page.locator('#previous');
-  const next = page.locator('#next');
   assert.equal(await page.locator('#practice-more').count(), 0);
   assert.equal(await page.locator('#topbar #formal-submit').count(), 0);
   assert.equal(await page.locator('#course-exercise-submit > #formal-submit').count(), 1);
@@ -482,7 +496,7 @@ try {
   assert.equal(await page.locator('#py21-quiz-form #py21-quiz-questions + div > #py21-quiz-submit').count(), 1);
   assert.equal(await page.locator('#course-exercise-submit').isHidden(), true);
   assert.match(await extra.textContent(), /while の最初の判定を追う/);
-  await next.click();
+  await page.locator('#py21-demo-next').click();
   assert.equal(await practice.locator('h2').textContent(), 'while の最初の判定を追う');
   assert.equal(await extra.getAttribute('aria-current'), 'true');
   assert.equal(await page.locator('#formal-submit').isHidden(), true);
@@ -520,9 +534,9 @@ try {
   assert.equal(await firstCheck.isDisabled(), true);
   assert.equal(await readingProgress.textContent(), '確認済み 1 / 2');
   assert.equal(await extra.locator('.question-item-state').textContent(), '例題・未確認');
-  await next.click();
+  await list.locator('[data-question="demo-py22-loop-condition-1"]').click();
   await current('demo-py22-loop-condition-1');
-  await previous.click();
+  await extra.click();
   assert.equal(await firstOutput.getByRole('radio').nth(1).isChecked(), true);
   assert.equal(await readingProgress.textContent(), '確認済み 1 / 2');
   await secondOutput.getByRole('radio').nth(0).press('Space');
@@ -554,14 +568,19 @@ try {
   await current('demo-py22-loop-condition-2');
   console.log('PASS independent unit positions through the existing py21 and py22 links');
 
-  const listToggle = page.locator('#course-list-toggle');
   for (const width of [715, 390]) {
     await page.setViewportSize({ width, height: 850 });
     await list.waitFor({ state: 'hidden' });
-    assert.equal(await listToggle.locator('#course-list-label').textContent(), 'ステップ一覧');
-    assert.match(await listToggle.locator('#course-list-context').textContent(), /^\d+\/6　/);
+    assert.equal(await listToggle.getAttribute('aria-label'), 'ステップ一覧を開く');
+    assert.equal(await listToggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(await listToggle.evaluate(button => {
+      const box = button.getBoundingClientRect();
+      const header = document.querySelector('#editor-header').getBoundingClientRect();
+      return box.left === 0 && box.top >= header.bottom && box.width >= 44 && box.height >= 44;
+    }), true);
     await listToggle.click();
-    assert.equal(await listToggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(await listToggle.isHidden(), true);
+    assert.equal(await listClose.getAttribute('aria-label'), 'ステップ一覧を閉じる');
     assert.equal(await list.isVisible(), true);
     await page.keyboard.press('Escape');
     assert.equal(await listToggle.evaluate(button => button === document.activeElement), true);
@@ -616,11 +635,11 @@ try {
       assert.equal(await stepTools.isHidden(), true);
     }
     assert.equal(await unitButton.evaluate(unit => {
-      const layouts = [unit, document.querySelector('#cloud-connect'), document.querySelector('#settings-menu > summary')]
+      const layouts = [unit, ...['#cloud-connect', '#course-progress-open', '#help-button',
+        '#status-menu > summary', '#settings-menu > summary'].map(selector => document.querySelector(selector))]
         .map(button => button.getBoundingClientRect());
-      return layouts[0].width >= 44 &&
-        layouts.every((button, i) => Math.abs(button.height - layouts[0].height) <= 1 &&
-          (!i || button.left >= layouts[i - 1].right));
+      return layouts.every((button, i) => button.width >= 44 && button.right <= innerWidth &&
+        Math.abs(button.height - layouts[0].height) <= 1 && (!i || button.left >= layouts[i - 1].right));
     }), true);
     await unitButton.click();
     assert.equal(await unitMenu.evaluate(menu => {
@@ -654,7 +673,9 @@ try {
   await page.keyboard.press('Enter');
   assert.equal(new URL(page.url()).searchParams.get('quiz'), 'py22b');
   assert.equal(await tab('quiz-py22b').getAttribute('aria-selected'), 'true');
-  await page.locator('#course-progress-open').click();
+  assert.equal(await listToggle.getAttribute('aria-label'), '大問一覧を開く');
+  await page.locator('#course-progress-open').press('Enter');
+  await page.locator('#py21-progress-dialog').waitFor();
   assert.match(await page.locator('#py21-progress-title').textContent(), /while文.*進捗/);
   assert.match(await page.locator('.course-progress-list [aria-current="step"]').textContent(), /今ここ.*確認テストB/);
   await page.locator('.course-progress-jumps').getByRole('button', { name:'確認テスト' }).click();

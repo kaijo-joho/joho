@@ -77,7 +77,7 @@ function readDock() {
   } catch { return { docked: false, width: 370 }; }
 }
 
-export function createCourseSenpai({ root, opener, bounds, returnToEditor, refreshEditor, currentRun, goToLine, guide,
+export function createCourseSenpai({ root, opener, bounds, returnToEditor, closeMenus, refreshEditor, currentRun, goToLine, guide,
   privateAdviceClient, privateAdviceFailure, privateAdviceProblemTitle, openAdviceAuthorization }) {
   const documentRoot = document.body;
   const help = topic('help-desk', '情報科ヘルプデスク');
@@ -178,18 +178,17 @@ export function createCourseSenpai({ root, opener, bounds, returnToEditor, refre
   toCode.setAttribute('aria-label', 'コードの相談に戻る');
   toCode.hidden = true;
   const historyButton = button('自分のAI相談', () => {
-    opener.closest('details').open = false;
+    closeMenus();
     open('ai-history', historyButton);
   });
   historyButton.hidden = true;
   historyButton.setAttribute('aria-controls', root.id);
   opener.after(historyButton);
 
-  // 使い方のボタンからは、前回が相談でも学校のヘルプ入口を開く。
+  // ヘルプデスクのボタンからは、前回が相談でも学校のヘルプ入口を開く。
   opener.addEventListener('click', event => {
     event.stopImmediatePropagation();
-    const menu = opener.closest('details');
-    if (menu) menu.open = false;
+    closeMenus();
     openHelp(opener);
   }, true);
 
@@ -231,9 +230,9 @@ export function createCourseSenpai({ root, opener, bounds, returnToEditor, refre
     const menu = origin.closest('details');
     return menu && !menu.open ? menu.querySelector('summary') : origin;
   };
-  opener.setAttribute('aria-label', '使い方・ヘルプデスク');
-  opener.title = '使い方・ヘルプデスク';
-  opener.lastChild.textContent = '使い方・ヘルプデスク';
+  opener.setAttribute('aria-label', 'ヘルプデスク');
+  opener.title = 'ヘルプデスク';
+  opener.querySelector('.help-button-label').textContent = 'ヘルプデスク';
 
   let previousWidth;
   function updatePlacement() {

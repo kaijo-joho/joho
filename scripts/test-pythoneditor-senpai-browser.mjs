@@ -96,8 +96,10 @@ try {
   await dock.press('ArrowLeft');
   assert.ok((await bounds())[1] < dockLeft);
   await id('settings-menu').locator('summary').first().click();
+  assert.equal(await id('help-button').evaluate(button => button.parentElement.id), 'topbar');
   await id('help-button').click();
   await independent.waitFor();
+  assert.equal(await id('settings-menu').getAttribute('open'), null);
   await panel.locator('.tool-help__topics').selectOption('code-help');
   assert.equal(await hint.textContent(), guideText);
   await panel.getByRole('button', { name: '小窓に戻す', exact: true }).click();
@@ -130,16 +132,15 @@ try {
     document.querySelector('#operation-help').getBoundingClientRect().right]);
   assert.ok(rootWidth <= viewport + 1 && right <= viewport);
   await panel.locator('[data-help-close]').click();
-  await id('settings-menu').locator('summary').first().click();
-  await id('help-button').click();
+  await id('help-button').press('Enter');
   await independent.waitFor();
   await panel.locator('.tool-help__topics').press('Escape');
-  await page.waitForFunction(() => document.activeElement.matches('#settings-menu > summary'));
+  await page.waitForFunction(() => document.activeElement.matches('#help-button'));
   assert.equal(await bubble.isHidden(), true);
   await avatar.press('Enter');
   assert.equal(await bubble.isVisible(), true);
   await avatar.press('Escape');
-  console.log('PASS output review, 390px dark layout, helpdesk entry, setting-button focus');
+  console.log('PASS output review, 390px dark layout, helpdesk entry, toolbar-button focus');
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   const model = 'age = 16\n\nif age < 15:\n    print("15歳未満です")\nelse:\n    print("15歳以上です")';
