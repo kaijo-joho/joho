@@ -3,12 +3,12 @@ export const pythonCourseGuide = {
   "format_version": 2,
   "app_id": "pythoneditor",
   "app_name": "Python講座",
-  "guide_revision": 4,
+  "guide_revision": 5,
   "version_basis": "version",
   "app_version": "0.1.2 BETA",
   "verified_on": "2026-12-24",
   "preview_only": true,
-  "source_sha256": "d867a1fa9e73a90d0605b0776e48bef373395647bc788e3da2b28647bf8fc40a",
+  "source_sha256": "2479fe21739f9c7e857edb0f9cddde672c0e9d252ec72f0b0bfa38cae27a91f9",
   "general_conditions": "| 項目 | 内容 |\n| --- | --- |\n| 対応環境 | 学校のMacのGoogle Chromeを推奨します。実行に必要なライブラリを最初に取得します。 |\n| 必要なアカウント | 公開の解説・例文練習はログインなしで使えます。配付された演習問題・確認テストとクラウド保存は、学校アカウントへの接続が必要です。 |\n| 対象となる利用モード | 「Python講座」と表示される本番前検証ページです。試用提出の扱いは授業担当者の案内を確認してください。 |",
   "operations": {
     "op-select-question": {
@@ -73,6 +73,19 @@ export const pythonCourseGuide = {
       ],
       "expected": "送った値を使って実行が続きます。",
       "caution": "設定した値が残っていると、次回もその値が使われます。出力欄で値を入れたいときは「確認用の入力値…」で空欄に戻します。",
+      "supplement": "",
+      "in_app_help": true
+    },
+    "op-senpai": {
+      "title": "パイソン先輩の小窓を開く・吹き出しを縮める",
+      "conditions": "画面下にパイソン先輩が表示されていること。",
+      "steps": [
+        "画面下のパイソン先輩のアイコンを押すと、相談の小窓が開きます。",
+        "今の作業を案内する吹き出しは、右上の×を押すと「・・・」だけの小さな吹き出しになります。",
+        "「・・・」を押すと、吹き出しの案内が表示されます。"
+      ],
+      "expected": "パイソン先輩のアイコンから、そのページで続けていた会話を開けます。",
+      "caution": "吹き出しを縮めるか広げるかの選択は、このタブに記憶します。",
       "supplement": "",
       "in_app_help": true
     },

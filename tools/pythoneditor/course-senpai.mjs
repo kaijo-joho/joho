@@ -1,6 +1,6 @@
 import { helpChatChoices, helpChatTyping } from '../shared/help-chat.mjs?v=1';
 import { CourseChatArchive } from './course-chat-archive.mjs?v=1';
-import { createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=course-jis-symbols1';
+import { createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=senpai-launcher1';
 import { chatAvatar as avatar, chatButton as button, chatElement as element, archiveChatMessage, chatMessage, codeSnapshot, replyDelay, setChatFace as setFace, showArchivedChatMessage } from './course-chat.mjs?v=2';
 import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=senpai-typing2';
 import { keyboardQuestion } from './course-keyboard.mjs?v=1';
@@ -99,19 +99,31 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   resident.setAttribute('aria-label', 'パイソン先輩の案内');
   const callout = element('div', 'senpai-callout');
   callout.id = 'senpai-callout';
+  const calloutContent = element('div', 'senpai-callout-content');
+  calloutContent.id = 'senpai-callout-content';
   const tip = element('p');
   tip.setAttribute('role', 'status');
   const autoCallout = matchMedia('(min-width: 621px) and (min-height: 641px)');
   let suggestion, seenSuggestion, calloutChoice;
-  try { if (sessionStorage.getItem(calloutKey) === 'closed') calloutChoice = false; } catch {}
-  function chooseCallout(open) {
-    calloutChoice = open;
-    try {
-      if (open) sessionStorage.removeItem(calloutKey);
-      else sessionStorage.setItem(calloutKey, 'closed');
-    } catch {}
+  try {
+    const choice = sessionStorage.getItem(calloutKey);
+    if (choice === 'open' || choice === 'closed') calloutChoice = choice === 'open';
+  } catch {}
+  function chooseCallout(expanded) {
+    calloutChoice = expanded;
+    try { sessionStorage.setItem(calloutKey, expanded ? 'open' : 'closed'); } catch {}
     updateCallout();
+    (expanded ? collapseCallout : expandCallout).focus({ preventScroll: true });
   }
+  const collapseCallout = button('', () => chooseCallout(false));
+  collapseCallout.className = 'senpai-callout-collapse';
+  collapseCallout.setAttribute('aria-label', 'パイソン先輩の案内を縮める');
+  collapseCallout.dataset.tip = '案内を縮める';
+  collapseCallout.append(window.JohoIcons ? JohoIcons.create('close') : '×');
+  const expandCallout = button('・・・', () => chooseCallout(true));
+  expandCallout.className = 'senpai-callout-expand';
+  expandCallout.setAttribute('aria-label', 'パイソン先輩の案内を表示');
+  expandCallout.setAttribute('aria-controls', calloutContent.id);
   const next = button('', () => {
     const target = suggestion?.target;
     // 現在の画面にある既存操作を実行する。画面切替などで消えた操作は押さない。
@@ -120,26 +132,18 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     else target.click();
   });
   const portrait = avatar('normal');
-  const residentButton = button('', () => {
-    if (!root.hidden) {
-      if (root.dataset.minimized === 'true') root.querySelector('[data-help-minimize]').click();
-      content.focus({ preventScroll: true });
-      return;
-    }
-    chooseCallout(callout.hidden);
-  });
-  residentButton.setAttribute('aria-label', 'パイソン先輩の案内');
-  residentButton.setAttribute('aria-controls', callout.id);
-  residentButton.dataset.tip = 'パイソン先輩の案内を開く・閉じる';
+  const residentButton = button('', openSenpai);
+  residentButton.setAttribute('aria-controls', root.id);
+  residentButton.setAttribute('aria-haspopup', 'dialog');
   residentButton.append(portrait);
   resident.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || callout.hidden || event.isComposing) return;
+    if (event.key !== 'Escape' || callout.hidden || calloutContent.hidden || event.isComposing) return;
     event.preventDefault();
     event.stopPropagation();
     chooseCallout(false);
-    residentButton.focus();
   });
-  callout.append(tip, next);
+  calloutContent.append(collapseCallout, tip, next);
+  callout.append(calloutContent, expandCallout);
   resident.append(callout, residentButton);
   resident.hidden = true;
   documentRoot.append(resident);
@@ -263,15 +267,21 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
 
   function updateCallout() {
     resident.hidden = !suggestion;
-    callout.hidden = !suggestion || !root.hidden || !(calloutChoice ?? autoCallout.matches);
-    if (!callout.hidden) seenSuggestion = suggestion.key;
-    const newGuide = root.hidden && callout.hidden && !!suggestion && suggestion.key !== seenSuggestion;
-    residentButton.toggleAttribute('data-new-guide', newGuide);
-    const label = root.hidden ? (newGuide ? 'パイソン先輩の新しい案内' : 'パイソン先輩の案内') : 'パイソン先輩の小窓へ';
+    const expanded = calloutChoice ?? autoCallout.matches;
+    callout.hidden = !suggestion || !root.hidden;
+    calloutContent.hidden = !expanded;
+    expandCallout.hidden = expanded;
+    expandCallout.setAttribute('aria-expanded', String(expanded));
+    callout.toggleAttribute('data-compact-callout', !expanded);
+    if (!callout.hidden && expanded) seenSuggestion = suggestion.key;
+    const newGuide = !callout.hidden && !expanded && suggestion.key !== seenSuggestion;
+    callout.toggleAttribute('data-new-guide', newGuide);
+    setWorkTooltip(expandCallout, newGuide ? '新しい案内を表示' : '案内を表示');
+    const opened = !root.hidden && root.dataset.minimized !== 'true';
+    const label = opened ? 'パイソン先輩の小窓へ' : 'パイソン先輩の小窓を開く';
     residentButton.setAttribute('aria-label', label);
-    residentButton.dataset.tip = root.hidden ? 'パイソン先輩の案内を開く・閉じる' : label;
-    residentButton.setAttribute('aria-controls', root.hidden ? callout.id : root.id);
-    residentButton.setAttribute('aria-expanded', String(root.hidden ? !callout.hidden : root.dataset.minimized !== 'true'));
+    setWorkTooltip(residentButton, label);
+    residentButton.setAttribute('aria-expanded', String(opened));
   }
 
   function conversationVisible() {
@@ -467,6 +477,19 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     if (topicLabel.hidden) content.focus({ preventScroll: true });
   }
 
+  function openSenpai() {
+    syncArchiveOwner();
+    if (!root.hidden) {
+      if (root.dataset.minimized === 'true') root.querySelector('[data-help-minimize]').click();
+      content.focus({ preventScroll: true });
+      return;
+    }
+    open('conversation', residentButton);
+    if (!conversationVisible() || currentConversation) return;
+    beginConversation('パイソン先輩', '学習の相談');
+    desk.openSenpai();
+  }
+
   function openHelp(source = opener) {
     syncArchiveOwner();
     open('conversation', source);
@@ -597,8 +620,6 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
       const latest = guide();
-      // 手動で閉じた選択は保持し、手動で開いた吹き出しは案内が切り替わったら画面幅の既定に戻す。
-      if (calloutChoice === true && suggestion?.key !== latest?.key) calloutChoice = undefined;
       suggestion = latest;
       if (suggestion) {
         if (tip.textContent !== suggestion.text) tip.textContent = suggestion.text;

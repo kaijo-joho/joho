@@ -33,16 +33,6 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
   border-radius: 50%;
   box-shadow: 0 2px 10px #20364a20;
 }
-.senpai-resident > button[data-new-guide]::after {
-  content: "";
-  position: absolute;
-  inset: 1px 1px auto auto;
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--panel);
-  border-radius: 50%;
-  background: var(--accent);
-}
 .senpai-face {
   flex: none;
   display: block;
@@ -65,6 +55,16 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
   color: var(--text);
   overflow-wrap: anywhere;
 }
+.senpai-callout-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: .3em;
+}
+.senpai-callout-content > p {
+  grid-area: 1 / 1;
+  margin: .2em 0 0;
+}
 .senpai-callout button {
   margin-top: .2em;
   padding: 4px 8px;
@@ -75,6 +75,26 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
   text-decoration: underline;
   text-underline-offset: .16em;
 }
+.senpai-callout-content > button:not(.senpai-callout-collapse) {
+  grid-area: 2 / 1 / auto / -1;
+  justify-self: start;
+}
+.senpai-callout[data-compact-callout] { padding: 0; }
+.senpai-callout :is(.senpai-callout-collapse, .senpai-callout-expand) {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--text);
+  text-decoration: none;
+}
+.senpai-callout .senpai-callout-collapse { grid-area: 1 / 2; }
+.senpai-callout .senpai-callout-expand { padding-inline: .35em; }
+.senpai-callout[data-new-guide] .senpai-callout-expand { color: var(--accent); }
+.senpai-callout :is(.senpai-callout-collapse, .senpai-callout-expand):hover { background-color: var(--hover); }
 
 .senpai-window { z-index: 18; }
 .senpai-window.tool-help--frame-resize {

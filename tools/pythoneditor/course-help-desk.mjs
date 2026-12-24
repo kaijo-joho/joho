@@ -1,7 +1,7 @@
 import { helpChatChoices, helpChatComposer, helpChatTyping } from '../shared/help-chat.mjs?v=1';
 import { choose, findArticles, startFlow, validateGuide } from '../../help-desk/preview/core.mjs';
 import { deskCasesUrl, deskHandoffUrl } from '../../help-desk/preview/handoff.mjs';
-import { pythonCourseGuide as guide } from '../../help-desk/preview/python-course-guide.mjs?v=course-jis-symbols1';
+import { pythonCourseGuide as guide } from '../../help-desk/preview/python-course-guide.mjs?v=senpai-launcher1';
 import { chatButton, chatElement, chatLink, chatMessage, replyDelay } from './course-chat.mjs?v=2';
 import { keyboardGroups, keyboardQuestion, loadKeyboardLayout, renderKeyboardAnswer } from './course-keyboard.mjs?v=1';
 
@@ -199,6 +199,16 @@ export function createCourseHelpDesk({ append, remember, reveal, present, isActi
   updateSearch();
 
   return {
+    openSenpai() {
+      if (busy) return;
+      advance('', body => {
+        body.append(chatElement('p', '', '何を確認したいですか？'));
+        menu(body, [
+          [keyboardQuestion, keyboardMenu, 'senpai'],
+          ['ヘルプデスクで使い方を調べたい', entry]
+        ]);
+      }, 'senpai');
+    },
     open(fromSenpai = false) {
       if (busy || isActive() && speaker === 'desk' && latest && !fromSenpai) return;
       advance('', body => entry(body, fromSenpai));
