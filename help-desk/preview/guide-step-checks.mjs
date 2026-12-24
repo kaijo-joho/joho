@@ -352,6 +352,20 @@ const classroomReceipt = check('課題に「提出済み」と表示されてい
     pending: { label: 'まだ処理中', instruction: '同じ課題を開いたまま、確定した状態が表示されるまで待ちます。', options: [option('next', '提出済みになった'), consult] },
   });
 
+const inlineFinal = {
+  ...final,
+  'op-final-submit': { steps: [
+    final['op-final-submit'].steps[0],
+    check('エディタ内に提出フォームが表示されましたか？', '表示された', '表示されない',
+      'フォームが表示されないときは［別タブで提出］を押し、学校アカウントを確認します。'),
+    check('ZIPとフォームの入力内容を確認できましたか？', '確認できた', '確認できない',
+      '生成AIを利用した場合は、名称・モデル・使い方も入力します。ZIPが添付できない場合は［ZIPを保存］と［フォームで手動添付］を使えます。'),
+    check('今回の作品を送信できましたか？', '送信した', '送信できない',
+      '提出フォームに表示された案内を確認します。'),
+  ], result: check('今回の受付を確認できましたか？', '受付を確認した', '受付が見つからない',
+    '受付を確認できない場合は、再提出の前に提出状況を確認してください。') },
+};
+
 const publishedProfiles = {
   htmleditor: { 2: standalone, 3: practice, 4: final, 5: final, 6: final, 7: final, 8: final, 9: final, 10: {
     ...final,
@@ -365,19 +379,7 @@ const publishedProfiles = {
         '学校アカウントで開いた提出フォームに表示された案内を確認します。'),
     ], result: check('今回の受付を確認できましたか？', '受付を確認した', '受付が見つからない',
       'エディタまたは提出フォームで今回の受付を確認します。確認できないときは再送する前に相談できます。') },
-  }, 11: {
-    ...final,
-    'op-final-submit': { steps: [
-      final['op-final-submit'].steps[0],
-      check('エディタ内に提出フォームが表示されましたか？', '表示された', '表示されない',
-        'フォームが表示されないときは［別タブで提出］を押し、学校アカウントを確認します。'),
-      check('ZIPとフォームの入力内容を確認できましたか？', '確認できた', '確認できない',
-        '生成AIを利用した場合は、名称・モデル・使い方も入力します。ZIPが添付できない場合は［ZIPを保存］と［フォームで手動添付］を使えます。'),
-      check('今回の作品を送信できましたか？', '送信した', '送信できない',
-        '提出フォームに表示された案内を確認します。'),
-    ], result: check('今回の受付を確認できましたか？', '受付を確認した', '受付が見つからない',
-      '受付を確認できない場合は、再提出の前に提出状況を確認してください。') },
-  } },
+  }, 11: inlineFinal, 12: inlineFinal },
   pythoneditor: { 2: {
     'op-run': { steps: [
       check('実行ボタンを押すと、実行が始まりましたか？', '始まった', '反応しない',
@@ -460,7 +462,8 @@ const finalEntries = {
 
 export function documentedEntry(guide, flow) {
   if (guide?.app_id !== 'htmleditor') return null;
-  const entries = { 2: practiceEntries, 3: practiceEntries, 4: finalEntries, 5: finalEntries, 6: finalEntries, 7: finalEntries, 8: finalEntries, 9: finalEntries, 10: finalEntries, 11: finalEntries }[guide.guide_revision];
+  const entries = { 2: practiceEntries, 3: practiceEntries, 4: finalEntries, 5: finalEntries, 6: finalEntries, 7: finalEntries,
+    8: finalEntries, 9: finalEntries, 10: finalEntries, 11: finalEntries, 12: finalEntries }[guide.guide_revision];
   const answer = flow?.history.at(-1);
   return entries?.[answer?.item_id]?.[answer?.choice_id];
 }

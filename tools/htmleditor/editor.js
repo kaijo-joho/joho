@@ -361,12 +361,31 @@
     return new Promise(resolve => {
       let settled = false;
       function finish(value) {
-        if (settled) return;
-        if (options.canClose && !options.canClose()) return;
-        settled = true; dialog.close(); dialog.removeEventListener('cancel', cancel);
-        if (opener?.isConnected) { if (busy) pendingDialogFocus = opener; else opener.focus(); } resolve(value);
+        if (settled || (options.canClose && !options.canClose())) return false;
+        settled = true;
+        dialog.removeEventListener('cancel', cancel);
+        dialog.removeEventListener('close', nativeClose);
+        dialog.removeEventListener('keydown', preventNativeEscape);
+        if (dialog.open) dialog.close();
+        if (opener?.isConnected) { if (busy) pendingDialogFocus = opener; else opener.focus(); }
+        resolve(value);
+        return true;
       }
-      function cancel(event) { event.preventDefault(); finish(null); }
+      function cancel(event) {
+        if (!event.cancelable) return; // Some platform close requests cannot be canceled.
+        event.preventDefault();
+        finish(null);
+      }
+      function nativeClose() {
+        // Keep the live form mounted if a native (possibly non-cancelable)
+        // close bypassed cancel, and settle the Promise if closing is allowed.
+        if (!settled && !dialog.open && !finish(null)) dialog.showModal();
+      }
+      function preventNativeEscape(event) {
+        if (!options.canClose || event.defaultPrevented || event.isComposing || event.key !== 'Escape') return;
+        event.preventDefault();
+        if (!event.repeat) finish(null);
+      }
       function button(label, value, callback) {
         const node = textNode($('actionButtons'), label, 'button');
         node.type = 'button'; node.className = 'btn'; node.dataset.choice = value;
@@ -385,8 +404,10 @@
         });
         return node;
       }
-      dialog.addEventListener('cancel', cancel);
       build($('actionBody'), button, finish);
+      dialog.addEventListener('cancel', cancel);
+      dialog.addEventListener('close', nativeClose);
+      dialog.addEventListener('keydown', preventNativeEscape);
       dialog.showModal();
       dialog.scrollTop = 0;
       options.onShown?.();
@@ -1286,16 +1307,48 @@
     if (editorMode === 'lesson') setLesson(doc.lessonId, Practice.taskForFile(choice.fileName) || '');
     setPane('center'); notify('控えを復旧しました。Macのファイルは変更していません。');
   }
+  function finalSubmissionStatusLink(parent, href) {
+    const receipt = textNode(parent, '提出状況を確認', 'a');
+    receipt.className = 'btn'; receipt.href = href; receipt.target = '_blank'; receipt.rel = 'noopener noreferrer';
+    return receipt;
+  }
+  async function confirmNewFinalSubmission(direct) {
+    const since = direct.unconfirmedSince();
+    if (!since) return true;
+    const when = new Date(since).toLocaleString('ja-JP', {timeZone:'Asia/Tokyo'});
+    const decision = await modal('前回の提出状況を確認', (body, button) => {
+      textNode(body, `前回の送信（${when} 日本時間）の受付を確認できていません。先に提出状況で、今回の作品が受け付けられているか確認してください。`);
+      textNode(body, '受付済みなら再提出は不要です。確認できない場合は教員に相談してください。');
+      const link = finalSubmissionStatusLink(body, direct.statusUrl);
+      const proceed = button('確認したので提出フォームへ', 'checked');
+      proceed.disabled = true;
+      link.addEventListener('click', () => { proceed.disabled = false; }, {once:true});
+      button('閉じる', 'close');
+    });
+    if (decision !== 'checked') return false;
+    direct.clearUnconfirmed();
+    return true;
+  }
   async function submitFinal() {
     const direct = window.HtmlFinalDirect;
     if (!direct?.available()) return;
     await exclusive(async () => {
+      if (!await confirmNewFinalSubmission(direct)) return;
       if (!inCurrentFolder()) throw Error('作品フォルダを開き、フォルダ内の index.html を開いてから提出してください。');
       if (dirty() || modifiedTabs().length) throw Error('未保存の変更があります。作品フォルダへ保存してから提出してください。');
       const snapshot = await window.HtmlFinalProject.capture(fs);
       const dialog = $('actionDialog');
       let connection, phase = 'connecting', draft = false, embedded = true, startEmbedded;
       const inFlight = () => phase === 'preparing' || phase === 'submitting';
+      function protectFormOnUnload(event) {
+        event.preventDefault();
+        event.returnValue = '';
+      }
+      function syncUnloadProtection() {
+        if (inFlight() || phase === 'unknown' || (draft && phase !== 'accepted')) {
+          window.addEventListener('beforeunload', protectFormOnUnload);
+        } else window.removeEventListener('beforeunload', protectFormOnUnload);
+      }
       const confirmLeave = () => {
         if (inFlight()) return false;
         if (phase === 'unknown') return window.confirm('まだ受付を確認できません。閉じた後は、再提出せず提出状況で確認してください。閉じますか？');
@@ -1328,8 +1381,7 @@
           save.className = 'btn'; save.type = 'button';
           const manual = textNode(fallback, 'フォームで手動添付', 'a');
           manual.className = 'btn'; manual.href = direct.manualUrl; manual.target = '_blank'; manual.rel = 'noopener noreferrer';
-          const receipt = textNode($('actionButtons'), '提出状況を確認', 'a');
-          receipt.className = 'btn'; receipt.href = direct.statusUrl; receipt.target = '_blank'; receipt.rel = 'noopener noreferrer';
+          const receipt = finalSubmissionStatusLink($('actionButtons'), direct.statusUrl);
           receipt.hidden = true;
           save.addEventListener('click', () => {
             const url = URL.createObjectURL(snapshot.blob), link = document.createElement('a');
@@ -1337,7 +1389,7 @@
             setTimeout(() => URL.revokeObjectURL(url), 60000);
           });
           function update(next, message) {
-            if (next === 'draft') { draft = true; return; }
+            if (next === 'draft') { draft = true; syncUnloadProtection(); return; }
             phase = next;
             status.textContent = message;
             if (embedded && ['attached', 'unavailable'].includes(next)) frame.hidden = false;
@@ -1345,6 +1397,7 @@
             closeButton.disabled = inFlight();
             receipt.hidden = next !== 'unknown';
             if (next === 'accepted') { draft = false; notify(message); status.focus(); }
+            syncUnloadProtection();
           }
           status.tabIndex = -1;
           const closeButton = button('閉じる', 'close');
@@ -1376,6 +1429,7 @@
           });
         }, {canClose:confirmLeave, onShown:() => startEmbedded()});
       } finally {
+        window.removeEventListener('beforeunload', protectFormOnUnload);
         connection?.close();
         $('actionBody').querySelector('iframe.final-direct-frame')?.remove();
         dialog.classList.remove('final-direct-open');
@@ -1515,7 +1569,7 @@
       const about = root.querySelector('[data-help-topic="about"]');
       try {
         window.JohoToolHelpDesk.create({...helpOptions, appId:'htmleditor', mode:helpMode,
-          appVersion:'0.11.4', guideRevision:helpMode === 'final' ? 11 : 3,
+          appVersion:'0.11.4', guideRevision:helpMode === 'final' ? 12 : 3,
           storageKey:'joho.htmleditor.help.' + helpMode + '.v1',
           about, fallback:root.querySelector('[data-help-topic="' + (helpMode === 'final' ? 'intro' : 'save') + '"]'),
           createConsultation:window.HtmlEditorHelpConsultation?.create,

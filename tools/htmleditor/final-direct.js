@@ -11,6 +11,26 @@
       modes.length === 1 && modes[0] === 'final' && !!window.crypto?.subtle && !!window.HtmlFinalProject;
   }
 
+  // Keep only the start time, never the archive, student or form values.
+  // The in-memory copy also works if sessionStorage is unavailable.
+  const pendingKey = 'joho.htmleditor.html-final-submit-unconfirmed.v1';
+  let pendingSince = 0;
+  function unconfirmedSince() {
+    if (pendingSince) return pendingSince;
+    try {
+      const value = Number(window.sessionStorage.getItem(pendingKey));
+      return Number.isSafeInteger(value) && value > 0 && value <= 8640000000000000 ? value : 0;
+    } catch (_) { return 0; }
+  }
+  function markUnconfirmed() {
+    pendingSince = unconfirmedSince() || Date.now();
+    try { window.sessionStorage.setItem(pendingKey, String(pendingSince)); } catch (_) { /* Keep the tab's memory copy. */ }
+  }
+  function clearUnconfirmed() {
+    pendingSince = 0;
+    try { window.sessionStorage.removeItem(pendingKey); } catch (_) { /* A retained marker is conservative. */ }
+  }
+
   // Apps Script renders its UI in nested frames. The emitting document must
   // belong to this specific iframe, even when it has the expected origin.
   function withinFrame(source, frameWindow) {
@@ -36,6 +56,11 @@
     let peer = null, ready = false, attached = false, requestId = '', ended = false;
     let watch = null, timeout = null, processing = null;
     const unknownMessage = 'まだ受付を確認できません。再提出せず、フォームまたは提出状況で今回の受付を確認してください。';
+    function watchProcessing() {
+      markUnconfirmed();
+      window.clearTimeout(processing);
+      processing = window.setTimeout(() => update('unknown', unknownMessage), 90000);
+    }
     function close() {
       ended = true;
       window.removeEventListener('message', receive);
@@ -55,7 +80,7 @@
       if (frame && data.type === 'embed-hello' && !peer) {
         if (!frame.isConnected || !withinFrame(event.source, target)) return;
         peer = event.source;
-        peer.postMessage({protocol, nonce, type:'embed-connect'}, receiverOrigin);
+        peer.postMessage({protocol, nonce, type:'embed-connect', recovery:1}, receiverOrigin);
         return;
       }
       if (data.type === 'ready' && !ready) {
@@ -85,15 +110,17 @@
       }
       if (frame && attached && data.type === 'draft') { update('draft'); return; }
       if (frame && attached && data.type === 'preparing') {
+        watchProcessing();
         update('preparing', '提出する内容を確認しています…');
-        window.clearTimeout(processing);
-        processing = window.setTimeout(() => update('unknown', unknownMessage), 90000);
         return;
       }
       if (frame && attached && data.type === 'input') {
         window.clearTimeout(processing);
         if (requestId) update('unknown', unknownMessage);
-        else update('attached', 'まだ提出されていません。フォームの案内を確認してください。');
+        else {
+          clearUnconfirmed();
+          update('attached', 'まだ提出されていません。フォームの案内を確認してください。');
+        }
         return;
       }
       if (data.sha256 !== snapshot.sha256) return;
@@ -106,12 +133,19 @@
       } else if (attached && data.type === 'submitting' && /^hd[a-f0-9]{32}_[a-f0-9]{64}$/.test(data.requestId || '') &&
           data.requestId.startsWith('hd' + nonce.replace(/-/g, '') + '_') && (!requestId || requestId === data.requestId)) {
         requestId = data.requestId;
+        watchProcessing();
         update('submitting', 'フォームから送信中です。この画面で受付をお待ちください。');
+      } else if (frame && attached && requestId && data.requestId === requestId && data.type === 'rejected') {
+        requestId = '';
+        window.clearTimeout(processing);
+        clearUnconfirmed();
+        update('rejected', 'この送信は受け付けられていません。フォームの案内を確認してください。');
       } else if (attached && requestId && data.requestId === requestId && data.type === 'uncertain') {
         window.clearTimeout(processing);
         update('unknown', unknownMessage);
       } else if (attached && requestId && data.requestId === requestId && data.type === 'receipt' &&
           /^[A-Za-z0-9_-]{1,100}$/.test(data.attemptId || '') && /^[0-9T :+/.Z-]{1,40}$/.test(data.submittedAt || '')) {
+        clearUnconfirmed();
         close();
         update('accepted', `受付済み：${data.submittedAt}（日本時間）`);
       }
@@ -128,5 +162,5 @@
 
   const status = new URL(form);
   status.searchParams.set('page','status');
-  window.HtmlFinalDirect = Object.freeze({ available, open, manualUrl: form, statusUrl: status.href });
+  window.HtmlFinalDirect = Object.freeze({ available, open, unconfirmedSince, clearUnconfirmed, manualUrl: form, statusUrl: status.href });
 })();
