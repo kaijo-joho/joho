@@ -2800,13 +2800,23 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=20261224-course-header');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=20261224-help-frame');
       courseSenpai = createCourseSenpai({
         ...helpOptions, closeMenus, guide: courseSenpaiGuide, currentRun: () => diagnosticRun()?.runId,
         goToLine: goToErrorLine, refreshEditor: () => cm?.refresh(),
-        privateAdviceClient: () => productionTestSchool && !trialSuspended &&
-          cloudPanel?.connected && cloudPanel.drafts?.connected && cloudPanel.client?.session.stage?.privateAdvice === true
-          ? cloudPanel.client : null,
+        privateAdviceConnection: () => {
+          if (!productionTestSchool) return { state: 'unavailable' };
+          if (cloudPanel?.connecting) return { state: 'checking' };
+          if (trialSuspended || !cloudPanel?.connected || !cloudPanel.drafts?.connected) {
+            return {
+              state: trialSuspended || cloudPanel?.activeSession ? 'reconnect' : 'connect',
+              canConnect: !$('cloud-connect').disabled
+            };
+          }
+          const client = cloudPanel.client;
+          return client?.session.stage?.privateAdvice === true ? { client } : { state: 'restricted' };
+        },
+        connectSchoolAccount: () => $('cloud-connect').click(),
         privateAdviceFailure: (client, error) => cloudPanel?.privateAdviceFailure(client, error),
         privateAdviceProblemTitle: ref => findDraftQuestion(ref)?.title || '設問 ' + ref.questionId,
         openAdviceAuthorization: event => {
@@ -2821,7 +2831,7 @@ async function init() {
       $('error-line-hint').setAttribute('aria-controls', help.root.id);
       const changes = new MutationObserver(() => courseSenpai.update());
       changes.observe(document.body, { attributes: true, attributeFilter: ['data-course-view', 'data-course-tab', 'data-trial-locked'] });
-      for (const id of ['course-connect', 'py21-quiz-start', 'py21-quiz-form', 'interactive-input', 'formal-submit']) {
+      for (const id of ['cloud-connect', 'course-connect', 'py21-quiz-start', 'py21-quiz-form', 'interactive-input', 'formal-submit']) {
         changes.observe($(id), { attributes: true, attributeFilter: ['hidden', 'disabled'] });
       }
     }

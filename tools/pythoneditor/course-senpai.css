@@ -73,12 +73,19 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
 }
 
 .senpai-window { z-index: 18; }
+.senpai-window.tool-help--frame-resize {
+  --help-frame-size: 8px;
+  padding: var(--help-frame-size);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.senpai-window.tool-help--frame-resize[data-minimized="true"] { grid-template-rows: max-content; }
 .course-save-panel[popover] { inset: auto; margin: 0; color: var(--text); }
 .senpai-window .tool-help__header { flex-wrap: wrap; }
 .senpai-window .tool-help__heading { flex: 1 1 8em; }
 .senpai-window .tool-help__header-controls { display: flex; align-items: center; max-width: 100%; margin-inline-start: auto; }
 .senpai-window-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 4px; }
 .senpai-window .senpai-window-tools button { font-size: .9em; overflow-wrap: anywhere; }
+.senpai-window .senpai-dock-toggle[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
 .senpai-window .senpai-desk-icon {
   display: inline-grid;
   place-items: center;
@@ -214,7 +221,7 @@ body[data-senpai-docked] .senpai-window .tool-help__resize { display: none; }
   cursor: ew-resize;
   touch-action: none;
 }
-.senpai-window .senpai-dock-width:focus-visible { width: 14px; }
+.senpai-window .senpai-dock-width:is(:hover, :focus-visible) { background: var(--accent-soft); }
 
 @media (max-width: 1139px) {
   .senpai-window .senpai-dock-toggle { display: none; }

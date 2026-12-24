@@ -7,6 +7,13 @@ const retention = 7 * 24 * 60 * 60 * 1000;
 const maxReceipts = 40;
 const authorizationText = 'AI相談には保存用の接続の再承認が必要です。';
 const monthText = '講座全体の今月のAI相談枠に達しました。手元のヒントやヘルプデスクを利用できます。';
+const connectionText = {
+  checking: '学校アカウントへの接続を確認しています。',
+  connect: 'AI相談を開くには、学校アカウントに接続してください。',
+  reconnect: 'AI相談を続けるには、学校アカウントに再接続してください。',
+  restricted: 'この接続ではAI相談を利用できません。',
+  unavailable: 'このページではAI相談を利用できません。'
+};
 const stateText = {
   pending: '受付済みです。しばらく待ってから結果を照会してください。',
   missing: 'この受付番号の記録はまだ見つかりません。',
@@ -142,11 +149,12 @@ function answerView(reply, code) {
   return answer;
 }
 
-export function createCoursePrivateAdvice({ getClient, onRpcError, history, currentRun, openHelp, openHistory, openAuthorization,
-  problemTitle, pendingNotice }) {
+export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount, onRpcError, history, currentRun, openHelp,
+  openHistory, openAuthorization, problemTitle, pendingNotice }) {
+  const getClient = () => getConnection().client;
   let client = null, identity = '', unit = '', policy = null;
   let quota = null, checking = false, quotaRead = 0, historyRead = 0, historyList = null;
-  let activePreview = null;
+  let activePreview = null, connectionNotice = null;
   const drafts = new Map();
   const receipts = new Map();
   const historyRows = new Map();
@@ -158,6 +166,7 @@ export function createCoursePrivateAdvice({ getClient, onRpcError, history, curr
     checking = false;
     if (activePreview) activePreview.remove();
     activePreview = null;
+    connectionNotice = null;
     for (const draft of drafts.values()) {
       draft.view?.panel.remove();
       draft.view = null;
@@ -227,7 +236,18 @@ export function createCoursePrivateAdvice({ getClient, onRpcError, history, curr
     return '';
   }
 
+  function updateConnectionNotice() {
+    if (!connectionNotice) return;
+    const { state, canConnect } = getConnection();
+    const { status, connect } = connectionNotice;
+    displayText(status, connectionText[state] ?? '学校アカウントに接続しました。実行結果から相談を開き直せます。');
+    connect.hidden = state !== 'connect' && state !== 'reconnect';
+    connect.disabled = canConnect !== true;
+    displayText(connect, state === 'reconnect' ? '学校アカウントに再接続' : '学校アカウントに接続');
+  }
+
   function update() {
+    updateConnectionNotice();
     const count = client ? [...receipts.values()].filter(needsLookup).length : 0;
     pendingNotice.hidden = count === 0;
     displayText(pendingNotice.querySelector('p'), count ? '確認待ちの相談が' + count + '件あります。' : '');
@@ -485,9 +505,17 @@ export function createCoursePrivateAdvice({ getClient, onRpcError, history, curr
     if (!client) {
       const panel = node('div');
       panel.className = 'senpai-private-advice';
-      panel.append(node('p', 'AIでの相談は接続準備中です。利用できる学校アカウントで接続すると送信できます。先生への相談はヘルプデスクから開けます。'),
-        action('情報科ヘルプデスクを開く', openHelp));
+      const status = node('p');
+      status.setAttribute('role', 'status');
+      status.tabIndex = -1;
+      const connect = action('', () => {
+        status.focus({ preventScroll: true });
+        connectSchoolAccount();
+      });
+      panel.append(status, connect, action('情報科ヘルプデスクを開く', openHelp));
       activePreview = panel;
+      connectionNotice = { status, connect };
+      updateConnectionNotice();
       return panel;
     }
     const key = validProblem(snapshot.problem) ? snapshot.problem.questionId + '/' + snapshot.problem.version : String(snapshot.runId);

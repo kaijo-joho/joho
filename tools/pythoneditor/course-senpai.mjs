@@ -1,5 +1,6 @@
 import { courseHelpURL, mountCourseHelpDesk } from './course-help-desk.mjs?v=python-course-advice-recovery1';
-import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=3';
+import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=20261224-help-frame';
+import { setWorkTooltip } from './course-work-status.mjs?v=20261221-step-icons';
 const geometryKey = 'joho.pythoneditor.senpai-window.v1';
 const dockKey = 'joho.pythoneditor.senpai-dock.v1';
 const calloutKey = 'joho.pythoneditor.senpai-callout.v1';
@@ -77,8 +78,8 @@ function readDock() {
   } catch { return { docked: false, width: 370 }; }
 }
 
-export function createCourseSenpai({ root, opener, bounds, returnToEditor, closeMenus, refreshEditor, currentRun, goToLine, guide,
-  privateAdviceClient, privateAdviceFailure, privateAdviceProblemTitle, openAdviceAuthorization }) {
+export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEditor, currentRun, goToLine, guide,
+  privateAdviceConnection, connectSchoolAccount, privateAdviceFailure, privateAdviceProblemTitle, openAdviceAuthorization }) {
   const documentRoot = document.body;
   const help = topic('help-desk', '情報科ヘルプデスク');
   const diagnosis = topic('code-help', 'コードの相談');
@@ -87,7 +88,8 @@ export function createCourseSenpai({ root, opener, bounds, returnToEditor, close
   pendingNotice.hidden = true;
   pendingNotice.append(element('p', 'muted'), button('確認待ちの相談を見る', () => open('ai-history', origin)));
   const privateAdvice = createCoursePrivateAdvice({
-    getClient: privateAdviceClient, onRpcError: privateAdviceFailure, history: adviceHistory, currentRun, pendingNotice,
+    getConnection: privateAdviceConnection, connectSchoolAccount, onRpcError: privateAdviceFailure,
+    history: adviceHistory, currentRun, pendingNotice,
     openHelp: () => openHelp(origin), openHistory: () => open('ai-history', origin),
     openAuthorization: openAdviceAuthorization, problemTitle: privateAdviceProblemTitle
   });
@@ -163,12 +165,21 @@ export function createCourseSenpai({ root, opener, bounds, returnToEditor, close
     try { localStorage.setItem(dockKey, JSON.stringify(preferred)); } catch { /* 表示は続ける。 */ }
   }
 
-  const dockButton = button('右に固定', () => {
+  const dockButton = button('', () => {
     preferred.docked = !preferred.docked;
     updatePlacement();
     saveDock();
   });
-  dockButton.className = 'senpai-dock-toggle';
+  dockButton.className = 'senpai-dock-toggle tool-help__icon';
+  dockButton.setAttribute('aria-label', '右に固定');
+  const dockIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  dockIcon.setAttribute('viewBox', '0 0 24 24');
+  dockIcon.setAttribute('aria-hidden', 'true');
+  dockIcon.setAttribute('focusable', 'false');
+  const useDockIcon = document.createElementNS(dockIcon.namespaceURI, 'use');
+  useDockIcon.setAttribute('href', 'step-icons.svg?v=20261224-help-frame#dock-right');
+  dockIcon.append(useDockIcon);
+  dockButton.append(dockIcon);
   const divider = button('', () => {});
   divider.className = 'senpai-dock-width';
   divider.setAttribute('aria-label', 'コードの相談の幅を変更');
@@ -194,9 +205,8 @@ export function createCourseSenpai({ root, opener, bounds, returnToEditor, close
 
   const shell = globalThis.JohoToolHelpResizable.create({
     root, opener, title: '情報科ヘルプデスク', bounds,
-    returnToEditor: () => { clearEditorView(); returnToEditor(); },
-    storageKey: geometryKey, wideHeightRatio: .85,
-    headerActions: ({ reset, returnButton }) => {
+    storageKey: geometryKey, frameResize: true, wideHeightRatio: .85,
+    headerActions: ({ reset }) => {
       const controls = element('div', 'senpai-window-tools');
       const toHelp = button('ヘルプ', () => openHelp(origin));
       toHelp.className = 'senpai-other-view';
@@ -211,9 +221,7 @@ export function createCourseSenpai({ root, opener, bounds, returnToEditor, close
         saveDock();
         updatePlacement();
       });
-      returnButton.textContent = '実習へ';
-      returnButton.classList.add('senpai-return');
-      controls.append(toHelp, toCode, about, independentHelpLink(), reset, dockButton, returnButton);
+      controls.append(toHelp, toCode, about, independentHelpLink(), reset, dockButton);
       return controls;
     }
   });
@@ -221,7 +229,6 @@ export function createCourseSenpai({ root, opener, bounds, returnToEditor, close
   const heading = root.querySelector('.tool-help__heading-text');
   const topicLabel = root.querySelector('.tool-help__topic-label');
   const content = root.querySelector('.tool-help__content');
-  const returnButton = root.querySelector('.senpai-return');
   const desk = mountCourseHelpDesk(help, {
     isActive: () => !root.hidden && root.dataset.minimized !== 'true' && root.dataset.topic === 'help-desk',
     onClose: () => shell.close(false)
@@ -240,7 +247,7 @@ export function createCourseSenpai({ root, opener, bounds, returnToEditor, close
     const docked = !closed && preferred.docked && roomToDock();
     documentRoot.toggleAttribute('data-senpai-docked', docked);
     dockButton.disabled = !roomToDock();
-    dockButton.textContent = preferred.docked && roomToDock() ? '小窓に戻す' : '右に固定';
+    setWorkTooltip(dockButton, docked ? '小窓に戻す' : '右に固定');
     dockButton.setAttribute('aria-pressed', String(docked));
     divider.hidden = !docked;
     const width = docked ? clampWidth(preferred.width) + 'px' : '';
@@ -252,9 +259,6 @@ export function createCourseSenpai({ root, opener, bounds, returnToEditor, close
       previousWidth = width;
       refreshEditor();
     }
-    const returnLabel = root.dataset.compact === 'true' ? '実習へ（小窓を閉じる）' : '実習へ（小窓を開いたまま）';
-    returnButton.setAttribute('aria-label', returnLabel);
-    returnButton.dataset.tip = returnLabel;
     updateCallout();
   }
 
