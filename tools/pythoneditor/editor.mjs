@@ -1803,7 +1803,7 @@ function goToErrorLine(location) {
   $('code').focus();
   $('code').setSelectionRange(offset + from, offset + to);
 }
-function showErrorHint(location, opener = document.activeElement) {
+function showErrorHint(location, opener = document.activeElement, newConversation = false) {
   const result = diagnosticRun();
   if (!result || (location && !currentErrorLocations(result).includes(location))) return;
   const environmentError = result.outcome === 'environment_error';
@@ -1836,7 +1836,7 @@ function showErrorHint(location, opener = document.activeElement) {
         : result.programStdout
     } : null;
     courseSenpai.localHint({
-      runId: result.runId, title: question.title, heading, error: result.error,
+      runId: result.runId, title: question.title, heading, error: result.error, errorName, newConversation,
       code: location?.source === 'setup' ? result.setupCode : result.code, output: result.text,
       hint, lines: [...lines.values()], consultation, source: opener
     });
@@ -1891,7 +1891,7 @@ function findErrors(event) {
   rememberErrorReview(result);
   clearErrorMarkers();
   const locations = currentErrorLocations(result);
-  if (!locations.length) return showErrorHint(undefined, opener);
+  if (!locations.length) return showErrorHint(undefined, opener, true);
   const byLine = new Map();
   for (const item of locations) if (item.source === 'code' && !byLine.has(item.line)) byLine.set(item.line, item);
   if (cm && byLine.size) {
@@ -1929,7 +1929,7 @@ function findErrors(event) {
     $('error-line-hint').hidden = false;
     if (!courseSenpai) $('error-line-hint').focus();
   }
-  if (courseSenpai) showErrorHint(locations[0], opener);
+  if (courseSenpai) showErrorHint(locations[0], opener, true);
 }
 function effectiveSource(q) {
   if (q.kind === 'confirmation') return confirmationPanel?.source(q);
@@ -2800,10 +2800,16 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=conversation1');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=conversation2');
       courseSenpai = createCourseSenpai({
         ...helpOptions, closeMenus, guide: courseSenpaiGuide, currentRun: () => diagnosticRun()?.runId,
-        goToLine: goToErrorLine, refreshEditor: () => cm?.refresh(),
+        goToLine: goToErrorLine, refreshEditor: () => cm?.refresh(), unitTitle: productionTest.title,
+        getConversationOwner: () => {
+          if (!productionTestSchool || trialSuspended || cloudPanel?.connecting ||
+              !cloudPanel?.connected || !cloudPanel.drafts?.connected) return '';
+          const session = cloudPanel.client?.session;
+          return session ? session.scopeId + '.' + session.actorKey : '';
+        },
         privateAdviceConnection: () => {
           if (!productionTestSchool) return { state: 'unavailable' };
           if (cloudPanel?.connecting) return { state: 'checking' };

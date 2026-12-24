@@ -162,32 +162,29 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
 .senpai-message-body [role="status"]:empty,
 .senpai-advice-quota:empty,
 .senpai-window [data-advice-retry-reason]:empty { display: none; }
-.senpai-typing { color: var(--muted); }
+.senpai-transcript .help-chat-choices { flex: 1; }
+.senpai-transcript .senpai-actions > .help-chat-choices { min-width: min(12em, 100%); }
+.senpai-desk-links { justify-content: flex-end; }
+.senpai-archive-list { display: grid; gap: .42em; }
+.senpai-window .senpai-archive-list button {
+  display: grid;
+  justify-items: start;
+  gap: .12em;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.senpai-archive-list :is(time, span) { color: var(--muted); font-size: .86em; }
+.senpai-archive-detail > .senpai-transcript { margin-block-start: .7em; }
 
 .senpai-composer { display: none; }
-.senpai-window[data-topic="conversation"] .senpai-composer:has(> form:not([hidden])) {
+.senpai-window[data-topic="conversation"] .senpai-composer:has(> .help-chat-composer:not([hidden])) {
   display: block;
   min-width: 0;
   padding: .4em .65em;
   border-top: 1px solid var(--line);
 }
-.senpai-composer form { display: flex; flex-wrap: wrap; gap: .4em; align-items: center; }
-.senpai-advice-field { flex: 1 1 12em; display: grid; min-width: 0; gap: .12em; font-size: .9em; }
-.senpai-composer :is(input, textarea) {
-  min-width: 0;
-  width: 100%;
-  padding: .4em;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--bg);
-  color: inherit;
-  font: inherit;
-}
-.senpai-composer input { flex: 1 1 7em; min-height: 44px; }
-.senpai-composer textarea { display: block; resize: none; }
-.senpai-composer button { margin-inline-start: auto; }
-.senpai-composer button:not(:disabled) { background: var(--accent-soft); }
-.senpai-window .senpai-composer button:disabled { cursor: default; opacity: .65; }
+.senpai-advice-field { display: grid; min-width: 0; gap: .12em; font-size: .9em; }
+.senpai-advice-field textarea { display: block; resize: none; }
 .senpai-pending {
   margin-block-end: .75em;
   padding: .5em .75em;

@@ -1,7 +1,8 @@
+import { helpChatChoices, helpChatComposer, helpChatTyping } from '../shared/help-chat.mjs?v=1';
 import { choose, findArticles, startFlow, validateGuide } from '../../help-desk/preview/core.mjs';
 import { deskCasesUrl, deskHandoffUrl } from '../../help-desk/preview/handoff.mjs';
 import { pythonCourseGuide as guide } from '../../help-desk/preview/python-course-guide.mjs';
-import { chatButton, chatElement, chatLink, chatMessage, replyDelay } from './course-chat.mjs?v=1';
+import { chatButton, chatElement, chatLink, chatMessage, replyDelay } from './course-chat.mjs?v=2';
 
 const appId = guide.app_id;
 const entries = validateGuide(guide);
@@ -13,20 +14,17 @@ export function schoolConsultationsLink() {
   return chatLink('先生への相談履歴を開く', deskCasesUrl());
 }
 
-export function createCourseHelpDesk({ append, reveal, present, isActive }) {
-  const form = chatElement('form', 'senpai-desk-composer');
+export function createCourseHelpDesk({ append, remember, reveal, present, isActive, activeConversation }) {
   const input = chatElement('input');
   input.type = 'search';
   input.placeholder = '例 保存したコードを開く';
   input.maxLength = 250;
   input.setAttribute('aria-label', '使い方を検索');
-  const submit = chatElement('button', '', '案内を探す');
-  submit.type = 'submit';
-  form.append(input, submit);
+  const { composer, send } = helpChatComposer(input, '案内を探す', submitSearch, { search: true });
   let latest, busy = false, generation = 0;
 
   function updateSearch() {
-    submit.disabled = busy || !input.value.trim();
+    send.disabled = busy || !input.value.trim();
     input.readOnly = busy;
   }
 
@@ -36,17 +34,24 @@ export function createCourseHelpDesk({ append, reveal, present, isActive }) {
   }
 
   function menu(body, choices, links = []) {
-    const actions = chatElement('div', 'senpai-actions');
+    const row = body.closest('.senpai-reply');
+    if (!row.isConnected) return;
+    const actions = chatElement('div', 'choices');
+    const group = helpChatChoices(actions);
     for (const [label, select] of choices) {
       actions.append(chatButton(label, () => {
-        if (latest !== actions || busy) return;
-        present(form);
+        if (latest !== group || busy) return;
+        present(composer);
         advance(label, select);
       }));
     }
-    actions.append(...links);
-    body.append(actions);
-    latest = actions;
+    if (links.length) {
+      const connections = chatElement('div', 'senpai-actions senpai-desk-links');
+      connections.append(...links);
+      group.append(connections);
+    }
+    row.after(group);
+    latest = group;
   }
 
   function entry(body, fromSenpai = false) {
@@ -136,42 +141,51 @@ export function createCourseHelpDesk({ append, reveal, present, isActive }) {
   }
 
   async function advance(label, render) {
+    const conversation = activeConversation();
+    if (!conversation) return;
     retire();
     busy = true;
     updateSearch();
-    if (label) append(chatMessage('student', label).row);
+    if (label) {
+      const { row } = chatMessage('student', label);
+      append(row);
+      remember(row, conversation);
+    }
     const { row, body } = chatMessage('desk');
-    const typing = chatElement('p', 'senpai-typing', '入力中…');
+    const typing = helpChatTyping();
     body.append(typing);
-    row.tabIndex = -1;
     append(row, true);
     const start = generation;
     await replyDelay();
-    if (generation !== start) return;
-    busy = false;
     typing.remove();
     render(body);
+    remember(row, conversation);
+    if (generation !== start) return;
+    busy = false;
     if (isActive() && document.activeElement === row) {
       reveal(row);
-      body.querySelector('button, a')?.focus({ preventScroll: true });
+      const first = latest?.querySelector('button, a');
+      if (first) {
+        first.focus({ preventScroll: true });
+        reveal(first);
+      }
     }
     updateSearch();
   }
 
-  form.addEventListener('input', updateSearch);
-  form.addEventListener('submit', event => {
-    event.preventDefault();
+  function submitSearch() {
     const value = input.value.trim();
     if (!isActive() || !value || busy) return;
     input.value = '';
     advance(value, body => search(body, value));
-  });
+  }
+  input.addEventListener('input', updateSearch);
   updateSearch();
 
   return {
     open(fromSenpai = false) {
       const alreadyActive = isActive();
-      present(form);
+      present(composer);
       if (busy || alreadyActive && latest && !fromSenpai) return;
       advance('', body => entry(body, fromSenpai));
     },

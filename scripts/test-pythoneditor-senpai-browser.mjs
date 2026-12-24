@@ -94,8 +94,9 @@ try {
   await hint.getByRole('button', { name: 'このエラーを相談する' }).click();
   const advice = hint.locator('.senpai-private-advice');
   assert.match(await advice.getByRole('status').textContent(), /学校アカウントに接続してください/);
-  assert.equal(await advice.getByRole('button', { name: '学校アカウントに接続', exact: true }).isEnabled(), true);
-  await advice.getByRole('button', { name: 'ヘルプデスクに引き継ぐ' }).click();
+  const adviceActions = advice.locator('xpath=ancestor::div[@data-speaker]').locator('xpath=following-sibling::*[1]');
+  assert.equal(await adviceActions.getByRole('button', { name: '学校アカウントに接続', exact: true }).isEnabled(), true);
+  await adviceActions.getByRole('button', { name: 'ヘルプデスクに引き継ぐ' }).click();
   await hint.getByRole('log').getByText(/こちらで使い方を案内します/).waitFor();
   assert.ok(await hint.getByRole('log').getByRole('heading', { name: /行目のヒント/ }).count());
   assert.deepEqual(externalPosts, []);
@@ -162,6 +163,22 @@ try {
   await review.getByText('出力を見直す').waitFor();
   await review.click();
   assert.match(await hint.textContent(), /出力の見直し/);
+  assert.equal(await hint.locator('details pre').last().textContent(), '99\n');
+  assert.equal(await hint.getByText(/こちらで使い方を案内します/).count(), 0);
+  // 同じ実行でも、主ボタンから開くたびに新しい会話になる。
+  await panel.locator('[data-help-close]').click();
+  await review.click();
+  assert.equal(await hint.locator('details pre').count(), 2);
+  const history = panel.getByRole('button', { name: '自分の相談', exact: true });
+  await history.click();
+  const archiveList = panel.locator('.senpai-archive-list');
+  await archiveList.getByRole('button', { name: /TypeError/ }).click();
+  const archived = panel.locator('.senpai-archive-detail');
+  await archived.getByText(/こちらで使い方を案内します/).waitFor();
+  assert.equal(await archived.getByRole('button', { name: 'ヘルプデスクに引き継ぐ' }).count(), 0);
+  await archived.getByRole('button', { name: '履歴一覧に戻る' }).click();
+  assert.equal(await archiveList.getByRole('button', { name: /出力の見直し/ }).count(), 2);
+  await panel.getByRole('button', { name: '会話に戻る' }).click();
   assert.equal(await hint.locator('details pre').last().textContent(), '99\n');
   await page.setViewportSize({ width: 390, height: 850 });
   await page.waitForFunction(() => document.querySelector('#operation-help').dataset.compact === 'true');

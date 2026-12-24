@@ -1,3 +1,5 @@
+import { helpChatReplyTime } from '../shared/help-chat.mjs?v=1';
+
 const names = { senpai: 'パイソン先輩', desk: '情報科ヘルプデスク', student: 'あなた' };
 const portraits = { senpai: 'hint', desk: 'help-desk-robot' };
 
@@ -41,6 +43,7 @@ export function setChatFace(image, face) {
 export function chatMessage(speaker, text) {
   const row = chatElement('div', 'senpai-reply');
   row.dataset.speaker = speaker;
+  row.dataset.chatMessage = crypto.randomUUID();
   const bubble = chatElement('div', 'senpai-message');
   bubble.append(chatElement('strong', 'senpai-name', names[speaker]));
   const body = chatElement('div', 'senpai-message-body');
@@ -64,5 +67,60 @@ export function codeSnapshot(label, code, resultLabel, evidence) {
 }
 
 export function replyDelay() {
-  return new Promise(resolve => setTimeout(resolve, 2000));
+  return new Promise(resolve => setTimeout(resolve, helpChatReplyTime));
+}
+
+export function archivedBlocks(body) {
+  const blocks = [];
+  for (const node of body.children) {
+    if (node.hidden || node.hasAttribute('data-chat-temporary')) continue;
+    const text = node.textContent;
+    if (node.matches('h3, h4')) blocks.push({ kind: 'heading', text });
+    else if (node.matches('.help-chat-typing')) blocks.push({ kind: 'text', text: '回答の受付結果は、AI相談の履歴から確認できます。' });
+    else if (node.matches('p') && text) blocks.push({ kind: 'text', text });
+    else if (node.matches('ul, ol')) {
+      blocks.push({ kind: 'list', numbered: node.tagName === 'OL', items: [...node.children].map(item => item.textContent) });
+    } else if (node.matches('pre')) blocks.push({ kind: 'code', text });
+    else if (node.matches('details.senpai-run-details')) {
+      const [code, result] = node.querySelectorAll('pre');
+      blocks.push({ kind: 'snapshot', label: node.querySelector('summary').textContent, code: code.textContent,
+        resultLabel: result.getAttribute('aria-label'), evidence: result.textContent });
+    } else if (node.matches('.senpai-private-answer')) blocks.push(...archivedBlocks(node));
+  }
+  return blocks;
+}
+
+export function archiveChatMessage(row) {
+  const blocks = archivedBlocks(row.querySelector('.senpai-message-body'));
+  const message = { id: row.dataset.chatMessage, speaker: row.dataset.speaker, blocks };
+  if (row.dataset.adviceReceipt) message.receipt = row.dataset.adviceReceipt;
+  return message;
+}
+
+export function showArchivedChatMessage(message) {
+  const { row, body } = chatMessage(message.speaker);
+  row.dataset.chatMessage = message.id;
+  for (const block of message.blocks) {
+    switch (block.kind) {
+      case 'snapshot':
+        body.append(codeSnapshot(block.label, block.code, block.resultLabel, block.evidence));
+        break;
+      case 'list': {
+        const list = chatElement(block.numbered ? 'ol' : 'ul');
+        list.append(...block.items.map(item => chatElement('li', '', item)));
+        body.append(list);
+        break;
+      }
+      case 'heading':
+        body.append(chatElement('h4', 'senpai-hint-title', block.text));
+        break;
+      case 'code':
+        body.append(chatElement('pre', '', block.text));
+        break;
+      case 'text':
+        body.append(chatElement('p', 'senpai-advice-supplement', block.text));
+        break;
+    }
+  }
+  return row;
 }

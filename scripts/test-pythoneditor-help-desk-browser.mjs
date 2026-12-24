@@ -54,7 +54,11 @@ try {
   await codeField.evaluate((element, value) => element.CodeMirror.setValue(value), draft);
   const opened = Date.now();
   await openHelp();
-  await desk.getByText('入力中…').waitFor();
+  const typing = desk.getByRole('status', { name: '入力中…' });
+  await typing.waitFor();
+  const dots = typing.locator('.help-chat-typing-dots > span');
+  assert.equal(await dots.count(), 3);
+  assert.deepEqual(await dots.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).animationDelay)), ['0s', '0.12s', '0.24s']);
   await desk.getByText(/Python講座の使い方を案内します/).waitFor();
   assert.ok(Date.now() - opened >= 1950);
   assert.equal(await panel.locator('iframe').count(), 0);
@@ -71,9 +75,18 @@ try {
   assert.equal(await search.evaluate(() => document.documentElement.style.getPropertyValue('--site-text-scale')), '1.2');
   console.log('PASS shared transcript, robot avatar, minimum typing time, dark theme and enlarged text');
 
+  const firstChoice = chat.getByRole('button', { name: '確認テストの使い方を知りたい', exact: true });
+  assert.equal(await firstChoice.evaluate(choice => choice.closest('.help-chat-choices') !== null &&
+    choice.closest('.senpai-message') === null), true);
+  assert.equal(await chat.locator('[data-speaker="student"]').count(), 0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await search.fill('確認テスト');
   await search.press('Enter');
+  await desk.getByRole('status', { name: '入力中…' }).waitFor();
+  assert.equal(await desk.locator('.help-chat-typing-dots > span').first().evaluate(dot => getComputedStyle(dot).animationName), 'none');
   await chat.getByRole('button', { name: article, exact: true }).click();
+  assert.equal(await chat.getByRole('button', { name: article, exact: true }).count(), 0);
+  assert.equal(await chat.locator('[data-speaker="student"]').getByText(article, { exact: true }).count(), 1);
   const steps = desk.getByText(/途中の回答をクラウドに保存/).first();
   await steps.waitFor();
   await panel.locator('[data-help-minimize]').click();
@@ -97,7 +110,7 @@ try {
   const before = await panel.locator('.tool-help__content').boundingBox();
   assert.ok(before.height >= 105);
   assert.equal(await search.evaluate(input => {
-    const button = input.form.querySelector('button').getBoundingClientRect();
+    const button = input.closest('.help-chat-composer').querySelector('button').getBoundingClientRect();
     const frame = input.closest('.senpai-window').getBoundingClientRect();
     return button.right < frame.right - 8 && button.bottom < frame.bottom - 8;
   }), true);
@@ -112,8 +125,8 @@ try {
   await search.fill('senpai-help-test-no-matching-entry');
   await search.press('Enter');
   await desk.getByText(/該当する案内が見つかりませんでした/).waitFor();
-  await desk.getByRole('button', { name: '先生に相談したい', exact: true }).click();
-  const schoolLink = desk.getByRole('link', { name: '先生への相談へ進む', exact: true });
+  await chat.getByRole('button', { name: '先生に相談したい', exact: true }).click();
+  const schoolLink = chat.getByRole('link', { name: '先生への相談へ進む', exact: true });
   const schoolURL = new URL(await schoolLink.getAttribute('href'));
   assert.equal(schoolURL.hostname, 'script.google.com');
   assert.deepEqual([...schoolURL.searchParams], [['app', 'pythoneditor']]);
@@ -124,8 +137,22 @@ try {
     await popup.close();
   }
   assert.deepEqual(posts, []);
-  assert.deepEqual(errors, []);
   console.log('PASS teacher connection receives only the approved app identifier; no form or consultation submitted');
+
+  const url = page.url();
+  await page.reload();
+  await page.locator('#topbar #help-button').click();
+  await history.click();
+  await panel.locator('.senpai-archive-list').getByRole('button', { name: /使い方の相談/ }).click();
+  await panel.locator('.senpai-archive-detail').getByText('先生に相談したい', { exact: true }).waitFor();
+  const otherTab = await context.newPage();
+  await otherTab.goto(url);
+  await otherTab.locator('#topbar #help-button').click();
+  await otherTab.locator('#operation-help').getByRole('button', { name: '自分の相談', exact: true }).click();
+  await otherTab.getByText('まだ会話の記録がありません。').waitFor();
+  await otherTab.close();
+  assert.deepEqual(errors, []);
+  console.log('PASS unsigned conversation history survives reload and stays in its original tab');
 } finally {
   await browser.close();
 }

@@ -1,3 +1,4 @@
+import { helpChatChoices as choiceGroup, helpChatComposer, helpChatReplyTime, helpChatTyping } from '../../tools/shared/help-chat.mjs?v=1';
 import { apps, guide as sampleGuide, sampleCases } from './data.mjs?v=worksheet-20261116';
 import { draftGuides as publicGuides } from './draft-guides.mjs?v=readable-guides-20261116';
 import { legacyFaq } from './legacy-faq.mjs';
@@ -76,7 +77,6 @@ const p = (text, className = '') => el('p', { class: className }, text);
 const button = (text, handler, primary = false, attrs = {}) => el('button', { type: 'button', class: primary ? 'primary' : '', ...attrs, on: { click: handler } }, text);
 const backButton = (label, handler) => button([el('span', { class: 'back-arrow', 'aria-hidden': 'true' }, '←'), label],
   handler, false, { class: 'quiet-button back-button' });
-const choiceGroup = (...items) => el('div', { class: 'desk-choices', role: 'group', 'aria-label': '選択肢' }, items);
 const actions = (...items) => el('div', { class: 'actions' }, items);
 const articleNav = (...items) => el('div', { class: 'actions article-nav' }, items);
 const card = (...items) => el('section', { class: 'card' }, items);
@@ -235,9 +235,8 @@ function publicPage(beforeReply) {
 }
 
 function delayedReply(panel, beforeReply) {
-  const dots = el('span', { class: 'desk-typing-dots', 'aria-hidden': 'true' },
-    Array.from({ length: 3 }, () => el('span')));
-  const typing = focusPanel(el('div', { class: 'desk-bubble desk-typing', role: 'status', 'aria-label': '案内を確認中' }, dots));
+  const typing = focusPanel(helpChatTyping('案内を確認中'));
+  typing.classList.add('desk-bubble');
   const waiting = el('div', { class: 'stack' }, beforeReply, typing);
   replyTimer = window.setTimeout(() => {
     if (!waiting.isConnected) return;
@@ -247,7 +246,7 @@ function delayedReply(panel, beforeReply) {
       const focus = panel.matches('[data-focus-panel]') ? panel : panel.querySelector('[data-focus-panel]');
       if (focus) focusHelpContent(focus);
     }
-  }, 2000);
+  }, helpChatReplyTime);
   return waiting;
 }
 
@@ -328,21 +327,10 @@ function finder(target) {
     state.publicMode = 'search';
     render(true, []);
   }
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('focusable', 'false');
-  const arrow = document.createElementNS(svg.namespaceURI, 'path');
-  arrow.setAttribute('d', 'M12 19V5m-6 6 6-6 6 6');
-  svg.append(arrow);
-  const label = '案内を探す';
-  const submit = button([svg, el('span', { class: 'desk-send-tip', 'aria-hidden': 'true' }, label)], search, true,
-    { class: 'primary desk-send', 'aria-label': label, disabled: !state.searchDraft.trim() });
-  return el('div', { class: 'desk-finder', role: 'search', on: { keydown: event => {
-    if (event.target !== input || event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
-    event.preventDefault();
-    search();
-  } } }, input, submit);
+  const { composer, send: submit } = helpChatComposer(input, '案内を探す', search, { search: true });
+  composer.classList.add('desk-finder');
+  submit.disabled = !state.searchDraft.trim();
+  return composer;
 }
 
 // 固定の語句で見つからないときも、入力をブラウザ内で単語に区切って案内を探す。
