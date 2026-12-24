@@ -144,7 +144,7 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
   padding: .45em;
 }
 .senpai-snapshot-label { display: block; margin-block-start: .35em; color: var(--muted); font-size: .85em; }
-.senpai-actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: .3em; }
+.senpai-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .3em; }
 .senpai-actions:empty { display: none; }
 .senpai-actions a {
   display: inline-flex;
