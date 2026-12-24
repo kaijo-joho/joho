@@ -121,7 +121,9 @@
 
 @media(pointer:coarse){.topbar .toolbar-icon,.topbar .toolbar-action,.topbar .menu>summary{min-width:44px;min-height:44px}.topbar{height:auto;min-height:54px}}
 
-/* Warning buttons replace line numbers only after the learner asks for locations. */
+/* 「エラーを探す」で分かった位置を、行全体と行番号のボタンで知らせる。 */
+#code-cell .error-hint-line{background:color-mix(in srgb,var(--danger) 13%,transparent);box-shadow:inset 2px 0 var(--danger)}
+#code-cell .error-hint-line,#code-cell .error-hint-line pre{cursor:help}
 #code-cell .error-hint-marker{display:flex;align-items:center;justify-content:flex-end;gap:3px;width:100%;min-height:1.7em;padding:0 6px 0 1px;border:0;border-radius:3px;background:var(--accent-soft);color:var(--danger);font:inherit;font-size:.9em;line-height:var(--site-code-line-height,1.7)}
 #code-cell .error-hint-marker svg{width:1em;height:1em;flex:none}
 #code-cell .quote-delimiter-warning{ text-decoration: underline wavy var(--danger); text-underline-offset: .22em }

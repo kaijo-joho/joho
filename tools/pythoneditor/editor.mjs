@@ -41,8 +41,8 @@ let historyView;
 let cloudPanel, confirmationStore, confirmationPanel, pendingConfirmationJournal, pendingJournalStore, advicePanel;
 let demoConfirmationStore, demoProgress = new Map(), sourceLesson;
 let demoRead = {}, demoMaterial, demoMaterialPending, demoMaterialFailed = false, markingRead = false;
-let markedErrors = false, diagnosticHint;
-const quoteMarks = [];
+let markedErrors = false, diagnosticHint, newErrorConversation = false;
+const quoteMarks = [], errorLineMarks = [];
 const errorHistory = new ErrorHistoryStore();
 let pendingRequested=false;
 let editGeneration=0;
@@ -1680,7 +1680,9 @@ function renderOutput() {
   if (!workRun.hidden) workRun.textContent = result || currentEntry().practiced ? 'この版で実行済み' : 'この版は未実行';
   const diagnosis = diagnosticRun();
   const review = $('find-errors');
-  review.textContent = diagnosis?.outcome === 'success' ? '出力を見直す' : 'エラーを探す';
+  const reviewingOutput = diagnosis?.outcome === 'success';
+  review.textContent = reviewingOutput ? '出力を見直す' : 'エラーを探す';
+  if (courseSenpai) review.setAttribute('aria-controls', reviewingOutput ? courseSenpai.root.id : 'code-cell');
   review.hidden = !diagnosis;
   $('output-status').textContent = changed ? 'コードまたは入力を変更しました。下は変更前の実行結果です。' : result?.status || (prepared ? '確認用の入力値を使用します（設定から変更できます）。' : 'ここに実行結果が表示されます。');
   $('run-status').textContent = result?.status || '未実行';
@@ -1706,6 +1708,8 @@ function clearErrorMarkers() {
   if (markedErrors) cm?.clearGutter('CodeMirror-linenumbers');
   markedErrors = false;
   for (const mark of quoteMarks.splice(0)) mark.clear();
+  for (const line of errorLineMarks.splice(0)) cm?.removeLineClass(line, 'wrap', 'error-hint-line');
+  newErrorConversation = false;
   diagnosticHint = null;
   $('error-line-hint').hidden = true;
 }
@@ -1746,7 +1750,9 @@ function courseSenpaiGuide() {
   }
   const result = diagnosticRun();
   if (result?.error && result.examplePassed !== true) {
-    return control('error', '止まった理由を、行のヒントで調べよう。', 'find-errors', 'エラーを探す', 'hint');
+    if (markedErrors) return action('error-marked', '強調した行か、行番号の⚠を押してヒントを開こう。', null, '', 'hint');
+    if (available('error-line-hint')) return action('error-hint-ready', '出力欄の「ヒントを表示」を押して確かめよう。', null, '', 'hint');
+    return control('error', '止まった場所を「エラーを探す」で確かめよう。', 'find-errors', 'エラーを探す', 'hint');
   }
   if (isExampleStep(question)) {
     const check = available('py21-practice-next');
@@ -1818,11 +1824,6 @@ function showErrorHint(location, opener = document.activeElement, newConversatio
     ? `${location.source === 'setup' ? '共通の準備コード ' : ''}${location.line}行目のヒント`
     : result.error ? '実行エラーの確認' : '出力の見直し';
   if (courseSenpai) {
-    const lines = new Map();
-    for (const item of currentErrorLocations(result)) {
-      const label = `${item.source === 'setup' ? '準備コード ' : ''}${item.line}行目へ`;
-      if (!lines.has(label)) lines.set(label, { ...item, label });
-    }
     const safeErrorName = /^[A-Za-z][A-Za-z0-9_.]{0,79}$/.test(errorName ?? '') ? errorName : 'Exception';
     const maySend = canConsult && !result.truncated &&
       !['SyntaxError', 'IndentationError', 'TabError'].includes(safeErrorName.split('.').at(-1)) &&
@@ -1837,8 +1838,9 @@ function showErrorHint(location, opener = document.activeElement, newConversatio
     } : null;
     courseSenpai.localHint({
       runId: result.runId, title: question.title, heading, error: result.error, errorName, newConversation,
+      line: location?.line, locationSource: location?.source,
       code: location?.source === 'setup' ? result.setupCode : result.code, output: result.text,
-      hint, lines: [...lines.values()], consultation, source: opener
+      hint, consultation, source: opener
     });
     return;
   }
@@ -1874,6 +1876,12 @@ function renderErrorSearchRecord() {
   record.textContent = message;
   record.hidden = !message;
 }
+function openMarkedError(location, opener) {
+  const fresh = newErrorConversation;
+  newErrorConversation = false;
+  showErrorHint(location, opener, fresh);
+}
+
 function findErrors(event) {
   const result = diagnosticRun();
   if (!result) return;
@@ -1891,7 +1899,8 @@ function findErrors(event) {
   rememberErrorReview(result);
   clearErrorMarkers();
   const locations = currentErrorLocations(result);
-  if (!locations.length) return showErrorHint(undefined, opener, true);
+  if (!result.error || !courseSenpai && !locations.length) return showErrorHint(undefined, opener, true);
+  newErrorConversation = !!courseSenpai;
   const byLine = new Map();
   for (const item of locations) if (item.source === 'code' && !byLine.has(item.line)) byLine.set(item.line, item);
   if (cm && byLine.size) {
@@ -1908,8 +1917,13 @@ function findErrors(event) {
       shape.setAttribute('fill', 'none'); shape.setAttribute('stroke', 'currentColor'); shape.setAttribute('stroke-width', '2');
       shape.setAttribute('stroke-linejoin', 'round'); icon.append(shape);
       const number = document.createElement('span'); number.textContent = line;
-      marker.append(icon, number); marker.addEventListener('click', () => showErrorHint(location, marker));
+      marker.append(icon, number);
+      marker.addEventListener('click', () => openMarkedError(location, marker));
       cm.setGutterMarker(line - 1, 'CodeMirror-linenumbers', marker);
+      if (courseSenpai) {
+        const handle = cm.addLineClass(line - 1, 'wrap', 'error-hint-line');
+        if (handle) errorLineMarks.push(handle);
+      }
       const text = Array.from(cm.getLine(line - 1));
       for (const {column, character} of location.quoteDelimiters || []) {
         if (text[column - 1] !== character) continue;
@@ -1921,15 +1935,18 @@ function findErrors(event) {
     markedErrors = true;
     const first = [...byLine.keys()][0] - 1;
     cm.scrollIntoView({line: first, ch: 0}, 60);
-    if (!courseSenpai) cm.getWrapperElement().querySelector('.error-hint-marker')?.focus();
+    cm.getWrapperElement().querySelector('.error-hint-marker')?.focus({ preventScroll: true });
   } else {
     const location = locations[0];
-    if (!courseSenpai) goToErrorLine(location);
-    $('error-line-hint').textContent = `⚠ ${location.source === 'setup' ? '準備コード ' : ''}${location.line}行目のヒント`;
-    $('error-line-hint').hidden = false;
-    if (!courseSenpai) $('error-line-hint').focus();
+    if (!courseSenpai && location) goToErrorLine(location);
+    const action = $('error-line-hint');
+    action.textContent = location
+      ? `⚠ ${location.source === 'setup' ? '準備コード ' : ''}${location.line}行目のヒント`
+      : '⚠ 実行エラーのヒントを表示';
+    action.hidden = false;
+    action.focus({ preventScroll: true });
   }
-  if (courseSenpai) showErrorHint(locations[0], opener, true);
+  courseSenpai?.update();
 }
 function effectiveSource(q) {
   if (q.kind === 'confirmation') return confirmationPanel?.source(q);
@@ -2800,10 +2817,10 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=conversation2');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=guided-error1');
       courseSenpai = createCourseSenpai({
         ...helpOptions, closeMenus, guide: courseSenpaiGuide, currentRun: () => diagnosticRun()?.runId,
-        goToLine: goToErrorLine, refreshEditor: () => cm?.refresh(), unitTitle: productionTest.title,
+        refreshEditor: () => cm?.refresh(), unitTitle: productionTest.title,
         getConversationOwner: () => {
           if (!productionTestSchool || trialSuspended || cloudPanel?.connecting ||
               !cloudPanel?.connected || !cloudPanel.drafts?.connected) return '';
@@ -2833,7 +2850,7 @@ async function init() {
         }
       });
       help = courseSenpai;
-      $('find-errors').setAttribute('aria-controls', help.root.id);
+      $('find-errors').setAttribute('aria-controls', diagnosticRun()?.outcome === 'success' ? help.root.id : 'code-cell');
       $('error-line-hint').setAttribute('aria-controls', help.root.id);
       const changes = new MutationObserver(() => courseSenpai.update());
       changes.observe(document.body, { attributes: true, attributeFilter: ['data-course-view', 'data-course-tab', 'data-trial-locked'] });
@@ -2856,9 +2873,15 @@ async function init() {
   $('status-menu').addEventListener('toggle', event => {
     if (event.currentTarget.open) renderErrorSearchRecord();
   });
+  $('code-cell').addEventListener('click', event => {
+    if (!courseSenpai || event.button !== 0 || event.detail > 1 || event.metaKey || event.ctrlKey ||
+        event.altKey || event.shiftKey || cm?.somethingSelected() || event.target.closest('.error-hint-marker')) return;
+    const line = event.target.closest('.error-hint-line');
+    line?.querySelector('.error-hint-marker')?.click();
+  });
   $('error-line-hint').addEventListener('click', event => {
-    const locations = currentErrorLocations();
-    if (locations.length) showErrorHint(locations[0], event.currentTarget);
+    const result = diagnosticRun();
+    if (result?.error) openMarkedError(currentErrorLocations(result)[0], event.currentTarget);
   });
   $('error-hint-advice').addEventListener('click', () => {
     const hint = diagnosticHint, snapshot = adviceSnapshot(), dialog = $('error-hint-dialog');

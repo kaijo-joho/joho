@@ -134,7 +134,7 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
 .senpai-message-body { display: grid; gap: .45em; min-width: 0; }
 .senpai-window .tool-help__content .senpai-message :is(p, ol, ul, details, summary) { margin: 0; }
 .senpai-message :is(ol, ul) { padding-inline-start: 1.35em; }
-.senpai-message pre {
+.senpai-window :is(.senpai-message, .senpai-hint-actions) pre {
   max-height: 12em;
   max-width: 100%;
   margin: .35em 0 0;
@@ -163,6 +163,22 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
 .senpai-advice-quota:empty,
 .senpai-window [data-advice-retry-reason]:empty { display: none; }
 .senpai-transcript .help-chat-choices { flex: 1; }
+.senpai-hint-actions {
+  display: grid;
+  justify-items: end;
+  gap: .25em;
+  min-width: 0;
+}
+.senpai-window .tool-help__content .senpai-advice-notice {
+  margin: 0;
+  color: var(--muted);
+  font-size: .86em;
+}
+.senpai-window .senpai-hint-actions details {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
 .senpai-transcript .senpai-actions > .help-chat-choices { min-width: min(12em, 100%); }
 .senpai-desk-links { justify-content: flex-end; }
 .senpai-archive-list { display: grid; gap: .42em; }

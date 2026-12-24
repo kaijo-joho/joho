@@ -164,7 +164,7 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
   openHistory, openAuthorization, problemTitle, pendingNotice, append, remember, forgetMessage, activeConversation, restoreReplies, reveal, present, isActive, resume }) {
   const getClient = () => getConnection().client;
   let client = null, identity = '', unit = '', policy = null;
-  let quota = null, checking = false, quotaRead = 0, historyRead = 0, historyList = null;
+  let quota = null, quotaFlight = null, checking = false, quotaRead = 0, historyRead = 0, historyList = null;
   let activePreview = null, activePreviewActions = null, connectionNotice = null;
   const drafts = new Map();
   const receipts = new Map();
@@ -200,7 +200,7 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
   function discardViews() {
     quotaRead++;
     historyRead++;
-    quota = null;
+    quota = quotaFlight = null;
     checking = false;
     clearConversation();
     for (const record of receipts.values()) record.flight = null;
@@ -319,9 +319,18 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     findReceipt.hidden = !waitingFor(draft);
   }
 
-  async function loadQuota() {
-    const owner = client;
-    if (!policy || !live(owner) || checking) return;
+  function loadQuota() {
+    if (!policy || !live(client)) return Promise.resolve();
+    if (!quotaFlight) {
+      const pending = readQuota(client);
+      quotaFlight = pending;
+      const clear = () => { if (quotaFlight === pending) quotaFlight = null; };
+      pending.then(clear, clear);
+    }
+    return quotaFlight;
+  }
+
+  async function readQuota(owner) {
     const read = ++quotaRead;
     checking = true;
     update();
@@ -406,17 +415,20 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     }
     if (inConversation) {
       const options = chatElement('div', 'choices');
-      if (record.reply?.state === 'complete' && !record.resolved) {
+      if (record.reply?.state === 'complete' && !record.resolved && !record.handedOff) {
         options.append(action('解決した', () => {
           record.resolved = true;
           const response = chatMessage('student', '解決した');
           post(response, true, record.conversation);
           remember(response.row, record.conversation);
           renderReceipt(section, record, true);
+        }), action('それでも解決しない', () => {
+          record.handedOff = true;
+          renderReceipt(section, record, true);
+          openHelp(record.conversation);
         }));
+        controls.append(helpChatChoices(options));
       }
-      options.append(action('ヘルプデスクに引き継ぐ', openHelp));
-      controls.append(helpChatChoices(options));
       record.controls = controls;
       record.message.row.after(controls);
     } else {
@@ -535,9 +547,6 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     feedback.tabIndex = -1;
     const actions = chatElement('div', 'senpai-actions');
     actions.append(refreshButton, permission, findReceipt);
-    const options = chatElement('div', 'choices');
-    options.append(action('ヘルプデスクに引き継ぐ', openHelp));
-    actions.append(helpChatChoices(options));
     const evidenceLabel = draft.snapshot.kind === 'error' ? '送るエラー' : '送る出力';
     const snapshot = codeSnapshot('送るコードと結果を確認', draft.snapshot.code, evidenceLabel, draft.snapshot.evidence);
     body.append(snapshot, node('p', '送るコードを変更する場合は、エディタで直してから実行し直してください。'), quotaLine, issue, feedback);
@@ -546,7 +555,7 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     const expected = draft.snapshot.kind === 'output' ? expectedField(draft, policy.freeTextCharacters) : null;
     const { composer: form, send } = helpChatComposer(expected?.group, preview ? '相談を試す' : 'この内容をAIに送る', submit);
     send.setAttribute('aria-describedby', issue.id);
-    const view = { panel, actions, form, quotaLine, issue, refreshButton, permission, findReceipt, feedback, send };
+    const view = { panel, actions, form, quotaLine, issue, refreshButton, permission, findReceipt, feedback, send, submit };
     draft.view = view;
     updateForm(draft);
 
@@ -568,7 +577,7 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
       form.hidden = true;
       receipts.set(record.id, record);
       persistReceipts();
-      const sent = chatMessage('student', kind === 'error' ? 'このエラーを相談' : 'この出力を相談');
+      const sent = chatMessage('student', kind === 'error' ? 'それでもわからないので、AIのヒントをお願いします。' : 'この出力を相談');
       sent.body.append(codeSnapshot('依頼したコードと結果', code, evidenceLabel, evidence));
       if (supplement.trim()) sent.body.append(chatElement('p', 'senpai-advice-supplement', '期待した出力　' + supplement));
       record.sentRow = sent.row;
@@ -603,7 +612,11 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     row.after(actions);
   }
 
-  function open(snapshot, conversation) {
+  function consentMode() {
+    return readPolicy(getClient()?.session || {})?.mode;
+  }
+
+  async function open(snapshot, conversation, { agreedMode } = {}) {
     refresh();
     if (!client || !policy) {
       const message = chatMessage('senpai');
@@ -621,7 +634,6 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
         connectionNotice = { message, actions, status, connect, proceed, snapshot, conversation };
         updateConnectionNotice();
       }
-      actions.append(action('ヘルプデスクに引き継ぐ', openHelp));
       setPreview(message.row, actions);
       present(null);
       return;
@@ -641,8 +653,17 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     if (record) {
       if (!record.message) makeReceiptMessage(record);
       else append(record.message.row, true, record.conversation);
-    } else {
-      loadQuota();
+      return;
+    }
+    const ready = loadQuota();
+    if (snapshot.kind !== 'error' || agreedMode !== policy.mode || draft.queued) return;
+    const owner = client;
+    draft.queued = true;
+    try {
+      await ready;
+      if (live(owner) && activePreview === view.panel && agreedMode === policy?.mode) view.submit();
+    } finally {
+      draft.queued = false;
     }
   }
 
@@ -733,5 +754,5 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     });
   }
 
-  return { open, refresh, showHistory, update, leaveConversation, clearConversation };
+  return { consentMode, open, refresh, showHistory, update, leaveConversation, clearConversation };
 }

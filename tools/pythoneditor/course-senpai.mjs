@@ -1,8 +1,8 @@
-import { helpChatChoices } from '../shared/help-chat.mjs?v=1';
+import { helpChatChoices, helpChatTyping } from '../shared/help-chat.mjs?v=1';
 import { CourseChatArchive } from './course-chat-archive.mjs?v=1';
-import { createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=conversation2';
-import { chatAvatar as avatar, chatButton as button, chatElement as element, archiveChatMessage, chatMessage, codeSnapshot, setChatFace as setFace, showArchivedChatMessage } from './course-chat.mjs?v=2';
-import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=conversation2';
+import { createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=guided-error1';
+import { chatAvatar as avatar, chatButton as button, chatElement as element, archiveChatMessage, chatMessage, codeSnapshot, replyDelay, setChatFace as setFace, showArchivedChatMessage } from './course-chat.mjs?v=2';
+import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=guided-error1';
 import { setWorkTooltip } from './course-work-status.mjs?v=20261221-step-icons';
 const geometryKey = 'joho.pythoneditor.senpai-window.v1';
 const dockKey = 'joho.pythoneditor.senpai-dock.v1';
@@ -45,7 +45,7 @@ function readDock() {
   } catch { return { docked: false, width: 370 }; }
 }
 
-export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEditor, currentRun, goToLine, guide,
+export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEditor, currentRun, guide,
   unitTitle, getConversationOwner, privateAdviceConnection, connectSchoolAccount, privateAdviceFailure, privateAdviceProblemTitle, openAdviceAuthorization }) {
   const documentRoot = document.body;
   const conversation = topic('conversation', '会話');
@@ -80,11 +80,11 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     history: adviceHistory, currentRun, pendingNotice, append: appendMessage, reveal: revealMessage,
     remember: rememberMessage, forgetMessage, activeConversation: () => currentConversation, restoreReplies: restoreArchivedReplies,
     present: form => { if (mode === 'ai') presentComposer(form); },
-    isActive: () => mode === 'ai', resume: snapshot => openAdvice(snapshot),
+    isActive: () => mode === 'ai' && conversationVisible(), resume: snapshot => openAdvice(snapshot),
     openHelp: handoff, openHistory, openAuthorization: openAdviceAuthorization, problemTitle: privateAdviceProblemTitle
   });
   const legacyAdvice = $('legacy-error-advice-help');
-  legacyAdvice?.replaceWith(element('p', '', '実行結果から相談を開くと、パイソン先輩がヒントを出します。使い方や先生への相談へ進むときは、同じ小窓で情報科ヘルプデスクに引き継げます。「エラーを探す」「出力を見直す」を押すと新しい会話が始まり、以前の会話は小窓上部の「自分の相談」で確認できます。学校アカウントに接続中は、このブラウザに7日間保存します。未接続の会話はこのタブの履歴に残ります。'));
+  legacyAdvice?.replaceWith(element('p', '', '「エラーを探す」で強調した行か行番号の⚠を押すと、パイソン先輩がヒントを出します。AI相談を利用できる実行エラーでは「それでもわからない」でAIに聞けます。AIの回答でも解決しないときは、同じ小窓で情報科ヘルプデスクへ進めます。以前の会話は小窓上部の「自分の相談」で確認できます。学校アカウントに接続中は、このブラウザに7日間保存します。未接続の会話はこのタブの履歴に残ります。'));
   root.querySelector('[data-help-topic="about"]').replaceChildren(
     element('h3', '', 'このアプリについて'),
     element('p', '', 'Python講座 0.1.2 BETA・本番前検証版。海城中学高等学校 情報科 © 2026。'),
@@ -474,9 +474,16 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     desk.open();
   }
 
-  function handoff() {
-    open('conversation');
-    if (conversationVisible() && currentConversation) desk.open(true);
+  async function handoff(conversation) {
+    if (conversation !== currentConversation || !conversationVisible()) return;
+    const question = chatMessage('student', 'まだ解決できませんでした。');
+    appendMessage(question.row);
+    rememberMessage(question.row, conversation);
+    const reply = chatMessage('senpai', 'システムの不具合の可能性もあるので、ヘルプデスクに引き継ぎます。');
+    appendMessage(reply.row, true);
+    rememberMessage(reply.row, conversation);
+    await replyDelay();
+    if (currentConversation === conversation) desk.open(true);
   }
 
   function openHistory() {
@@ -486,19 +493,19 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
 
   function returnToConversation() {
     const previous = lastConversationFocus;
-    if (!transcript.childElementCount) openHelp(origin);
+    if (!currentConversation) openHelp(origin);
     else {
       open('conversation');
       focusVisible(previous, content);
     }
   }
 
-  function openAdvice(snapshot) {
+  function openAdvice(snapshot, options) {
     syncArchiveOwner();
     if (currentRun() !== snapshot.runId || !currentConversation) return;
     if (!conversationVisible()) open('conversation');
     mode = 'ai';
-    privateAdvice.open(snapshot, currentConversation);
+    privateAdvice.open(snapshot, currentConversation, options);
   }
 
   root.querySelector('.tool-help__topics').addEventListener('change', () => {
@@ -507,11 +514,6 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     } else syncTopic();
   });
   let restoreOnClose = true;
-  function clearEditorView() {
-    if (root.hidden || root.dataset.compact !== 'true') return;
-    restoreOnClose = false;
-    shell.close(false);
-  }
   const observer = new MutationObserver(records => {
     updatePlacement();
     if (records.some(record => record.attributeName === 'hidden') && root.hidden) {
@@ -598,36 +600,51 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
         next.hidden = !suggestion.target;
         setFace(portrait.querySelector('img'), suggestion.face || 'normal');
       }
-      const run = currentRun();
-      for (const row of transcript.querySelectorAll('[data-diagnostic-run]')) {
-        const stale = String(run) !== row.dataset.diagnosticRun;
-        if (row === currentDiagnosis?.row) currentDiagnosis.actions.querySelectorAll('[data-senpai-current]').forEach(control => { control.disabled = stale; });
-        row.querySelector('.senpai-stale').hidden = !stale;
+      if (currentDiagnosis?.stale) {
+        const stale = currentRun() !== currentDiagnosis.runId;
+        currentDiagnosis.stale.hidden = !stale;
+        if (currentDiagnosis.ask) currentDiagnosis.ask.disabled = stale;
       }
       updateCallout();
     });
   }
 
-  function localHint({ runId, title, heading, error, errorName, code, output, hint, lines, consultation, source, newConversation }) {
+  async function localHint({ runId, title, heading, error, errorName, line, locationSource, code, output, hint, consultation, source, newConversation }) {
     syncArchiveOwner();
     open('conversation', source);
     if (!conversationVisible()) return;
-    const sameRun = !newConversation && currentDiagnosis?.runId === runId;
-    if (!sameRun) beginConversation(title, error ? errorName || '実行エラーの確認' : '出力の見直し');
-    else if (mode === 'desk') {
-      mode = '';
-      presentComposer(null);
+    if (!newConversation && currentDiagnosis?.runId === runId &&
+        currentDiagnosis.line === line && currentDiagnosis.locationSource === locationSource) return;
+
+    beginConversation(title, error ? errorName || '実行エラーの確認' : '出力の見直し');
+    const conversation = currentConversation;
+    const diagnosis = { runId, line, locationSource };
+    currentDiagnosis = diagnosis;
+    await replyDelay();
+    if (currentDiagnosis !== diagnosis) return;
+    if (currentRun() !== runId) {
+      transcript.append(element('p', 'muted', 'コードや入力を変更しました。もう一度実行して結果を確認してください。'));
+      return;
     }
-    const context = sameRun ? currentDiagnosis.context : chatMessage('student');
-    if (!sameRun || currentDiagnosis.code !== code) {
-      context.body.replaceChildren(element('p', '', title),
-        codeSnapshot(error ? '実行時のコードとエラー' : '実行時のコードと出力',
-          code, error ? '実行エラー' : '実行結果', error || output));
-    }
-    if (!sameRun) appendMessage(context.row);
-    if (!sameRun || currentDiagnosis.code !== code) rememberMessage(context.row);
+
+    const place = line ? (locationSource === 'setup' ? '準備コードの' : '') + line + '行目' : '';
+    const question = error
+      ? (place ? place + 'でエラーが出ました。どこを確認すればいいですか？' : 'このエラーは、どこを確認すればいいですか？')
+      : 'この出力は、どこを確認すればいいですか？';
+    const context = chatMessage('student', question);
+    context.body.append(codeSnapshot(error ? '実行時のコードとエラー' : '実行時のコードと出力',
+      code, error ? '実行エラー' : '実行結果', error || output));
+    appendMessage(context.row);
+    rememberMessage(context.row, conversation);
+
     const { row, body } = chatMessage('senpai');
-    row.dataset.diagnosticRun = String(runId);
+    const typing = helpChatTyping();
+    body.append(typing);
+    appendMessage(row);
+    await replyDelay();
+    if (conversation.owner !== getConversationOwner()) return;
+
+    typing.remove();
     body.append(element('h3', 'senpai-hint-title', heading), element('p', '', hint.summary));
     if (hint.steps.length) {
       const steps = element('ul');
@@ -635,36 +652,33 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
       body.append(steps);
     }
     if (hint.example) body.append(element('pre', '', hint.example));
+    rememberMessage(row, conversation);
+    if (currentDiagnosis !== diagnosis) return;
+
     const stale = element('p', 'senpai-stale muted', '前の実行についてのヒントです。');
     stale.hidden = true;
-    const actions = element('div', 'senpai-actions senpai-hint-actions');
-    for (const line of lines) {
-      const jump = button(line.label, () => {
-        if (currentRun() !== runId) return;
-        clearEditorView();
-        goToLine(line);
-      });
-      jump.dataset.senpaiCurrent = '';
-      actions.append(jump);
-    }
-    const options = element('div', 'choices');
-    if (consultation) {
-      const ask = button(error ? 'このエラーを相談する' : '出力について相談する', () => openAdvice(consultation));
-      ask.dataset.senpaiCurrent = '';
-      options.append(ask);
-    }
-    options.append(button('ヘルプデスクに引き継ぐ', handoff));
-    actions.append(helpChatChoices(options));
+    diagnosis.stale = stale;
     body.append(stale);
-    if (sameRun) {
-      row.dataset.chatMessage = currentDiagnosis.row.dataset.chatMessage;
-      currentDiagnosis.row.replaceWith(row);
-      currentDiagnosis.actions.remove();
+    if (consultation) {
+      const actions = element('div', 'senpai-hint-actions');
+      const options = element('div', 'choices');
+      const agreedMode = privateAdvice.consentMode();
+      const ask = button('それでもわからない', () => openAdvice(consultation, { agreedMode }));
+      diagnosis.ask = ask;
+      options.append(ask);
+      if (error) {
+        const destination = { preview: '検証用のAI相談', openai: 'OpenAIのAI相談' }[agreedMode];
+        const notice = element('p', 'senpai-advice-notice', destination
+          ? '実行時のコードとエラーの概要を、' + destination + 'へ送ります。'
+          : '学校アカウントに接続すると、実行時のコードとエラーの概要をAI相談へ送れます。');
+        notice.id = 'senpai-consent-' + conversation.id;
+        ask.setAttribute('aria-describedby', notice.id);
+        const details = codeSnapshot('AIに送る内容を確認', consultation.code, 'エラーの概要', consultation.evidence);
+        actions.append(notice, details);
+      }
+      actions.append(helpChatChoices(options));
+      row.after(actions);
     }
-    currentDiagnosis = { runId, row, context, code, actions };
-    appendMessage(row, true);
-    row.after(actions);
-    rememberMessage(row);
     update();
   }
 

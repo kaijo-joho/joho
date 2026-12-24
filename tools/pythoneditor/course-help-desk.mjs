@@ -1,7 +1,7 @@
 import { helpChatChoices, helpChatComposer, helpChatTyping } from '../shared/help-chat.mjs?v=1';
 import { choose, findArticles, startFlow, validateGuide } from '../../help-desk/preview/core.mjs';
 import { deskCasesUrl, deskHandoffUrl } from '../../help-desk/preview/handoff.mjs';
-import { pythonCourseGuide as guide } from '../../help-desk/preview/python-course-guide.mjs';
+import { pythonCourseGuide as guide } from '../../help-desk/preview/python-course-guide.mjs?v=guided-error1';
 import { chatButton, chatElement, chatLink, chatMessage, replyDelay } from './course-chat.mjs?v=2';
 
 const appId = guide.app_id;
@@ -99,12 +99,7 @@ export function createCourseHelpDesk({ append, remember, reveal, present, isActi
     body.append(chatElement('h3', 'senpai-hint-title', item.title));
     if (item.conditions) body.append(chatElement('p', '', item.conditions));
     const list = chatElement('ol');
-    const steps = id === 'op-help' ? [
-      '上部の［ヘルプデスク］アイコンを押します。パイソン先輩との会話からは［ヘルプデスクに引き継ぐ］を押します。',
-      item.steps[1],
-      '先生に相談するときは［先生への相談へ進む］を押し、学校アカウントで内容を確認してから送ります。'
-    ] : item.steps;
-    list.append(...steps.map(step => chatElement('li', '', step)));
+    list.append(...item.steps.map(step => chatElement('li', '', step)));
     body.append(list);
     for (const text of [item.expected, item.caution, item.supplement].filter(Boolean)) body.append(chatElement('p', '', text));
     menu(body, [

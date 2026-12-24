@@ -67,22 +67,56 @@ try {
   const syntax = 'age = 16\nif age < 15\n    print(age)';
   await setCode(syntax);
   await id('run').click();
-  await guide('理由');
+  await guide('止まった場所');
   assert.match(await id('error').textContent(), /SyntaxError/);
   await review.click();
+  const marker = page.locator('.error-hint-marker').first();
+  const markedLine = id('code-cell').locator('.error-hint-line').first();
+  await marker.waitFor();
+  await markedLine.waitFor();
+  assert.equal(await review.getAttribute('aria-controls'), 'code-cell');
+  assert.equal(await panel.isHidden(), true);
+  assert.equal(await id('error-hint-dialog').evaluate(node => node.open), false);
+  assert.equal(await isFocused(marker), true);
+
+  // 自動操作側の待ち時間に左右されないよう、表示の順序と間隔をページ内で測る。
+  await panel.evaluate(window => {
+    const timing = {};
+    const observer = new MutationObserver(() => {
+      if (!window.hidden && timing.open === undefined) timing.open = performance.now();
+      if (window.querySelector('.senpai-transcript [data-speaker="student"]') && timing.student === undefined) timing.student = performance.now();
+      const dots = window.querySelectorAll('.senpai-transcript .help-chat-typing-dots > span');
+      if (dots.length && timing.typing === undefined) {
+        timing.typing = performance.now();
+        timing.dots = dots.length;
+      }
+      if (window.querySelector('.senpai-transcript .senpai-hint-title')) {
+        timing.hint = performance.now();
+        observer.disconnect();
+      }
+    });
+    observer.observe(window, { attributes: true, subtree: true, childList: true });
+    window.senpaiTestTiming = timing;
+  });
+  await markedLine.locator('pre').last().click();
   await hint.waitFor();
   assert.equal(await panel.getAttribute('aria-modal'), 'false');
-  assert.equal(await id('error-hint-dialog').evaluate(node => node.open), false);
-  assert.equal(await hint.getByRole('button', { name: 'このエラーを相談する' }).count(), 0);
+  const log = hint.getByRole('log');
+  const student = log.locator('[data-speaker="student"]');
+  await student.getByText(/行目でエラーが出ました/).waitFor();
+  assert.equal(await student.locator('details').evaluate(detail => detail.open), false);
+  await log.getByRole('heading', { name: /行目のヒント/ }).waitFor();
+  const timing = await panel.evaluate(window => window.senpaiTestTiming);
+  assert.ok(timing.student - timing.open >= 1950, JSON.stringify(timing));
+  assert.ok(timing.typing >= timing.student && timing.hint - timing.typing >= 1950, JSON.stringify(timing));
+  assert.equal(timing.dots, 3);
+  assert.equal(await hint.getByRole('button', { name: /行目へ|それでもわからない|ヘルプデスクに引き継ぐ/ }).count(), 0);
   assert.match(await hint.textContent(), /コロン/);
-  const firstMarker = page.locator('.error-hint-marker').first();
-  await firstMarker.waitFor();
   await panel.locator('.tool-help__content').press('Escape');
   assert.equal(await panel.isHidden(), true);
-  assert.equal(await isFocused(review), true);
-  await firstMarker.click();
-  await hint.getByRole('button', { name: /行目へ/ }).first().click();
-  assert.equal(await page.evaluate(() => document.activeElement.closest('.CodeMirror') != null), true);
+  assert.equal(await isFocused(marker), true);
+  await marker.press('Enter');
+  assert.equal(await log.getByRole('heading', { name: /行目のヒント/ }).count(), 1);
   await panel.locator('[data-help-close]').click();
   console.log('PASS Python traceback, line marker, local syntax hint, keyboard return');
 
@@ -91,13 +125,17 @@ try {
   await review.waitFor();
   assert.match(await id('error').textContent(), /TypeError/);
   await review.click();
-  await hint.getByRole('button', { name: 'このエラーを相談する' }).click();
+  assert.equal(await panel.isHidden(), true);
+  await marker.click();
+  const firstHelp = hint.getByRole('button', { name: 'それでもわからない', exact: true });
+  await firstHelp.waitFor();
+  assert.equal(await hint.getByRole('button', { name: /ヘルプデスクに引き継ぐ|それでも解決しない/ }).count(), 0);
+  await firstHelp.click();
   const advice = hint.locator('.senpai-private-advice');
   assert.match(await advice.getByRole('status').textContent(), /学校アカウントに接続してください/);
-  const adviceActions = advice.locator('xpath=ancestor::div[@data-speaker]').locator('xpath=following-sibling::*[1]');
-  assert.equal(await adviceActions.getByRole('button', { name: '学校アカウントに接続', exact: true }).isEnabled(), true);
-  await adviceActions.getByRole('button', { name: 'ヘルプデスクに引き継ぐ' }).click();
-  await hint.getByRole('log').getByText(/こちらで使い方を案内します/).waitFor();
+  assert.equal(await hint.getByRole('button', { name: '学校アカウントに接続', exact: true }).isEnabled(), true);
+  await id('help-button').click();
+  await hint.getByRole('log').getByText(/Python講座の使い方を案内します/).waitFor();
   assert.ok(await hint.getByRole('log').getByRole('heading', { name: /行目のヒント/ }).count());
   assert.deepEqual(externalPosts, []);
   const guideText = await hint.textContent();
@@ -118,7 +156,7 @@ try {
   await id('settings-menu').locator('summary').first().click();
   assert.equal(await id('help-button').evaluate(button => button.parentElement.id), 'topbar');
   await id('help-button').click();
-  await hint.getByRole('log').getByText(/こちらで使い方を案内します/).waitFor();
+  await hint.getByRole('log').getByText(/Python講座の使い方を案内します/).waitFor();
   assert.equal(await id('settings-menu').getAttribute('open'), null);
   assert.ok(await hint.getByRole('log').getByRole('heading', { name: /行目のヒント/ }).count());
   assert.equal(await hint.textContent(), guideText);
@@ -155,26 +193,28 @@ try {
   assert.equal(await hint.textContent(), guideText);
   await setCode('print(99)');
   await hint.getByText('前の実行についてのヒントです。', { exact: true }).last().waitFor();
-  assert.ok(await hint.getByRole('button', { name: /行目へ/ }).first().isDisabled());
+  assert.ok(await hint.getByRole('button', {name:'それでもわからない',exact:true}).isDisabled());
+  assert.equal(await id('code-cell').locator('.error-hint-line').count(), 0);
   console.log('PASS runtime help, no submission, fixed and floating layout, native keyboard resize, minimize/reopen, outdated run guard');
 
   await panel.locator('[data-help-close]').click();
   await id('run').click();
   await review.getByText('出力を見直す').waitFor();
   await review.click();
-  assert.match(await hint.textContent(), /出力の見直し/);
+  await hint.getByRole('heading', { name: '出力の見直し', exact: true }).waitFor();
   assert.equal(await hint.locator('details pre').last().textContent(), '99\n');
-  assert.equal(await hint.getByText(/こちらで使い方を案内します/).count(), 0);
+  assert.equal(await hint.getByText(/Python講座の使い方を案内します/).count(), 0);
   // 同じ実行でも、主ボタンから開くたびに新しい会話になる。
   await panel.locator('[data-help-close]').click();
   await review.click();
+  await hint.getByRole('heading', { name: '出力の見直し', exact: true }).waitFor();
   assert.equal(await hint.locator('details pre').count(), 2);
   const history = panel.getByRole('button', { name: '自分の相談', exact: true });
   await history.click();
   const archiveList = panel.locator('.senpai-archive-list');
   await archiveList.getByRole('button', { name: /TypeError/ }).click();
   const archived = panel.locator('.senpai-archive-detail');
-  await archived.getByText(/こちらで使い方を案内します/).waitFor();
+  await archived.getByText(/Python講座の使い方を案内します/).waitFor();
   assert.equal(await archived.getByRole('button', { name: 'ヘルプデスクに引き継ぐ' }).count(), 0);
   await archived.getByRole('button', { name: '履歴一覧に戻る' }).click();
   assert.equal(await archiveList.getByRole('button', { name: /出力の見直し/ }).count(), 2);
