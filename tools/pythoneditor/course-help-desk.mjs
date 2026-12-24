@@ -1,8 +1,9 @@
 import { helpChatChoices, helpChatComposer, helpChatTyping } from '../shared/help-chat.mjs?v=1';
 import { choose, findArticles, startFlow, validateGuide } from '../../help-desk/preview/core.mjs';
 import { deskCasesUrl, deskHandoffUrl } from '../../help-desk/preview/handoff.mjs';
-import { pythonCourseGuide as guide } from '../../help-desk/preview/python-course-guide.mjs?v=senpai-follow-up1';
+import { pythonCourseGuide as guide } from '../../help-desk/preview/python-course-guide.mjs?v=course-jis-symbols1';
 import { chatButton, chatElement, chatLink, chatMessage, replyDelay } from './course-chat.mjs?v=2';
+import { keyboardGroups, keyboardQuestion, loadKeyboardLayout, renderKeyboardAnswer } from './course-keyboard.mjs?v=1';
 
 const appId = guide.app_id;
 const entries = validateGuide(guide);
@@ -21,7 +22,7 @@ export function createCourseHelpDesk({ append, remember, reveal, present, isActi
   input.maxLength = 250;
   input.setAttribute('aria-label', '使い方を検索');
   const { composer, send } = helpChatComposer(input, '案内を探す', submitSearch, { search: true });
-  let latest, busy = false, generation = 0;
+  let latest, speaker = 'desk', busy = false, generation = 0;
 
   function updateSearch() {
     send.disabled = busy || !input.value.trim();
@@ -33,16 +34,16 @@ export function createCourseHelpDesk({ append, remember, reveal, present, isActi
     latest = null;
   }
 
-  function menu(body, choices, links = []) {
+  function menu(body, choices, links = [], compact = false) {
     const row = body.closest('.senpai-reply');
     if (!row.isConnected) return;
     const actions = chatElement('div', 'choices');
     const group = helpChatChoices(actions);
-    for (const [label, select] of choices) {
+    if (compact) group.classList.add('senpai-keyboard-choices');
+    for (const [label, select, voice] of choices) {
       actions.append(chatButton(label, () => {
         if (latest !== group || busy) return;
-        present(composer);
-        advance(label, select);
+        advance(label, select, voice);
       }));
     }
     if (links.length) {
@@ -62,16 +63,32 @@ export function createCourseHelpDesk({ append, remember, reveal, present, isActi
       const id = 'tr-run';
       menu(body, [
         [guide.nodes[id].title, next => question(next, startFlow(guide, appId, id))],
+        [keyboardQuestion, keyboardMenu, 'senpai'],
         ['ほかの困りごとを選ぶ', entry],
         ['先生に相談したい', teacher]
       ]);
       return;
     }
     menu(body, [
+      [keyboardQuestion, keyboardMenu, 'senpai'],
       ...entries.map(id => [guide.nodes[id].title, next => question(next, startFlow(guide, appId, id))]),
       ['使い方を一覧で見る', list],
       ['先生に相談したい', teacher]
     ], [chatLink('ヘルプを別タブで開く', courseHelpURL)]);
+  }
+
+  function keyboardMenu(body) {
+    loadKeyboardLayout();
+    body.append(chatElement('p', '', 'MacBook Airの日本語（JIS）キーボードで、スペースキーの左にある「英数」を押してから、調べたい記号を選んでください。'));
+    menu(body, [
+      ...keyboardGroups.map(([label, symbols]) => [label, next => keyboardAnswer(next, label, symbols), 'senpai']),
+      ['使い方の案内へ', entry]
+    ], [], true);
+  }
+
+  async function keyboardAnswer(body, label, symbols) {
+    await renderKeyboardAnswer(body, label, symbols);
+    menu(body, [['ほかの記号を選ぶ', keyboardMenu, 'senpai'], ['使い方の案内へ', entry]]);
   }
 
   function list(body) {
@@ -102,14 +119,16 @@ export function createCourseHelpDesk({ append, remember, reveal, present, isActi
     list.append(...item.steps.map(step => chatElement('li', '', step)));
     body.append(list);
     for (const text of [item.expected, item.caution, item.supplement].filter(Boolean)) body.append(chatElement('p', '', text));
-    menu(body, [
+    const choices = [
       ['解決した', next => {
         next.append(chatElement('p', '', '解決しましたね。ほかに困ったら、ここで案内を探せます。'));
         menu(next, [['ほかの案内を見る', entry]]);
       }],
       ['ほかの案内を見る', entry],
       ['先生に相談したい', teacher]
-    ]);
+    ];
+    if (id === 'op-type-symbols') choices.unshift([keyboardQuestion, keyboardMenu, 'senpai']);
+    menu(body, choices);
   }
 
   function teacher(body) {
@@ -135,25 +154,27 @@ export function createCourseHelpDesk({ append, remember, reveal, present, isActi
     ]);
   }
 
-  async function advance(label, render) {
+  async function advance(label, render, voice = 'desk') {
     const conversation = activeConversation();
     if (!conversation) return;
     retire();
     busy = true;
+    speaker = voice;
+    present(voice === 'desk' ? composer : null);
     updateSearch();
     if (label) {
       const { row } = chatMessage('student', label);
       append(row);
       remember(row, conversation);
     }
-    const { row, body } = chatMessage('desk');
+    const { row, body } = chatMessage(voice);
     const typing = helpChatTyping();
     body.append(typing);
     append(row, true);
     const start = generation;
     await replyDelay();
+    await render(body);
     typing.remove();
-    render(body);
     remember(row, conversation);
     if (generation !== start) return;
     busy = false;
@@ -179,10 +200,11 @@ export function createCourseHelpDesk({ append, remember, reveal, present, isActi
 
   return {
     open(fromSenpai = false) {
-      const alreadyActive = isActive();
-      present(composer);
-      if (busy || alreadyActive && latest && !fromSenpai) return;
+      if (busy || isActive() && speaker === 'desk' && latest && !fromSenpai) return;
       advance('', body => entry(body, fromSenpai));
+    },
+    openKeyboard() {
+      if (!busy) advance(keyboardQuestion, keyboardMenu, 'senpai');
     },
     reset() {
       generation++;

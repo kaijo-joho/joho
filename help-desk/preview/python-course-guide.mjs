@@ -3,12 +3,12 @@ export const pythonCourseGuide = {
   "format_version": 2,
   "app_id": "pythoneditor",
   "app_name": "Python講座",
-  "guide_revision": 3,
+  "guide_revision": 4,
   "version_basis": "version",
   "app_version": "0.1.2 BETA",
   "verified_on": "2026-12-24",
   "preview_only": true,
-  "source_sha256": "007593901a27be972f2e8affa8ed6458e17e5bb2782db794f6f38d10d9ec5b89",
+  "source_sha256": "d867a1fa9e73a90d0605b0776e48bef373395647bc788e3da2b28647bf8fc40a",
   "general_conditions": "| 項目 | 内容 |\n| --- | --- |\n| 対応環境 | 学校のMacのGoogle Chromeを推奨します。実行に必要なライブラリを最初に取得します。 |\n| 必要なアカウント | 公開の解説・例文練習はログインなしで使えます。配付された演習問題・確認テストとクラウド保存は、学校アカウントへの接続が必要です。 |\n| 対象となる利用モード | 「Python講座」と表示される本番前検証ページです。試用提出の扱いは授業担当者の案内を確認してください。 |",
   "operations": {
     "op-select-question": {
@@ -47,6 +47,19 @@ export const pythonCourseGuide = {
       ],
       "expected": "実行が終わるとボタンは▶に戻ります。コードを修正して実行し直せます。",
       "caution": "停止しても入力したコードは残ります。初回は実行環境の準備に時間がかかることがあります。",
+      "supplement": "",
+      "in_app_help": true
+    },
+    "op-type-symbols": {
+      "title": "JISキーボードで記号を入力する",
+      "conditions": "MacBook Airの日本語（JIS）キーボードを使用していること。",
+      "steps": [
+        "スペースキーのすぐ左にある「英数」を押します。",
+        "小窓で［記号の入力方法を知りたい］を選び、バックスラッシュやコロンなど調べたい記号を選びます。",
+        "案内に出たキーをコード欄で押します。バックスラッシュは、左下のOptionを押しながら、数字の段でdeleteのすぐ左にある¥キーを押します。Shiftは不要です。"
+      ],
+      "expected": "半角の記号が入力されます。パイソン先輩の案内ではキーの位置と、ShiftやOptionの組み合わせを確認できます。",
+      "caution": "入力ソースや配列によって出る記号が変わります。表示が違うときは、Macの入力メニューからキーボードビューアを表示し、現在の配列を確認してください。",
       "supplement": "",
       "in_app_help": true
     },

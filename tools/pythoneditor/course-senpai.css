@@ -163,6 +163,20 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
 .senpai-advice-quota:empty,
 .senpai-window [data-advice-retry-reason]:empty { display: none; }
 .senpai-transcript .help-chat-choices { flex: 1; }
+.senpai-keyboard-choices > .choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.senpai-key-combination kbd {
+  display: inline-block;
+  padding: 0 .3em;
+  border: 1px solid var(--line);
+  border-radius: .25em;
+  background: var(--panel);
+  font: inherit;
+  line-height: 1.4;
+}
 .senpai-hint-actions {
   display: grid;
   justify-items: end;

@@ -1,8 +1,9 @@
 import { helpChatChoices, helpChatTyping } from '../shared/help-chat.mjs?v=1';
 import { CourseChatArchive } from './course-chat-archive.mjs?v=1';
-import { createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=senpai-follow-up1';
+import { createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=course-jis-symbols1';
 import { chatAvatar as avatar, chatButton as button, chatElement as element, archiveChatMessage, chatMessage, codeSnapshot, replyDelay, setChatFace as setFace, showArchivedChatMessage } from './course-chat.mjs?v=2';
 import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=senpai-typing2';
+import { keyboardQuestion } from './course-keyboard.mjs?v=1';
 import { setWorkTooltip } from './course-work-status.mjs?v=20261221-step-icons';
 const geometryKey = 'joho.pythoneditor.senpai-window.v1';
 const dockKey = 'joho.pythoneditor.senpai-dock.v1';
@@ -616,7 +617,6 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   }
 
   function showFollowUps(row, diagnosis, conversation, questions) {
-    if (!questions.length) return;
     const options = element('div', 'choices');
     const group = helpChatChoices(options);
     diagnosis.followUps = group;
@@ -645,6 +645,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
       if (document.activeElement === reply.row) revealMessage(reply.row);
       update();
     })));
+    options.append(button(keyboardQuestion, desk.openKeyboard));
     row.after(group);
   }
 
@@ -706,6 +707,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
       diagnosis.ask = ask;
       options.append(ask);
       if (error) {
+        options.append(button(keyboardQuestion, desk.openKeyboard));
         const destination = { preview: '検証用のAI相談', openai: 'OpenAIのAI相談' }[agreedMode];
         const notice = element('p', 'senpai-advice-notice', destination
           ? '実行時のコードとエラーの概要を、' + destination + 'へ送ります。'
@@ -717,8 +719,8 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
       }
       actions.append(helpChatChoices(options));
       row.after(actions);
-    } else if (followUps?.length) {
-      showFollowUps(row, diagnosis, conversation, followUps);
+    } else if (error) {
+      showFollowUps(row, diagnosis, conversation, followUps || []);
     }
     update();
   }

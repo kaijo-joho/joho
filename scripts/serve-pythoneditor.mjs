@@ -8,6 +8,7 @@ const root = resolve(fileURLToPath(new URL('../',import.meta.url)));
 const types={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.json':'application/json; charset=utf-8','.woff2':'font/woff2','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif','.webp':'image/webp'};
 const publicCourseFiles = new Set([
   ...productionTestUnits.map(unit => '/' + unit.lesson),
+  '/py03.html',
   '/css/display-settings.css',
   '/js/display_settings.js',
   '/js/display_settings_ui.js',
