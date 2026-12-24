@@ -2,7 +2,7 @@ import { helpChatChoices, helpChatTyping } from '../shared/help-chat.mjs?v=1';
 import { CourseChatArchive } from './course-chat-archive.mjs?v=1';
 import { createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=guided-error1';
 import { chatAvatar as avatar, chatButton as button, chatElement as element, archiveChatMessage, chatMessage, codeSnapshot, replyDelay, setChatFace as setFace, showArchivedChatMessage } from './course-chat.mjs?v=2';
-import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=guided-error1';
+import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=senpai-typing2';
 import { setWorkTooltip } from './course-work-status.mjs?v=20261221-step-icons';
 const geometryKey = 'joho.pythoneditor.senpai-window.v1';
 const dockKey = 'joho.pythoneditor.senpai-dock.v1';
@@ -479,9 +479,14 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     const question = chatMessage('student', 'まだ解決できませんでした。');
     appendMessage(question.row);
     rememberMessage(question.row, conversation);
-    const reply = chatMessage('senpai', 'システムの不具合の可能性もあるので、ヘルプデスクに引き継ぎます。');
+    const reply = chatMessage('senpai');
+    reply.body.append(helpChatTyping());
     appendMessage(reply.row, true);
+    await replyDelay();
+    if (conversation.owner !== getConversationOwner()) return;
+    reply.body.replaceChildren(element('p', '', 'システムの不具合の可能性もあるので、ヘルプデスクに引き継ぎます。'));
     rememberMessage(reply.row, conversation);
+    revealMessage(reply.row);
     await replyDelay();
     if (currentConversation === conversation) desk.open(true);
   }

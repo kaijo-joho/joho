@@ -130,9 +130,27 @@ try {
   const firstHelp = hint.getByRole('button', { name: 'それでもわからない', exact: true });
   await firstHelp.waitFor();
   assert.equal(await hint.getByRole('button', { name: /ヘルプデスクに引き継ぐ|それでも解決しない/ }).count(), 0);
+  await log.evaluate(transcript => {
+    const timing = transcript.connectionTiming = {};
+    const observer = new MutationObserver(() => {
+      const dots = transcript.querySelectorAll('[data-speaker="senpai"] .help-chat-typing-dots > span');
+      if (dots.length && timing.typing === undefined) {
+        timing.typing = performance.now();
+        timing.dots = dots.length;
+      }
+      if (transcript.querySelector('.senpai-private-advice')) {
+        timing.reply = performance.now();
+        observer.disconnect();
+      }
+    });
+    observer.observe(transcript, { subtree: true, childList: true });
+  });
   await firstHelp.click();
   const advice = hint.locator('.senpai-private-advice');
-  assert.match(await advice.getByRole('status').textContent(), /学校アカウントに接続してください/);
+  await advice.getByText(/学校アカウントに接続してください/).waitFor();
+  const connectionTiming = await log.evaluate(transcript => transcript.connectionTiming);
+  assert.ok(connectionTiming.reply - connectionTiming.typing >= 1950, JSON.stringify(connectionTiming));
+  assert.equal(connectionTiming.dots, 3);
   assert.equal(await hint.getByRole('button', { name: '学校アカウントに接続', exact: true }).isEnabled(), true);
   await id('help-button').click();
   await hint.getByRole('log').getByText(/Python講座の使い方を案内します/).waitFor();

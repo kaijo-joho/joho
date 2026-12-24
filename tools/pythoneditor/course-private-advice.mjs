@@ -165,7 +165,7 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
   const getClient = () => getConnection().client;
   let client = null, identity = '', unit = '', policy = null;
   let quota = null, quotaFlight = null, checking = false, quotaRead = 0, historyRead = 0, historyList = null;
-  let activePreview = null, activePreviewActions = null, connectionNotice = null;
+  let activePreview = null, activePreviewActions = null, connectionNotice = null, opening = null;
   const drafts = new Map();
   const receipts = new Map();
   const historyRows = new Map();
@@ -181,6 +181,7 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     activePreview?.remove();
     activePreviewActions?.remove();
     activePreview = activePreviewActions = connectionNotice = null;
+    opening = null;
     present(null);
   }
 
@@ -379,8 +380,7 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
       if (needsLookup(record)) record.message.row.dataset.adviceReceipt = record.id;
       else delete record.message.row.dataset.adviceReceipt;
     }
-    const typing = record.flight && record.progress === '入力中…';
-    const status = typing ? helpChatTyping() : node('p', record.issue || (record.flight ? record.progress : ''));
+    const status = record.flight ? helpChatTyping() : node('p', record.issue || '');
     status.setAttribute('role', 'status');
     status.tabIndex = -1;
     section.replaceChildren(status);
@@ -474,7 +474,7 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     update();
   }
 
-  async function request(record, method) {
+  async function request(record, method, minimumTyping) {
     const owner = client;
     const ask = method === 'privateAdviceAsk';
     if (!live(owner) || record.flight || receipts.get(record.id) !== record) return;
@@ -483,15 +483,14 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     if (ask) record.attempted = true;
     const flight = Symbol();
     record.flight = flight;
-    record.progress = ask ? '入力中…' : '受付結果を確認しています…';
     record.issue = '';
     const current = () => live(owner) && record.flight === flight && receipts.get(record.id) === record;
     redrawReceipt(record);
     try {
-      const delay = ask ? replyDelay() : null;
+      const delay = minimumTyping ?? replyDelay();
       const response = Promise.resolve().then(() => owner.call(method, ask
         ? record.payload : { scopeId: owner.session.scopeId, requestId: record.id }));
-      const reply = await (delay ? response.finally(() => delay) : response);
+      const reply = await response.finally(() => delay);
       if (!current()) return;
       if (!validReceipt(reply, record.id)) throw new Error();
       record.reply = reply;
@@ -553,13 +552,14 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     if (!preview) body.append(node('p', '氏名やパスワードなどが入っていないか確認してください。'));
 
     const expected = draft.snapshot.kind === 'output' ? expectedField(draft, policy.freeTextCharacters) : null;
-    const { composer: form, send } = helpChatComposer(expected?.group, preview ? '相談を試す' : 'この内容をAIに送る', submit);
+    const { composer: form, send } = helpChatComposer(expected?.group, preview ? '相談を試す' : 'この内容をAIに送る',
+      () => submit());
     send.setAttribute('aria-describedby', issue.id);
     const view = { panel, actions, form, quotaLine, issue, refreshButton, permission, findReceipt, feedback, send, submit };
     draft.view = view;
     updateForm(draft);
 
-    function submit() {
+    function submit(minimumTyping) {
       if (!isActive() || draft.requestId || sendIssue(draft)) return;
       if (expected?.update()) {
         feedback.textContent = '期待した出力を' + format(policy.freeTextCharacters) + '文字以内で確認してください。';
@@ -583,7 +583,7 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
       record.sentRow = sent.row;
       post(sent, false, record.conversation);
       remember(sent.row, record.conversation);
-      request(record, 'privateAdviceAsk');
+      request(record, 'privateAdviceAsk', minimumTyping);
       const message = makeReceiptMessage(record);
       message.body.querySelector('[role="status"]')?.focus({ preventScroll: true });
     }
@@ -609,61 +609,90 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     }
     messageRows.add(row);
     append(row, !row.hidden);
-    row.after(actions);
+    if (actions) row.after(actions);
   }
 
   function consentMode() {
     return readPolicy(getClient()?.session || {})?.mode;
   }
 
-  async function open(snapshot, conversation, { agreedMode } = {}) {
-    refresh();
-    if (!client || !policy) {
-      const message = chatMessage('senpai');
-      const status = node('p', client ? sendIssue() : '');
-      status.setAttribute('role', 'status');
-      message.body.classList.add('senpai-private-advice');
-      message.body.append(status);
-      const actions = chatElement('div', 'senpai-actions');
-      if (!client) {
-        const connect = action('', () => connectSchoolAccount());
-        const proceed = action('送信内容を確認', () => {
-          if (conversation === activeConversation() && currentRun() === snapshot.runId) open(snapshot, conversation);
-        });
-        actions.append(connect, proceed);
-        connectionNotice = { message, actions, status, connect, proceed, snapshot, conversation };
-        updateConnectionNotice();
-      }
-      setPreview(message.row, actions);
-      present(null);
-      return;
+  function showConnectionNotice(snapshot, conversation) {
+    const message = chatMessage('senpai');
+    const status = node('p', client ? sendIssue() : '');
+    status.setAttribute('role', 'status');
+    message.body.classList.add('senpai-private-advice');
+    message.body.append(status);
+    const actions = chatElement('div', 'senpai-actions');
+    if (!client) {
+      const connect = action('', () => connectSchoolAccount());
+      const proceed = action('送信内容を確認', () => {
+        if (conversation === activeConversation() && currentRun() === snapshot.runId) open(snapshot, conversation);
+      });
+      actions.append(connect, proceed);
+      connectionNotice = { message, actions, status, connect, proceed, snapshot, conversation };
+      updateConnectionNotice();
     }
-    connectionNotice = null;
+    setPreview(message.row, actions);
+    present(null);
+  }
+
+  function getDraft(snapshot, conversation) {
     const key = conversation.id;
-    let draft = drafts.get(key);
-    if (draft?.snapshot.runId !== snapshot.runId) {
-      draft = { key, conversation, snapshot, feedback: '', expected: draft?.expected || '' };
-      drafts.set(key, draft);
-    }
+    const previous = drafts.get(key);
+    if (previous?.snapshot.runId === snapshot.runId) return previous;
+    const draft = { key, conversation, snapshot, feedback: '', expected: previous?.expected || '' };
+    drafts.set(key, draft);
+    return draft;
+  }
+
+  function showDraft(draft) {
     const view = mountDraft(draft);
     setPreview(view.panel, view.actions);
     view.form.hidden = !!draft.requestId;
     present(view.form);
-    const record = receipts.get(draft.requestId);
+    return view;
+  }
+
+  async function open(snapshot, conversation, { agreedMode } = {}) {
+    refresh();
+    if (opening?.conversation === conversation) return;
+    connectionNotice = null;
+    const draft = policy ? getDraft(snapshot, conversation) : null;
+    const record = receipts.get(draft?.requestId);
     if (record) {
+      showDraft(draft);
       if (!record.message) makeReceiptMessage(record);
       else append(record.message.row, true, record.conversation);
       return;
     }
-    const ready = loadQuota();
-    if (snapshot.kind !== 'error' || agreedMode !== policy.mode || draft.queued) return;
+
+    const message = chatMessage('senpai');
+    message.body.append(helpChatTyping());
+    setPreview(message.row);
+    present(null);
+    const minimumTyping = replyDelay();
+    const turn = { conversation };
+    opening = turn;
     const owner = client;
-    draft.queued = true;
+    const current = () => activePreview === message.row && client === owner && activeConversation() === conversation;
     try {
-      await ready;
-      if (live(owner) && activePreview === view.panel && agreedMode === policy?.mode) view.submit();
+      if (draft) {
+        const ready = loadQuota();
+        if (snapshot.kind === 'error' && agreedMode === policy.mode) {
+          await ready;
+          if (!current()) return;
+          if (live(owner) && isActive() && !sendIssue(draft)) {
+            showDraft(draft).submit(minimumTyping);
+            return;
+          }
+        }
+      }
+      await minimumTyping;
+      if (!current()) return;
+      if (draft) showDraft(draft);
+      else showConnectionNotice(snapshot, conversation);
     } finally {
-      draft.queued = false;
+      if (opening === turn) opening = null;
     }
   }
 
