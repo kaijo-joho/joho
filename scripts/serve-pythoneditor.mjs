@@ -10,7 +10,10 @@ const publicCourseFiles = new Set([
   ...productionTestUnits.map(unit => '/' + unit.lesson),
   '/css/display-settings.css',
   '/js/display_settings.js',
-  '/js/display_settings_ui.js'
+  '/js/display_settings_ui.js',
+  '/help-desk/preview/core.mjs',
+  '/help-desk/preview/handoff.mjs',
+  '/help-desk/preview/python-course-guide.mjs'
 ]);
 const lessonImage = /^\/img\/(?:[\p{L}\p{N}_-]+\/)*[\p{L}\p{N}_.-]+\.(?:png|svg|jpe?g|gif|webp)$/iu;
 export async function createEditorServer({master,port=0,isolate=true}={}) {

@@ -1,130 +1,186 @@
-const siteOrigin = 'https://joho.kaijo.ed.jp';
-const descriptor = { appId: 'pythoneditor', mode: 'course', appVersion: '0.1.2 BETA', guideRevision: 1 };
-const protocol = 'joho-help-desk-embed-v1';
+import { choose, findArticles, startFlow, validateGuide } from '../../help-desk/preview/core.mjs';
+import { deskCasesUrl, deskHandoffUrl } from '../../help-desk/preview/handoff.mjs';
+import { pythonCourseGuide as guide } from '../../help-desk/preview/python-course-guide.mjs';
+import { chatButton, chatElement, chatLink, chatMessage, replyDelay } from './course-chat.mjs?v=1';
 
-export const courseHelpURL = siteOrigin + '/help-desk/preview/?app=pythoneditor&mode=course';
+const appId = guide.app_id;
+const entries = validateGuide(guide);
+const operations = Object.entries(guide.operations).filter(([, item]) => item.in_app_help);
+const operationIds = new Set(operations.map(([id]) => id));
+const courseHelpURL = 'https://joho.kaijo.ed.jp/help-desk/preview/?app=pythoneditor&mode=course';
 
-export function mountCourseHelpDesk(section, { isActive, onClose }) {
-  section.classList.add('senpai-help-desk');
-  const notice = document.createElement('div');
-  notice.className = 'senpai-help-notice';
-  const status = document.createElement('p');
-  status.tabIndex = -1;
-  status.setAttribute('role', 'status');
-  const retry = document.createElement('button');
-  retry.type = 'button';
-  retry.textContent = '再試行';
-  const link = document.createElement('a');
-  link.href = courseHelpURL;
-  link.target = '_blank';
-  link.rel = 'noopener noreferrer';
-  link.textContent = 'Python講座のヘルプを別タブで開く';
-  notice.append(status, retry, link);
-  section.append(notice);
-  let state = 'idle', frame, port, token, timer;
+export function schoolConsultationsLink() {
+  return chatLink('先生への相談履歴を開く', deskCasesUrl());
+}
 
-  function discard() {
-    clearTimeout(timer);
-    port?.close();
-    frame?.remove();
-    frame = port = token = undefined;
+export function createCourseHelpDesk({ append, reveal, present, isActive }) {
+  const form = chatElement('form', 'senpai-desk-composer');
+  const input = chatElement('input');
+  input.type = 'search';
+  input.placeholder = '例 保存したコードを開く';
+  input.maxLength = 250;
+  input.setAttribute('aria-label', '使い方を検索');
+  const submit = chatElement('button', '', '案内を探す');
+  submit.type = 'submit';
+  form.append(input, submit);
+  let latest, busy = false, generation = 0;
+
+  function updateSearch() {
+    submit.disabled = busy || !input.value.trim();
+    input.readOnly = busy;
   }
 
-  function update(nextState, text = '', canRetry = true) {
-    state = nextState;
-    section.dataset.state = nextState;
-    status.textContent = text;
-    notice.hidden = nextState === 'ready';
-    retry.hidden = nextState !== 'failed' || !canRetry;
+  function retire() {
+    latest?.remove();
+    latest = null;
   }
 
-  function focus() {
-    if (!isActive()) return;
-    if (state === 'ready') {
-      frame.focus({ preventScroll: true });
-      port.postMessage({ type: 'focus-tab' });
-    } else (state === 'failed' ? retry.hidden ? link : retry : status).focus({ preventScroll: true });
+  function menu(body, choices, links = []) {
+    const actions = chatElement('div', 'senpai-actions');
+    for (const [label, select] of choices) {
+      actions.append(chatButton(label, () => {
+        if (latest !== actions || busy) return;
+        present(form);
+        advance(label, select);
+      }));
+    }
+    actions.append(...links);
+    body.append(actions);
+    latest = actions;
   }
 
-  function syncAppearance() {
-    if (!port) return;
-    const preferences = window.siteDisplaySettings?.getState();
-    const theme = preferences?.theme || document.documentElement.dataset.theme;
-    const value = preferences?.textScale ?? 100;
-    port.postMessage({ type: 'appearance',
-      theme: ['light', 'dark'].includes(theme) ? theme : 'auto',
-      textScale: Math.min(150, Math.max(90, Math.round(value)))
-    });
-  }
-
-  function failed(text) {
-    const moveFocus = document.activeElement === frame || document.activeElement === status;
-    discard();
-    update('failed', text);
-    if (moveFocus) focus();
-  }
-
-  function load() {
-    discard();
-    if (location.origin !== siteOrigin) {
-      update('failed', '別タブで公開ヘルプを開けます。', false);
+  function entry(body, fromSenpai = false) {
+    body.append(chatElement('p', '', fromSenpai
+      ? 'こちらで使い方を案内します。コードや実行結果は引き継がれません。どこで困っていますか？'
+      : 'Python講座の使い方を案内します。困っていることを選ぶか、下の欄で操作を探してください。'));
+    if (fromSenpai) {
+      const id = 'tr-run';
+      menu(body, [
+        [guide.nodes[id].title, next => question(next, startFlow(guide, appId, id))],
+        ['ほかの困りごとを選ぶ', entry],
+        ['先生に相談したい', teacher]
+      ]);
       return;
     }
-    update('loading', 'ヘルプを読み込んでいます…');
-    token = Array.from(crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, '0')).join('');
-    const url = new URL('/help-desk/preview/embed.html', siteOrigin);
-    url.search = new URLSearchParams({ app: descriptor.appId, mode: descriptor.mode,
-      appVersion: descriptor.appVersion, guideRevision: descriptor.guideRevision });
-    url.hash = token;
-    const nextFrame = document.createElement('iframe');
-    nextFrame.title = 'Python講座のヘルプと検索';
-    nextFrame.referrerPolicy = 'no-referrer';
-    nextFrame.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox');
-    nextFrame.hidden = true;
-    nextFrame.src = url.href;
-    let loaded = false;
-    nextFrame.addEventListener('load', () => {
-      if (frame !== nextFrame) return;
-      if (loaded) failed('ヘルプのページが切り替わりました。');
-      loaded = true;
-    });
-    frame = nextFrame;
-    section.prepend(frame);
-    timer = setTimeout(() => failed('小窓のヘルプを読み込めませんでした。'), 10000);
+    menu(body, [
+      ...entries.map(id => [guide.nodes[id].title, next => question(next, startFlow(guide, appId, id))]),
+      ['使い方を一覧で見る', list],
+      ['先生に相談したい', teacher]
+    ], [chatLink('ヘルプを別タブで開く', courseHelpURL)]);
   }
 
-  addEventListener('message', event => {
-    if (state !== 'loading' || event.origin !== 'null' || event.source !== frame?.contentWindow) return;
-    const message = event.data;
-    if (message?.type !== protocol || message.token !== token ||
-        Object.entries(descriptor).some(([key, value]) => message[key] !== value)) return;
-    if (message.state === 'unavailable' && event.ports.length === 0) {
-      failed('この版のヘルプを読み込めませんでした。');
-      return;
-    }
-    if (message.state !== 'ready' || event.ports.length !== 1) return;
-    clearTimeout(timer);
-    port = event.ports[0];
-    port.onmessage = ({ data }) => {
-      if (data?.type === 'close' && isActive() && document.activeElement === frame) onClose();
-    };
-    const selector = section.closest('.senpai-window')?.querySelector('.tool-help__topics');
-    const wasWaiting = document.activeElement === status || document.activeElement === selector;
-    frame.hidden = false;
-    update('ready');
-    syncAppearance();
-    if (wasWaiting) focus();
-  });
+  function list(body) {
+    body.append(chatElement('p', '', '確認したい操作を選んでください。'));
+    menu(body, operations.map(([id, item]) => [item.title, next => operation(next, id)]));
+  }
 
-  retry.addEventListener('click', () => { load(); focus(); });
-  document.addEventListener('joho:display-settings-change', syncAppearance);
-  new MutationObserver(syncAppearance).observe(document.documentElement, {
-    attributes: true, attributeFilter: ['data-theme']
+  function question(body, state) {
+    const current = guide.nodes[state.nodeId];
+    body.append(chatElement('p', '', current.question));
+    menu(body, current.choices.map(choice => [choice.label, next => respond(next, choose(guide, state, choice.id))]));
+  }
+
+  function respond(body, state) {
+    if (state.guidance) body.append(chatElement('p', '', state.guidance));
+    if (state.phase === 'question') return question(body, state);
+    if (state.guideId) return operation(body, state.guideId);
+    if (state.phase === 'handoff') return teacher(body);
+    menu(body, [['ほかの案内を見る', entry], ['先生に相談したい', teacher]]);
+  }
+
+  function operation(body, id) {
+    if (!operationIds.has(id)) return entry(body);
+    const item = guide.operations[id];
+    body.append(chatElement('h3', 'senpai-hint-title', item.title));
+    if (item.conditions) body.append(chatElement('p', '', item.conditions));
+    const list = chatElement('ol');
+    const steps = id === 'op-help' ? [
+      '上部の［ヘルプデスク］アイコンを押します。パイソン先輩との会話からは［ヘルプデスクに引き継ぐ］を押します。',
+      item.steps[1],
+      '先生に相談するときは［先生への相談へ進む］を押し、学校アカウントで内容を確認してから送ります。'
+    ] : item.steps;
+    list.append(...steps.map(step => chatElement('li', '', step)));
+    body.append(list);
+    for (const text of [item.expected, item.caution, item.supplement].filter(Boolean)) body.append(chatElement('p', '', text));
+    menu(body, [
+      ['解決した', next => {
+        next.append(chatElement('p', '', '解決しましたね。ほかに困ったら、ここで案内を探せます。'));
+        menu(next, [['ほかの案内を見る', entry]]);
+      }],
+      ['ほかの案内を見る', entry],
+      ['先生に相談したい', teacher]
+    ]);
+  }
+
+  function teacher(body) {
+    body.append(chatElement('p', '', '学校アカウントで相談フォームを開けます。先生に伝えたい内容を入力して確認してから送信できます。'));
+    menu(body, [['ほかの案内を見る', entry]], [
+      chatLink('先生への相談へ進む', deskHandoffUrl({ targetId: appId })),
+      schoolConsultationsLink()
+    ]);
+  }
+
+  function search(body, value) {
+    const matches = findArticles({ [appId]: guide }, value, appId)
+      .filter(item => item.kind === 'symptom' || operationIds.has(item.itemId)).slice(0, 5);
+    body.append(chatElement('p', '', matches.length
+      ? '関連する案内です。確認したいものを選んでください。'
+      : '該当する案内が見つかりませんでした。「保存」や「提出」のような短い言葉で探せます。'));
+    menu(body, [
+      ...matches.map(item => [item.title, next => item.kind === 'operation'
+        ? operation(next, item.itemId)
+        : question(next, startFlow(guide, appId, item.itemId))]),
+      ['ほかの案内を見る', entry],
+      ['先生に相談したい', teacher]
+    ]);
+  }
+
+  async function advance(label, render) {
+    retire();
+    busy = true;
+    updateSearch();
+    if (label) append(chatMessage('student', label).row);
+    const { row, body } = chatMessage('desk');
+    const typing = chatElement('p', 'senpai-typing', '入力中…');
+    body.append(typing);
+    row.tabIndex = -1;
+    append(row, true);
+    const start = generation;
+    await replyDelay();
+    if (generation !== start) return;
+    busy = false;
+    typing.remove();
+    render(body);
+    if (isActive() && document.activeElement === row) {
+      reveal(row);
+      body.querySelector('button, a')?.focus({ preventScroll: true });
+    }
+    updateSearch();
+  }
+
+  form.addEventListener('input', updateSearch);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const value = input.value.trim();
+    if (!isActive() || !value || busy) return;
+    input.value = '';
+    advance(value, body => search(body, value));
   });
+  updateSearch();
+
   return {
-    open() {
-      if (state === 'idle') load();
-      focus();
+    open(fromSenpai = false) {
+      const alreadyActive = isActive();
+      present(form);
+      if (busy || alreadyActive && latest && !fromSenpai) return;
+      advance('', body => entry(body, fromSenpai));
     },
+    reset() {
+      generation++;
+      retire();
+      busy = false;
+      input.value = '';
+      updateSearch();
+    }
   };
 }

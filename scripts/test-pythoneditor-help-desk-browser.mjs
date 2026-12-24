@@ -17,7 +17,6 @@ const startNarrow = process.env.PYTHONEDITOR_HELP_NARROW === '1';
 const context = await browser.newContext({ viewport: startNarrow ? narrowViewport : { width: 1440, height: 1000 } });
 const posts = [], errors = [];
 const publicReadback = process.env.PYTHONEDITOR_HELP_PUBLIC === '1';
-let wrongGuideVersion = false;
 await context.route('**/*', async route => {
   const request = route.request();
   if (request.method() === 'POST') {
@@ -31,27 +30,20 @@ await context.route('**/*', async route => {
   const file = resolve(root, '.' + (path.endsWith('/') ? path + 'index.html' : path));
   if (!file.startsWith(root + sep) || !types[extname(file)]) return route.fulfill({ status: 404 });
   try {
-    let body = await readFile(file);
-    if (wrongGuideVersion && path === '/help-desk/preview/python-course-guide.mjs') {
-      body = body.toString().replace('"guide_revision": 1', '"guide_revision": 2');
-    }
-    return route.fulfill({ contentType: types[extname(file)], body });
+    return route.fulfill({ contentType: types[extname(file)], body: await readFile(file) });
   } catch { return route.fulfill({ status: 404 }); }
 });
 const page = await context.newPage();
 page.on('pageerror', error => errors.push(error.message));
 page.setDefaultTimeout(15000);
 const panel = page.locator('#operation-help');
-const frame = panel.locator('iframe');
-const help = panel.frameLocator('iframe');
-const settings = page.locator('#settings-menu > summary');
+const chat = panel.getByRole('log');
+const desk = chat.locator('[data-speaker="desk"]');
 const draft = '# テスト用の下書き\nprint(3)';
-const openHelp = async () => {
-  await settings.click();
-  await page.getByRole('button', { name: '使い方・ヘルプデスク' }).click();
-};
+const openHelp = () => page.getByRole('button', { name: 'ヘルプデスク', exact: true }).click();
 const article = '確認テストを始める・保存する・提出する';
-const search = help.getByRole('searchbox');
+const search = panel.getByRole('searchbox', { name: '使い方を検索' });
+const history = panel.getByRole('button', { name: '自分の相談', exact: true });
 
 try {
   await page.goto(site + '/tools/pythoneditor/production-test-py21.html?question=demo-py21-if');
@@ -60,33 +52,41 @@ try {
   const codeField = page.locator('#code-cell .CodeMirror');
   await codeField.waitFor();
   await codeField.evaluate((element, value) => element.CodeMirror.setValue(value), draft);
+  const opened = Date.now();
   await openHelp();
-  await help.getByRole('heading', { name: 'Python講座のヘルプ（検証版）' }).waitFor({ state: 'attached' });
-  const embedURL = new URL(await frame.getAttribute('src'));
-  assert.deepEqual([...embedURL.searchParams], [
-    ['app', 'pythoneditor'], ['mode', 'course'], ['appVersion', '0.1.2 BETA'], ['guideRevision', '1']
-  ]);
-  assert.match(embedURL.hash, /^#[0-9a-f]{32}$/);
-  assert.equal(await search.evaluate(() => document.referrer), '');
-  assert.equal(await frame.getAttribute('sandbox'), 'allow-scripts allow-popups allow-popups-to-escape-sandbox');
+  await desk.getByText('入力中…').waitFor();
+  await desk.getByText(/Python講座の使い方を案内します/).waitFor();
+  assert.ok(Date.now() - opened >= 1950);
+  assert.equal(await panel.locator('iframe').count(), 0);
+  const avatar = desk.getByRole('img', { includeHidden: true });
+  // 装飾画像は空の代替テキストにし、吹き出しの名前を読み上げる。
+  assert.equal(await avatar.count(), 0);
+  assert.equal(await desk.locator('img').getAttribute('alt'), '');
+  await page.waitForFunction(() => {
+    const image = document.querySelector('.senpai-transcript [data-speaker="desk"] img');
+    return image?.complete && image.naturalWidth === 192;
+  });
   await page.evaluate(() => window.siteDisplaySettings.setPreferences({ theme: 'dark', textScale: 120 }, { persist: false }));
-  await help.locator('html[data-theme="dark"]').waitFor({ state: 'attached' });
+  await page.locator('html[data-resolved-theme="dark"]').waitFor({ state: 'attached' });
   assert.equal(await search.evaluate(() => document.documentElement.style.getPropertyValue('--site-text-scale')), '1.2');
-  console.log('PASS course guide and inherited appearance; only the public guide descriptor crosses the frame boundary');
+  console.log('PASS shared transcript, robot avatar, minimum typing time, dark theme and enlarged text');
 
   await search.fill('確認テスト');
   await search.press('Enter');
-  await help.getByRole('button', { name: article, exact: true }).click();
-  await help.getByText(/途中の回答をクラウドに保存/).first().waitFor();
+  await chat.getByRole('button', { name: article, exact: true }).click();
+  const steps = desk.getByText(/途中の回答をクラウドに保存/).first();
+  await steps.waitFor();
   await panel.locator('[data-help-minimize]').click();
-  assert.equal(await frame.isHidden(), true);
+  assert.equal(await search.isHidden(), true);
   await panel.locator('[data-help-minimize]').click();
-  await help.getByText(/途中の回答をクラウドに保存/).first().waitFor();
-  await panel.getByRole('button', { name: 'このアプリについて', exact: true }).click();
-  await panel.getByText(/Python講座 0.1.2 BETA・本番前検証版/).waitFor();
-  await panel.getByRole('button', { name: 'ヘルプ', exact: true }).click();
-  await help.getByText(/途中の回答をクラウドに保存/).first().waitFor();
-  assert.equal(await frame.getAttribute('src'), embedURL.href);
+  await steps.waitFor();
+  await search.fill('保存');
+  await history.click();
+  await panel.getByRole('link', { name: '先生への相談履歴を開く' }).waitFor();
+  assert.equal(await search.isHidden(), true);
+  await panel.locator('.tool-help__content').press('Escape');
+  assert.equal(await search.inputValue(), '保存');
+  await steps.waitFor();
 
   if (!startNarrow) await page.setViewportSize(narrowViewport);
   await page.waitForFunction(() => {
@@ -94,52 +94,38 @@ try {
     const { left, right, bottom } = help.getBoundingClientRect();
     return help.dataset.compact === 'true' && left >= 0 && right <= innerWidth && bottom <= innerHeight;
   });
-  await search.waitFor();
-  assert.ok((await frame.boundingBox()).height >= 105);
-  await search.fill('保存');
+  const before = await panel.locator('.tool-help__content').boundingBox();
+  assert.ok(before.height >= 105);
+  assert.equal(await search.evaluate(input => {
+    const button = input.form.querySelector('button').getBoundingClientRect();
+    const frame = input.closest('.senpai-window').getBoundingClientRect();
+    return button.right < frame.right - 8 && button.bottom < frame.bottom - 8;
+  }), true);
   await search.press('Escape');
   await panel.waitFor({ state: 'hidden' });
-  await page.waitForFunction(() => document.activeElement.matches('#settings-menu > summary'));
+  await page.waitForFunction(() => document.activeElement.matches('#help-button'));
   await openHelp();
   assert.equal(await search.inputValue(), '保存');
   assert.equal(await codeField.evaluate(element => element.CodeMirror.getValue()), draft);
-  console.log('PASS article and unfinished search survive minimize, close, view switch and reopen; Escape restores focus');
+  console.log('PASS search draft and prior guidance through history, minimize and reopen; footer clears resize edges');
 
   await search.fill('senpai-help-test-no-matching-entry');
   await search.press('Enter');
-  await help.getByRole('button', { name: '相談へ進む', exact: true }).click();
-  const schoolLink = help.getByRole('link', { name: '相談へ進む', exact: true });
-  const schoolURL = new URL(engine === 'webkit' ? await help.locator('#school-access-url').inputValue() : await schoolLink.getAttribute('href'));
+  await desk.getByText(/該当する案内が見つかりませんでした/).waitFor();
+  await desk.getByRole('button', { name: '先生に相談したい', exact: true }).click();
+  const schoolLink = desk.getByRole('link', { name: '先生への相談へ進む', exact: true });
+  const schoolURL = new URL(await schoolLink.getAttribute('href'));
   assert.equal(schoolURL.hostname, 'script.google.com');
   assert.deepEqual([...schoolURL.searchParams], [['app', 'pythoneditor']]);
+  assert.equal(await schoolLink.getAttribute('rel'), 'noopener noreferrer');
   if (engine !== 'webkit') {
-    const [popup] = await Promise.all([
-      context.waitForEvent('page'), startNarrow ? schoolLink.click() : schoolLink.press('Enter')
-    ]);
+    const [popup] = await Promise.all([context.waitForEvent('page'), schoolLink.click()]);
     await popup.waitForURL(schoolURL.href);
     await popup.close();
   }
   assert.deepEqual(posts, []);
-  console.log('PASS school consultation uses the existing separate-tab entry or Safari copy guidance');
-
-  if (!publicReadback) {
-    wrongGuideVersion = true;
-    await page.reload();
-    await openHelp();
-    await panel.getByText('この版のヘルプを読み込めませんでした。').waitFor();
-    const fallback = panel.locator('.senpai-help-notice a');
-    const [standalone] = await Promise.all([context.waitForEvent('page'), fallback.click()]);
-    await standalone.getByRole('heading', { name: 'Python講座のヘルプ', exact: true }).waitFor();
-    assert.equal(new URL(standalone.url()).searchParams.get('mode'), 'course');
-    await standalone.close();
-    wrongGuideVersion = false;
-    await panel.getByRole('button', { name: '再試行' }).click();
-    await help.getByRole('heading', { name: 'Python講座のヘルプ（検証版）' }).waitFor({ state: 'attached' });
-    assert.ok(await frame.isVisible());
-    console.log('PASS version mismatch, independent guide, and retry');
-  }
-
   assert.deepEqual(errors, []);
+  console.log('PASS teacher connection receives only the approved app identifier; no form or consultation submitted');
 } finally {
   await browser.close();
 }

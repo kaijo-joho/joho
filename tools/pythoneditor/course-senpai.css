@@ -1,8 +1,12 @@
 :root {
   --senpai-circle: #fff0d8;
+  --desk-circle: #e8ecff;
   --senpai-dock-width: 370px;
 }
-:root[data-resolved-theme="dark"] { --senpai-circle: #587286; }
+:root[data-resolved-theme="dark"] {
+  --senpai-circle: #587286;
+  --desk-circle: #495379;
+}
 
 .senpai-resident {
   position: fixed;
@@ -99,79 +103,91 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
 }
 .senpai-window .senpai-desk-icon:is(:hover, :focus-visible) { background: var(--hover); }
 .senpai-window .senpai-desk-icon[aria-label="位置を戻す"] svg { width: 19px; height: 19px; }
-.senpai-window[data-topic="code-help"] .senpai-desk-icon { display: none; }
+.senpai-window .senpai-desk-icon[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
 .senpai-window .tool-help__main:has(.tool-help__topic-label[hidden]) { grid-template-rows: minmax(0, 1fr); }
-.senpai-window[data-topic="help-desk"]:has(.senpai-help-desk[data-state="ready"]) .tool-help__main {
-  grid-template-rows: minmax(0, 1fr);
+.senpai-window[data-topic="conversation"] .tool-help__main { grid-template-rows: minmax(0, 1fr) auto; }
+.senpai-window .tool-help__content { padding: .65em .75em; }
+.senpai-transcript { display: grid; gap: .65em; }
+.senpai-reply {
+  display: flex;
+  align-items: flex-start;
+  gap: .45em;
+  margin: 0;
+  min-width: 0;
 }
-.senpai-window[data-topic="help-desk"]:has(.senpai-help-desk[data-state="ready"]) .tool-help__topic-label {
-  display: none;
-}
-.senpai-window .tool-help__content { padding: .9em; }
-.senpai-window[data-topic="help-desk"] .tool-help__content { padding: 0; overflow: hidden; scrollbar-gutter: auto; }
-.senpai-help-desk,
-.senpai-help-desk iframe { width: 100%; height: 100%; }
-.senpai-help-desk iframe { display: block; border: 0; }
-.senpai-help-notice { height: 100%; padding: .9em; overflow: auto; }
-.senpai-help-notice a { display: block; margin-top: .5em; }
-.senpai-window .tool-help__content .senpai-message p,
-.senpai-window .tool-help__content .senpai-context p { margin: 0; }
-.senpai-context {
-  max-width: 90%;
-  margin: 0 0 12px auto;
-  padding: .55em .75em;
-  border: 1px solid var(--line);
-  border-radius: 14px 14px 4px 14px;
+.senpai-reply[data-speaker="desk"] .senpai-face { background: var(--desk-circle); }
+.senpai-reply[data-speaker="student"] { justify-content: flex-end; padding-inline-start: 2em; }
+.senpai-reply[data-speaker="student"] .senpai-message {
   background: var(--accent-soft);
+  border-radius: 14px 14px 4px 14px;
 }
-.senpai-run-details summary { cursor: pointer; }
-.senpai-run-details pre, .senpai-message pre { max-height: 12em; overflow: auto; }
-.senpai-reply { display: flex; align-items: flex-start; gap: .5em; margin-block: 12px; }
 .senpai-message {
   min-width: 0;
-  padding: .55em .75em;
+  max-width: 100%;
+  padding: .55em .7em;
   border: 1px solid var(--line);
   border-radius: 14px 14px 14px 4px;
   background: var(--bg);
 }
-.senpai-name { display: block; margin-bottom: .2em; font-size: .86em; color: var(--muted); }
-.senpai-window .senpai-hint-title { margin: 0 0 .3em; }
-.senpai-message ul { margin: .4em 0 0; padding-inline-start: 1.25em; }
-.senpai-message pre { border: 1px solid var(--line); border-radius: 6px; padding: .5em; }
-.senpai-actions { display: flex; flex-wrap: wrap; gap: .4em; margin-block: .5em; }
-.senpai-private-advice,
-.senpai-private-answer {
-  min-width: 0;
-  margin-block: .7em;
-  padding: .65em .8em;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--bg);
-  overflow-wrap: anywhere;
-}
-.senpai-private-advice form:not([hidden]) { display: grid; gap: .65em; }
-.senpai-private-advice form h4,
-.senpai-private-advice form p,
-.senpai-private-answer h4 { margin: 0; }
-.senpai-private-advice label { display: grid; min-width: 0; gap: .25em; }
-.senpai-private-advice textarea {
-  box-sizing: border-box;
-  width: 100%;
-  padding: .5em;
+.senpai-name { display: block; margin-bottom: .25em; font-size: .85em; color: var(--muted); }
+.senpai-window .senpai-hint-title { margin: 0; }
+.senpai-message-body { display: grid; gap: .45em; min-width: 0; }
+.senpai-window .tool-help__content .senpai-message :is(p, ol, ul, details, summary) { margin: 0; }
+.senpai-message :is(ol, ul) { padding-inline-start: 1.35em; }
+.senpai-message pre {
+  max-height: 12em;
+  max-width: 100%;
+  margin: .35em 0 0;
+  overflow: auto;
   border: 1px solid var(--line);
   border-radius: 6px;
-  background: var(--panel);
-  color: inherit;
-  font-size: 1em;
-  resize: vertical;
+  padding: .45em;
 }
-.senpai-advice-count { font-size: .85em; color: var(--muted); }
+.senpai-snapshot-label { display: block; margin-block-start: .35em; color: var(--muted); font-size: .85em; }
+.senpai-actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: .3em; }
+.senpai-actions:empty { display: none; }
+.senpai-actions a {
+  display: inline-flex;
+  min-height: 44px;
+  padding: 6px 9px;
+  align-items: center;
+  color: var(--accent);
+}
+.senpai-advice-supplement { white-space: pre-wrap; }
+.senpai-advice-count { font-size: .8em; color: var(--muted); }
 .senpai-advice-count[data-over-limit] { color: var(--danger); }
 .senpai-advice-quota { font-weight: 650; }
-.senpai-private-advice button { justify-self: start; margin-block: .15em; }
-.senpai-private-advice [role="status"]:empty,
+.senpai-private-answer { display: grid; gap: .45em; }
+.senpai-private-answer h4 { margin: 0; }
+.senpai-message-body [role="status"]:empty,
 .senpai-advice-quota:empty,
 .senpai-window [data-advice-retry-reason]:empty { display: none; }
+.senpai-typing { color: var(--muted); }
+
+.senpai-composer { display: none; }
+.senpai-window[data-topic="conversation"] .senpai-composer:has(> form:not([hidden])) {
+  display: block;
+  min-width: 0;
+  padding: .4em .65em;
+  border-top: 1px solid var(--line);
+}
+.senpai-composer form { display: flex; flex-wrap: wrap; gap: .4em; align-items: center; }
+.senpai-advice-field { flex: 1 1 12em; display: grid; min-width: 0; gap: .12em; font-size: .9em; }
+.senpai-composer :is(input, textarea) {
+  min-width: 0;
+  width: 100%;
+  padding: .4em;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+}
+.senpai-composer input { flex: 1 1 7em; min-height: 44px; }
+.senpai-composer textarea { display: block; resize: none; }
+.senpai-composer button { margin-inline-start: auto; }
+.senpai-composer button:not(:disabled) { background: var(--accent-soft); }
+.senpai-window .senpai-composer button:disabled { cursor: default; opacity: .65; }
 .senpai-pending {
   margin-block-end: .75em;
   padding: .5em .75em;
@@ -193,6 +209,7 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
 .senpai-code-line-number { margin-inline-end: 1em; color: var(--muted); }
 .senpai-window [data-help-topic="ai-history"] details { margin-block: .6em; }
 .senpai-window [data-help-topic="ai-history"] summary { cursor: pointer; }
+.senpai-window [data-help-topic="ai-history"] h3 { margin-block: .8em .35em; }
 
 body[data-senpai-docked] #course-content {
   width: calc(100% - var(--senpai-dock-width) - 14px);

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { createEditorServer } from './serve-pythoneditor.mjs';
 
 const { chromium, webkit } = createRequire(import.meta.url)('playwright');
@@ -20,14 +22,25 @@ await context.route('**/*', async route => {
     externalPosts.push(new URL(request.url()).hostname);
     return route.abort();
   }
+  if (process.env.PYTHONEDITOR_PYODIDE_CACHE) {
+    const path = new URL(request.url()).pathname;
+    const asset = /^\/pyodide\/v[^/]+\/full\/([a-zA-Z0-9_.-]+)$/.exec(path)?.[1];
+    if (asset && new URL(request.url()).hostname === 'cdn.jsdelivr.net') {
+      const body = await readFile(join(process.env.PYTHONEDITOR_PYODIDE_CACHE, asset));
+      const type = asset.endsWith('.wasm') ? 'application/wasm' : asset.endsWith('.json') ? 'application/json'
+        : /\.m?js$/.test(asset) ? 'text/javascript' : 'application/octet-stream';
+      return route.fulfill({ contentType: type, headers: { 'access-control-allow-origin': '*' }, body });
+    }
+  }
   return route.continue();
 });
 const id = name => page.locator('#' + name);
 const avatar = page.locator('.senpai-resident > button');
 const bubble = page.locator('.senpai-callout');
 const panel = id('operation-help');
-const hint = panel.locator('[data-help-topic="code-help"]');
-const independent = panel.locator('.senpai-help-notice a');
+const hint = panel.locator('[data-help-topic="conversation"]');
+const independent = panel.getByRole('link', { name: 'ヘルプを別タブで開く' });
+const results = panel.locator('.tool-help__content');
 const review = id('find-errors');
 const setCode = code => page.evaluate(value => document.querySelector('#code-cell .CodeMirror').CodeMirror.setValue(value), code);
 const guide = text => page.waitForFunction(text => document.querySelector('.senpai-callout p')?.textContent.includes(text), text);
@@ -82,10 +95,9 @@ try {
   const advice = hint.locator('.senpai-private-advice');
   assert.match(await advice.getByRole('status').textContent(), /学校アカウントに接続してください/);
   assert.equal(await advice.getByRole('button', { name: '学校アカウントに接続', exact: true }).isEnabled(), true);
-  await hint.getByRole('button', { name: '情報科ヘルプデスクを開く' }).click();
-  await independent.waitFor();
-  assert.equal(await independent.getAttribute('href'), 'https://joho.kaijo.ed.jp/help-desk/preview/?app=pythoneditor&mode=course');
-  await panel.locator('.tool-help__topics').selectOption('code-help');
+  await advice.getByRole('button', { name: 'ヘルプデスクに引き継ぐ' }).click();
+  await hint.getByRole('log').getByText(/こちらで使い方を案内します/).waitFor();
+  assert.ok(await hint.getByRole('log').getByRole('heading', { name: /行目のヒント/ }).count());
   assert.deepEqual(externalPosts, []);
   const guideText = await hint.textContent();
   const dockToggle = panel.getByRole('button', { name: '右に固定', exact: true });
@@ -105,9 +117,9 @@ try {
   await id('settings-menu').locator('summary').first().click();
   assert.equal(await id('help-button').evaluate(button => button.parentElement.id), 'topbar');
   await id('help-button').click();
-  await independent.waitFor();
+  await hint.getByRole('log').getByText(/こちらで使い方を案内します/).waitFor();
   assert.equal(await id('settings-menu').getAttribute('open'), null);
-  await panel.locator('.tool-help__topics').selectOption('code-help');
+  assert.ok(await hint.getByRole('log').getByRole('heading', { name: /行目のヒント/ }).count());
   assert.equal(await hint.textContent(), guideText);
   assert.equal(await dockToggle.getAttribute('data-tip'), '小窓に戻す');
   await dockToggle.click();
@@ -141,7 +153,7 @@ try {
   await avatar.press('Enter');
   assert.equal(await hint.textContent(), guideText);
   await setCode('print(99)');
-  await hint.getByText('表示中のヒントは前の実行についてのものです。').waitFor();
+  await hint.getByText('前の実行についてのヒントです。', { exact: true }).last().waitFor();
   assert.ok(await hint.getByRole('button', { name: /行目へ/ }).first().isDisabled());
   console.log('PASS runtime help, no submission, fixed and floating layout, native keyboard resize, minimize/reopen, outdated run guard');
 
@@ -159,7 +171,8 @@ try {
   await panel.locator('[data-help-close]').click();
   await id('help-button').press('Enter');
   await independent.waitFor();
-  await panel.locator('.tool-help__topics').press('Escape');
+  assert.equal(await independent.getAttribute('href'), 'https://joho.kaijo.ed.jp/help-desk/preview/?app=pythoneditor&mode=course');
+  await results.press('Escape');
   await page.waitForFunction(() => document.activeElement.matches('#help-button'));
   assert.equal(await bubble.isHidden(), true);
   await avatar.press('Enter');

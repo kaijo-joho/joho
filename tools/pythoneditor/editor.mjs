@@ -2800,7 +2800,7 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=20261224-help-frame');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=conversation1');
       courseSenpai = createCourseSenpai({
         ...helpOptions, closeMenus, guide: courseSenpaiGuide, currentRun: () => diagnosticRun()?.runId,
         goToLine: goToErrorLine, refreshEditor: () => cm?.refresh(),
