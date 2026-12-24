@@ -43,6 +43,15 @@ body[data-py21] #question-nav :is(#set-label, .set-picker) { display: none; }
 body:has(#workspace[data-active-quiz]) :is(.question-actions, #formal-submit, #input-settings) { display: none; }
 
 #py21-quiz-panel .cell-heading { margin-block-end: .55em; }
+#py21-quiz-title { min-inline-size: 0; overflow-wrap: anywhere; }
+.py21-quiz-heading-states {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .4em .65em;
+  margin-inline-start: auto;
+}
 #py21-quiz-intro { margin-block: .6em 0; }
 .py21-quiz-help { margin-block: .25em .75em; }
 .py21-quiz-help summary {

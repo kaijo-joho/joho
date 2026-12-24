@@ -594,7 +594,7 @@ body[data-production-course] #py21-practice-editor:has(> #lesson-practice:not([h
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: .4em .65em;
+  gap: .2em;
 }
 .course-work-controls, .course-work-actions {
   display: flex;
@@ -643,24 +643,7 @@ body[data-production-course] #py21-practice-editor:has(> #lesson-practice:not([h
 }
 .course-work-actions:not(:has(> :not([hidden]))) { display: none; }
 .course-work-status { margin: 0; font-size: .85em; }
-#course-quiz-work { margin-block-end: .75rem; }
-.course-work-status > div:not([hidden]) {
-  display: inline-flex;
-  align-items: baseline;
-  gap: .4em;
-  border: 1px solid var(--message-line, var(--line));
-  border-radius: 6px;
-  padding: .2em .55em;
-  background: var(--message-bg, var(--bg));
-}
-.course-work-status dt { font-weight: 650; }
-.course-work-status dd { margin: 0; color: var(--message-text, var(--muted)); }
-#workspace #course-question-work:not([hidden]) { gap: .2em; }
-#course-question-work > div:not([hidden]) {
-  border: 0;
-  padding: 0;
-  background: transparent;
-}
+.course-work-status dd { margin: 0; }
 .course-heading-icon {
   display: inline-grid;
   position: relative;
@@ -669,12 +652,12 @@ body[data-production-course] #py21-practice-editor:has(> #lesson-practice:not([h
   block-size: 44px;
   padding: 0;
 }
-#course-question-work .course-state-icon {
+.course-work-status .course-state-icon {
   color: var(--message-text, var(--muted));
   border-color: transparent;
   background: transparent;
 }
-#course-question-work .course-state-icon:hover {
+.course-work-status .course-state-icon:hover {
   background: var(--message-bg, var(--hover));
 }
 .course-state-text { display: none; }
@@ -702,7 +685,7 @@ body[data-production-course] #py21-practice-editor:has(> #lesson-practice:not([h
   }
   #course-question-work .course-state-icon .tool-icon { flex: none; }
   #course-question-work .course-state-mark { inset-inline: 18px auto; }
-  .course-state-text { display: inline; overflow-wrap: anywhere; }
+  #course-question-work .course-state-text { display: inline; overflow-wrap: anywhere; }
 }
 #course-code-link {
   border: 1px solid var(--line);

@@ -2,6 +2,7 @@ import { joinExampleOutput } from './prompt.mjs?v=20261218-lesson-flow1';
 import { highlightPythonExample } from './python-syntax.mjs?v=20261218-lesson-code1';
 
 const DRAFT = 'py21-pilot-v1/quiz-draft';
+const BLANK_LABEL = /\[([ア-ン])\]|［([ア-ン])］/g;
 const LEGACY_BLANK_LABELS = 'アイウエオカキクケコサシスセソタチツテト';
 const $ = id => document.getElementById(id);
 const requestId = value => typeof value === 'string' && /^[a-f0-9]{32}$/.test(value);
@@ -32,10 +33,10 @@ function markdown(text) {
   } else node.textContent = text;
   return node;
 }
-function renderCodeBlanks(code) {
-  const blanks = [...code.textContent.matchAll(/\[([ア-ン])\]/g)];
+function renderQuizBlanks(container) {
+  const blanks = [...container.textContent.matchAll(BLANK_LABEL)];
   if (!blanks.length) return;
-  const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
   const nodes = [];
   let offset = 0;
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -43,17 +44,20 @@ function renderCodeBlanks(code) {
     offset += node.length;
   }
 
-  // ハイライトで別の要素に分かれた角括弧とカナを、後ろから一つの空欄にする。
+  // 装飾で要素が分かれていても、角括弧とカナを後ろから一つの空欄にする。
   const range = document.createRange();
   for (const match of blanks.reverse()) {
     const start = match.index, end = start + match[0].length;
     const first = nodes.find(part => start < part.end);
     const last = nodes.find(part => end <= part.end);
-    const blank = element('span', match[1], 'py21-quiz-blank');
-    blank.setAttribute('role', 'img');
-    blank.setAttribute('aria-label', '空欄 ' + match[1]);
     range.setStart(first.node, start - first.start);
     range.setEnd(last.node, end - last.start);
+    // 設問文の段落や改行を挟んだ文字列は別々の表記として扱う。
+    if (first !== last && range.cloneContents().querySelector('p, br, pre, ul, ol, li, blockquote')) continue;
+    const label = match[1] ?? match[2];
+    const blank = element('span', label, 'py21-quiz-blank');
+    blank.setAttribute('role', 'img');
+    blank.setAttribute('aria-label', '空欄 ' + label);
     range.deleteContents();
     range.insertNode(blank);
   }
@@ -68,7 +72,7 @@ function appendSample(parent, source, output) {
     program.setAttribute('aria-label', 'コード');
     const code = element('code', source);
     highlightPythonExample(code);
-    renderCodeBlanks(code);
+    renderQuizBlanks(code);
     program.append(code);
     sample.append(program);
   }
@@ -93,7 +97,7 @@ function appendQuizImage(parent, asset) {
 }
 function referencedBlankLabels(prompt) {
   const text = String(prompt ?? '');
-  const labels = new Set(Array.from(text.matchAll(/\[([ア-ン])\]|［([ア-ン])］/g), match => match[1] ?? match[2]));
+  const labels = new Set(Array.from(text.matchAll(BLANK_LABEL), match => match[1] ?? match[2]));
   const token = /^\s*[「『（(\[［【]?\s*([ア-ン])(?![ァ-ヶー])\s*[」』）)\]］】]?/;
   const separator = /^\s*(?:[・、，,／/]|と|および|及び|(?=[「『（(\[［【]))/;
   for (const mention of text.matchAll(/空欄/g)) {
@@ -171,17 +175,23 @@ function sizeRadioChoices(root) {
 }
 
 function appendQuestions(block, section, { answers, change, review, explanations, retry = false }) {
-  if (section.prompt) block.append(markdown(section.prompt));
+  if (section.prompt) {
+    const prompt = markdown(section.prompt);
+    renderQuizBlanks(prompt);
+    block.append(prompt);
+  }
   const sharedCode = appendSample(block, section.code, section.output);
   appendQuizImage(block, section.image);
-  const sharedBlanks = [...(sharedCode?.querySelectorAll('.py21-quiz-blank') ?? [])];
+  const sharedBlanks = [...block.querySelectorAll('.py21-quiz-blank')];
   const references = new Map(section.items.map(item => [item.id, referencedBlankLabels(item.prompt)]));
   const claimedLabels = new Set(Array.from(references.values()).flatMap(labels => [...labels]));
   const blanksByField = new Map();
   for (const item of section.items) {
     const field = element('fieldset', undefined, 'py21-quiz-item');
     field.tabIndex = -1;
-    field.append(element('legend', '(' + item.number + ') ' + item.prompt));
+    const legend = element('legend', '(' + item.number + ') ' + item.prompt);
+    renderQuizBlanks(legend);
+    field.append(legend);
     const list = element('div', undefined, item.choices.length ? 'py21-quiz-radio-choices' : 'py21-quiz-choices');
     const mark = review?.get(item.id);
     appendSample(field, item.code, item.output);
