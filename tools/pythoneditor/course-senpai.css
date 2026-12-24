@@ -19,6 +19,7 @@
 [hidden].senpai-resident, .senpai-resident [hidden] { display: none !important; }
 body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px; }
 .senpai-resident > button {
+  position: relative;
   display: grid;
   flex: none;
   place-items: center;
@@ -27,6 +28,16 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
   padding: 3px;
   border-radius: 50%;
   box-shadow: 0 2px 10px #20364a20;
+}
+.senpai-resident > button[data-new-guide]::after {
+  content: "";
+  position: absolute;
+  inset: 1px 1px auto auto;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+  background: var(--accent);
 }
 .senpai-face {
   flex: none;
@@ -62,6 +73,7 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
 }
 
 .senpai-window { z-index: 18; }
+.course-save-panel[popover] { inset: auto; margin: 0; color: var(--text); }
 .senpai-window .tool-help__header { flex-wrap: wrap; }
 .senpai-window .tool-help__heading { flex: 1 1 8em; }
 .senpai-window .tool-help__header-controls { display: flex; align-items: center; max-width: 100%; margin-inline-start: auto; }
@@ -150,7 +162,28 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
 .senpai-advice-count[data-over-limit] { color: var(--danger); }
 .senpai-advice-quota { font-weight: 650; }
 .senpai-private-advice button { justify-self: start; margin-block: .15em; }
-.senpai-private-advice [role="status"]:empty { display: none; }
+.senpai-private-advice [role="status"]:empty,
+.senpai-advice-quota:empty,
+.senpai-window [data-advice-retry-reason]:empty { display: none; }
+.senpai-pending {
+  margin-block-end: .75em;
+  padding: .5em .75em;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--accent-soft);
+}
+.senpai-pending p { margin: 0 0 .35em; }
+.senpai-sent-code pre {
+  max-height: 14em;
+  overflow: auto;
+  padding: .5em;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+}
+.senpai-sent-code code > span { display: block; min-width: max-content; }
+.senpai-sent-code .senpai-review-line { background: var(--accent-soft); }
+.senpai-code-line-number { margin-inline-end: 1em; color: var(--muted); }
 .senpai-window [data-help-topic="ai-history"] details { margin-block: .6em; }
 .senpai-window [data-help-topic="ai-history"] summary { cursor: pointer; }
 

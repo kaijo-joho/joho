@@ -92,8 +92,9 @@ function closeCourseSave(restoreFocus = false) {
   if (!toggle) return;
   const panel = $(toggle.getAttribute('aria-controls'));
   const focusInside = panel.contains(document.activeElement);
-  panel.hidden = true;
   toggle.setAttribute('aria-expanded', 'false');
+  if (panel.hasAttribute('popover') && panel.matches(':popover-open')) panel.hidePopover();
+  panel.hidden = true;
   if (restoreFocus && focusInside) toggle.focus({ preventScroll: true });
 }
 function closeMenus(restoreFocus=false) {
@@ -147,12 +148,15 @@ function setupCourseSaveMenu(tooltip) {
   const menus = [...controls.querySelectorAll('.course-save-toggle')].map(toggle =>
     [$(toggle.getAttribute('aria-controls')), toggle]);
   for (const [panel, toggle] of menus) {
+    // 小窓と重なっても保存メニューを前面に置く。DOM上の順序と開閉手順は共通。
+    if (typeof panel.showPopover === 'function') panel.setAttribute('popover', 'manual');
     toggle.addEventListener('click', () => {
       const open = panel.hidden;
       closeMenus();
       tooltip?.hide();
       if (open) {
         panel.hidden = false;
+        if (panel.hasAttribute('popover')) panel.showPopover();
         toggle.setAttribute('aria-expanded', 'true');
         placeCourseSave();
       }
@@ -1825,6 +1829,7 @@ function showErrorHint(location, opener = document.activeElement) {
       !result.diagnostics?.locations?.some(item => item.source === 'setup');
     const consultation = maySend ? {
       runId: result.runId, code: result.code, kind: result.error ? 'error' : 'output',
+      problem: { questionId: question.questionId, version: question.version }, title: question.title,
       errorName: result.error ? safeErrorName : '',
       evidence: result.error
         ? [safeErrorName, location?.message || result.diagnostics?.message].filter(Boolean).join(': ')
@@ -2795,14 +2800,21 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=python-course-advice-limits1');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=python-course-advice-recovery1');
       courseSenpai = createCourseSenpai({
         ...helpOptions, guide: courseSenpaiGuide, currentRun: () => diagnosticRun()?.runId,
         goToLine: goToErrorLine, refreshEditor: () => cm?.refresh(),
         privateAdviceClient: () => productionTestSchool && !trialSuspended &&
           cloudPanel?.connected && cloudPanel.drafts?.connected && cloudPanel.client?.session.stage?.privateAdvice === true
           ? cloudPanel.client : null,
-        privateAdviceFailure: (client, error) => cloudPanel?.privateAdviceFailure(client, error)
+        privateAdviceFailure: (client, error) => cloudPanel?.privateAdviceFailure(client, error),
+        privateAdviceProblemTitle: ref => findDraftQuestion(ref)?.title || '設問 ' + ref.questionId,
+        openAdviceAuthorization: event => {
+          event.stopPropagation();
+          closeMenus();
+          $('status-menu').open = true;
+          $('production-test-store-login').focus({ preventScroll: true });
+        }
       });
       help = courseSenpai;
       $('find-errors').setAttribute('aria-controls', help.root.id);

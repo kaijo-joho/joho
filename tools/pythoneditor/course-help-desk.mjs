@@ -126,10 +126,5 @@ export function mountCourseHelpDesk(section, { isActive, onClose }) {
       if (state === 'idle') load();
       focus();
     },
-    reset() {
-      discard();
-      update('idle');
-      if (isActive()) load();
-    },
   };
 }
