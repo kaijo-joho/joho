@@ -13,6 +13,9 @@
   phases: {setup: '大会と出場校', draw: '抽選', result: '試合結果'}, main: 'lot',
   examples: {inTitle: '例：春季高校野球大会 本大会', inDate: '例：4月1日〜4月20日', inPlace: '例：市民球場 ほか'},
   dummy: 'ダミー#高校',   // まとめて入力の［ダミーを入れる］で使う名前。# が番号になる
+  // 日程：試合ごとの項目。labels：画面での名前、examples：書き方の例。
+  // ならびを変えるときは order: ['date', 'place', 'time']、表での行の組み方を変えるときは lines: [['date'], ['place', 'time']] のように書き足す
+  sched: {labels: {place: '球場'}, examples: {date: '例：7/5(日)', time: '例：8:30', place: '例：市民'}},
   // 連盟の Excel：この 3 つの見出しがならぶシートから出場校を読み、place の列に番号を書く。label：画面での呼び名
   excel: {no: '抽選順', name: '学校名', place: 'トーナメント番地', label: '番地',
     tag: /^\d{1,2}[A-Z]$/, tagName: '予選の代表'},   // 表のシートで、番号のとなりに「1A」などと書いてある枠は、代表のために先に取っておく

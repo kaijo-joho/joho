@@ -382,12 +382,38 @@ T.wouldLose = (doc, fn) => {
   return had.filter(id => !d.results[id]);
 };
 
+// ---------- 日程（試合ごとの日にち・時間・会場） ----------
+// 結果とは別に持つ：doc.sched = {size: 枠の数, at: {試合 ID: {date, time, place}}}。勝ち上がりを直しても消えない。
+// 項目の名前・並び・表での行の組み方は form で決める（モードの sched で変えられる。項目を足すときは order・labels・lines に英小文字の名前で書き足す）
+T.SCHED = {name: '日程', order: ['date', 'time', 'place'], labels: {date: '日にち', time: '時間', place: '会場'},
+  examples: {date: '例：10/8(木)', time: '例：9:00', place: '例：第1体育館'}, lines: [['date'], ['place', 'time']]};
+T.schedForm = o => Object.assign({}, T.SCHED, o, {labels: Object.assign({}, T.SCHED.labels, o && o.labels), examples: Object.assign({}, T.SCHED.examples, o && o.examples)});
+T.schedAt = (doc, id) => doc.sched.at[id] || {};
+// 書いた項目だけを変える（空にした項目は消す）
+T.setSched = (doc, id, vals) => {
+  const x = Object.assign({}, doc.sched.at[id]);
+  for (const k of Object.keys(vals)){ const s = str(vals[k], T.LIMIT.sched).trim(); if (s) x[k] = s; else delete x[k]; }
+  if (Object.keys(x).length){ doc.sched.at[id] = x; doc.sched.size = doc.slots.length; } else delete doc.sched.at[id];
+  if (!Object.keys(doc.sched.at).length) doc.sched.size = 0;
+};
+// 表に出す行（空の行は出さない）
+T.schedLines = (x, form) => form.lines.map(l => l.map(k => x[k]).filter(Boolean).join(' ')).filter(Boolean);
+// なくなった試合の日程を消し、消した数を返す。枠の数が変わったら、どの試合のものか分からなくなるので全部消す。組み合わせを決めていない間は残しておく
+T.pruneSched = doc => {
+  const at = doc.sched.at, ids = Object.keys(at);
+  if (!ids.length || doc.draw.mode === 'yet' && !doc.lot) return 0;
+  const st = T.compute(doc), gone = ids.filter(id => { const m = st.byId.get(id); return doc.sched.size !== doc.slots.length || !m || m.kind !== 'match'; });
+  gone.forEach(id => { delete at[id]; });
+  if (gone.length === ids.length) doc.sched.size = 0;
+  return gone.length;
+};
+
 // ---------- 文書 ----------
-T.blankDoc = () => ({app: T.APP, version: T.VERSION, name: '無題', title: '', date: '', place: '', sub: '', entries: [], slots: [null, null], results: {}, third: false,
+T.blankDoc = () => ({app: T.APP, version: T.VERSION, name: '無題', title: '', date: '', place: '', sub: '', entries: [], slots: [null, null], results: {}, third: false, sched: {size: 0, at: {}},
   lot: null,   // 抽選会の途中の様子（していなければ null）
   phase: 'setup',   // 段階：'setup' ① 大会と参加者・'draw' ② 組み合わせを決める・'result' ③ 結果を入れる
   draw: {mode: 'yet', seeds: 0, avoid: true},
-  view: {layout: 'h', nums: true, scores: true, affil: true, red: true}});
+  view: {layout: 'h', nums: true, scores: true, sched: true, affil: true, red: true}});
 // 組み合わせの作り方：yet はまだ決めていない（slots は仮のもので、表は見せない）。入力順・ランダム・直接編集・CSV・抽選会（表示のためだけ。並べ方は T.place が order と random を使い分ける）
 T.DRAW_MODES = ['yet', 'order', 'random', 'direct', 'csv', 'lot'];
 // 組み合わせをまだ決めていない状態にする（結果も消える）
@@ -396,8 +422,20 @@ T.resetDraw = doc => { doc.slots = T.place(doc.entries, {mode: 'order'}); doc.re
 T.subLine = doc => [doc.date, doc.place, doc.sub].map(s => s.trim()).filter(Boolean).join('　');
 T.newId = used => { let i = used.size + 1; while (used.has('e' + i)) i++; used.add('e' + i); return 'e' + i; };
 const str = (v, max) => typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').slice(0, max) : '';
-T.LIMIT = {name: 40, affil: 30, title: 80, date: 40, place: 60, sub: 120, score: 12, note: 40, docName: 60};
+T.LIMIT = {name: 40, affil: 30, title: 80, date: 40, place: 60, sub: 120, score: 12, note: 40, sched: 20, docName: 60};
 const okPrev = (s, n) => s.length >= 2 && s.length <= T.MAX && (s.length & (s.length - 1)) === 0 && s.length >= n;
+// 読み込んだ日程を確かめて入れる（形が合わないものは捨てる）
+function readSched(d, o){
+  const sc = o.sched && typeof o.sched === 'object' ? o.sched : {}, at = sc.at && typeof sc.at === 'object' ? sc.at : {};
+  for (const id of Object.keys(at)){
+    if (!/^(\d{1,2}-\d{1,3}|3rd)$/.test(id) || !at[id] || typeof at[id] !== 'object') continue;
+    const x = {}; for (const k of Object.keys(at[id]).slice(0, 8)){ const v2 = /^[a-z]{1,16}$/.test(k) && str(at[id][k], T.LIMIT.sched).trim(); if (v2) x[k] = v2; }
+    if (Object.keys(x).length) d.sched.at[id] = x;
+  }
+  if (Object.keys(d.sched.at).length) d.sched.size = Number.isInteger(sc.size) ? sc.size : 0;
+  T.pruneSched(d);
+  return d;
+}
 // 読み込んだ内容を確かめて、足りないところを補う（ファイル・ブラウザの保存・元に戻すから読むとき）
 T.sanitize = o => {
   if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('トーナメント表のデータではありません');
@@ -421,7 +459,7 @@ T.sanitize = o => {
   if (sp.length && sp.length <= T.MAX && new Set(sp).size === sp.length && Number.isInteger(dr.size) && dr.size <= T.MAX && sp.every(x => Number.isInteger(x) && x >= 0 && x < dr.size)){ d.draw.spots = sp.slice(); d.draw.size = dr.size; }
   if (['lot', 'direct'].includes(d.draw.mode) && [1, 2, 3].includes(dr.enter)) d.draw.enter = dr.enter;
   const v = o.view && typeof o.view === 'object' ? o.view : {};
-  d.view = {layout: ['h', 'both', 'v'].includes(v.layout) ? v.layout : 'h', nums: v.nums !== false, scores: v.scores !== false, affil: v.affil !== false, red: v.red !== false};
+  d.view = {layout: ['h', 'both', 'v'].includes(v.layout) ? v.layout : 'h', nums: v.nums !== false, scores: v.scores !== false, sched: v.sched !== false, affil: v.affil !== false, red: v.red !== false};
   d.third = o.third === true;
   // 組み合わせ：大きさが 2 のべき乗で、参加者がちょうど 1 回ずつ入っていればそのまま使う
   const sl = Array.isArray(o.slots) ? o.slots : null;
@@ -452,7 +490,7 @@ T.sanitize = o => {
     d.lot = Object.assign({}, L, {drawn, prev: T.fitSlots(prev, d.entries) || T.place(d.entries, {mode: 'order'})});
     if (taken.size === n){ d.lot = null; d.draw.mode = 'lot'; }
     d.phase = 'draw';
-    if (d.lot) return d;
+    if (d.lot) return readSched(d, o);
   }
   // 段階。書いていない前の版（0.2 まで）のファイルは、結果が入っていれば ②
   d.phase = ['setup', 'draw', 'result'].includes(o.phase) ? o.phase : Object.keys(d.results).length ? 'result' : 'draw';
@@ -460,7 +498,7 @@ T.sanitize = o => {
   if (d.draw.mode === 'order' && d.phase === 'draw' && !Object.keys(d.results).length && d.entries.some(e => e.fix)) d.draw.mode = 'yet';
   if (d.entries.length < 2){ d.phase = 'setup'; d.draw.mode = 'yet'; }
   if (d.draw.mode === 'yet'){ T.resetDraw(d); if (d.phase === 'result') d.phase = 'draw'; }
-  return d;
+  return readSched(d, o);
 };
 
 // ---------- まとめて入力 ----------
@@ -625,14 +663,16 @@ T.matchRoster = (doc, rows) => {
 };
 
 // ---------- 結果の表（コピー・CSV） ----------
-T.resultRows = (doc, st) => {
+T.resultRows = (doc, st, form) => {
   st = st || T.compute(doc);
   const nm = new Map(doc.entries.map(e => [e.id, e.name || '（名前なし）']));
   const who = x => x ? nm.get(x) || '' : '';
   const rows = [['試合番号', '回戦', '参加者1', '得点1', '得点2', '参加者2', '勝ち', 'メモ']];
+  const f = form || T.SCHED, keys = Object.keys(doc.sched.at).length ? f.order : [];   // 日程は、書いてあるときだけ右に足す
+  rows[0].push(...keys.map(k => f.labels[k]));
   for (const m of st.all){
     const sc = (m.res && m.res.sc) || {};
-    rows.push([String(m.no), m.id === '3rd' ? '3位決定戦' : T.roundName(m.r, st.R), who(m.a), m.a ? sc[m.a] || '' : '', m.b ? sc[m.b] || '' : '', who(m.b), who(m.w), (m.res && m.res.note) || '']);
+    rows.push([String(m.no), m.id === '3rd' ? '3位決定戦' : T.roundName(m.r, st.R), who(m.a), m.a ? sc[m.a] || '' : '', m.b ? sc[m.b] || '' : '', who(m.b), who(m.w), (m.res && m.res.note) || '', ...keys.map(k => T.schedAt(doc, m.id)[k] || '')]);
   }
   return rows;
 };

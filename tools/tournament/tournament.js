@@ -46,6 +46,8 @@ $('modeSel').onchange = () => {
   if (u.href === location.href) location.reload(); else location.replace(u.href);
 };
 
+const SCHED = T.schedForm(MODE && MODE.sched);   // 日程の項目（名前・並び・表での行の組み方）
+
 // ===================== 文書 =====================
 // doc の形は tournament-core.js の blankDoc（参加者・組み合わせ slots・結果 results・表の形 view）
 let doc = T.blankDoc();
@@ -69,13 +71,15 @@ function edit(fn, o = {}){
   const before = contentJSON(doc);
   fn();
   const pruned = T.prune(doc);
+  const lostSched = T.pruneSched(doc);
   if (contentJSON(doc) === before) return false;
   if (!(o.typing && typing === o.typing)){ hist.undo.push(before); if (hist.undo.length > 300) hist.undo.shift(); }
   hist.redo.length = 0;
   typing = o.typing || null;
   // 知らせは 1 つずつしか出せないので、呼び出し元の知らせ（o.msg）と、消した結果の知らせをまとめる
   const prunedMsg = pruned ? '勝ち上がりが変わったので、' + pruned + ' 試合の結果を消しました（元に戻すで戻せます）' : '';
-  if (o.msg || prunedMsg) toast([o.msg, prunedMsg].filter(Boolean).join('。'), prunedMsg ? 5000 : undefined);
+  const schedMsg = lostSched ? '表の形が変わったので、' + lostSched + ' 試合の' + SCHED.name + 'を消しました（元に戻すで戻せます）' : '';
+  if (o.msg || prunedMsg || schedMsg) toast([o.msg, prunedMsg, schedMsg].filter(Boolean).join('。'), prunedMsg || schedMsg ? 5000 : undefined);
   refresh(o.keep);
   changed();
   return true;
@@ -178,6 +182,62 @@ $('btnRemake').onclick = async () => {
   lot.last = null; lot.pick = ''; edit(() => T.resetDraw(doc), {msg: '組み合わせを消しました'});
   const b = $('sheet').querySelector('[data-make]'); if (b) b.focus();
 };
+// ---- 日程をまとめて入れる ----
+// 試合ごとの欄を回戦別にならべる。［反映する］まで表は変えず、反映は 1 回の変更にする
+let schedIn = new Map();   // 試合 ID → {項目: 入力欄}
+const schedDirty = () => [...schedIn].some(([id, f]) => SCHED.order.some(k => f[k].value.trim() !== (T.schedAt(doc, id)[k] || '')));
+function openSched(){
+  closePops(); schedLists(); schedIn = new Map();
+  const box = $('schedRows'), field = (k, label) => el('input', '', {type: 'text', maxlength: T.LIMIT.sched, list: 'dl-' + k, 'data-k': k, autocomplete: 'off', 'aria-label': label + 'の' + SCHED.labels[k], placeholder: SCHED.labels[k]});
+  const groups = []; for (const m of st.all){ const h = m.id === '3rd' ? '3位決定戦' : T.roundName(m.r, st.R), g = groups[groups.length - 1]; if (g && g.h === h) g.ms.push(m); else groups.push({h, ms: [m]}); }
+  box.replaceChildren(...groups.map(g => {
+    const sec = el('section', 'sc-round'), h = el('h3'); h.textContent = g.h + '（' + g.ms.length + ' 試合）'; sec.append(h);
+    if (g.ms.length > 1){   // 回戦の全部に同じことを入れる
+      const r = el('div', 'sc-row sc-all'), t = el('span', 'sc-who'), b = el('button', 'sbtn', {type: 'button'}), f = SCHED.order.map(k => field(k, g.h + 'の全部'));
+      f.forEach(i => { i.placeholder = SCHED.examples[i.dataset.k] || SCHED.labels[i.dataset.k]; }); t.textContent = '同じことをまとめて入れる'; b.textContent = g.ms.length + ' 試合ぜんぶに入れる';
+      b.onclick = () => {
+        const on = f.filter(i => i.value.trim()); if (!on.length){ schedInfo('先に、上の欄に書いてください'); return f[0].focus(); }
+        for (const m of g.ms) for (const i of on) schedIn.get(m.id)[i.dataset.k].value = i.value.trim();
+        schedInfo(g.h + 'の ' + g.ms.length + ' 試合に入れました（ちがう試合は、下で直せます）');
+      };
+      const cells = el('div', 'sc-cells'); cells.append(...f); r.append(t, cells, b); sec.append(r);
+    }
+    for (const m of g.ms){
+      const r = el('div', 'sc-row'), no = el('span', 'sc-no'), who = el('span', 'sc-who'), cells = el('div', 'sc-cells'), f = {};
+      no.textContent = m.no; const nm = p => p === undefined || T.isLotSpot(p) ? '未定' : nameOf(p);
+      who.textContent = m.a === undefined && m.b === undefined ? '対戦は未定' : nm(m.a) + ' 対 ' + nm(m.b); who.title = who.textContent;
+      for (const k of SCHED.order){ f[k] = field(k, '試合 ' + m.no); f[k].value = T.schedAt(doc, m.id)[k] || ''; cells.append(f[k]); }
+      schedIn.set(m.id, f); r.append(no, who, cells); sec.append(r);
+    }
+    return sec;
+  }));
+  schedInfo(''); $('dlgSched').showModal(); box.scrollTop = 0; const first = box.querySelector('input'); if (first) first.focus();
+}
+const schedInfo = t => { $('schedInfo').textContent = say(t); };
+$('btnSched').onclick = openSched;
+$('schedOk').onclick = () => {
+  $('dlgSched').close();
+  edit(() => { for (const [id, f] of schedIn) T.setSched(doc, id, Object.fromEntries(SCHED.order.map(k => [k, f[k].value]))); }, {msg: SCHED.name + 'を入れました'});
+};
+async function schedCancel(){
+  if (schedDirty() && await confirmDialog('書いた' + SCHED.name + 'を捨てますか', '［反映する］を押していないので、いま書いたことは表に入っていません。', [['書くのを続ける', null], ['捨てて閉じる', 'ok', true]]) !== 'ok') return;
+  $('dlgSched').close();
+}
+$('schedNo').onclick = schedCancel;
+$('dlgSched').addEventListener('cancel', e => { if (e.target === $('dlgSched')){ e.preventDefault(); schedCancel(); } });
+// Enter は下の試合の同じ欄へ。Excel などの表を貼り付けると、その欄から右と下へ順に入る
+$('schedRows').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.isComposing || e.target.tagName !== 'INPUT') return;
+  e.preventDefault(); const col = [...schedIn.values()].map(f => f[e.target.dataset.k]), n = col[col.indexOf(e.target) + 1];
+  if (col.includes(e.target)) (n || $('schedOk')).focus(); else e.target.closest('.sc-all').querySelector('button').focus();
+});
+$('schedRows').addEventListener('paste', e => {
+  const t = (e.clipboardData ? e.clipboardData.getData('text/plain') : '').replace(/\r/g, '').replace(/\n+$/, ''), rows = [...schedIn.values()], at = rows.findIndex(f => Object.values(f).includes(e.target));
+  if (at < 0 || !/[\t\n]/.test(t)) return;
+  e.preventDefault(); const c = SCHED.order.indexOf(e.target.dataset.k), src = t.split('\n'); let n = 0;
+  src.forEach((l, i) => { if (rows[at + i]){ n++; l.split('\t').forEach((v, j) => { const k = SCHED.order[c + j]; if (k) rows[at + i][k].value = v.trim().slice(0, T.LIMIT.sched); }); } });
+  schedInfo(n + ' 試合に貼り付けました' + (src.length > n ? '（残りの ' + (src.length - n) + ' 行は、試合がないので入れていません）' : ''));
+});
 $('btnOut').onclick = () => { openTools(false); if (openPane !== 'exp') openSide('exp'); };
 // 組み合わせの変更（fn は文書を受け取って変える）。③ ではできない。消える結果があれば、変える前に確かめる
 async function drawEdit(fn, o){
@@ -686,7 +746,7 @@ $('drawOk').onclick = () => {
 
 // ===================== 中央：トーナメント表を描く =====================
 const FONT = '-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif';
-const SZ = {name: 13, affil: 11, num: 9.5, score: 12, round: 11.5, title: 18, sub: 12.5, champ: 14};
+const SZ = {name: 13, affil: 11, num: 9.5, score: 12, when: 8.5, round: 11.5, title: 18, sub: 12.5, champ: 14};
 const mctx = document.createElement('canvas').getContext('2d');
 const tw = (s, px, bold) => { mctx.font = (bold ? '700 ' : '') + px + 'px ' + FONT; return mctx.measureText(String(s)).width; };
 const f1 = v => Math.round(v * 10) / 10;
@@ -727,6 +787,11 @@ function buildSheet(o){
   const scOf = m => { const r = (m.res && m.res.sc) || {}; return [m.a, m.b].map(p => v.scores && p && r[p] || ''); };
   const scSize = t => Math.max(7.5, Math.min(SZ.score, SZ.score * 28 / Math.max(1, tw(t, SZ.score, true))));
   const scText = (m, s, t, x, y, anchor) => { const p = s ? m.b : m.a; text(x, y, esc(t), {size: f1(scSize(t)), anchor, fill: m.w ? (m.w === p ? pal.win : pal.mute) : pal.ink, bold: m.w === p}); };
+  // 日程：二股の線のあいだ、試合番号の手前に小さく出す。長いときは字を小さくする
+  const whenOf = m => v.sched && m.kind === 'match' ? T.schedLines(T.schedAt(doc, m.id), SCHED) : [];
+  const wSize = t => Math.max(5, Math.min(SZ.when, SZ.when * 84 / Math.max(1, tw(t, SZ.when)))), wW = t => tw(t, wSize(t));
+  const whens = st.all.map(whenOf), whenW = Math.max(0, ...whens.flat().map(wW)), whenN = Math.max(0, ...whens.map(l => l.length)), WH = 10.5;
+  const whenText = (m, x, y, anchor) => whenOf(m).forEach((t, i) => text(x, y + i * WH, esc(t), {size: f1(wSize(t)), anchor, fill: pal.mute}));
   // 線の当たり：試合 m の側 s（0＝a・1＝b）の線を押すと、その人の勝ちにする（もう一度で取り消す）
   const sideHit = (m, s, p1, p2) => {
     if (!screen || drawing() || !m || m.kind !== 'match' || m.a === undefined || m.b === undefined) return;
@@ -765,13 +830,17 @@ function buildSheet(o){
     else { walk(n.kids[0], n.d, map, n, 0, false, leafLabel); walk(n.kids[1], n.d, map, n, 1, false, leafLabel); deco(n, map); }
   };
   // 試合の得点・番号・クリックの当たり
-  const COL = 74, U = v.layout === 'v' ? 34 : 30, ROW = 58;
+  // 日程を出すときは、番号や手前の得点と重ならないように、線の間を広げる
+  const COL = whenN ? Math.max(74, whenW + (v.scores ? 52 : 24) + (v.nums ? Math.max(15, tw(String(st.all.length), SZ.num) + 7) : 0)) : 74;
+  const U = v.layout !== 'v' ? 30 : Math.max(34, whenN ? whenW + 8 : 0), ROW = 58 + (whenN > 1 ? 6 : 0);
   const deco = (n, map) => {
     const m = n.m, [jx, jy] = map.pt(n.b, n.d), sc = scOf(m), no = v.nums && m.no;
     const nw = no ? Math.max(15, tw(String(m.no), SZ.num) + 7) : 0, sw = Math.max(0, ...sc.map(t => t ? tw(t, scSize(t), true) : 0));
     const vert = map.kind === 'v', dir = map.kind === 'm' ? -1 : 1;
     // 番号は二股の線のあいだ（合流する手前）。得点は合流したあとの線の両わきで、上（左）の人は上（左）に
     if (no){ if (vert) numMark(jx, jy + 12, m.no, 'middle'); else numMark(jx - dir * 5, jy, m.no, dir > 0 ? 'end' : 'start'); }
+    const wh = whenOf(m), ww = Math.max(0, ...wh.map(wW));
+    if (vert) whenText(m, jx, jy + (no ? 27.5 : 11), 'middle'); else whenText(m, jx - dir * (no ? nw + 10 : 6), jy - (wh.length - 1) * WH / 2, dir > 0 ? 'end' : 'start');
     sc.forEach((t, s) => {
       if (!t) return;
       if (vert) scText(m, s, t, jx + (s ? 5 : -5), jy - 10, s ? 'start' : 'end');
@@ -781,7 +850,7 @@ function buildSheet(o){
     // p(u, w)：u は勝ち上がる向き、w はそれと直角の向きの、つなぎ目からの長さ
     const p = (u, w) => vert ? [jx + w, jy - u] : [jx + dir * u, jy + w];
     const k = Math.abs(map.pt(n.kids[1].b, n.d)[vert ? 0 : 1] - (vert ? jx : jy)) + 7, C = 7;
-    const L = Math.max(C, no ? (vert ? 22 : nw + 8) : 0), lw = Math.min(k, vert ? nw / 2 + 2 : 9);
+    const L = Math.max(C, (no ? (vert ? 22 : nw + 8) : 5) + (ww ? (vert ? wh.length * WH + 2 : ww + 6) : 0)), lw = Math.min(k, vert ? Math.max(nw, ww) / 2 + 2 : ww ? 12 : 9);
     const Rr = Math.max(C, sw ? (vert ? 18 : sw + 8) : 0), rw = Math.min(k, vert ? sw + 8 : 17);
     hit(m, [p(-C, -k), p(C, -k), p(C, -rw), p(Rr, -rw), p(Rr, rw), p(C, rw), p(C, k), p(-C, k), p(-C, lw), p(-L, lw), p(-L, -lw), p(-C, -lw)]);
   };
@@ -873,14 +942,15 @@ function buildSheet(o){
       [yA, yB].forEach((y, s) => { if (sc[s]) scText(fm, s, sc[s], cx + (s ? 6 : -6), y - 10, s ? 'start' : 'end'); });
       if (v.nums && fm.no) numMark(cx, yM + 15, fm.no, 'middle');
       text(cx, yM + (v.nums ? 33 : 16), '決勝', {size: SZ.round, anchor: 'middle', fill: pal.mute});
-      const [hl, hr] = sc.map(t => Math.max(17, t ? tw(t, scSize(t), true) + 9 : 0)), hy = yT - (sc[0] || sc[1] ? 18 : 8), hb = yM + (v.nums ? 42 : 24);
+      const wn = whenOf(fm).length; whenText(fm, cx, yM + (v.nums ? 48 : 31), 'middle');
+      const [hl, hr] = sc.map(t => Math.max(17, t ? tw(t, scSize(t), true) + 9 : 0)), hy = yT - (sc[0] || sc[1] ? 18 : 8), hb = yM + (v.nums ? 42 : 24) + (wn ? wn * WH + 2 : 0);
       hit(fm, [[cx - hl, hy], [cx + hr, hy], [cx + hr, hb], [cx - hl, hb]]);
     }
     text(cx, champLY, '優勝', {size: SZ.round, anchor: 'middle', fill: pal.mute});
     if (champText) text(cx, champY, champText, {size: SZ.champ, bold: true, anchor: 'middle', fill: pal.win});
     W = 2 * cx;
     if (champW + 2 * pad > W){ W = champW + 2 * pad; }
-    bottom = top + Math.max(maxN - 1, 0) * U + U / 2 + (fm.kind === 'match' ? 30 : 0);
+    bottom = top + Math.max(maxN - 1, 0) * U + U / 2 + (fm.kind === 'match' ? 30 + whenOf(fm).length * WH : 0);
     if (st.third){
       const bw = o.nameW + COL * 1.45 + 6 + 90;
       const t = thirdBlock(Math.max(pad + o.nameW, (W - bw) / 2 + o.nameW), bottom + 22);
@@ -1210,6 +1280,15 @@ function openMatchPop(id, from, toScore){
   onText(note, v => edit(() => { const r = ensureRes(id); r.note = v.slice(0, T.LIMIT.note); }, {typing: 'note:' + id}));
   note.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing){ ev.preventDefault(); hideMatchPop(); } });
   nr.append(nl, note); pop.append(nr);
+  // この試合の日程（対戦する 2 人が決まる前でも書ける）
+  const sg = el('div', 'fp-sched');
+  for (const k of SCHED.order){
+    const lb = el('label'), sp = el('span'), i = el('input', '', {type: 'text', maxlength: T.LIMIT.sched, list: 'dl-' + k, 'data-sched': k, autocomplete: 'off'});
+    sp.textContent = SCHED.labels[k]; i.placeholder = SCHED.examples[k] || ''; i.value = T.schedAt(doc, id)[k] || ''; lb.append(sp, i); sg.append(lb);
+    onText(i, v => edit(() => T.setSched(doc, id, {[k]: v}), {typing: 'sched:' + id + ':' + k}));
+    i.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing){ ev.preventDefault(); hideMatchPop(); } });
+  }
+  schedLists(); pop.append(sg);
   if (!ready){ const p = el('p', 'fp-note'); p.textContent = say('前の試合の結果が入ると、対戦する 2 人が決まります。'); pop.append(p); }
   const ask = el('p', 'fp-ask', {role: 'status'}); ask.id = 'popAsk'; ask.textContent = '勝ったほうの［勝ち］も押してください。'; ask.hidden = true; pop.append(ask);
   const foot = el('div', 'fp-foot');
@@ -1222,6 +1301,13 @@ function openMatchPop(id, from, toScore){
   syncListSel();
   const first = (toScore && pop.querySelector('.sc:not(:disabled)')) || pop.querySelector('.win-btn:not(:disabled)') || ok;
   first.focus();
+}
+// 日程の欄に出す候補（もう書いてある言葉。同じ会場などを選ぶだけで入れられる）
+function schedLists(){
+  for (const k of SCHED.order){
+    let d = $('dl-' + k); if (!d){ d = el('datalist'); d.id = 'dl-' + k; document.body.append(d); }
+    d.replaceChildren(...[...new Set(Object.values(doc.sched.at).map(x => x[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ja', {numeric: true})).slice(0, 40).map(v => new Option('', v)));
+  }
 }
 // 勝ちのボタンと「結果を消す」を、いまの結果に合わせる（打っている欄は描き直さない）
 function syncMatchPop(){
@@ -1357,11 +1443,12 @@ function syncView(){
   const v = doc.view;
   $('viewName').textContent = LAYOUT_NAME[v.layout];
   document.querySelectorAll('#layoutSeg [data-layout]').forEach(b => { b.classList.toggle('on', b.dataset.layout === v.layout); b.setAttribute('aria-pressed', String(b.dataset.layout === v.layout)); });
-  $('optNums').checked = v.nums; $('optScores').checked = v.scores; $('optAffil').checked = v.affil; $('optRed').checked = v.red;
+  $('optNums').checked = v.nums; $('optScores').checked = v.scores; $('optSched').checked = v.sched; $('optAffil').checked = v.affil; $('optRed').checked = v.red;
 }
 $('layoutSeg').onclick = e => { const b = e.target.closest('[data-layout]'); if (b){ zoom.fit = true; edit(() => { doc.view.layout = b.dataset.layout; }); } };
 $('optNums').onchange = e => edit(() => { doc.view.nums = e.target.checked; });
 $('optScores').onchange = e => edit(() => { doc.view.scores = e.target.checked; });
+$('optSched').onchange = e => edit(() => { doc.view.sched = e.target.checked; });
 $('optAffil').onchange = e => edit(() => { doc.view.affil = e.target.checked; });
 $('optRed').onchange = e => edit(() => { doc.view.red = e.target.checked; });
 
@@ -1405,6 +1492,7 @@ function renderList(){
       const p = el('span', 'ml-pt' + (m.w && m.w === pid ? ' w' : '')); p.textContent = (pid && sc[pid]) || '';
       vs.append(s, p);
     }
+    const wl = T.schedLines(T.schedAt(doc, m.id), SCHED); if (wl.length){ const w = el('span', 'ml-when'); w.textContent = wl.join('　'); vs.append(w); }
     const right = el('span', 'ml-sc');
     right.textContent = m.w || m.a === undefined || m.b === undefined ? '' : noWin(m.id) ? '勝ちがまだ' : '未入力';
     if (m.res && m.res.note){ const n = el('div', 'ml-state'); n.textContent = m.res.note; right.append(n); }
@@ -1487,12 +1575,12 @@ async function xlWrite(f, book, list){
   ], '保存する', () => { download(blob, name); toast('「' + name + '」を、ダウンロードのフォルダに保存しました', 4500); });
 }
 $('btnCopyTable').onclick = async () => {
-  const tsv = T.toTSV(T.resultRows(doc, st));
+  const tsv = T.toTSV(T.resultRows(doc, st, SCHED));
   try { await navigator.clipboard.writeText(tsv); toast('試合の結果を表としてコピーしました（Excel・スプレッドシートに貼り付けられます）', 3500); }
   catch { toast('コピーできませんでした。［CSV に保存］を使ってください', 4000); }
 };
 $('btnSaveCSV').onclick = () => {
-  const csv = '﻿' + T.toCSV(T.resultRows(doc, st));   // 先頭の BOM：Excel で文字化けしないように
+  const csv = '﻿' + T.toCSV(T.resultRows(doc, st, SCHED));   // 先頭の BOM：Excel で文字化けしないように
   download(new Blob([csv], {type: 'text/csv'}), safeName(doc.name || 'トーナメント') + '_試合結果.csv');
   toast('ダウンロードのフォルダに保存しました');
 };

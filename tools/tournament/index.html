@@ -6,14 +6,14 @@
 <title>トーナメント表エディタ</title>
 <link rel="stylesheet" href="../shared/ui-kit.css">
 <link rel="stylesheet" href="../shared/help-panel.css">
-<link rel="stylesheet" href="tournament.css?v=0.15">
+<link rel="stylesheet" href="tournament.css?v=0.16">
 <link rel="icon" id="favicon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='13' fill='%2300548a'/%3E%3C/svg%3E">
 <style id="printStyle"></style>
 <script src="../shared/ui-kit.js"></script>
 <script src="../shared/help-panel.js"></script>
-<script src="tournament-core.js?v=0.15"></script>
-<script src="tournament-xlsx.js?v=0.15"></script>
-<script src="mode-koukouyakyuu.js?v=0.15"></script>
+<script src="tournament-core.js?v=0.16"></script>
+<script src="tournament-xlsx.js?v=0.16"></script>
+<script src="mode-koukouyakyuu.js?v=0.16"></script>
 </head>
 <body>
 <div id="app">
@@ -55,6 +55,7 @@
         <div class="gl">表に出すもの</div>
         <label class="chk"><input type="checkbox" id="optNums"><span>番号<small>参加者の番号と試合番号</small></span></label>
         <label class="chk"><input type="checkbox" id="optScores"><span>得点<small>勝ち上がる線の両わきに出す</small></span></label>
+        <label class="chk"><input type="checkbox" id="optSched"><span>日程<small>試合番号の手前に小さく出す</small></span></label>
         <label class="chk"><input type="checkbox" id="optAffil"><span>所属<small>学校名・クラス・チーム名など</small></span></label>
         <label class="chk"><input type="checkbox" id="optRed"><span>勝ち上がりの線を赤くする<small>外すと、黒い太線にする（白黒の印刷向け）</small></span></label>
       </div>
@@ -119,6 +120,7 @@
       <div class="lot-only draw-lock">次に引く人は、下の一覧の［選ぶ］で変えられます。</div>
       <div class="notice draw-only lot-hide" id="drawNotice" hidden></div>
       <div class="decided-only work-btns">
+        <button class="sbtn" id="btnSched" title="試合ごとの日にち・時間・会場を、一覧にまとめて書く">日程を入れる…</button>
         <button class="sbtn" id="btnXlWrite" title="決まった番号を Excel（.xlsx）に書きこんで、新しいファイルとして保存する（もとのファイルは変えない）">Excel に書きこむ…</button>
         <button class="sbtn" id="btnNumbers" title="一覧の順に、順番・名前・決まった枠の番号をコピーする（Excel・スプレッドシートに貼り付けられる）">番号をコピー</button>
         <button class="sbtn" id="btnOut" title="トーナメント表を印刷する・画像にする">印刷・画像…</button>
@@ -251,6 +253,13 @@
   <div class="frow bulk-dummy"><span class="bd-lead">名前がまだのとき・試すとき</span>全部で <input type="number" id="dummyN" min="2" max="256" step="1" value="16" aria-label="ダミーを足したあとの人数"> 人になるまで <button type="button" class="sbtn" id="btnDummy" title="「ダミー01」のような名前を下に足す（書いてある名前は残す）">ダミーを入れる</button></div>
   <div class="row"><button class="sbtn" data-close>やめる</button><button class="sbtn primary" id="bulkOk">反映する</button></div>
 </dialog>
+<dialog id="dlgSched">
+  <h2>日程を入れる</h2>
+  <p class="dlg-note">分かっているところだけ書けば、表に出ます。あとから何度でも直せます。Excel などの表を貼り付けることもできます。</p>
+  <div id="schedRows" class="sc-rows"></div>
+  <p class="dlg-note" id="schedInfo" aria-live="polite"></p>
+  <div class="row"><button class="sbtn" id="schedNo">やめる</button><button class="sbtn primary" id="schedOk">反映する</button></div>
+</dialog>
 <dialog id="dlgDirect">
   <h2>直接編集で作る</h2>
   <div class="frow">参加者は <input type="number" id="directN" min="2" max="256" step="1" aria-label="参加者の人数"> 人（団体） <span class="muted" id="directInfo"></span></div>
@@ -364,6 +373,7 @@
       <li>得点は、表の<b>二股の線が合流した先</b>の両わきに出ます（勝った側は太い字）。出したくないときは、上の「表の形」のメニューで「得点」を外します。得点だけでは勝ちは決まらないので、<b>［勝ち］</b>も押してください。</li>
       <li>メモには「不戦勝」「延長」などを書けます。</li>
     </ol>
+    <details><summary>日程（日にち・時間・会場）を入れる</summary><p>組み合わせが決まったあと、左の<b>［日程を入れる…］</b>を押すと、試合が回戦ごとにならびます。同じ日の試合は、「まとめて入れる」の欄に書いて<b>［ぜんぶに入れる］</b>を押すと早く入ります。Enter で下の試合へ進み、Excel などの表の貼り付けもできます。日にちだけ先に入れて、時間と会場をあとから足してもかまいません。1 試合だけ直すときは、③でその試合を押して出る小窓でも書けます。</p><p>日程は、表の試合番号の手前に小さく出ます。出したくないときは、上の「表の形」のメニューで「日程」を外します。参加者の数が変わって表の大きさが変わると、日程は消えます（知らせが出て、元に戻せます）。</p></details>
     <details><summary>当日に欠席・棄権が出たとき</summary><p>組み合わせはそのままにして、相手の線を押して勝ちにします。開いた小窓のメモに「棄権」などと書いておけます。</p></details>
     <details><summary>前の試合の結果を直したとき</summary><p>勝った人を変えると、その先の試合の組み合わせが変わります。合わなくなった先の試合の結果は自動で消え、知らせが出ます。元に戻す（⌘Z）で戻せます。</p></details>
     <details><summary>試合の一覧</summary><p>右の「試合の一覧」に、試合番号の順に並びます。押すとその試合の小窓が開きます。［表をコピー］で、結果を Excel やスプレッドシートに貼り付けられる形でコピーします。［CSV に保存］でファイルにもできます。</p></details>
@@ -371,7 +381,7 @@
   <section data-help-topic="view" data-help-title="表の形・印刷">
     <h3>表の形・印刷・書き出し</h3>
     <ul>
-      <li>上の「表の形」のメニューで、<b>横向き</b>（左から右へ）・<b>左右から</b>（まん中で決勝）・<b>縦向き</b>（下から上へ。名前は縦書き）を選びます。番号・得点・所属を出すか、勝ち上がりの線の色も選べます。</li>
+      <li>上の「表の形」のメニューで、<b>横向き</b>（左から右へ）・<b>左右から</b>（まん中で決勝）・<b>縦向き</b>（下から上へ。名前は縦書き）を選びます。番号・得点・日程・所属を出すか、勝ち上がりの線の色も選べます。</li>
       <li>右の「書き出し・印刷」の<b>［印刷…］</b>で、表だけを用紙 1 枚に収めて印刷します。人数が多いときは A3 や「横」を選びます。</li>
       <li>同じパネルで、画像（PNG・SVG）にして保存・コピーできます。Word・PowerPoint に貼り付けられます。</li>
       <li>表の大きさは、下の右の − ＋ や「全体表示」、⌘（Ctrl）＋ホイール・ピンチで変えます。表の何もないところをドラッグすると動かせます。</li>
@@ -389,12 +399,12 @@
     <h3>このアプリについて</h3>
     <p><b>推奨環境</b>：macOS ＋ Google Chrome。</p>
     <p><b>ご利用にあたって</b>：作った内容は、このブラウザの中か、利用者が選んだファイルに保存し、外部へ送信しません。参加者の名前などの個人情報を入れるときは、パソコンの扱いに気をつけてください。著作権は海城中学高等学校に帰属します。改変・再配布はご遠慮ください。</p>
-    <p class="credit">トーナメント表エディタ　バージョン <span id="appVer">0.15</span> BETA（2026年12月）<br>海城中学高等学校 情報科<br>Copyright © 2026 Kaijo Junior and Senior High School. All Rights Reserved.</p>
+    <p class="credit">トーナメント表エディタ　バージョン <span id="appVer">0.16</span> BETA（2026年12月）<br>海城中学高等学校 情報科<br>Copyright © 2026 Kaijo Junior and Senior High School. All Rights Reserved.</p>
   </section>
 </aside>
 
 <div class="float-pop" id="matchPop" hidden role="dialog" aria-label="試合の結果を入れる"></div>
 <div class="float-pop" id="leafPop" hidden role="dialog" aria-label="参加者"></div>
-<script src="tournament.js?v=0.15"></script>
+<script src="tournament.js?v=0.16"></script>
 </body>
 </html>
