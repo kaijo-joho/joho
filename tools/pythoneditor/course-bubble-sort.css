@@ -45,12 +45,12 @@
   background: var(--bg);
 }
 
-.bubble-demo[data-algorithm="binary-search"],
-.bubble-demo[data-algorithm="quick-sort"] { --bar-slot-min: 3.6em; }
-
 .bubble-demo__board {
+  container-type: inline-size;
+  --bar-pitch: calc(100cqi / var(--bar-count));
   inline-size: min(100%, calc(var(--bar-count) * 4.3rem));
-  min-inline-size: calc(var(--bar-count) * var(--bar-slot-min, 2.5em));
+  /* 2桁の値と添字を読める幅までは、グラフの内側で詰める。 */
+  min-inline-size: calc(var(--bar-count) * 1.75em);
   margin-inline: auto;
 }
 
@@ -58,7 +58,7 @@
 .bubble-demo__indices {
   display: grid;
   grid-template-columns: repeat(var(--bar-count), minmax(0, 1fr));
-  gap: .25em;
+  column-gap: clamp(1px, var(--bar-pitch) - 1.85em, .25em);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -66,11 +66,12 @@
 
 .bubble-demo .bubble-demo__plot {
   block-size: clamp(9rem, 26vw, 14rem);
-  padding-block-start: 1.6em;
+  padding-block-start: clamp(1.6em, 5.5em - var(--bar-pitch), 2.75em);
   border-block-end: 2px solid var(--line);
 }
 
 .bubble-demo__bar {
+  container-type: inline-size;
   display: flex;
   justify-content: center;
   align-items: end;
@@ -124,6 +125,17 @@
   color: var(--success-text);
 }
 
+/* 狭い列では、確定の印を数字の上に置いて隣の値と重ならないようにする。 */
+@container (width < 2.35em) {
+  .bubble-demo__bar[data-sorted="true"] .bubble-demo__value::after {
+    position: absolute;
+    inset: auto 0 100%;
+    margin-inline-start: 0;
+    line-height: 1;
+    text-align: center;
+  }
+}
+
 .bubble-demo__bar[data-phase="compare"] .bubble-demo__fill,
 .bubble-demo__legend [data-phase="compare"] {
   outline: 2px solid var(--accent);
@@ -150,8 +162,18 @@
 
 .bubble-demo__index { grid-row: 1; }
 
-.bubble-demo__marker {
-  justify-self: center;
+.bubble-demo__marker:not([hidden]) {
+  display: flex;
+  justify-content: center;
+  container-type: inline-size;
+  position: relative;
+}
+
+.bubble-demo__marker[data-edge="start"] { justify-content: flex-start; }
+.bubble-demo__marker[data-edge="end"] { justify-content: flex-end; }
+
+.bubble-demo__marker span {
+  margin-inline: auto;
   padding: .08em .35em;
   border: 1px solid var(--info-line);
   border-radius: 4px;
@@ -164,17 +186,38 @@
   white-space: nowrap;
 }
 
-.bubble-demo__marker[data-marker="i"] {
+.bubble-demo__marker[data-marker="i"] span {
   border-color: var(--muted);
   background: var(--panel);
   color: var(--text);
 }
 
-.bubble-demo__marker[data-marker="min"],
-.bubble-demo__marker[data-marker="pivot"] {
+.bubble-demo__marker[data-marker="min"] span,
+.bubble-demo__marker[data-marker="pivot"] span {
   border-color: var(--warning-line);
   background: var(--warning-bg);
   color: var(--warning-text);
+}
+
+/* 長い変数名は専用の行を使う。両端では文字だけを内側へ寄せ、指す列は動かさない。 */
+@container (width < 3.4em) {
+  .bubble-demo__marker span { padding-inline: .15em; }
+  .bubble-demo__marker:is([data-marker="left"], [data-marker="right"], [data-marker="pivot"])::before {
+    content: "";
+    position: absolute;
+    inset-block-end: 100%;
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
+    border-inline: .24em solid transparent;
+    border-block-end: .22em solid var(--muted);
+  }
+}
+
+@container (width < 2em) {
+  .bubble-demo__marker:is([data-marker="j+1"], [data-marker="mid"], [data-marker="min"]) span {
+    padding-inline: 0;
+    font-size: .8em;
+  }
 }
 
 .bubble-demo__partition {

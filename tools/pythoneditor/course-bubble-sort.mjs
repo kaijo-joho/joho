@@ -38,7 +38,7 @@ function loadStyle() {
   stylesheet ??= new Promise((resolve, reject) => {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = new URL('course-bubble-sort.css?v=course-array-demos3', import.meta.url).href;
+    link.href = new URL('course-bubble-sort.css?v=course-array-demos4', import.meta.url).href;
     link.addEventListener('load', resolve, { once: true });
     link.addEventListener('error', reject, { once: true });
     document.head.append(link);
@@ -130,7 +130,9 @@ export async function createCourseAlgorithmDemo(type) {
     const marker = document.createElement('span');
     marker.className = 'bubble-demo__marker';
     marker.dataset.marker = label;
-    marker.textContent = label;
+    const text = document.createElement('span');
+    text.textContent = label;
+    marker.append(text);
     marker.style.gridRowStart = row + 2;
     marker.hidden = true;
     return marker;
@@ -176,14 +178,24 @@ export async function createCourseAlgorithmDemo(type) {
       viewport.scrollLeft = 0;
       return;
     }
+    if (viewport.scrollWidth <= viewport.clientWidth) return;
     const columns = positions.filter(index => Number.isInteger(index) && indices[index]);
     if (!columns.length) return;
+    // 文字拡大時には、対象の列より幅のある変数名も含めて表示する。
+    function extent(targets) {
+      const boxes = targets.map(index => indices[index].getBoundingClientRect());
+      for (const marker of markers) {
+        if (!marker.hidden && targets.includes(frames[position].marks[marker.dataset.marker])) {
+          boxes.push(marker.firstElementChild.getBoundingClientRect());
+        }
+      }
+      return { left: Math.min(...boxes.map(box => box.left)), right: Math.max(...boxes.map(box => box.right)) };
+    }
     const bounds = viewport.getBoundingClientRect();
-    let left = indices[Math.min(...columns)].getBoundingClientRect().left;
-    let right = indices[Math.max(...columns)].getBoundingClientRect().right;
+    let { left, right } = extent(columns);
     // 離れた2本を同時に表示できないときは、先に調べる位置に合わせる。
     if (right - left > viewport.clientWidth) {
-      ({ left, right } = indices[columns[0]].getBoundingClientRect());
+      ({ left, right } = extent([columns[0]]));
     }
     if (left < bounds.left) viewport.scrollLeft += left - bounds.left;
     else if (right > bounds.right) viewport.scrollLeft += right - bounds.right;
@@ -241,7 +253,10 @@ export async function createCourseAlgorithmDemo(type) {
     for (const marker of markers) {
       const index = marks[marker.dataset.marker];
       marker.hidden = !Number.isInteger(index) || !indices[index];
-      if (!marker.hidden) marker.style.gridColumnStart = index + 1;
+      if (!marker.hidden) {
+        marker.style.gridColumnStart = index + 1;
+        marker.dataset.edge = index === 0 ? 'start' : index === indices.length - 1 ? 'end' : '';
+      }
     }
     for (const group of groups) {
       const [start, end] = frame.groups?.[group.dataset.side] ?? [0, -1];

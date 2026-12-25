@@ -179,12 +179,18 @@ try {
     if (unit === 'py45') assert.equal(await barHeight(demo.locator('.bubble-demo__bar--empty')), pickedHeight);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     assert.ok(await demo.getByRole('button').evaluateAll(nodes => nodes.every(node => node.offsetHeight >= 44)));
+    await page.evaluate(() => window.siteDisplaySettings.setPreferences({ textScale: 100 }, { persist: false }));
+    const view = demo.locator('.bubble-demo__viewport');
+    assert.equal(await view.evaluate(node => node.scrollWidth - node.clientWidth), 0, unit + ' 標準表示で12本');
     assert.ok(await demo.locator('[data-marker]:visible').evaluateAll(nodes => nodes.every(node => {
-      const box = node.getBoundingClientRect();
+      const box = node.firstElementChild.getBoundingClientRect();
       const column = Number(node.style.gridColumnStart) - 1;
       const cell = node.parentElement.querySelectorAll('.bubble-demo__index')[column].getBoundingClientRect();
-      return box.left >= cell.left - 1 && box.right <= cell.right + 1;
+      const center = (cell.left + cell.right) / 2;
+      const view = node.closest('.bubble-demo__viewport').getBoundingClientRect();
+      return box.left <= center && center <= box.right && box.left >= view.left && box.right <= view.right;
     })));
+    await page.evaluate(() => window.siteDisplaySettings.setPreferences({ textScale: 150 }, { persist: false }));
     if (unit === 'py42') {
       const search = demo.getByRole('spinbutton', { name: '探索値' });
       await search.fill('5');
@@ -196,7 +202,7 @@ try {
       const found = await demo.evaluate(node => {
         const view = node.querySelector('.bubble-demo__viewport').getBoundingClientRect();
         const value = node.querySelector('[data-found="true"] .bubble-demo__value').getBoundingClientRect();
-        const marker = node.querySelector('[data-marker="mid"]').getBoundingClientRect();
+        const marker = node.querySelector('[data-marker="mid"] span').getBoundingClientRect();
         return [value, marker].every(box => box.left >= view.left - 1 && box.right <= view.right + 1);
       });
       assert.equal(found, true);

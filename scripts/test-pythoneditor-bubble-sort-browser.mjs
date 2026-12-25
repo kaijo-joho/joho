@@ -141,8 +141,10 @@ try {
   assert.deepEqual(await positions(), { i: 0, j: 10, 'j+1': 11 });
   assert.match(await demo.getByRole('status').textContent(), /i = 0、j = 10、j \+ 1 = 11/);
   assert.ok(await demo.locator('.bubble-demo__viewport').evaluate(node => node.scrollLeft > 0));
+  await page.evaluate(() => window.siteDisplaySettings.setPreferences({ textScale: 100 }, { persist: false }));
+  assert.equal(await demo.locator('.bubble-demo__viewport').evaluate(node => node.scrollWidth - node.clientWidth), 0);
   assert.ok(await markers.evaluateAll(nodes => nodes.every(node => {
-    const { left, right } = node.getBoundingClientRect();
+    const { left, right } = node.firstElementChild.getBoundingClientRect();
     const column = Number(node.style.gridColumnStart) - 1;
     const label = node.parentElement.querySelectorAll('.bubble-demo__index')[column].getBoundingClientRect();
     return left >= label.left - 1 && right <= label.right + 1;
@@ -154,6 +156,12 @@ try {
   const inversions = shuffled.reduce((total, value, index) =>
     total + shuffled.slice(index + 1).filter(right => value > right).length, 0);
   assert.deepEqual(await values(), [...shuffled].sort((a, b) => a - b));
+  assert.ok(await demo.locator('.bubble-demo__value').evaluateAll(nodes => nodes.every(node => {
+    const label = node.getBoundingClientRect();
+    const column = node.closest('li').getBoundingClientRect();
+    return label.left >= column.left && label.right <= column.right &&
+      getComputedStyle(node, '::after').position === 'absolute';
+  })));
   assert.deepEqual(await stats(), [132, 66, inversions]);
   assert.deepEqual(errors, []);
   console.log('PASS py43: bars, index markers, swapping animation, exact rewind, fixed and random arrays, mobile and reduced motion');
