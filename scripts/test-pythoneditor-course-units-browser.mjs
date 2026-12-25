@@ -25,6 +25,24 @@ async function openPractice(unit, id) {
   assert.equal(await page.locator('#question-id').textContent(), id);
   return material.locator('.lesson-example pre.python > code').first().textContent();
 }
+function stepButton(id) {
+  return page.locator('#question-list button[data-question="' + id + '"]');
+}
+async function chooseStep(id) {
+  const step = stepButton(id);
+  const group = step.locator('xpath=ancestor::details');
+  if (!(await group.evaluate(element => element.open))) await group.locator('summary').click();
+  await step.click();
+  assert.equal(await page.locator('#question-id').textContent(), id);
+}
+async function runModel(id) {
+  await chooseStep(id);
+  const code = await material.locator('.lesson-example pre.python > code').first().textContent();
+  await codeEditor.evaluate((node, code) => node.CodeMirror.setValue(code), code);
+  await page.locator('#run').click();
+  await earnedStar.waitFor({ timeout: 60000 });
+  return code;
+}
 try {
   for (const unit of productionTestUnits) {
     await page.goto(site.url + 'production-test-' + unit.id + '.html');
@@ -119,6 +137,47 @@ try {
   await earnedStar.waitFor();
   assert.equal(await codeEditor.evaluate(node => node.CodeMirror.getValue()), nameCode);
 
+  const typeIds = await typeSteps.evaluateAll(steps => steps.map(step => step.dataset.question));
+  for (const id of ['demo-py13-step-120d5f87', ...typeIds.slice(0, -1)]) await runModel(id);
+  const firstExtension = 'demo-py13-step-4d7bc64b', secondExtension = 'demo-py13-step-117da66e';
+  const next = page.locator('#py21-demo-next'), warning = page.locator('#py21-practice-warning');
+  await chooseStep(firstExtension);
+  assert.equal(await next.textContent(), 'スキップして次へ');
+  await next.click();
+  assert.equal(await page.locator('#question-id').textContent(), secondExtension);
+  const remainingApplied = await stepButton(typeIds.at(-1)).locator('.question-item-title').textContent();
+  assert.ok(await warning.isVisible());
+  assert.ok((await warning.textContent()).includes(remainingApplied));
+
+  await runModel(typeIds.at(-1));
+  await chooseStep(firstExtension);
+  await next.click();
+  assert.ok(await warning.isHidden());
+  await next.click();
+  assert.equal(await page.locator('#question-id').textContent(), 'demo-py13-step-0077f8d7');
+  assert.ok(await warning.isHidden());
+  assert.equal(await stepButton(firstExtension).locator('.py21-check-star').textContent(), '☆');
+  assert.equal(await stepButton(secondExtension).locator('.py21-check-star').textContent(), '☆');
+  const extensionCode = await runModel(firstExtension);
+  assert.equal(await next.textContent(), '次のステップへ');
+  await page.reload();
+  await earnedStar.waitFor();
+  assert.equal(await codeEditor.evaluate(node => node.CodeMirror.getValue()), extensionCode);
+
+  const firstReading = 'demo-py13-step-d5b1646b', secondReading = 'demo-py13-step-b51536c5';
+  const skip = page.locator('#py21-skip-step');
+  await chooseStep(firstReading);
+  await skip.click();
+  assert.equal(await page.locator('#question-id').textContent(), secondReading);
+  assert.equal(await stepButton(firstReading).locator('.py21-step-stars').getAttribute('aria-label'), '未確認');
+  await page.locator('#py21-mark-read').click();
+  await stepButton(secondReading).locator('.py21-step-stars[aria-label="確認済み"]').waitFor({ state: 'attached' });
+  await page.reload();
+  await stepButton(secondReading).locator('.py21-step-stars[aria-label="確認済み"]').waitFor({ state: 'attached' });
+  assert.equal(await stepButton(firstReading).locator('.py21-step-stars').getAttribute('aria-label'), '未確認');
+  assert.equal(await stepButton(firstExtension).locator('.py21-check-star').textContent(), '★');
+  console.log('PASS py13 optional examples and explanations can be skipped and completed independently');
+
   await page.goto(site.url + 'production-test-py12.html');
   await page.locator('#question-list button').first().waitFor({ state:'attached' });
   const examples = await page.evaluate(async () => {
@@ -135,10 +194,7 @@ try {
   ];
   assert.equal(examples.length, expected.length);
   for (const [index, id] of examples.entries()) {
-    const step = page.locator('[data-question="' + id + '"]');
-    const group = step.locator('xpath=ancestor::details');
-    if (!(await group.evaluate(element => element.open))) await group.locator('summary').click();
-    await step.click();
+    await chooseStep(id);
     const example = page.locator('#py21-lesson-material .lesson-example > pre.python code');
     assert.equal(await example.count(), 1);
     const code = await example.textContent();

@@ -21,7 +21,7 @@ import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
   productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=unit-page-address1';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=course-difficulty-tips1';
+import { createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=optional-lesson-steps1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
 import { studyGuidance } from './course-study-guidance.mjs?v=senpai-symbol-tips1';
@@ -464,6 +464,9 @@ function lessonReference(q) {
 function lessonStep(q) {
   return py21LessonStep(lessonReference(q)) || sourceLesson?.step(q);
 }
+function isOptionalLessonStep(q) {
+  return lessonStep(q)?.difficulty === 'extension';
+}
 function isExampleStep(q) {
   return isPy21DemoQuestion(lessonReference(q)) || sourceLesson?.step(q)?.question.kind === 'code';
 }
@@ -527,7 +530,7 @@ function renderPracticeReminder() {
   const questions = selectedSet.questions;
   const index = questions.indexOf(question);
   const earlierPractice = index > 0 && lessonStep(question)
-    ? questions.slice(0, index).find(q => isExampleStep(q) && !exampleCleared(q))
+    ? questions.slice(0, index).find(q => isExampleStep(q) && !isOptionalLessonStep(q) && !exampleCleared(q))
     : undefined;
   const reminder = $('py21-practice-warning');
   const message = earlierPractice ? `注意　先に例文練習「${earlierPractice.title}」をクリアしてから進みましょう。` : '';
@@ -825,8 +828,11 @@ function renderExampleChecks(next, isLast) {
   if (steps.length) renderGuidedPractice(steps, work ?? cases, workQuestion());
   else if (singleCheck) renderSingleExampleCheck(cases[0]);
   else renderExampleFeedback(cases, work, passed);
-  $('py21-demo-next').hidden = isLast;
-  $('py21-demo-next').disabled = !next;
+  const nextButton = $('py21-demo-next');
+  nextButton.hidden = isLast;
+  nextButton.disabled = !next;
+  nextButton.textContent = isOptionalLessonStep(question) && passed < cases.length
+    ? 'スキップして次へ' : '次のステップへ';
   if (productionCourse) {
     const feedback = $('course-example-feedback');
     const diagnosis = diagnosticRun();
@@ -841,7 +847,7 @@ function renderExampleChecks(next, isLast) {
     setStatusText(feedback, message, review ? 'warning' : 'info');
     feedback.hidden = !message;
     const emphasize = passed === cases.length && (!steps.length || !!practiceSummaryKey);
-    $('py21-demo-next').classList.toggle('primary', emphasize);
+    nextButton.classList.toggle('primary', emphasize);
     $('course-continue').classList.toggle('primary', isLast && emphasize);
   }
 }
@@ -851,6 +857,9 @@ function renderExplanationAction(next) {
   if (!explanation) return;
   const button = $('py21-mark-read');
   const read = explanationRead(question);
+  const skip = $('py21-skip-step');
+  skip.hidden = read || !next || !isOptionalLessonStep(question);
+  skip.disabled = markingRead;
   button.disabled = !(sourceLesson || demoMaterial) || markingRead || (read && !next);
   if (!next) button.textContent = read ? '確認済み' : '確認する';
   else if (isExampleStep(next)) button.textContent = read ? '練習の続きへ' : '確認して練習の続きへ';
@@ -1622,8 +1631,9 @@ function selectSet(set, selected, preserveCurrent=false) {
   if (!lesson && extras.length) $('question-list').append(buildQuestionGroup({ title: '例題', items: extras }));
   if (preserveCurrent) { updateProgress(); cloudPanel?.render(); }
   else {
-    const first = lesson ? set.questions.find(q => q.kind === 'explanation' ? !explanationRead(q) : isExampleStep(q) && !exampleCleared(q)) || set.questions[0] : set.questions[0];
-    const step = selected ?? first ?? extras[0]?.question;
+    const first = lesson ? set.questions.find(q => !isOptionalLessonStep(q) &&
+      (q.kind === 'explanation' ? !explanationRead(q) : isExampleStep(q) && !exampleCleared(q))) : undefined;
+    const step = selected ?? first ?? set.questions[0] ?? extras[0]?.question;
     if (step?.activity) {
       if (lesson) renderCourseSectionStars();
       moveToStep(step);
@@ -3150,6 +3160,7 @@ async function init() {
     else selectPracticeCheck(next);
   });
   $('py21-mark-read').addEventListener('click', markExplanationRead);
+  $('py21-skip-step').addEventListener('click', () => moveToStep(adjacentQuestion(1)));
   $('py21-lesson-retry').addEventListener('click', requestLessonMaterial);
   $('list-toggle').addEventListener('click', () => { closeSetPicker();const hidden = !$('question-nav').hidden; $('question-nav').hidden = hidden; document.querySelector('.layout').classList.toggle('nav-hidden',hidden); $('list-toggle').setAttribute('aria-expanded',String(!hidden)); closeMenus(); });
   document.addEventListener('keydown', e => {
@@ -3200,7 +3211,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry] = await Promise.all([
-        import('./production-course.mjs?v=course-difficulty-tips1'), import('./course-retry.mjs?v=20261220-work-history-fixes')
+        import('./production-course.mjs?v=optional-lesson-steps1'), import('./course-retry.mjs?v=20261220-work-history-fixes')
       ]);
       setupCourseRetry(retry);
       const { py21ValidationLessonSet } = productionTest.id === 'py21'

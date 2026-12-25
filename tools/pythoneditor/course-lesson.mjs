@@ -23,7 +23,7 @@ export function createCourseStepBadge(difficulty) {
   badge.dataset.difficulty = difficulty;
   const applied = difficulty === 'applied';
   badge.textContent = applied ? '応用' : '発展';
-  badge.dataset.tip = applied ? '後の単元や演習で使う内容です。' : 'さらに学びたいときの補足です。';
+  badge.dataset.tip = applied ? '後の単元や演習で使う内容です。' : 'さらに学びたいときに取り組む任意のステップです。';
   return badge;
 }
 
