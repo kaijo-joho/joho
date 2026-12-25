@@ -15,28 +15,54 @@ export const keyboardGroups = [
   ['# シャープ', ['#']]
 ];
 
+export const keyboardKeys = [
+  ['英数（ABC）', 'key_abc'], ['Shift（左）', 'key_shift'], ['Option（左）', 'key_option'],
+  ['Command（左）', 'key_command'], ['Control', 'key_control'], ['Tab', 'key_tab'],
+  ['Caps Lock', 'key_caps_lock'], ['Return', 'key_return'], ['Delete', 'key_delete'],
+  ['スペース', 'key_space']
+];
+
+export const keyboardSymbolNames = {
+  '(': '( 丸括弧を開く', ')': ') 丸括弧を閉じる',
+  '[': '[ 角括弧を開く', ']': '] 角括弧を閉じる',
+  '{': '{ 波括弧を開く', '}': '} 波括弧を閉じる',
+  '"': '" ダブルクォート', "'": "' シングルクォート",
+  '=': '= イコール', '<': '< 小なり', '>': '> 大なり', '!': '! 感嘆符',
+  '+': '+ プラス', '-': '- マイナス', '*': '* アスタリスク', '/': '/ スラッシュ', '%': '% パーセント',
+  ',': ', カンマ', '.': '. ピリオド', ';': '; セミコロン'
+};
+
 const sourcePage = new URL('../../py03.html#headline_2', import.meta.url);
+const keyboardDiagramURL = new URL('./senpai/mba-jis-keyboard.svg?v=1', import.meta.url);
 const viewerHelp = 'https://support.apple.com/ja-jp/guide/mac-help/mchlp1015/mac';
 const keyLocations = {
-  key_option: ['Option', '左下の command のすぐ左'],
-  key_shift: ['Shift', '左右にある上向き矢印のキー'],
-  key_yen: ['¥', '数字の段の右端、delete のすぐ左'],
-  key_colon: [':／け', 'L の右にある「れ」の、さらに右'],
-  key_semicolon: [';／れ', 'L のすぐ右'],
-  key_sp1: ['[', 'P の右にある「@」の、さらに右'],
-  key_sp2: [']／む', '「け」のすぐ右、return の左'],
-  key_ho: ['-／ほ', '0 のすぐ右'],
-  key_comma: [',／ね', 'M のすぐ右'],
-  key_dot: ['.／る', 'カンマのすぐ右'],
-  key_slash: ['/／め', 'ピリオドのすぐ右'],
-  key_underscore: ['_／ろ', '右の Shift のすぐ左'],
-  key1: ['1', '数字の段の左端'],
-  key2: ['2', '数字の段の「ふ」のキー'],
-  key3: ['3', '数字の段の「あ」のキー'],
-  key5: ['5', '数字の段の「え」のキー'],
-  key7: ['7', '数字の段の「や」のキー'],
-  key8: ['8', '数字の段の「ゆ」のキー'],
-  key9: ['9', '数字の段の「よ」のキー']
+  key_option: ['Option', '左下の command のすぐ左', 'option'],
+  key_shift: ['Shift', 'Z のすぐ左にある上向き矢印のキー', 'shift'],
+  key_yen: ['¥', '数字の段の delete のすぐ左', 'yen'],
+  key_colon: [':／け', 'L の右にある「れ」の、さらに右', 'colon'],
+  key_semicolon: [';／れ', 'L のすぐ右', 'semicolon'],
+  key_sp1: ['[', 'P の右にある「@」の、さらに右', 'bracketLeft'],
+  key_sp2: [']／む', '「け」のすぐ右、return の左', 'bracketRight'],
+  key_ho: ['-／ほ', '0 のすぐ右', 'hyphen'],
+  key_comma: [',／ね', 'M のすぐ右', 'comma'],
+  key_dot: ['.／る', 'カンマのすぐ右', 'period'],
+  key_slash: ['/／め', 'ピリオドのすぐ右', 'slash'],
+  key_underscore: ['_／ろ', '右の Shift のすぐ左', 'underscore'],
+  key1: ['1', '数字の段の左端', 'digit1'],
+  key2: ['2', '数字の段の「ふ」のキー', 'digit2'],
+  key3: ['3', '数字の段の「あ」のキー', 'digit3'],
+  key5: ['5', '数字の段の「え」のキー', 'digit5'],
+  key7: ['7', '数字の段の「や」のキー', 'digit7'],
+  key8: ['8', '数字の段の「ゆ」のキー', 'digit8'],
+  key9: ['9', '数字の段の「よ」のキー', 'digit9'],
+  key_abc: ['英数（ABC）', 'スペースキーのすぐ左', 'abc'],
+  key_command: ['Command', '左下の option と「英数」の間', 'command'],
+  key_control: ['Control', '左の Shift のすぐ上', 'control'],
+  key_tab: ['Tab', '左端で、数字の 1 のすぐ下', 'tab'],
+  key_caps_lock: ['Caps Lock', '最下段の左端、option のすぐ左', 'capsLock'],
+  key_return: ['Return', '右端の縦長のキー', 'return'],
+  key_delete: ['Delete', '数字の段の右端', 'delete'],
+  key_space: ['スペース', '最下段の横長のキー', 'space']
 };
 const supplement = [
   ['[', ['key_sp1']], [']', ['key_sp2']],
@@ -45,6 +71,7 @@ const supplement = [
 ];
 const listedSymbols = new Set(keyboardGroups.flatMap(([, symbols]) => symbols));
 let keyboardLayout;
+let keyboardDiagram;
 
 async function readKeyboardLayout() {
   const response = await fetch(sourcePage, {
@@ -75,28 +102,78 @@ export function loadKeyboardLayout() {
   return keyboardLayout;
 }
 
-export async function renderKeyboardAnswer(body, label, symbols) {
-  const layout = await loadKeyboardLayout();
-  body.append(chatElement('h3', 'senpai-hint-title', label));
-  if (!layout || symbols.some(symbol => !layout.has(symbol))) {
+async function readKeyboardDiagram() {
+  const response = await fetch(keyboardDiagramURL, {
+    credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(8000)
+  });
+  if (!response.ok) throw new Error('キーボード図を読み込めませんでした。');
+  // 図形と刻印だけを挿入し、色と強調は講座のスタイルで指定する。
+  const fragment = globalThis.DOMPurify.sanitize(await response.text(), {
+    RETURN_DOM_FRAGMENT: true,
+    ALLOWED_TAGS: ['svg', 'g', 'rect', 'path', 'text', '#text', 'circle', 'ellipse', 'line'],
+    ALLOWED_ATTR: ['viewBox', 'width', 'height', 'x', 'y', 'rx', 'ry', 'cx', 'cy', 'r', 'd', 'x1', 'y1', 'x2', 'y2',
+      'class', 'data-key', 'text-anchor', 'font-size', 'font-weight'],
+    ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false, KEEP_CONTENT: false
+  });
+  const svg = fragment.firstElementChild;
+  if (svg?.namespaceURI !== 'http://www.w3.org/2000/svg' || svg.localName !== 'svg' || !svg.hasAttribute('viewBox')) {
+    throw new Error('キーボード図の形式を確認できませんでした。');
+  }
+  svg.classList.add('senpai-keyboard-diagram');
+  svg.setAttribute('role', 'img');
+  return svg;
+}
+
+function loadKeyboardDiagram() {
+  keyboardDiagram ??= readKeyboardDiagram().catch(() => {
+    keyboardDiagram = null;
+    return null;
+  });
+  return keyboardDiagram;
+}
+
+export function prepareKeyboardGuide() {
+  loadKeyboardLayout();
+  loadKeyboardDiagram();
+}
+
+function highlightedDiagram(svg, keys) {
+  if (!svg) return null;
+  const diagram = svg.cloneNode(true);
+  const shapes = new Map([...diagram.querySelectorAll('[data-key]')].map(key => [key.dataset.key, key]));
+  if (!keys.every(([, , id]) => shapes.has(id))) return null;
+  for (const [index, [, , id]] of keys.entries()) {
+    shapes.get(id).dataset.highlight = index === keys.length - 1 ? 'press' : 'hold';
+  }
+  const names = keys.map(([name]) => name);
+  const main = names.pop();
+  diagram.setAttribute('aria-label', 'MacBook Airの日本語（JIS）キーボード。' +
+    (names.length ? names.join(' と ') + ' を点線で、' : '') + main + ' を実線で強調しています。');
+  return diagram;
+}
+
+export async function renderKeyboardAnswer(body, label, { symbol, key }) {
+  const [layout, svg] = await Promise.all([key ? null : loadKeyboardLayout(), loadKeyboardDiagram()]);
+  const keyIds = key ? [key] : layout?.get(symbol);
+  body.append(chatElement('h3', 'senpai-hint-title senpai-keyboard-title', label));
+  if (!keyIds?.length) {
     body.append(chatElement('p', '', '記号の入力方法を読み込めませんでした。教材のキーボード図か、Macのキーボードビューアで確認できます。'));
   } else {
-    for (const symbol of symbols) {
-      const keys = layout.get(symbol);
-      const combo = chatElement('p', 'senpai-key-combination');
-      combo.append(chatElement('code', '', symbol), document.createTextNode('　'));
-      for (const [index, key] of keys.entries()) {
-        if (index) combo.append(document.createTextNode(' ＋ '));
-        combo.append(chatElement('kbd', '', keyLocations[key][0]));
-      }
-      if (!keys.includes('key_shift')) combo.append(document.createTextNode('（Shiftなし）'));
-      const lastKey = keyLocations[keys.at(-1)];
-      const location = keys.includes('key_option')
-        ? 'Option は' + keyLocations.key_option[1] + '、' + lastKey[0] + 'は' + lastKey[1] + 'です。'
-        : '押すキーは' + lastKey[1] + 'です。';
-      body.append(combo, chatElement('p', '', location));
+    const keys = keyIds.map(id => keyLocations[id]);
+    const combo = chatElement('p', 'senpai-key-combination');
+    if (symbol) combo.append(chatElement('code', '', symbol), '　');
+    for (const [index, [name]] of keys.entries()) {
+      const held = index !== keys.length - 1;
+      const keycap = chatElement('kbd', '', name);
+      keycap.dataset.highlight = held ? 'hold' : 'press';
+      combo.append(keycap, held ? ' を押したまま ' : key ? ' の位置' : ' を押す');
     }
-    if (symbols.includes('\\')) {
+    if (!key && !keyIds.includes('key_shift')) combo.append('（Shiftなし）');
+    const diagram = highlightedDiagram(svg, keys);
+    if (diagram) body.prepend(diagram);
+    else body.append(chatElement('p', '', 'キーボード図を読み込めませんでした。'));
+    body.append(combo, chatElement('p', '', keys.map(([name, position]) => name + ' は' + position + 'です。').join('')));
+    if (symbol === '\\') {
       body.append(chatElement('p', '', 'Python の改行は、半角のバックスラッシュに n を続けて \\n と書きます。円記号 ¥ は別の文字です。'),
         chatElement('pre', '', 'print("A\\nB")'));
     }

@@ -197,6 +197,53 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
   font: inherit;
   line-height: 1.4;
 }
+.senpai-key-combination [data-highlight="press"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.senpai-key-combination [data-highlight="hold"] {
+  background: var(--warning-bg);
+  border-color: var(--warning-line);
+  border-style: dashed;
+  color: var(--warning-text);
+}
+.senpai-message:has(.senpai-keyboard-diagram) { flex: 1; }
+.senpai-window .senpai-keyboard-title { font-size: 1em; }
+.senpai-keyboard-diagram {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.senpai-keyboard-diagram .body,
+.senpai-keyboard-diagram .cap {
+  stroke: var(--line);
+  stroke-width: 1.4px;
+}
+.senpai-keyboard-diagram .body { fill: var(--bg); }
+.senpai-keyboard-diagram .cap { fill: var(--panel); }
+.senpai-keyboard-diagram .legend,
+.senpai-keyboard-diagram .inscription {
+  fill: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Apple Symbols", sans-serif;
+}
+.senpai-keyboard-diagram .sensor { fill: none; stroke: var(--muted); }
+.senpai-keyboard-diagram .caps-indicator { fill: var(--muted); }
+.senpai-keyboard-diagram [data-highlight] .cap {
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+.senpai-keyboard-diagram [data-highlight="press"] .cap {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+}
+.senpai-keyboard-diagram [data-highlight="hold"] .cap {
+  fill: var(--warning-bg);
+  stroke: var(--warning-line);
+  stroke-dasharray: 4 2.5;
+}
+.senpai-keyboard-diagram [data-highlight] .legend { font-weight: 700; }
+.senpai-keyboard-diagram [data-highlight] :is(.character, .wide) { font-size: 21px; }
+.senpai-keyboard-diagram [data-highlight] .system-mark { font-size: 20px; }
 .senpai-hint-actions {
   display: grid;
   justify-items: end;

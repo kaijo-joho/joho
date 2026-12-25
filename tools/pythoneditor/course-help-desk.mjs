@@ -3,7 +3,7 @@ import { choose, findArticles, startFlow, validateGuide } from '../../help-desk/
 import { deskCasesUrl, deskHandoffUrl } from '../../help-desk/preview/handoff.mjs';
 import { pythonCourseGuide as guide } from '../../help-desk/preview/python-course-guide.mjs?v=course-guide-7';
 import { chatButton, chatElement, chatLink, chatMessage, replyDelay } from './course-chat.mjs?v=2';
-import { keyboardGroups, keyboardQuestion, loadKeyboardLayout, renderKeyboardAnswer } from './course-keyboard.mjs?v=1';
+import { keyboardGroups, keyboardKeys, keyboardQuestion, keyboardSymbolNames, prepareKeyboardGuide, renderKeyboardAnswer } from './course-keyboard.mjs?v=2';
 
 const appId = guide.app_id;
 const entries = validateGuide(guide);
@@ -78,17 +78,43 @@ export function createCourseHelpDesk({ append, remember, reveal, present, isActi
   }
 
   function keyboardMenu(body) {
-    loadKeyboardLayout();
-    body.append(chatElement('p', '', 'MacBook Airの日本語（JIS）キーボードで、スペースキーの左にある「英数」を押してから、調べたい記号を選んでください。'));
+    prepareKeyboardGuide();
+    body.append(chatElement('p', '', 'MacBook Airの日本語（JIS）キーボードの案内です。記号を入力するときは、スペースキーの左の「英数」を押してください。'));
     menu(body, [
-      ...keyboardGroups.map(([label, symbols]) => [label, next => keyboardAnswer(next, label, symbols), 'senpai']),
+      ...keyboardGroups.map(([label, symbols]) => [label, next => {
+        if (symbols.length === 1) return keyboardAnswer(next, label, { symbol: symbols[0] });
+        keyboardSymbols(next, symbols);
+      }, 'senpai']),
+      ['キーの場所を調べる', keyboardLocations, 'senpai'],
       ['使い方の案内へ', entry]
     ], [], true);
   }
 
-  async function keyboardAnswer(body, label, symbols) {
-    await renderKeyboardAnswer(body, label, symbols);
-    menu(body, [['ほかの記号を選ぶ', keyboardMenu, 'senpai'], ['使い方の案内へ', entry]]);
+  function keyboardSymbols(body, symbols) {
+    body.append(chatElement('p', '', '図で確認する記号を一つ選んでください。'));
+    menu(body, [
+      ...symbols.map(symbol => {
+        const label = keyboardSymbolNames[symbol];
+        return [label, next => keyboardAnswer(next, label, { symbol }), 'senpai'];
+      }),
+      ['ほかの記号を選ぶ', keyboardMenu, 'senpai']
+    ], [], true);
+  }
+
+  function keyboardLocations(body) {
+    body.append(chatElement('p', '', '場所を確認するキーを選んでください。'));
+    menu(body, [
+      ...keyboardKeys.map(([label, key]) => [label, next => keyboardAnswer(next, label, { key }), 'senpai']),
+      ['記号の入力方法へ', keyboardMenu, 'senpai']
+    ], [], true);
+  }
+
+  async function keyboardAnswer(body, label, selection) {
+    await renderKeyboardAnswer(body, label, selection);
+    menu(body, [
+      selection.key ? ['ほかのキーを選ぶ', keyboardLocations, 'senpai'] : ['ほかの記号を選ぶ', keyboardMenu, 'senpai'],
+      ['使い方の案内へ', entry]
+    ]);
   }
 
   function list(body) {
