@@ -571,13 +571,18 @@ export class Py21QuizPanel {
   async submit() {
     const client = this.client;
     if (!client || !this.draft || this.busy || this.finished || this.expired || !Object.keys(this.draft.answers).length) return;
-    const frozen = this.draft = { ...this.draft, pending: true };
+    const store = this.host.store();
+    const previous = this.draft;
+    const frozen = this.draft = { ...previous, pending: true };
+    let mayHaveSent = previous.pending;
     this.busy = true;
     this.render();
-    this.note('回答を送信しています…');
     try {
-      await this.persist(frozen);
+      this.note('送信前に回答をブラウザへ保存しています…');
+      await this.persist(frozen, store);
       if (this.client !== client) return;
+      this.note('回答を送信しています…');
+      mayHaveSent = true;
       const result = await client.call('py21QuizSubmit', {
         scopeId: client.session.scopeId, attempt: frozen.attempt, answers: frozen.answers
       });
@@ -603,8 +608,15 @@ export class Py21QuizPanel {
       if (this.client === client) await this.host.saveCloud().catch(() => {});
     } catch (error) {
       if (this.client === client) {
-        if (error.code === 'quiz_attempt_expired') this.expired = true;
-        this.note(error.message || '採点結果を確認できません。', this.expired ? 'warning' : 'error');
+        if (!mayHaveSent) {
+          this.draft = previous;
+          // 保存処理がメモリ上に残した受付状態も、送信前の回答へ戻す。
+          await this.persist(previous, store).catch(() => {});
+          if (this.client === client) this.note('回答をブラウザへ保存できなかったため、送信していません。回答を残したまま、もう一度提出できます。', 'error');
+        } else {
+          if (error.code === 'quiz_attempt_expired') this.expired = true;
+          this.note(error.message || '採点結果を確認できません。', this.expired ? 'warning' : 'error');
+        }
       }
     } finally {
       if (this.client === client) { this.busy = false; this.render(); this.host.changed(); }

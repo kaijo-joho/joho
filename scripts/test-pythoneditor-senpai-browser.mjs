@@ -135,6 +135,8 @@ try {
   assert.equal(await isFocused(marker), true);
   await marker.press('Enter');
   assert.equal(await log.getByRole('heading', { name: /行目のヒント/ }).count(), 1);
+  await markedLine.locator('pre').last().click();
+  assert.equal(await page.evaluate(() => !!document.activeElement.closest('.CodeMirror')), true);
 
   const where = log.getByRole('button', { name: 'コロンはどこに付ける？', exact: true });
   assert.ok(await where.evaluate(control => control.closest('.help-chat-choices') && !control.closest('.senpai-message')));
@@ -165,10 +167,16 @@ try {
   assert.equal(await log.locator('details pre[aria-label="コード"]').textContent(), syntax);
   await setCode(syntax.replace('if age < 15', 'if age < 15:'));
   await log.getByText('前の実行についてのヒントです。', { exact: true }).waitFor();
-  assert.equal(await log.getByRole('button', { name: '直ったかどうやって確かめる？', exact: true }).count(), 0);
+  const previousHint = log.getByRole('button', { name: '直ったかどうやって確かめる？', exact: true });
+  assert.equal(await previousHint.isVisible(), true);
+  await previousHint.press('Enter');
+  await log.getByText(/同じ入力値で▶を押して/).waitFor();
+  await log.getByText('前の実行についてのヒントです。', { exact: true }).waitFor();
+  assert.equal(await previousHint.count(), 0);
+  assert.equal(await log.getByRole('button', { name: '記号の入力方法を知りたい', exact: true }).isVisible(), true);
   assert.deepEqual(externalPosts, []);
   await panel.locator('[data-help-close]').click();
-  console.log('PASS Python traceback, local syntax follow-ups, reply timing, keyboard return, outdated follow-up guard');
+  console.log('PASS Python traceback, local syntax follow-ups, reply timing, keyboard return, editing focus and previous-run follow-ups');
 
   await setCode('age = "16"\nprint(age < 15)');
   await id('run').click();

@@ -40,7 +40,8 @@ export class CourseChatArchive {
 
   open() {
     if (!this.database) {
-      this.database = new Promise((resolve, reject) => {
+      const forget = () => { if (this.database === opening) this.database = null; };
+      const opening = new Promise((resolve, reject) => {
         const request = indexedDB.open(databaseName, 1);
         request.onupgradeneeded = () => {
           const store = request.result.createObjectStore(storeName, { keyPath: ['owner', 'id'] });
@@ -50,18 +51,28 @@ export class CourseChatArchive {
         request.onerror = request.onblocked = () => reject(new Error('相談履歴のブラウザ保存領域を開けません。'));
         request.onsuccess = () => {
           const database = request.result;
-          database.onversionchange = () => { database.close(); this.database = null; };
+          if (this.database !== opening) { database.close(); return; }
+          database.onclose = forget;
+          database.onversionchange = () => { database.close(); forget(); };
           resolve(database);
         };
-      }).catch(error => { this.database = null; throw error; });
+      }).catch(error => { forget(); throw error; });
+      this.database = opening;
     }
     return this.database;
   }
 
   async transact(apply) {
-    const database = await this.open();
+    const opening = this.open();
+    const database = await opening;
+    let tx;
+    try {
+      tx = database.transaction(storeName, 'readwrite');
+    } catch (error) {
+      if (error.name === 'InvalidStateError' && this.database === opening) this.database = null;
+      throw error;
+    }
     return new Promise((resolve, reject) => {
-      const tx = database.transaction(storeName, 'readwrite');
       let result;
       tx.oncomplete = () => resolve(result);
       tx.onabort = () => reject(tx.error || new Error('相談履歴のブラウザ保存を確認できません。'));

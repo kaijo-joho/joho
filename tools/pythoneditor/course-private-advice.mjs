@@ -10,6 +10,7 @@ const retention = 7 * 24 * 60 * 60 * 1000;
 const maxReceipts = 40;
 const authorizationText = 'AI相談には保存用の接続の再承認が必要です。';
 const monthText = '講座全体の今月のAI相談枠に達しました。手元のヒントやヘルプデスクを利用できます。';
+const uncertainText = '受付結果を確認できません。同じ受付番号で結果を照会してください。';
 const connectionText = {
   checking: '学校アカウントへの接続を確認しています。',
   connect: 'AI相談を開くには、学校アカウントに接続してください。',
@@ -160,7 +161,7 @@ function answerView(reply, code) {
   return answer;
 }
 
-export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount, onRpcError, history, currentRun, openHelp,
+export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount, onRpcError, history, currentRun, handoff, openHelp,
   openHistory, openAuthorization, problemTitle, pendingNotice, append, remember, forgetMessage, activeConversation, restoreReplies, reveal, present, isActive, resume }) {
   const getClient = () => getConnection().client;
   let client = null, identity = '', unit = '', policy = null;
@@ -185,7 +186,7 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     present(null);
   }
 
-  function clearConversation() {
+  function clearAccount() {
     for (const row of messageRows) row.remove();
     messageRows.clear();
     leaveConversation();
@@ -196,43 +197,52 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
       record.controls?.remove();
       record.controls = null;
     }
-  }
-
-  function discardViews() {
-    quotaRead++;
-    historyRead++;
-    quota = quotaFlight = null;
-    checking = false;
-    clearConversation();
-    for (const record of receipts.values()) record.flight = null;
-    history.replaceChildren();
-    historyRows.clear();
-    historyList = null;
+    drafts.clear();
+    receipts.clear();
+    identity = unit = '';
   }
 
   function refresh() {
     const next = getClient() || null;
     if (next === client) return false;
-    const notice = !identity && next ? connectionNotice : null;
-    discardViews();
+    const interrupted = opening;
+    const activeDraft = [...drafts.values()].find(draft => draft.view?.panel === activePreview);
+    opening = null;
+    quotaRead++;
+    historyRead++;
+    quota = quotaFlight = null;
+    checking = false;
+    history.replaceChildren();
+    historyRows.clear();
+    historyList = null;
     client = next;
     policy = client ? readPolicy(client.session) : null;
     if (client) {
       const session = client.session;
       const actor = session.scopeId + '.' + session.actorKey;
       if (actor !== identity || session.stage.subject !== unit) {
-        receipts.clear();
-        drafts.clear();
+        clearAccount();
         identity = actor;
         unit = session.stage.subject;
         for (const entry of remembered(identity)) {
           if (entry.unit === unit) receipts.set(entry.id, { id: entry.id, receivedAt: Number(entry.id.slice(0, 13)) });
         }
+        update();
+        return true;
       }
     }
-    if (notice && isActive() && notice.conversation === activeConversation()) {
-      connectionNotice = notice;
-      setPreview(notice.message.row, notice.actions);
+    for (const record of receipts.values()) {
+      if (!record.flight) continue;
+      record.flight = null;
+      record.issue = uncertainText;
+      redrawReceipt(record);
+    }
+    if (interrupted && interrupted.conversation === activeConversation()) {
+      showConnectionNotice(interrupted.snapshot, interrupted.conversation, interrupted.fromConnection);
+    }
+    if (policy && activeDraft && activeDraft.conversation === activeConversation()) {
+      showDraft(activeDraft);
+      if (!activeDraft.requestId) loadQuota();
     }
     update();
     return true;
@@ -261,9 +271,9 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
       record.problem.questionId === draft.snapshot.problem?.questionId && record.problem.version === draft.snapshot.problem.version));
   }
   function sendIssue(draft) {
-    if (!live(client)) return '学校アカウントに再接続してください。';
+    if (!live(client)) return connectionText[getConnection().state] || connectionText.reconnect;
     if (!policy) return 'AI相談の利用条件を確認できません。学校アカウントに再接続してください。';
-    if (draft && (draft.conversation !== activeConversation() || currentRun() !== draft.snapshot.runId)) {
+    if (draft && (draft.conversation !== activeConversation() || !draft.fromConnection && currentRun() !== draft.snapshot.runId)) {
       return '今のコードを実行して、結果から相談を開き直してください。';
     }
     if (draft && waitingFor(draft)) return '確認待ちの相談を先に照会してください。';
@@ -282,14 +292,15 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
   function updateConnectionNotice() {
     if (!connectionNotice) return;
     const { state, canConnect } = getConnection();
-    const { status, connect, proceed, snapshot } = connectionNotice;
-    const current = currentRun() === snapshot.runId;
-    displayText(status, connectionText[state] ?? (current
+    const { status, connect, proceed, help, snapshot, fromConnection } = connectionNotice;
+    const current = fromConnection || currentRun() === snapshot.runId;
+    displayText(status, connectionText[state] ?? (!policy ? sendIssue() : current
       ? '学校アカウントに接続しました。送る内容を確認できます。'
       : '学校アカウントに接続しました。今のコードを実行して、結果から相談を開き直してください。'));
     connect.hidden = state !== 'connect' && state !== 'reconnect';
     connect.disabled = canConnect !== true;
-    proceed.hidden = !client || !current;
+    proceed.hidden = !policy || !current;
+    help.hidden = state === 'checking' || !!policy && current;
     displayText(connect, state === 'reconnect' ? '学校アカウントに再接続' : '学校アカウントに接続');
   }
 
@@ -307,7 +318,7 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
 
   function updateForm(draft) {
     if (!draft.view) return;
-    const { panel, actions, quotaLine, issue, refreshButton, permission, findReceipt, send } = draft.view;
+    const { panel, actions, quotaLine, issue, refreshButton, permission, findReceipt, help, send } = draft.view;
     panel.hidden = actions.hidden = !!draft.requestId;
     if (panel.hidden) return;
     displayText(quotaLine, quota
@@ -318,6 +329,7 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     refreshButton.hidden = !policy || checking || !!quota && !quota.requiresAuthorization && quota.monthlyAvailable && quota.remaining > 0;
     permission.hidden = !quota?.requiresAuthorization && !draft.reapproval;
     findReceipt.hidden = !waitingFor(draft);
+    help.hidden = checking || !(issue.textContent || draft.feedback);
   }
 
   function loadQuota() {
@@ -364,8 +376,11 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
   }
 
   function updateReceiptActions(section, record) {
+    if (!record) return;
+    const lookup = section.querySelector('[data-advice-lookup]');
+    if (lookup) lookup.disabled = !live(client) || !!record.flight;
     const retry = section.querySelector('[data-advice-retry]');
-    if (!retry || !record) return;
+    if (!retry) return;
     const reason = record.payload?.adviceMode === policy?.mode ? sendIssue() : '受付時の利用条件が変わりました。';
     retry.disabled = !!record.flight || !!reason;
     displayText(section.querySelector('[data-advice-retry-reason]'), reason);
@@ -393,7 +408,8 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     if (needsLookup(record)) {
       if (!record.reply && !status.textContent) status.textContent = '同じ受付番号で、結果を確認できます。';
       const lookup = action('結果を照会', () => request(record, 'privateAdviceLookup'));
-      lookup.disabled = !!record.flight;
+      lookup.dataset.adviceLookup = '';
+      lookup.disabled = !live(client);
       controls.append(lookup);
     }
     if (record.reply?.state === 'missing') {
@@ -425,10 +441,12 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
         }), action('それでも解決しない', () => {
           record.handedOff = true;
           renderReceipt(section, record, true);
-          openHelp(record.conversation);
+          handoff(record.conversation);
         }));
-        controls.append(helpChatChoices(options));
+      } else if (['unavailable', 'expired'].includes(record.reply?.state)) {
+        options.append(action('ヘルプデスクで調べる', () => openHelp(record.conversation)));
       }
+      if (options.childElementCount) controls.append(helpChatChoices(options));
       record.controls = controls;
       record.message.row.after(controls);
     } else {
@@ -451,9 +469,9 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     if (record.draft?.requestId === record.id) {
       record.draft.requestId = null;
       const view = record.draft.view;
-      if (view && view.panel === activePreview && isActive()) {
+      if (view) {
         view.form.hidden = false;
-        present(view.form);
+        if (view.panel === activePreview && isActive()) present(view.form);
       }
     }
     persistReceipts();
@@ -515,8 +533,7 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
         if (draft.view?.panel.isConnected) draft.view.feedback.focus({ preventScroll: true });
         return;
       }
-      record.issue = rejectedBeforeAcceptance.has(error.code) ? error.message :
-        '受付結果を確認できません。同じ受付番号で結果を照会してください。';
+      record.issue = rejectedBeforeAcceptance.has(error.code) ? error.message : uncertainText;
       if (ask && rejectedBeforeAcceptance.has(error.code)) loadQuota();
     } finally {
       if (current()) {
@@ -527,7 +544,7 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
   }
 
   function mountDraft(draft) {
-    if (draft.view) return draft.view;
+    if (draft.view?.mode === policy.mode && draft.view.limit === policy.freeTextCharacters) return draft.view;
     const preview = policy.mode === 'preview';
     const message = chatMessage('senpai', preview
       ? '学校の検証環境で相談を試せます。回答は検証用です。'
@@ -541,13 +558,15 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     const refreshButton = action('受付状況を再確認', loadQuota);
     const permission = action('保存用の承認を確認する', openAuthorization);
     const findReceipt = action('確認待ちの相談を見る', openHistory);
+    const help = action('ヘルプデスクで調べる', () => openHelp(draft.conversation));
     const feedback = node('p', draft.feedback);
     feedback.setAttribute('role', 'status');
     feedback.tabIndex = -1;
     const actions = chatElement('div', 'senpai-actions');
-    actions.append(refreshButton, permission, findReceipt);
+    actions.append(refreshButton, permission, findReceipt, help);
     const evidenceLabel = draft.snapshot.kind === 'error' ? '送るエラー' : '送る出力';
     const snapshot = codeSnapshot('送るコードと結果を確認', draft.snapshot.code, evidenceLabel, draft.snapshot.evidence);
+    if (draft.fromConnection) body.append(node('p', '接続する前に実行したコードと結果です。送る内容を確認してください。'));
     body.append(snapshot, node('p', '送るコードを変更する場合は、エディタで直してから実行し直してください。'), quotaLine, issue, feedback);
     if (!preview) body.append(node('p', '氏名やパスワードなどが入っていないか確認してください。'));
 
@@ -555,7 +574,8 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     const { composer: form, send } = helpChatComposer(expected?.group, preview ? '相談を試す' : 'この内容をAIに送る',
       () => submit());
     send.setAttribute('aria-describedby', issue.id);
-    const view = { panel, actions, form, quotaLine, issue, refreshButton, permission, findReceipt, feedback, send, submit };
+    const view = { panel, actions, form, quotaLine, issue, refreshButton, permission, findReceipt, help, feedback, send, submit,
+      mode: policy.mode, limit: policy.freeTextCharacters };
     draft.view = view;
     updateForm(draft);
 
@@ -616,31 +636,32 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     return readPolicy(getClient()?.session || {})?.mode;
   }
 
-  function showConnectionNotice(snapshot, conversation) {
+  function showConnectionNotice(snapshot, conversation, fromConnection = false) {
     const message = chatMessage('senpai');
-    const status = node('p', client ? sendIssue() : '');
+    const status = node('p');
     status.setAttribute('role', 'status');
     message.body.classList.add('senpai-private-advice');
     message.body.append(status);
     const actions = chatElement('div', 'senpai-actions');
-    if (!client) {
-      const connect = action('', () => connectSchoolAccount());
-      const proceed = action('送信内容を確認', () => {
-        if (conversation === activeConversation() && currentRun() === snapshot.runId) open(snapshot, conversation);
-      });
-      actions.append(connect, proceed);
-      connectionNotice = { message, actions, status, connect, proceed, snapshot, conversation };
-      updateConnectionNotice();
-    }
+    const connect = action('', () => connectSchoolAccount(snapshot, conversation));
+    const proceed = action('送信内容を確認', () => {
+      if (conversation === activeConversation() && (fromConnection || currentRun() === snapshot.runId)) {
+        open(snapshot, conversation, { fromConnection });
+      }
+    });
+    const help = action('ヘルプデスクで調べる', () => openHelp(conversation));
+    actions.append(connect, proceed, help);
+    connectionNotice = { status, connect, proceed, help, snapshot, fromConnection };
+    updateConnectionNotice();
     setPreview(message.row, actions);
     present(null);
   }
 
-  function getDraft(snapshot, conversation) {
+  function getDraft(snapshot, conversation, fromConnection) {
     const key = conversation.id;
     const previous = drafts.get(key);
     if (previous?.snapshot.runId === snapshot.runId) return previous;
-    const draft = { key, conversation, snapshot, feedback: '', expected: previous?.expected || '' };
+    const draft = { key, conversation, snapshot, fromConnection, feedback: '', expected: previous?.expected || '' };
     drafts.set(key, draft);
     return draft;
   }
@@ -653,11 +674,11 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     return view;
   }
 
-  async function open(snapshot, conversation, { agreedMode } = {}) {
+  async function open(snapshot, conversation, { agreedMode, fromConnection = false } = {}) {
     refresh();
     if (opening?.conversation === conversation) return;
     connectionNotice = null;
-    const draft = policy ? getDraft(snapshot, conversation) : null;
+    const draft = policy ? getDraft(snapshot, conversation, fromConnection) : null;
     const record = receipts.get(draft?.requestId);
     if (record) {
       showDraft(draft);
@@ -671,14 +692,14 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     setPreview(message.row);
     present(null);
     const minimumTyping = replyDelay();
-    const turn = { conversation };
+    const turn = { conversation, snapshot, fromConnection };
     opening = turn;
     const owner = client;
     const current = () => activePreview === message.row && client === owner && activeConversation() === conversation;
     try {
       if (draft) {
         const ready = loadQuota();
-        if (snapshot.kind === 'error' && agreedMode === policy.mode) {
+        if (!fromConnection && snapshot.kind === 'error' && agreedMode === policy.mode) {
           await ready;
           if (!current()) return;
           if (live(owner) && isActive() && !sendIssue(draft)) {
@@ -690,7 +711,7 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
       await minimumTyping;
       if (!current()) return;
       if (draft) showDraft(draft);
-      else showConnectionNotice(snapshot, conversation);
+      else showConnectionNotice(snapshot, conversation, fromConnection);
     } finally {
       if (opening === turn) opening = null;
     }
@@ -747,9 +768,11 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
       const detail = node('details');
       detail.append(node('summary', (draft.snapshot.title || '現在の設問') + 'の相談の下書き'),
         chatElement('p', 'senpai-advice-supplement', '期待した出力　' + draft.expected));
-      if (draft.conversation === activeConversation() && currentRun() === draft.snapshot.runId) {
+      const canResume = () => draft.conversation === activeConversation() &&
+        (draft.fromConnection || currentRun() === draft.snapshot.runId);
+      if (canResume()) {
         detail.append(action('下書きへ戻る', () => {
-          if (live(owner) && draft.conversation === activeConversation() && currentRun() === draft.snapshot.runId) resume(draft.snapshot);
+          if (live(owner) && canResume()) resume(draft.snapshot, { fromConnection: draft.fromConnection });
         }));
       } else {
         detail.append(node('p', '相談を続けるには、コードを実行して結果から相談を開いてください。'));
@@ -760,17 +783,20 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     owner.call('privateAdviceHistory', { scopeId: owner.session.scopeId }).then(({ items, quota: weekly }) => {
       if (read !== historyRead || !live(owner)) return;
       if (!Array.isArray(items) || !items.every(item => validReceipt(item) && Number.isSafeInteger(item.receivedAt))) throw new Error();
+      const recovered = [];
       for (const item of items) {
         const record = receipts.get(item.requestId) || { id: item.requestId };
         if (record.flight || !needsLookup(record) && item.state === 'pending') continue;
-        Object.assign(record, { reply: item, receivedAt: item.receivedAt, kind: item.kind, problem: item.problem || record.problem });
+        Object.assign(record, { reply: item, receivedAt: item.receivedAt, kind: item.kind, problem: item.problem || record.problem, issue: '' });
         if (!needsLookup(record)) record.payload = null;
         receipts.set(record.id, record);
+        recovered.push(record);
       }
       applyWeek(weekly);
       status.textContent = receipts.size ? 'この単元の直近7日間の履歴です。' : 'この単元ではまだAI相談を送っていません。';
       renderHistoryRows();
-      reconcileReplies(items.map(item => receipts.get(item.requestId)).filter(Boolean));
+      for (const record of recovered) if (record.message) redrawReceipt(record);
+      reconcileReplies(recovered);
       persistReceipts();
       update();
     }).catch(error => {
@@ -783,5 +809,5 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     });
   }
 
-  return { consentMode, open, refresh, showHistory, update, leaveConversation, clearConversation };
+  return { consentMode, open, refresh, showHistory, update, leaveConversation, clearAccount };
 }

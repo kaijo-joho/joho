@@ -1,7 +1,7 @@
 import { helpChatChoices, helpChatComposer, helpChatTyping } from '../shared/help-chat.mjs?v=1';
 import { choose, findArticles, startFlow, validateGuide } from '../../help-desk/preview/core.mjs';
 import { deskCasesUrl, deskHandoffUrl } from '../../help-desk/preview/handoff.mjs';
-import { pythonCourseGuide as guide } from '../../help-desk/preview/python-course-guide.mjs?v=senpai-launcher1';
+import { pythonCourseGuide as guide } from '../../help-desk/preview/python-course-guide.mjs?v=course-guide-6';
 import { chatButton, chatElement, chatLink, chatMessage, replyDelay } from './course-chat.mjs?v=2';
 import { keyboardGroups, keyboardQuestion, loadKeyboardLayout, renderKeyboardAnswer } from './course-keyboard.mjs?v=1';
 
@@ -36,7 +36,7 @@ export function createCourseHelpDesk({ append, remember, reveal, present, isActi
 
   function menu(body, choices, links = [], compact = false) {
     const row = body.closest('.senpai-reply');
-    if (!row.isConnected) return;
+    if (!row.parentNode) return;
     const actions = chatElement('div', 'choices');
     const group = helpChatChoices(actions);
     if (compact) group.classList.add('senpai-keyboard-choices');
@@ -173,18 +173,15 @@ export function createCourseHelpDesk({ append, remember, reveal, present, isActi
     append(row, true);
     const start = generation;
     await replyDelay();
+    if (generation !== start) return;
     await render(body);
     typing.remove();
     remember(row, conversation);
     if (generation !== start) return;
     busy = false;
     if (isActive() && document.activeElement === row) {
-      reveal(row);
       const first = latest?.querySelector('button, a');
-      if (first) {
-        first.focus({ preventScroll: true });
-        reveal(first);
-      }
+      if (reveal(row, first) && first) first.focus({ preventScroll: true });
     }
     updateSearch();
   }
@@ -209,9 +206,9 @@ export function createCourseHelpDesk({ append, remember, reveal, present, isActi
         ]);
       }, 'senpai');
     },
-    open(fromSenpai = false) {
+    open(fromSenpai = false, label = '') {
       if (busy || isActive() && speaker === 'desk' && latest && !fromSenpai) return;
-      advance('', body => entry(body, fromSenpai));
+      advance(label, body => entry(body, fromSenpai));
     },
     openKeyboard() {
       if (!busy) advance(keyboardQuestion, keyboardMenu, 'senpai');

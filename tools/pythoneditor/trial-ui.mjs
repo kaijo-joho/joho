@@ -127,7 +127,7 @@ export class TrialPanel {
     if (this.drafts.auto) this.drafts.auto.connected = false;
     this.drafts.confirmation?.dispose();
   }
-  async connect(resume) {
+  async connect(resume, { reveal = !resume } = {}) {
     if (!this.config.enabled || this.host.canConnect?.() === false) return;
     return this.withWork(async () => {
       const generation = ++this.generation;
@@ -180,7 +180,7 @@ export class TrialPanel {
       this.render();
       this.host.notice(this.stageUnit ? '学校アカウントに接続しました。演習、確認テスト、クラウドの保存と復元を確認できます。' : unreadableLegacy
         ? '限定試用に接続しました。以前のブラウザの確認記録は読み取れないため、このブラウザに元の記録を残しています。'
-        : '限定試用に接続しました。保存・復元・試用提出を確認できます。試用評価は本番成績へ反映しません。', unreadableLegacy ? 'warning' : 'success', !resume);
+        : '限定試用に接続しました。保存・復元・試用提出を確認できます。試用評価は本番成績へ反映しません。', unreadableLegacy ? 'warning' : 'success', reveal);
       await this.refreshCurrent();
     }, { connecting:true });
   }

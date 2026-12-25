@@ -1735,6 +1735,9 @@ function courseSenpaiGuide() {
     return action('notice', 'この単元で開ける教材は、上のタブで確認しよう。');
   }
   if (course.view === 'quiz') {
+    const quiz = productionPanel?.quiz;
+    if (quiz?.finished) return control('quiz-result', '採点結果と解説を確かめよう。', 'py21-quiz-results', '採点結果へ', 'normal', true);
+    if (quiz?.draft?.pending) return control('quiz-receipt', '提出結果を確認しよう。', 'py21-quiz-lookup', '結果の照会へ', 'thinking', true);
     if (available('py21-quiz-start')) return control('quiz-start', '準備ができたら、確認テストを始めよう。', 'py21-quiz-start', '開始ボタンへ', 'normal', true);
     if (available('py21-quiz-count')) return control('quiz-progress', '回答の進み具合を確かめよう。', 'py21-quiz-count', '回答状況へ', 'normal', true);
     return action('quiz', '確認テストの画面で、受験状況を確かめよう。');
@@ -1836,7 +1839,7 @@ function showErrorHint(location, opener = document.activeElement, newConversatio
         ? [safeErrorName, location?.message || result.diagnostics?.message].filter(Boolean).join(': ')
         : result.programStdout
     } : null;
-    const followUps = result.error && !consultation ? errorFollowUps({ location, diagnostics: result.diagnostics, environmentError }) : [];
+    const followUps = result.error ? errorFollowUps({ location, diagnostics: result.diagnostics, environmentError }) : [];
     courseSenpai.localHint({
       runId: result.runId, title: question.title, heading, error: result.error, errorName, newConversation,
       line: location?.line, locationSource: location?.source,
@@ -1919,7 +1922,10 @@ function findErrors(event) {
       shape.setAttribute('stroke-linejoin', 'round'); icon.append(shape);
       const number = document.createElement('span'); number.textContent = line;
       marker.append(icon, number);
-      marker.addEventListener('click', () => openMarkedError(location, marker));
+      marker.addEventListener('click', () => {
+        marker.dataset.hintOpened = '';
+        openMarkedError(location, marker);
+      });
       cm.setGutterMarker(line - 1, 'CodeMirror-linenumbers', marker);
       if (courseSenpai) {
         const handle = cm.addLineClass(line - 1, 'wrap', 'error-hint-line');
@@ -2555,7 +2561,7 @@ function suspendTrialWorkspace() {
     $('course-reconnect-panel').hidden = false;
   }
   courseRetry?.close();
-  courseSenpai?.reset();
+  courseSenpai?.update();
   $('error-history-status').textContent = '';
   renderErrorSearchRecord();
   py21Quiz?.reset();
@@ -2679,7 +2685,7 @@ async function init() {
   let productionOptions;
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
-      import('./production-test-ui.mjs?v=20261224-quiz-icons'),
+      import('./production-test-ui.mjs?v=senpai-review1'),
       import('./production-test-connection.mjs?v=20261222-py11-expressions')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
@@ -2708,7 +2714,7 @@ async function init() {
     ]);
     py21 = rules;
     py21Course = course;
-    const { Py21QuizPanel } = await import('./py21-quiz.mjs?v=20261224-quiz-icons');
+    const { Py21QuizPanel } = await import('./py21-quiz.mjs?v=senpai-review1');
     py21Quiz = new Py21QuizPanel({
       store: () => confirmationStore, openDialog,
       open: () => {
@@ -2742,7 +2748,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=20261224-course-header')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=senpai-review1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     renderCourseWork: () => {
       renderCourseQuestionWork();
@@ -2783,6 +2789,7 @@ async function init() {
       cm?.refresh();
       advicePanel.useTrialWorkspace(trialStoragePrefix);
       renderErrorSearchRecord();
+      courseSenpai?.update();
     }}, productionOptions ?? (productionTestMode ? { localOnly: true } : undefined));
   bindJournal();
   addEventListener('storage', event => {
@@ -2818,14 +2825,16 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=senpai-launcher1');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=senpai-review1');
       courseSenpai = createCourseSenpai({
         ...helpOptions, closeMenus, guide: courseSenpaiGuide, currentRun: () => diagnosticRun()?.runId,
         refreshEditor: () => cm?.refresh(), unitTitle: productionTest.title,
         getConversationOwner: () => {
-          if (!productionTestSchool || trialSuspended || cloudPanel?.connecting ||
-              !cloudPanel?.connected || !cloudPanel.drafts?.connected) return '';
-          const session = cloudPanel.client?.session;
+          if (!productionTestSchool) return '';
+          // 本人を確認できるまで、未接続の会話と混ぜず元の会話を保留する。
+          if (trialSuspended || cloudPanel?.connecting ||
+              cloudPanel?.client && (!cloudPanel.connected || !cloudPanel.drafts?.connected)) return null;
+          const session = cloudPanel?.client?.session;
           return session ? session.scopeId + '.' + session.actorKey : '';
         },
         privateAdviceConnection: () => {
@@ -2840,7 +2849,10 @@ async function init() {
           const client = cloudPanel.client;
           return client?.session.stage?.privateAdvice === true ? { client } : { state: 'restricted' };
         },
-        connectSchoolAccount: () => $('cloud-connect').click(),
+        connectSchoolAccount: () => {
+          closeMenus(true);
+          return cloudPanel.connect(undefined, { reveal: false });
+        },
         privateAdviceFailure: (client, error) => cloudPanel?.privateAdviceFailure(client, error),
         privateAdviceProblemTitle: ref => findDraftQuestion(ref)?.title || '設問 ' + ref.questionId,
         openAdviceAuthorization: event => {
@@ -2855,7 +2867,7 @@ async function init() {
       $('error-line-hint').setAttribute('aria-controls', help.root.id);
       const changes = new MutationObserver(() => courseSenpai.update());
       changes.observe(document.body, { attributes: true, attributeFilter: ['data-course-view', 'data-course-tab', 'data-trial-locked'] });
-      for (const id of ['cloud-connect', 'course-connect', 'py21-quiz-start', 'py21-quiz-form', 'interactive-input', 'formal-submit']) {
+      for (const id of ['cloud-connect', 'course-connect', 'py21-quiz-start', 'py21-quiz-form', 'py21-quiz-lookup', 'interactive-input', 'formal-submit']) {
         changes.observe($(id), { attributes: true, attributeFilter: ['hidden', 'disabled'] });
       }
     }
@@ -2878,7 +2890,7 @@ async function init() {
     if (!courseSenpai || event.button !== 0 || event.detail > 1 || event.metaKey || event.ctrlKey ||
         event.altKey || event.shiftKey || cm?.somethingSelected() || event.target.closest('.error-hint-marker')) return;
     const line = event.target.closest('.error-hint-line');
-    line?.querySelector('.error-hint-marker')?.click();
+    line?.querySelector('.error-hint-marker:not([data-hint-opened])')?.click();
   });
   $('error-line-hint').addEventListener('click', event => {
     const result = diagnosticRun();
