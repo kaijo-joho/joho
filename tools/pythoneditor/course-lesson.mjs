@@ -1,6 +1,6 @@
 import { questionKey } from './core.mjs';
 import { lessonCode, renderLessonBlocks } from './py21-lesson.mjs?v=20261220-stage2';
-import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=course-array-demos1';
+import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=course-array-demos2';
 
 const py22Examples = new Map([
   ['while文の例（ループ変数）', 'loop-counter'],
@@ -78,16 +78,23 @@ export function matchesCourseExampleRun(step, code, result) {
     result.diagnostics?.message === expected.message;
 }
 
-function loadArrayDemo(type, fallback) {
+function loadArrayDemo(type, fallback, { arrayDemoGuide, arrayDemoFallbackGuide }) {
   const host = document.createElement('div');
   host.append(fallback);
-  import('./course-bubble-sort.mjs?v=course-array-demos1')
+  import('./course-bubble-sort.mjs?v=course-array-demos2')
     .then(({ createCourseAlgorithmDemo }) => createCourseAlgorithmDemo(type))
-    .then(demo => host.replaceChildren(demo))
+    .then(demo => {
+      host.replaceChildren(demo);
+      if (arrayDemoGuide) {
+        const guide = document.createElement('p');
+        guide.textContent = arrayDemoGuide;
+        host.prepend(guide);
+      }
+    })
     .catch(() => {
       const status = document.createElement('p');
       status.setAttribute('role', 'status');
-      status.textContent = '棒のデモを読み込めませんでした。';
+      status.textContent = '棒のデモを読み込めませんでした。' + (arrayDemoFallbackGuide ?? '');
       host.prepend(status);
     });
   return host;
@@ -184,7 +191,7 @@ export async function loadCourseLesson(unit) {
         const paragraph = document.createElement('p');
         paragraph.append(link);
         if (arrayDemoId && step.interactive.id === arrayDemoId) {
-          arrayDemo ??= loadArrayDemo(arrayDemoId, paragraph);
+          arrayDemo ??= loadArrayDemo(arrayDemoId, paragraph, step);
           fragment.append(arrayDemo);
         } else {
           fragment.append(paragraph);

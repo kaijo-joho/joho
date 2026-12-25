@@ -967,9 +967,13 @@ const reviseUnit = {
         '図の「x番目」は、先頭を0とするインデックス番号です。見本ではループの後の ', inline('if x != -1:'),
         ' で、発見した場合と未発見の場合のどちらの出口に進むかを決めます。'));
     }
-    step('e248582a')?.blocks.unshift(element('p',
-      '初期配列で、まず45を探します。次に探索値を13へ変え、「この値で開始」で同じ配列を調べましょう。',
-      '結果のインデックス番号は0から数えます。'));
+    const demo = step('e248582a');
+    if (demo) {
+      demo.arrayDemoGuide = '初期配列で、まず45を探します。次に探索値を13へ変え、「この値で開始」で同じ配列を調べましょう。結果のインデックス番号は0から数えます。';
+      demo.url.hash = 'linear-flow-target';
+      demo.interactiveLinkText = '元の教材のフローチャートで試す';
+      demo.arrayDemoFallbackGuide = 'フローチャートで探索値に45または13を入れ、「この値で開始」を押してから「次へ」で進めます。';
+    }
 
     const program = step('66e7909a');
     const note = blockMatching(program, 'p');
@@ -1029,9 +1033,13 @@ const reviseUnit = {
         '探索値6で始めると中央の値5、8、6の順に調べ、添字6を見つけます。12では最後に範囲が空になり、未発見のまま終わります。',
         '2つの探索値を入れ替えて、「次へ」で範囲がどう狭まるかを比べましょう。'));
     }
-    step('a83b0d6b')?.blocks.unshift(element('p',
-      '初期配列で6を探し、次に探索値を12へ変えて「この値で開始」を押しましょう。',
-      '同じ配列で、探索範囲の変化と比較回数を比べます。'));
+    const demo = step('a83b0d6b');
+    if (demo) {
+      demo.arrayDemoGuide = '初期配列で6を探し、次に探索値を12へ変えて「この値で開始」を押しましょう。同じ配列で、探索範囲の変化と比較回数を比べます。';
+      demo.url.hash = 'binary-flow-target';
+      demo.interactiveLinkText = '元の教材のフローチャートで試す';
+      demo.arrayDemoFallbackGuide = 'フローチャートで探索値に6または12を入れ、「この値で開始」を押してから「次へ」で進めます。';
+    }
 
     const basic = step('bebfc663');
     blockMatching(basic, 'p')?.replaceChildren(

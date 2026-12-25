@@ -1,6 +1,6 @@
 // 配列デモ共通。公開済みのバブルソート用URLと入口を引き継ぐ。
 import '../../js/algorithm_demo.js?v=py43-bars1';
-import { linearFrames, binaryFrames, bubbleFrames, selectionFrames, insertionFrames, quickFrames } from './course-algorithm-frames.mjs?v=course-array-demos1';
+import { linearFrames, binaryFrames, bubbleFrames, selectionFrames, insertionFrames, quickFrames } from './course-algorithm-frames.mjs?v=course-array-demos2';
 
 const { clampArrayLength, range, readInteger, shuffledRange, updateActionButtons, updateStats } = globalThis.AlgorithmDemo;
 
@@ -30,6 +30,8 @@ const algorithms = {
     markerRows: [['left'], ['right'], ['pivot']], countLabel: '交換', countKey: 'swap', extraLabel: 'pivot', extraKey: 'pivot'
   }
 };
+
+const phaseLabels = { compare: '比較対象', swap: '交換直後', move: '移動・挿入の位置' };
 
 let stylesheet;
 function loadStyle() {
@@ -188,7 +190,12 @@ export async function createCourseAlgorithmDemo(type) {
   }
 
   function placeBars(ordered, animate) {
-    if (ordered.every((bar, index) => bar === plot.children[index])) return;
+    // 次の手順では、直前の動きを終えて添字と棒をそろえる。
+    const current = [...plot.children];
+    for (const bar of current) {
+      for (const animation of bar.getAnimations()) animation.cancel();
+    }
+    if (ordered.length === current.length && ordered.every((bar, index) => bar === current[index])) return;
 
     const offsets = new Map();
     const motionAllowed = animate && !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -196,7 +203,6 @@ export async function createCourseAlgorithmDemo(type) {
       if (motionAllowed && bar.dataset.value !== undefined && bar.parentElement === plot) {
         offsets.set(bar, bar.getBoundingClientRect().left);
       }
-      for (const animation of bar.getAnimations()) animation.cancel();
     }
     plot.replaceChildren(...ordered);
     for (const [bar, left] of offsets) {
@@ -218,7 +224,8 @@ export async function createCourseAlgorithmDemo(type) {
       const empty = frame.order[index] === null;
       const names = Object.keys(marks).filter(name => marks[name] === index);
       const outside = range && (index < range[0] || index > range[1]);
-      bar.dataset.phase = active.includes(index) ? (frame.phase ?? 'compare') : '';
+      const phase = active.includes(index) ? (frame.phase ?? 'compare') : '';
+      bar.dataset.phase = phase;
       bar.dataset.sorted = String(!empty && Boolean(sorted));
       bar.dataset.found = String(found === index);
       bar.dataset.outside = String(Boolean(outside));
@@ -226,6 +233,7 @@ export async function createCourseAlgorithmDemo(type) {
       bar.setAttribute('aria-label', `インデックス ${index}`
         + (empty ? '、空き' : `、値 ${bar.dataset.value}`)
         + (names.length ? '、' + names.join('、') : '')
+        + (phase ? '、' + phaseLabels[phase] : '')
         + (found === index ? '、見つかった値' : !empty && sorted ? '、整列済み' : '')
         + (outside && !sorted ? '、対象範囲の外' : ''));
     });
@@ -239,7 +247,8 @@ export async function createCourseAlgorithmDemo(type) {
       group.hidden = start > end;
       if (!group.hidden) group.style.gridColumn = `${start + 1} / ${end + 2}`;
     }
-    keepPositionsVisible(active.length ? active : Object.values(marks));
+    const highlighted = found >= 0 ? [found] : active;
+    keepPositionsVisible(highlighted.length ? highlighted : Object.values(marks));
     updateStats(root, {
       step: position, compare: frame.compare ?? 0, swap: frame.swap ?? 0, move: frame.move ?? 0,
       target, held: values[frame.held] ?? '—', pivot: frame.pivot ?? '—'

@@ -1,7 +1,7 @@
 import { productionTestExerciseRevision, productionTestLessonPage, productionTestLocation,
   productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=all-unit-pages1';
 import { CourseActivities } from './course-activities.mjs?v=astra-max-fixes1';
-import { createCourseStepBadge } from './course-lesson.mjs?v=course-array-demos1';
+import { createCourseStepBadge } from './course-lesson.mjs?v=course-array-demos2';
 import { questionKey } from './core.mjs';
 
 const $ = id => document.getElementById(id);

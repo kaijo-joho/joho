@@ -60,6 +60,7 @@ async function assertFinished(demo, expected) {
 
 try {
   const linear = await open('py41', '線形探索');
+  assert.ok(await page.getByText(/^初期配列で、まず45を探します/).isVisible());
   const original = await values(linear);
   await next(linear).press('Enter');
   assert.deepEqual(await marks(linear), { i: 0 });
@@ -85,6 +86,7 @@ try {
   assert.deepEqual(await marks(binary), { left: 0, mid: 5, right: 11 });
   await next(binary).press('Enter');
   assert.deepEqual(await marks(binary), { left: 6, mid: 5, right: 11 });
+  assert.match(await binary.getByRole('status').textContent(), /中央の値 5 は探索値 6 より小さい/);
   assert.equal(await binary.locator('[data-outside="true"]').count(), 6);
   await back(binary).press('Enter');
   assert.equal(await binary.locator('[data-outside="true"]').count(), 0);
@@ -168,6 +170,22 @@ try {
       const cell = node.parentElement.querySelectorAll('.bubble-demo__index')[column].getBoundingClientRect();
       return box.left >= cell.left - 1 && box.right <= cell.right + 1;
     })));
+    if (unit === 'py42') {
+      const search = demo.getByRole('spinbutton', { name: '探索値' });
+      await search.fill('5');
+      await search.press('Enter');
+      await next(demo).click();
+      await next(demo).click();
+      assert.equal(await demo.getAttribute('data-result'), 'found');
+      assert.equal(await stat(demo, 'compare'), '1');
+      const found = await demo.evaluate(node => {
+        const view = node.querySelector('.bubble-demo__viewport').getBoundingClientRect();
+        const value = node.querySelector('[data-found="true"] .bubble-demo__value').getBoundingClientRect();
+        const marker = node.querySelector('[data-marker="mid"]').getBoundingClientRect();
+        return [value, marker].every(box => box.left >= view.left - 1 && box.right <= view.right + 1);
+      });
+      assert.equal(found, true);
+    }
     if (unit === 'py41' || unit === 'py42') {
       await advanceTo(demo, null);
       assert.deepEqual(await values(demo), initial);
@@ -176,6 +194,39 @@ try {
       assert.deepEqual(await values(demo), initial.slice().sort((a, b) => a - b));
     }
     console.log('PASS', unit, id);
+  }
+  for (const [unit, failedAsset, anchor, targets] of [
+    ['py41', /\/course-bubble-sort\.css\?/, '#linear-flow-target', ['45', '13']],
+    ['py42', /\/course-bubble-sort\.mjs\?/, '#binary-flow-target', ['6', '12']]
+  ]) {
+    await page.route(failedAsset, route => route.abort());
+    const id = opened.find(entry => entry.unit === unit).id;
+    await page.goto(site.url + `lesson-test-${unit}.html?question=${id}`);
+    const status = page.getByText(/^棒のデモを読み込めませんでした。/);
+    await status.waitFor();
+    assert.ok((await status.textContent()).includes(`フローチャートで探索値に${targets[0]}または${targets[1]}`));
+    assert.equal(await page.getByText(/^初期配列で/).count(), 0);
+    const link = page.getByRole('link', { name: '元の教材のフローチャートで試す' });
+    const url = new URL(await link.getAttribute('href'));
+    assert.equal(url.pathname, `/${unit}.html`);
+    assert.equal(url.hash, anchor);
+    await page.unroute(failedAsset);
+    await page.goto(url.href);
+
+    const input = page.locator(anchor);
+    const flowchart = input.locator('xpath=ancestor::*[@data-flowchart-demo]');
+    assert.equal(await input.inputValue(), targets[0]);
+    for (const [index, target] of targets.entries()) {
+      await input.fill(target);
+      await flowchart.getByRole('button', { name: 'この値で開始' }).click();
+      const outcome = await flowchart.evaluate(node => {
+        const next = node.querySelector('[data-flow-next]');
+        for (let turn = 0; turn < 80 && !next.disabled; turn++) next.click();
+        return node.dataset.flowResult;
+      });
+      assert.equal(outcome, index === 0 ? 'found' : 'missing');
+    }
+    console.log('PASS fallback', unit, anchor);
   }
   assert.deepEqual(errors, []);
 } finally {

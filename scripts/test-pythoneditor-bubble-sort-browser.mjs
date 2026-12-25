@@ -6,8 +6,10 @@ const { chromium, webkit } = createRequire(import.meta.url)('playwright');
 const safariEngine = process.env.PYTHONEDITOR_ENGINE === 'webkit';
 const browser = safariEngine ? await webkit.launch()
   : await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' });
-const site = await createEditorServer({ isolate: false });
+const site = process.env.PYTHONEDITOR_PUBLIC ? { url: 'https://joho.kaijo.ed.jp/tools/pythoneditor/' }
+  : await createEditorServer({ isolate: false });
 const page = await browser.newPage({ viewport: { width: 1200, height: 870 }, reducedMotion: 'no-preference' });
+await page.route('**/*', route => route.request().method() === 'GET' ? route.continue() : route.abort());
 const errors = [];
 page.on('pageerror', error => errors.push(error.message));
 const demo = page.getByRole('region', { name: 'バブルソートの配列デモ' });
@@ -39,17 +41,31 @@ try {
   assert.match(await demo.getByRole('status').textContent(), /i = 0、j = 2、j \+ 1 = 3/);
   assert.deepEqual(await demo.locator('[data-phase="compare"][data-value]').evaluateAll(nodes =>
     nodes.map(node => Number(node.dataset.value))), [3, 2]);
-  const animations = await next.evaluate(button => {
+  const compareBars = demo.getByRole('listitem', { name: /比較対象/ });
+  assert.equal(await compareBars.count(), 2);
+  const rapid = await next.evaluate(button => {
+    const root = button.closest('.bubble-demo');
     button.click();
-    return [...button.closest('.bubble-demo').querySelectorAll('.bubble-demo__bar')].flatMap(bar =>
+    const animations = [...root.querySelectorAll('.bubble-demo__bar')].flatMap(bar =>
       bar.getAnimations().map(animation => [Number(bar.dataset.value), animation.effect.getKeyframes()[0].transform]));
+    button.click();
+    const bars = [...root.querySelectorAll('.bubble-demo__bar')];
+    const columns = [...root.querySelectorAll('.bubble-demo__index')];
+    const aligned = bars.every((bar, index) =>
+      Math.abs(bar.getBoundingClientRect().left - columns[index].getBoundingClientRect().left) < 1);
+    return { animations, aligned, remaining: bars.flatMap(bar => bar.getAnimations()).length };
   });
+  assert.match(new Map(rapid.animations).get(2), /^translateX\([1-9]/);
+  assert.match(new Map(rapid.animations).get(3), /^translateX\(-[1-9]/);
+  assert.equal(rapid.aligned, true);
+  assert.equal(rapid.remaining, 0);
   assert.deepEqual(await values(), [4, 1, 2, 3]);
-  assert.deepEqual(await stats(), [2, 1, 1]);
-  assert.deepEqual(await positions(), { i: 0, j: 2, 'j+1': 3 });
-  assert.match(new Map(animations).get(2), /^translateX\([1-9]/);
-  assert.match(new Map(animations).get(3), /^translateX\(-[1-9]/);
+  assert.deepEqual(await stats(), [3, 2, 1]);
+  assert.deepEqual(await positions(), { i: 0, j: 1, 'j+1': 2 });
 
+  await back.press('Enter');
+  assert.deepEqual(await stats(), [2, 1, 1]);
+  assert.equal(await demo.getByRole('listitem', { name: /交換直後/ }).count(), 2);
   await back.press('Enter');
   assert.deepEqual(await values(), [4, 1, 3, 2]);
   assert.deepEqual(await stats(), [1, 1, 0]);
@@ -143,5 +159,5 @@ try {
   console.log('PASS py43: bars, index markers, swapping animation, exact rewind, fixed and random arrays, mobile and reduced motion');
 } finally {
   await browser.close();
-  await new Promise(resolve => site.server.close(resolve));
+  if (site.server) await new Promise(resolve => site.server.close(resolve));
 }

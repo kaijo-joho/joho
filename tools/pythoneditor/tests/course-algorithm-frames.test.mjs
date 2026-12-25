@@ -16,6 +16,10 @@ test('探索デモは最初の一致、範囲の変化、未発見を表す', ()
   assert.deepEqual(narrowed.filter(frame => frame.active?.length).map(frame => frame.marks.mid), [5, 8, 6]);
   assert.equal(narrowed.at(-1).found, 6);
   assert.equal(narrowed.at(-1).compare, 3);
+  assert.match(narrowed[2].message, /中央の値 5 は探索値 6 より小さいので、left = mid \+ 1 = 6/);
+  const lower = binaryFrames(binary, 4)[2];
+  assert.equal(lower.compare, 1);
+  assert.match(lower.message, /中央の値 5 は探索値 4 より大きいので、right = mid - 1 = 4/);
   const missing = binaryFrames(binary, 12).at(-1);
   assert.equal(missing.found, -1);
   assert.equal(missing.compare, 4);

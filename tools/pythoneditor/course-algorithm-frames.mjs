@@ -45,7 +45,7 @@ export function linearFrames(values, target) {
 export function binaryFrames(values, target) {
   const { frames, show } = history(values.length);
   let compare = 0;
-  for (const { node, description, state: { left, right, mid, x } } of buildBinarySteps(values, target)) {
+  for (const { node, description, state: { left, right, mid, x, 'arr[mid]': value } } of buildBinarySteps(values, target)) {
     const marks = { left, mid, right };
     const range = [left, right];
     switch (node) {
@@ -59,8 +59,12 @@ export function binaryFrames(values, target) {
         compare += 1;
         break;
       case 'left':
+        show(`中央の値 ${value} は探索値 ${target} より小さいので、left = mid + 1 = ${left} として中央と左側を探索範囲から外します。`,
+          { compare, marks, range });
+        break;
       case 'right':
-        show(description, { compare, marks, range });
+        show(`中央の値 ${value} は探索値 ${target} より大きいので、right = mid - 1 = ${right} として中央と右側を探索範囲から外します。`,
+          { compare, marks, range });
         break;
       case 'found':
       case 'missing':
