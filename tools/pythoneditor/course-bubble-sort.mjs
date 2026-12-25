@@ -9,8 +9,8 @@ let stylesheet;
 // 比較と交換の判定は旧教材のトレースを使い、配列デモは「比較→判定」を1手ずつ見せる。
 function buildFrames(values) {
   const order = values.map((_, index) => index);
-  const frames = [{ order: order.slice(), index: null, compare: 0, swap: 0, sorted: 0,
-    message: '「次へ」で、いちばん右の2本から比較します。' }];
+  const frames = [{ order: order.slice(), i: null, j: null, compare: 0, swap: 0, sorted: 0,
+    message: '「次へ」で右端の2本から比較します。i は未整列範囲の先頭、j と j + 1 は比較する2つの位置です。' }];
 
   for (const { node, state: { i, j, 比較: compare, 交換: swap } } of buildBubbleSteps(values)) {
     if (node === 'swap') {
@@ -25,14 +25,14 @@ function buildFrames(values) {
     const finishedPass = !comparing && j === i;
     const finishedSort = finishedPass && i === values.length - 2;
     const [left, right] = previous.order.slice(j, j + 2).map(index => values[index]);
-    let message = `インデックス ${j} と ${j + 1} の値 ${left} と ${right} を比較します。`;
+    let message = `${left} と ${right} を比較します。`;
     if (!comparing) {
       message = exchanged ? `${left} ＞ ${right} なので交換します。` : `${left} ≦ ${right} なので交換しません。`;
       if (finishedSort) message += ' すべて昇順に並びました。';
       else if (finishedPass) message += ` インデックス ${i} の位置が確定しました。`;
     }
     const sorted = finishedSort ? values.length : i + Number(finishedPass);
-    frames.push({ order: order.slice(), index: j, compare, swap, sorted,
+    frames.push({ order: order.slice(), i, j, compare, swap, sorted,
       phase: exchanged ? 'swap' : 'compare', message });
   }
   return frames;
@@ -42,7 +42,7 @@ function loadStyle() {
   stylesheet ??= new Promise((resolve, reject) => {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = new URL('course-bubble-sort.css?v=py43-bars1', import.meta.url).href;
+    link.href = new URL('course-bubble-sort.css?v=py43-index-markers1', import.meta.url).href;
     link.addEventListener('load', resolve, { once: true });
     link.addEventListener('error', reject, { once: true });
     document.head.append(link);
@@ -68,7 +68,11 @@ export async function createBubbleSortDemo() {
     <div class="bubble-demo__viewport" role="group" tabindex="0" aria-label="配列の棒グラフ">
       <div class="bubble-demo__board">
         <ol class="bubble-demo__plot" role="list" aria-label="値とインデックス"></ol>
-        <div class="bubble-demo__indices" aria-hidden="true"></div>
+        <div class="bubble-demo__indices" aria-hidden="true">
+          <span class="bubble-demo__marker" data-marker="i" hidden>i</span>
+          <span class="bubble-demo__marker" data-marker="j" hidden>j</span>
+          <span class="bubble-demo__marker" data-marker="j+1" hidden>j+1</span>
+        </div>
       </div>
     </div>
     <ul class="bubble-demo__legend" aria-label="棒の状態">
@@ -89,10 +93,10 @@ export async function createBubbleSortDemo() {
   const board = root.querySelector('.bubble-demo__board');
   const plot = root.querySelector('.bubble-demo__plot');
   const axis = root.querySelector('.bubble-demo__indices');
+  const markers = [...axis.querySelectorAll('[data-marker]')];
   const back = root.querySelector('[data-back]');
   const next = root.querySelector('[data-next]');
   const message = root.querySelector('.bubble-demo__message');
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let values = [], bars = [], indices = [], frames = [], position = 0;
 
   function reset(array) {
@@ -120,10 +124,11 @@ export async function createBubbleSortDemo() {
     });
     indices = values.map((_, index) => {
       const label = document.createElement('span');
+      label.className = 'bubble-demo__index';
       label.textContent = index;
       return label;
     });
-    axis.replaceChildren(...indices);
+    axis.replaceChildren(...indices, ...markers);
     render();
   }
 
@@ -141,10 +146,13 @@ export async function createBubbleSortDemo() {
 
   function render(animate = false) {
     const frame = frames[position];
+    const { i, j } = frame;
+    const rightIndex = j === null ? null : j + 1;
     const ordered = frame.order.map(index => bars[index]);
     const reordered = ordered.some((bar, index) => bar !== plot.children[index]);
     if (reordered) {
-      const offsets = animate && !reducedMotion.matches ? ordered.map(bar => bar.getBoundingClientRect().left) : null;
+      const motionAllowed = animate && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const offsets = motionAllowed ? ordered.map(bar => bar.getBoundingClientRect().left) : null;
       for (const bar of ordered) {
         for (const animation of bar.getAnimations()) animation.cancel();
       }
@@ -160,18 +168,24 @@ export async function createBubbleSortDemo() {
 
     ordered.forEach((bar, index) => {
       const sorted = index < frame.sorted;
-      const active = frame.index !== null && (index === frame.index || index === frame.index + 1);
+      const active = index === j || index === rightIndex;
       bar.dataset.phase = active ? frame.phase : '';
       bar.dataset.sorted = String(sorted);
       bar.setAttribute('aria-label', `インデックス ${index}、値 ${bar.dataset.value}`
         + (active ? (frame.phase === 'swap' ? '、交換直後' : '、比較した組') : '')
         + (sorted ? '、整列済み' : ''));
     });
-    keepPairVisible(frame.index);
+    [i, j, rightIndex].forEach((index, markerIndex) => {
+      const marker = markers[markerIndex];
+      marker.hidden = index === null;
+      if (index !== null) marker.style.gridColumnStart = index + 1;
+    });
+    keepPairVisible(j);
     updateStats(root, { step: position, compare: frame.compare, swap: frame.swap });
     updateActionButtons({ backButton: back, nextButton: next,
       historyLength: position, completed: position === frames.length - 1 });
-    message.textContent = frame.message;
+    message.textContent = i === null ? frame.message
+      : `i = ${i}、j = ${j}、j + 1 = ${rightIndex}。${frame.message}`;
   }
 
   form.addEventListener('submit', event => {

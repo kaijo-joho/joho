@@ -73,7 +73,7 @@ export function matchesCourseExampleRun(step, code, result) {
 function loadBubbleSortDemo(fallback) {
   const host = document.createElement('div');
   host.append(fallback);
-  import('./course-bubble-sort.mjs?v=py43-bars1')
+  import('./course-bubble-sort.mjs?v=py43-index-markers1')
     .then(({ createBubbleSortDemo }) => createBubbleSortDemo())
     .then(demo => host.replaceChildren(demo))
     .catch(() => {

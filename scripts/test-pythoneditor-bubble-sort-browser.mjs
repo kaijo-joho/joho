@@ -16,6 +16,9 @@ const next = demo.locator('[data-next]');
 const back = demo.getByRole('button', { name: '戻る', exact: true });
 const stats = () => demo.locator('[data-stat]').evaluateAll(nodes => nodes.map(node => Number(node.textContent)));
 const values = () => bars.evaluateAll(nodes => nodes.map(node => Number(node.dataset.value)));
+const markers = demo.locator('.bubble-demo__marker:visible');
+const positions = () => markers.evaluateAll(nodes =>
+  Object.fromEntries(nodes.map(node => [node.dataset.marker, Number(node.style.gridColumnStart) - 1])));
 
 try {
   await page.goto(site.url + 'lesson-test-py43.html?question=demo-py43-step-5c426f39');
@@ -23,6 +26,7 @@ try {
   assert.equal(await page.locator('#question-id').textContent(), 'demo-py43-step-5c426f39');
   assert.equal(await page.url(), site.url + 'lesson-test-py43.html');
   assert.deepEqual(await values(), [4, 1, 3, 2]);
+  assert.deepEqual(await positions(), {});
   const heights = await demo.locator('.bubble-demo__fill').evaluateAll(nodes =>
     nodes.map(node => node.getBoundingClientRect().height));
   assert.ok(heights[1] > 2 && heights[0] > heights[2] && heights[2] > heights[3] && heights[3] > heights[1]);
@@ -31,6 +35,8 @@ try {
 
   await next.press('Enter');
   assert.deepEqual(await stats(), [1, 1, 0]);
+  assert.deepEqual(await positions(), { i: 0, j: 2, 'j+1': 3 });
+  assert.match(await demo.getByRole('status').textContent(), /i = 0、j = 2、j \+ 1 = 3/);
   assert.deepEqual(await demo.locator('[data-phase="compare"][data-value]').evaluateAll(nodes =>
     nodes.map(node => Number(node.dataset.value))), [3, 2]);
   const animations = await next.evaluate(button => {
@@ -40,22 +46,48 @@ try {
   });
   assert.deepEqual(await values(), [4, 1, 2, 3]);
   assert.deepEqual(await stats(), [2, 1, 1]);
+  assert.deepEqual(await positions(), { i: 0, j: 2, 'j+1': 3 });
   assert.match(new Map(animations).get(2), /^translateX\([1-9]/);
   assert.match(new Map(animations).get(3), /^translateX\(-[1-9]/);
 
   await back.press('Enter');
   assert.deepEqual(await values(), [4, 1, 3, 2]);
   assert.deepEqual(await stats(), [1, 1, 0]);
+  assert.deepEqual(await positions(), { i: 0, j: 2, 'j+1': 3 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.waitForFunction(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
-  await next.press('Enter');
-  assert.equal(await bars.evaluateAll(nodes => nodes.flatMap(node => node.getAnimations()).length), 0);
+  const animationCount = await next.evaluate(button => {
+    button.click();
+    return [...button.closest('.bubble-demo').querySelectorAll('.bubble-demo__bar')]
+      .flatMap(bar => bar.getAnimations()).length;
+  });
+  assert.equal(animationCount, 0);
   assert.deepEqual(await values(), [4, 1, 2, 3]);
+  await next.press('Enter');
+  assert.deepEqual(await positions(), { i: 0, j: 1, 'j+1': 2 });
+  await back.press('Enter');
+  assert.deepEqual(await positions(), { i: 0, j: 2, 'j+1': 3 });
+
+  for (let turn = 0; turn < 3; turn++) await next.press('Enter');
+  assert.deepEqual(await positions(), { i: 0, j: 0, 'j+1': 1 });
+  const overlappingIndices = await markers.evaluateAll(nodes => Object.fromEntries(nodes.map(node => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    return [node.dataset.marker, { center: x + width / 2, top: y, bottom: y + height }];
+  })));
+  assert.ok(Math.abs(overlappingIndices.i.center - overlappingIndices.j.center) < 1);
+  assert.ok(overlappingIndices.i.top >= overlappingIndices.j.bottom);
+  await next.press('Enter');
+  await next.press('Enter');
+  assert.deepEqual(await positions(), { i: 1, j: 2, 'j+1': 3 });
+  await back.press('Enter');
+  assert.deepEqual(await positions(), { i: 0, j: 0, 'j+1': 1 });
+
   await next.evaluate(button => {
     for (let turn = 0; turn < 14 && !button.disabled; turn++) button.click();
   });
   assert.deepEqual(await values(), [1, 2, 3, 4]);
   assert.deepEqual(await stats(), [12, 6, 4]);
+  assert.deepEqual(await positions(), { i: 2, j: 2, 'j+1': 3 });
   assert.equal(await demo.locator('.bubble-demo__bar[data-sorted="true"]').count(), 4);
   assert.ok(await next.isDisabled());
   assert.equal(await next.textContent(), '完了');
@@ -66,6 +98,7 @@ try {
   await demo.getByRole('button', { name: '最初から', exact: true }).click();
   assert.deepEqual(await values(), [4, 1, 3, 2]);
   assert.deepEqual(await stats(), [0, 0, 0]);
+  assert.deepEqual(await positions(), {});
 
   await next.click();
   const flowchart = page.locator('#question-list button[data-question="demo-py43-step-882720b1"]');
@@ -74,6 +107,7 @@ try {
   await page.locator('#question-list button[data-question="demo-py43-step-5c426f39"]').click();
   await demo.waitFor();
   assert.deepEqual(await stats(), [1, 1, 0]);
+  assert.deepEqual(await positions(), { i: 0, j: 2, 'j+1': 3 });
 
   await page.setViewportSize({ width: 390, height: 830 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -88,7 +122,15 @@ try {
     .evaluate(node => node.getBoundingClientRect().height), 2);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   await next.press('Enter');
+  assert.deepEqual(await positions(), { i: 0, j: 10, 'j+1': 11 });
+  assert.match(await demo.getByRole('status').textContent(), /i = 0、j = 10、j \+ 1 = 11/);
   assert.ok(await demo.locator('.bubble-demo__viewport').evaluate(node => node.scrollLeft > 0));
+  assert.ok(await markers.evaluateAll(nodes => nodes.every(node => {
+    const { left, right } = node.getBoundingClientRect();
+    const column = Number(node.style.gridColumnStart) - 1;
+    const label = node.parentElement.querySelectorAll('.bubble-demo__index')[column].getBoundingClientRect();
+    return left >= label.left - 1 && right <= label.right + 1;
+  })));
   assert.ok(await demo.getByRole('button').evaluateAll(nodes => nodes.every(node => node.offsetHeight >= 44)));
   await next.evaluate(button => {
     for (let turn = 0; turn < 132 && !button.disabled; turn++) button.click();
@@ -98,7 +140,7 @@ try {
   assert.deepEqual(await values(), [...shuffled].sort((a, b) => a - b));
   assert.deepEqual(await stats(), [132, 66, inversions]);
   assert.deepEqual(errors, []);
-  console.log('PASS py43: proportional bars, swapping animation, exact rewind, fixed and random arrays, mobile and reduced motion');
+  console.log('PASS py43: bars, index markers, swapping animation, exact rewind, fixed and random arrays, mobile and reduced motion');
 } finally {
   await browser.close();
   await new Promise(resolve => site.server.close(resolve));
