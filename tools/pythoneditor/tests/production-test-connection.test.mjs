@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { ProductionTestBridge } from '../production-test-connection.mjs';
 import { TrialPanel } from '../trial-ui.mjs';
 import { productionTestEditorURL, productionTestLessonPage, productionTestLocation, productionTestStoragePrefix,
-  productionTestUnit, restoreProductionTestLocation } from '../production-test.mjs';
+  productionTestUnit, productionTestUnits, restoreProductionTestLocation } from '../production-test.mjs';
 
 const hour = 60 * 60 * 1000;
 const config = {
@@ -85,18 +85,18 @@ test('reviewed exercise editions reuse the authorized store route', async t => {
 
 test('比較用の単元ページはエディタ形式と同じ単元・教材版・保存キーを開く', () => {
   const base = 'https://example.test/tools/pythoneditor/';
-  for (const [subject, search] of [
-    ['py21', '?tab=quiz&quiz=py21'],
-    ['py22', '?tab=exercises&set=py22b&question=py22b_1-04&version=colab-import-20261014-v1']
-  ]) {
-    const previewPage = productionTestLessonPage(productionTestUnit(subject));
-    const preview = productionTestEditorURL(base + previewPage + search + '&mode=teacher-preview&unit=py46');
-    const editor = productionTestEditorURL(base + 'production-test-' + subject + '.html' + search);
+  for (const unit of productionTestUnits) {
+    const search = unit.id === 'py22' ?
+      '?tab=exercises&set=py22b&question=py22b_1-04&version=colab-import-20261014-v1' :
+      unit.quizzes.length ? '?tab=quiz&quiz=' + unit.quizzes[0] : '?tab=lesson';
+    const previewPage = productionTestLessonPage(unit);
+    assert.equal(previewPage, 'lesson-test-' + unit.id + '.html');
+    const preview = productionTestEditorURL(base + previewPage + search + '&mode=teacher-preview&unit=py99');
+    const editor = productionTestEditorURL(base + 'production-test-' + unit.id + '.html' + search);
     assert.equal(preview.href, editor.href);
-    assert.equal(productionTestStoragePrefix(productionTestUnit(preview.searchParams.get('unit'))), 'production-test.' + subject + '.');
+    assert.equal(productionTestStoragePrefix(productionTestUnit(preview.searchParams.get('unit'))), 'production-test.' + unit.id + '.');
   }
-  assert.equal(productionTestLessonPage(productionTestUnit('py23')), null);
-  assert.throws(() => productionTestEditorURL(base + 'lesson-test-py23.html'), /単元が登録されていません/);
+  assert.throws(() => productionTestEditorURL(base + 'lesson-test-py99.html'), /単元が登録されていません/);
 });
 
 test('単元ページは短いURLを表示し、同じ履歴の設問・版と明示指定を復元する', () => {

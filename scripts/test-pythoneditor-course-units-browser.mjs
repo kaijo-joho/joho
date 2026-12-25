@@ -44,6 +44,13 @@ async function runModel(id) {
   return code;
 }
 try {
+  await page.goto(site.url + 'lesson-test.html');
+  const index = page.locator('.course-layout-comparison');
+  assert.deepEqual(await index.locator('section').evaluateAll(nodes => nodes.map(node => node.querySelectorAll('li').length)),
+    [3, 5, 4, 6, 3]);
+  assert.deepEqual(await index.locator('li').evaluateAll(nodes => nodes.map(node =>
+    [...node.querySelectorAll('a')].map(link => link.getAttribute('href')))),
+  productionTestUnits.map(unit => ['lesson-test-' + unit.id + '.html', 'production-test-' + unit.id + '.html']));
   for (const unit of productionTestUnits) {
     await page.goto(site.url + 'production-test-' + unit.id + '.html');
     await page.locator('body[data-course-view="question"]').waitFor({ timeout: 8000 });
@@ -94,7 +101,18 @@ try {
       const section = page.locator('.course-step-group').filter({ has: page.locator('[data-question="' + id + '"]') });
       assert.equal(await section.locator('.course-step-group-title').textContent(), '(2) 天気のシミュレーション');
     }
-    console.log(unit.id, counts.join('/'));
+    const unitPage = 'lesson-test-' + unit.id + '.html';
+    assert.equal(new URL(await page.locator('#course-view-unit').getAttribute('href')).pathname.split('/').at(-1), unitPage);
+    await page.goto(site.url + unitPage);
+    await page.locator('body[data-course-unit-page][data-course-view="question"]').waitFor({ timeout: 8000 });
+    await material.locator(':scope > *').first().waitFor({ state: 'attached' });
+    assert.equal(page.url(), site.url + unitPage);
+    assert.equal(await page.locator('#course-unit-title').textContent(), unit.title);
+    assert.equal(await page.locator('#course-unit-menu a[aria-current="page"]').getAttribute('href'), unitPage);
+    assert.deepEqual(await page.locator('#course-unit-menu section a').evaluateAll(nodes => nodes.map(link => link.getAttribute('href'))),
+      productionTestUnits.map(item => 'lesson-test-' + item.id + '.html'));
+    assert.equal(await page.locator('#topbar').evaluate(bar => document.body.firstElementChild === bar.parentElement), true);
+    console.log(unit.id, counts.join('/'), '両方の表示を確認');
   }
   await openPractice('py11', 'demo-py11-step-57e939c3');
   const trace = await material.locator('pre.result code').last().textContent();
@@ -225,7 +243,15 @@ try {
   await page.reload();
   await earnedStar.waitFor();
   assert.equal(await codeEditor.evaluate(node => node.CodeMirror.getValue()), loop);
-  console.log('PASS py24 for-loop example displays a single star and restores its code');
+  await page.goto(site.url + 'lesson-test-py24.html?question=' + loopId);
+  await earnedStar.waitFor();
+  assert.equal(page.url(), site.url + 'lesson-test-py24.html');
+  assert.equal(await codeEditor.evaluate(node => node.CodeMirror.getValue()), loop);
+  await page.reload();
+  await earnedStar.waitFor();
+  assert.equal(await page.locator('#question-id').textContent(), loopId);
+  assert.equal(await codeEditor.evaluate(node => node.CodeMirror.getValue()), loop);
+  console.log('PASS py24 for-loop example keeps its code, star and selected step across both page formats');
 
   const selectionSort = await openPractice('py44', 'demo-py44-step-cf89bd88');
   const sortLines = selectionSort.split('\n');

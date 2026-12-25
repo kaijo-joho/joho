@@ -21,8 +21,7 @@
   border: 1px solid var(--line);
   color: var(--accent);
 }
-#course-unit-menu .course-format-link[hidden],
-body[data-course-unit-page] #course-unit-menu :is(li, section):not(:has(a[data-lesson-page])) { display: none; }
+#course-unit-menu .course-format-link[hidden] { display: none; }
 
 .course-layout-comparison {
   max-inline-size: 50rem;
@@ -30,7 +29,7 @@ body[data-course-unit-page] #course-unit-menu :is(li, section):not(:has(a[data-l
   padding-inline: clamp(12px, 4vw, 24px);
 }
 .course-layout-comparison h1 { font-size: clamp(1.35em, calc(1em + 1vw), 1.85em); }
-.course-layout-comparison p { color: var(--muted); }
+.course-layout-comparison h2 { margin: 1.3em 0 .55em; font-size: 1.2em; }
 .course-layout-units { padding: 0; margin: 1em 0; list-style: none; }
 .course-layout-units > li {
   margin-block: .8em;
@@ -39,7 +38,7 @@ body[data-course-unit-page] #course-unit-menu :is(li, section):not(:has(a[data-l
   border: 1px solid var(--line);
   border-radius: 8px;
 }
-.course-layout-units h2 { margin: 0 0 .55em; font-size: 1.15em; overflow-wrap: anywhere; }
+.course-layout-units h3 { margin: 0 0 .55em; font-size: 1.15em; overflow-wrap: anywhere; }
 .course-layout-options { display: flex; flex-wrap: wrap; gap: .45em; }
 .course-layout-options .course-format-link:first-child { background: var(--accent-soft); border-color: var(--accent); }
 

@@ -1,8 +1,8 @@
 import { validId, validateCatalog } from './core.mjs';
 
-import { productionTestUnits } from './course-units.mjs?v=20261222-intro-ab';
+import { productionTestUnitGroups, productionTestUnits } from './course-units.mjs?v=all-unit-pages1';
 
-export { productionTestUnits };
+export { productionTestUnitGroups, productionTestUnits };
 
 export function productionTestUnit(id) {
   return productionTestUnits.find(unit => unit.id === id);
@@ -11,10 +11,8 @@ export function productionTestPage(unit) {
   return 'production-test-' + unit.id + '.html';
 }
 
-export const productionTestLessonUnits = Object.freeze(productionTestUnits.filter(unit => ['py21', 'py22'].includes(unit.id)));
-
 export function productionTestLessonPage(unit) {
-  return productionTestLessonUnits.some(item => item.id === unit.id) ? 'lesson-test-' + unit.id + '.html' : null;
+  return 'lesson-test-' + unit.id + '.html';
 }
 const reviewedExerciseVersions = new Map([
   ['py11', '20261222-py11-expressions'],

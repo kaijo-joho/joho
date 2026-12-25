@@ -1,5 +1,5 @@
 import { productionTestExerciseRevision, productionTestLessonPage, productionTestLocation,
-  productionTestPage, productionTestTabs, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=unit-page-address1';
+  productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=all-unit-pages1';
 import { CourseActivities } from './course-activities.mjs?v=astra-max-fixes1';
 import { createCourseStepBadge } from './course-lesson.mjs?v=optional-lesson-steps1';
 import { questionKey } from './core.mjs';
@@ -39,21 +39,13 @@ export function legacyLinks(page, id) {
   return links;
 }
 
-const unitGroups = [
-  ['py1', '基礎編1　数値・変数・関数'],
-  ['py2', '基礎編2　条件分岐と繰り返し'],
-  ['py3', '基礎編3　リスト・関数定義・辞書'],
-  ['py4', '基本のアルゴリズム'],
-  ['py5', 'シミュレーション']
-];
-
 function setupUnitMenu(unit, closeNarrowList) {
   const field = $('course-unit-field'), trigger = $('course-unit'), menu = $('course-unit-menu');
   $('course-unit-title').textContent = unit.title;
   trigger.setAttribute('aria-label', '単元を選ぶ（' + unit.title + '）');
   trigger.title = unit.title;
   const links = [$('course-view-unit'), $('course-view-editor')];
-  for (const [prefix, groupTitle] of unitGroups) {
+  for (const [prefix, groupTitle] of productionTestUnitGroups) {
     const group = document.createElement('section');
     const heading = document.createElement('h2'), list = document.createElement('ul');
     heading.id = 'course-unit-group-' + prefix;
@@ -62,12 +54,9 @@ function setupUnitMenu(unit, closeNarrowList) {
     for (const item of productionTestUnits.filter(item => item.id.startsWith(prefix))) {
       const row = document.createElement('li'), link = document.createElement('a');
       link.textContent = item.title;
-      link.href = productionTestPage(item);
-      const previewPage = productionTestLessonPage(item);
-      if (previewPage) {
-        link.dataset.lessonPage = previewPage;
-        link.dataset.editorPage = productionTestPage(item);
-      }
+      link.dataset.lessonPage = productionTestLessonPage(item);
+      link.dataset.editorPage = productionTestPage(item);
+      link.href = link.dataset.editorPage;
       if (item.id === unit.id) link.setAttribute('aria-current', 'page');
       row.append(link);
       list.append(row);
@@ -199,7 +188,7 @@ export class ProductionCourse {
     settings.title = '表示設定';
 
     const placeUnitMenu = setupUnitMenu(unit, () => this.closeNarrowList());
-    if (this.lessonPage) this.setupUnitPage();
+    this.setupUnitPage();
     $('course-navigation').hidden = false;
     $('course-list-heading').hidden = false;
     const header = $('editor-header');
@@ -703,15 +692,13 @@ export class ProductionCourse {
   }
 
   updatePageLinks(url) {
-    if (this.lessonPage) {
-      for (const [id, page] of [['course-view-unit', this.lessonPage], ['course-view-editor', productionTestPage(this.unit)]]) {
-        const link = new URL(page, url);
-        for (const name of ['tab', 'legacy', 'set', 'question', 'version', 'quiz']) {
-          const value = url.searchParams.get(name);
-          if (value) link.searchParams.set(name, value);
-        }
-        $(id).href = link.href;
+    for (const [id, page] of [['course-view-unit', this.lessonPage], ['course-view-editor', productionTestPage(this.unit)]]) {
+      const link = new URL(page, url);
+      for (const name of ['tab', 'legacy', 'set', 'question', 'version', 'quiz']) {
+        const value = url.searchParams.get(name);
+        if (value) link.searchParams.set(name, value);
       }
+      $(id).href = link.href;
     }
     this.updateExerciseEditionLink(url);
   }

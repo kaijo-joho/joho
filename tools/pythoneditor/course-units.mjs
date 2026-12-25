@@ -23,6 +23,14 @@ const units = [
   ["py53","5-3. 確率モデル",["py53a","py53c"],["py53"]]
 ];
 
+export const productionTestUnitGroups = Object.freeze([
+  ['py1', '基礎編1　数値・変数・関数'],
+  ['py2', '基礎編2　条件分岐と繰り返し'],
+  ['py3', '基礎編3　リスト・関数定義・辞書'],
+  ['py4', '基本のアルゴリズム'],
+  ['py5', 'シミュレーション']
+]);
+
 export const productionTestUnits = Object.freeze(units.map(([id, title, exercises, quizzes]) => Object.freeze({
   id, title, lesson: id + '.html', exercises: Object.freeze(exercises), quizzes: Object.freeze(quizzes)
 })));

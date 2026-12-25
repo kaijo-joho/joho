@@ -1,6 +1,6 @@
 // 検証ページの入口は共通の講座画面と単元定義から生成する。
 import { readFile, writeFile } from 'node:fs/promises';
-import { productionTestEditorRevision, productionTestLessonPage, productionTestLessonUnits, productionTestPage,
+import { productionTestEditorRevision, productionTestLessonPage, productionTestPage, productionTestUnitGroups,
   productionTestUnits } from '../tools/pythoneditor/production-test.mjs';
 
 const check = process.argv.includes('--check');
@@ -47,7 +47,7 @@ function replace(source, text, replacement) {
   return source.replace(text, replacement);
 }
 const escape = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-for (const unit of productionTestLessonUnits) {
+for (const unit of productionTestUnits) {
   const title = escape(unit.title);
   const replacements = [
     ['<html lang=', '<!-- generate-pythoneditor-course-entries.mjs で生成。編集元は index.html。 -->\n<html lang='],
@@ -58,13 +58,24 @@ for (const unit of productionTestLessonUnits) {
   await output(productionTestLessonPage(unit), page);
 }
 
-const options = productionTestLessonUnits.map(unit => `      <li>
-        <h2>${escape(unit.title)}</h2>
-        <div class="course-layout-options">
-          <a class="course-format-link" href="${productionTestLessonPage(unit)}" aria-label="${escape(unit.title)}を単元別ページで開く">単元別ページ</a>
-          <a class="course-format-link" href="${productionTestPage(unit)}" aria-label="${escape(unit.title)}をエディタ形式で開く">エディタ形式</a>
-        </div>
-      </li>`).join('\n');
+const groups = productionTestUnitGroups.map(([prefix, label]) => {
+  const options = productionTestUnits.filter(unit => unit.id.startsWith(prefix)).map(unit => {
+    const title = escape(unit.title);
+    return `        <li>
+          <h3>${title}</h3>
+          <div class="course-layout-options">
+            <a class="course-format-link" href="${productionTestLessonPage(unit)}" aria-label="${title}を単元別ページで開く">単元別ページ</a>
+            <a class="course-format-link" href="${productionTestPage(unit)}" aria-label="${title}をエディタ形式で開く">エディタ形式</a>
+          </div>
+        </li>`;
+  }).join('\n');
+  return `    <section aria-labelledby="course-index-${prefix}">
+      <h2 id="course-index-${prefix}">${escape(label)}</h2>
+      <ul class="course-layout-units">
+${options}
+      </ul>
+    </section>`;
+}).join('\n');
 await output('lesson-test.html', `<!doctype html>
 <!-- generate-pythoneditor-course-entries.mjs で生成 -->
 <html lang="ja" data-theme="auto">
@@ -80,10 +91,7 @@ await output('lesson-test.html', `<!doctype html>
 <body>
   <main class="course-layout-comparison">
     <h1>Python講座の目次</h1>
-    <p>py21・py22の検証ページで表示を比較できます。</p>
-    <ul class="course-layout-units">
-${options}
-    </ul>
+${groups}
   </main>
 </body>
 </html>
