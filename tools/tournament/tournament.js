@@ -207,7 +207,7 @@ function syncEntryMeta(){
   if (k) parts.push('シード ' + k + ' 人' + (enter ? '（' + enter + ' 回戦から）' : ''));
   if (doc.third && !drawing()) parts.push('3位決定戦あり');
   $('drawInfo').textContent = say(parts.join('・'));
-  $('btnNumbers').disabled = n < 2 || !!doc.lot;
+  $('btnNumbers').disabled = $('btnXlWrite').disabled = n < 2 || !!doc.lot;
   $('optThird').checked = doc.third;
   $('optThird').disabled = st.R < 2;
   const nt = $('drawNotice');
@@ -416,6 +416,14 @@ function planText(n, k, r){
   return '1 回戦は ' + P.games1 + ' 試合' + (r === 3 ? '、2 回戦は ' + P.games2 + ' 試合' : '') + 'です。シードの ' + k + ' 人は、' + r + ' 回戦（残り ' + P.M + ' 人）から出ます。' +
     (P.free ? 'シードでない人のうち ' + P.free + ' 人も 1 回戦がなく、2 回戦から出ます。' : '');
 }
+// 標準の置き方：大会の設定に、この人数の分かっている置き方があればそれ、なければ計算で決める
+function stdSeats(n, k, r, draw){
+  const c = lotCup(), kn = c.known && c.known[n];
+  if (kn && r === kn.enter && k <= kn.spots.length && k + T.enterPlan(n, k, r).free === kn.spots.length + kn.first.length){
+    const sp = kn.spots.slice(0, k); return {spots: draw ? sp.sort((a, b) => a - b) : sp, first: kn.first.concat(kn.spots.slice(k)).sort((a, b) => a - b)};
+  }
+  const L = T.lotRule(n, {seeds: k, draw, enter: r, mirror: !!c.mirror}); return {spots: L.spots, first: L.first};
+}
 function syncLotForm(){
   const n = doc.entries.length, k = lotSeedN(), blank = doc.entries.filter(e => !e.name.trim()).length, draw = lotOpt('lotDraw') === 'draw', sep = lotOpt('lotSep') === 'sep';
   $('lotSeedBox').hidden = !k;
@@ -428,13 +436,14 @@ function syncLotForm(){
   }
   const r = lotEnter(n, k), au = k ? T.enterAuto(n, k, lotCup().field) : 0, mirror = !!lotCup().mirror;
   $('lotEnterExA').textContent = au ? 'いまの数では ' + au + ' 回戦から' : 'いまの数では、そろえられません';
-  if (!spotsTouched) $('lotSpots').value = T.lotRule(n, {seeds: k, draw, enter: r, mirror}).spots.join(', ');
+  const seats = stdSeats(n, k, r, draw), sorted = a => a.slice().sort((x, y) => x - y).join();
+  if (!spotsTouched) $('lotSpots').value = seats.spots.join(', ');
   const q = k ? readSpots(n, k) : {spots: [], err: ''};
   // 1 回戦の置き方
   let f = {first: [], err: ''};
   const P = r > 1 ? T.enterPlan(n, k, r) : null, showFirst = !!P && !q.err && (r === 3 || P.free > 0);
   if (P && !q.err){
-    const std = T.enterFirst(n, q.spots, r, mirror);
+    const std = seats.first && sorted(q.spots) === sorted(seats.spots) ? seats.first : T.enterFirst(n, q.spots, r, mirror);
     if (!firstTouched || !showFirst){
       $('lotFirst').value = (std || []).map(x => r === 3 ? x + '-' + (x + 1) : x).join(', ');
       if (!std) q.err = 'このシードの枠では、シードを全員 ' + r + ' 回戦からにできません。枠を 1 つずつずらしてみてください';
@@ -464,6 +473,9 @@ function syncLotForm(){
       !un.length ? 'シードの ' + k + ' 人は、全員 1 回戦がありません。' : !sd.length ? 'ただし、いまのシードの枠では、シードに 1 回戦があります。' : 'シードのうち 1 回戦がないのは ' + sd.map(nm).join('・') + ' です。') +
     (k && ot.length ? 'ほかに、表の上から ' + ot.join('・') + ' 番目の枠も 1 回戦がありません。' : '') +
     (un.length && ot.length ? '全員をそろえるには、シードの枠を 1 つずらしてみてください。' : '');
+  const fx = doc.entries.filter(e => e.fix);
+  $('lotFixRow').hidden = !fx.length;
+  $('lotFixEx').textContent = fx.slice(0, 6).map(e => '「' + (e.name || '名前なし') + '」' + e.fix + ' 番').join('、') + (fx.length > 6 ? ' など ' + fx.length + ' 件' : '');
   $('lotBlank').hidden = !blank; $('lotBlank').textContent = '名前のない参加者が ' + blank + ' 人います。';
   for (const id of ['lotSpotsNote', 'lotCount', 'lotByeNote', 'lotBlank']) $(id).textContent = say($(id).textContent);
 }
@@ -489,7 +501,11 @@ $('lotOk').onclick = () => {
   $('dlgLot').close();
   lot.pick = ''; lot.last = null;
   zoom.fit = true;
-  edit(() => T.lotStart(doc, rule)); openTools(false); lotFocus();
+  rule.useFix = $('lotFix').checked;
+  let no = [];
+  edit(() => { no = T.lotStart(doc, rule); }); openTools(false);
+  if (doc.lot) lotFocus();
+  if (no.length) toast('先に決まっている番号のうち、入れられないものがありました：' + no.map(e => '「' + e.name + '」' + e.fix + ' 番').join('、') + '。シードの枠を確かめてください', 8000);
 };
 // ふだんは会場で実物のくじを引き、出た番号を入れる。画面でくじを引くボタンは、選んだときだけ出す（この端末で覚える）
 $('lotScreen').checked = lsGet(KEY.lotScreen) === true;
@@ -877,7 +893,7 @@ function renderSheet(){
   if (zoom.fit) zoom.area = null;
   const s = buildSheet({screen: true, pal: PAL_SCREEN()});
   if (!s){
-    box.innerHTML = '<div class="empty"><b>組み合わせの作り方を選びます</b><div class="make">' + $('makeBtns').innerHTML + '</div>左の「参加者」に名前を入れても、表ができます。</div>';
+    box.innerHTML = '<div class="empty"><b>組み合わせの作り方を選びます</b><div class="make">' + $('makeBtns').innerHTML + '</div>' + say('左の参加者の一覧に名前を入れても、表ができます。') + '</div>';
     sheetSize = {W: 0, H: 0}; syncZoom(); setHint(); return;
   }
   sheetSize = {W: s.W, H: s.H};
@@ -1325,6 +1341,64 @@ $('btnNumbers').onclick = async () => {
   try { await navigator.clipboard.writeText(T.toTSV(T.numberRows(doc))); toast('一覧の順に「順番・名前・番号」をコピーしました（Excel・スプレッドシートに貼り付けられます）', 3500); }
   catch { toast('コピーできませんでした。もう一度押してください', 4000); }
 };
+// ---- Excel の名簿（モードの設定 excel があるときだけ）：参加者を読む・決まった番号を書きこむ。ファイルはこの画面の中だけで扱う ----
+const XL = MODE && MODE.excel; $('xlRow').hidden = !XL;
+let xlJob = '', xlThen = null;
+const names = (a, f) => a.slice(0, 5).map(f).join('、') + (a.length > 5 ? ' など' : '');
+const rowName = r => '「' + (r.name || r.tag) + '」';
+function openXl(title, lead, notes, ok, then){
+  $('xlTitle').textContent = say(title); $('xlLead').textContent = say(lead); $('xlNotes').replaceChildren();
+  for (const [t, warn] of notes.filter(Boolean)){ const li = el('li', warn ? 'warn' : ''); li.textContent = say(t); $('xlNotes').append(li); }
+  $('xlOk').hidden = !ok; $('xlOk').textContent = ok || ''; $('xlNo').textContent = ok ? 'やめる' : '閉じる'; xlThen = then;
+  $('dlgXl').showModal(); if (ok) $('xlOk').focus();
+}
+$('xlOk').onclick = () => { const f = xlThen; $('dlgXl').close(); if (f) f(); };
+$('dlgXl').addEventListener('close', () => { xlThen = null; });
+$('btnXlRead').onclick = () => { xlJob = 'read'; $('xlFile').value = ''; $('xlFile').click(); };
+$('btnXlWrite').onclick = () => { xlJob = 'write'; $('xlFile').value = ''; $('xlFile').click(); };
+$('xlFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const book = await TournamentXlsx.open(await f.arrayBuffer()), list = TournamentXlsx.findList(book, XL);
+    await (xlJob === 'read' ? xlRead : xlWrite)(f, book, list);
+  } catch (err){ if (!err.forUser) console.error(err); openXl('Excel を使えませんでした', err.forUser ? err.message : 'ファイルを読めませんでした。Excel で開いて保存し直すと、読めることがあります。', [], '', null); }
+};
+function xlRead(f, book, list){
+  const r = T.readRoster(list.rows), sl = TournamentXlsx.slots(book, list, XL.tag), L = XL.label, probe = T.blankDoc();
+  T.applyRoster(probe, r.use, sl.tags, XL.tagName);
+  const n = probe.entries.length, extra = n - r.use.length;
+  if (n < 2) return openXl('Excel から読む', '「' + list.sheet.name + '」のシートに、名前が 2 人以上見つかりませんでした。', [], '', null);
+  if (n > T.MAX) return openXl('Excel から読む', n + ' 人あります。' + T.MAX + ' 人までです。', [], '', null);
+  openXl('Excel から読む', '「' + list.sheet.name + '」のシートから、' + r.use.length + ' 人を読みこみます。', [
+    extra && [XL.tagName + 'の枠（' + names([...sl.tags.values()], x => x) + '）が ' + extra + ' あります。その番号に先に入れて、合わせて ' + n + ' 人にします。'],
+    sl.sizes.length && !sl.sizes.includes(n) && ['Excel の表は ' + sl.sizes[0] + ' 枠ですが、読みこむのは ' + n + ' 人です。このまま抽選すると、表と合いません。名簿を確かめてください。', true],
+    r.fixed.length && ['先に' + L + 'が決まっている：' + names(r.fixed, x => rowName(x) + x.place + ' 番') + (r.fixed.length > 5 ? '（全部で ' + r.fixed.length + '）' : '')],
+    r.noName.length && ['「' + XL.name + '」がまだない行が ' + r.noName.length + ' 行あります。「' + XL.no + '」の区分（' + names(r.noName, x => x.tag) + '）を、名前の代わりに入れます。'],
+    r.dup.length && ['同じ名前が 2 回あります：' + names(r.dup, rowName) + '（' + r.dup.length + ' 行）。上の行だけを使います。', true],
+    r.blank.length && ['途中に、名前のない行があります（' + names(r.blank, x => x.row + ' 行目') + '）。とばします。', true],
+    doc.entries.length && ['いまの参加者と組み合わせ' + (hasResults() ? '、入れてある結果' : '') + 'は、置き換わります（元に戻すで戻せます）。']
+  ], '読みこむ', () => { edit(() => T.applyRoster(doc, r.use, sl.tags, XL.tagName), {msg: n + ' 人を読みこみました'}); });
+}
+async function xlWrite(f, book, list){
+  const m = T.matchRoster(doc, list.rows), L = XL.label, sl = TournamentXlsx.slots(book, list, XL.tag), no = T.placeNos(doc);
+  // 代表の枠として入れた参加者は、名簿に行がなくてよい（番号が表の印と合っているとき）
+  m.extra = m.extra.filter(e => sl.tags.get(no.get(e.id)) !== e.name);
+  const clash = list.rows.filter(r => sl.tags.has(m.nums.get(r.row)));
+  if (!m.count) return openXl('Excel に書きこむ', '「' + list.sheet.name + '」のシートに、この表と同じ名前が 1 つもありません。別の大会のファイルではないか、確かめてください。', [], '', null);
+  const cleared = m.miss.concat(m.dup).filter(r => r.place);
+  const {blob, unseen} = await TournamentXlsx.fill(book, list, m.nums), name = f.name.replace(/\.xls[xm]$/i, '') + '_' + L + '入り' + (/\.xlsm$/i.test(f.name) ? '.xlsm' : '.xlsx');
+  openXl('Excel に書きこむ', '「' + list.sheet.name + '」のシートに、' + m.count + ' 人の' + L + 'を書きこみます。もとのファイルは変えずに、「' + name + '」という名前で保存します。', [
+    sl.sizes.length && !sl.sizes.includes(doc.entries.length) && ['Excel の表は ' + sl.sizes[0] + ' 枠ですが、この表は ' + doc.entries.length + ' 人です。番号の位置が合わないので、確かめてください。', true],
+    clash.length && [XL.tagName + 'の枠に入る：' + names(clash, r => rowName(r) + m.nums.get(r.row) + ' 番') + '（' + clash.length + '）', true],
+    m.extra.length && ['この表にあって、Excel にない（書きこめません）：' + names(m.extra, e => '「' + (e.name || '名前なし') + '」') + '（' + m.extra.length + '）', true],
+    m.miss.length && ['Excel にあって、この表にない（' + L + 'は空にします）：' + names(m.miss, rowName) + '（' + m.miss.length + '）', true],
+    m.moved.length && ['もとの' + L + 'と変わる：' + names(m.moved, r => rowName(r) + r.place + ' → ' + m.nums.get(r.row)) + '（' + m.moved.length + '）', true],
+    cleared.length && ['もとの' + L + 'を消す：' + names(cleared, r => rowName(r) + r.place) + '（' + cleared.length + '）', true],
+    m.dup.length && ['同じ名前が 2 回あるので、上の行だけに書きます：' + names(m.dup, rowName) + '（' + m.dup.length + '）'],
+    m.noName.length && ['「' + XL.name + '」がまだない行が ' + m.noName.length + ' 行あります。Excel の表では「0」と出るので、名前を入れてから渡してください。', true],
+    unseen.length && ['Excel の表に出てこない番号があります：' + names(unseen, r => rowName(r) + m.nums.get(r.row) + ' 番') + '（' + unseen.length + '）。表の大きさが合っているか、確かめてください。', true]
+  ], '保存する', () => { download(blob, name); toast('「' + name + '」を、ダウンロードのフォルダに保存しました', 4500); });
+}
 $('btnCopyTable').onclick = async () => {
   const tsv = T.toTSV(T.resultRows(doc, st));
   try { await navigator.clipboard.writeText(tsv); toast('試合の結果を表としてコピーしました（Excel・スプレッドシートに貼り付けられます）', 3500); }

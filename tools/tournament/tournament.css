@@ -385,6 +385,11 @@ button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visi
 /* 抽選会の設定：シードの引き方と番号の付け方（0.7） */
 .lot-seed{margin-top:6px;padding:4px 12px 10px;border:1px solid var(--line);border-radius:8px}
 .lot-seed[hidden]{display:none}
+.xl-row{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 2px}
+.xl-row[hidden]{display:none}
+.xl-notes{margin:8px 0 0;padding-left:1.3em;font-size:13px;line-height:1.6;max-height:240px;overflow:auto;overflow-wrap:anywhere}
+.xl-notes:empty{display:none}
+.xl-notes .warn{color:var(--danger)}
 .lot-seed .chk.off{opacity:.6}
 #modeSel{width:100%}
 .lot-seed :is(#lotSpots,#lotFirst){flex:1 1 200px;min-width:0}

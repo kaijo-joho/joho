@@ -256,6 +256,9 @@ T.lotStart = (doc, o) => {
   doc.lot = Object.assign({}, L, {drawn: lotFixed(doc.entries, L), prev: doc.slots.slice()});
   doc.slots = T.lotSlots(doc.entries.length, doc.lot.drawn, L.spots, L);
   doc.results = {};
+  // 先に決まっている番号を入れる。入れられなかった参加者を返す（枠がない・重なっている・シードの枠と合わない）
+  if (!o || !o.useFix) return [];
+  return doc.entries.filter(e => e.fix && !(doc.lot && doc.lot.drawn[e.id] === e.fix) && !T.lotPut(doc, e.id, e.fix));
 };
 T.lotIsSeed = (doc, id) => { const i = doc.entries.findIndex(e => e.id === id); return i >= 0 && i < doc.lot.seeds; };
 // 残っている番号。id を渡すと、その人が引ける番号だけ（シードの人はシードの枠、ほかの人はそれ以外）
@@ -404,7 +407,9 @@ T.sanitize = o => {
     if (!e || typeof e !== 'object') continue;
     let id = str(e.id, 24);
     if (!/^[A-Za-z0-9_-]+$/.test(id) || used.has(id)) id = T.newId(used); else used.add(id);
-    d.entries.push({id, name: str(e.name, L.name), affil: str(e.affil, L.affil)});
+    const x = {id, name: str(e.name, L.name), affil: str(e.affil, L.affil)};
+    if (Number.isInteger(e.fix) && e.fix >= 1 && e.fix <= T.MAX) x.fix = e.fix;   // 抽選の前から決まっている番号（上から数えた番号）
+    d.entries.push(x);
   }
   const dr = o.draw && typeof o.draw === 'object' ? o.draw : {};
   d.draw = {mode: T.DRAW_MODES.includes(dr.mode) ? dr.mode : 'order', seeds: Math.max(0, Math.min(T.MAX, Math.floor(+dr.seeds) || 0)), avoid: dr.avoid !== false};
@@ -475,7 +480,7 @@ T.matchEntries = (old, lines) => {
     const k = pool.findIndex(e => e.name === l.name);
     if (k < 0) return Object.assign({id: null}, l);
     const e = pool.splice(k, 1)[0]; used.add(e.id);
-    return {id: e.id, name: l.name, affil: l.affil};
+    return Object.assign({id: e.id, name: l.name, affil: l.affil}, e.fix ? {fix: e.fix} : {});
   });
   for (const x of out) if (!x.id && pool.length){ const e = pool.shift(); x.id = e.id; used.add(e.id); }
   const all = new Set(old.map(e => e.id));
@@ -570,6 +575,39 @@ T.bracketRows = doc => {
 T.numberRows = doc => {
   const nos = T.slotNos(doc), at = new Map(doc.slots.map((id, p) => [id, nos[p]]));
   return doc.entries.map((e, i) => [String(i + 1), e.name, at.get(e.id) || '']);
+};
+
+// 参加者 → 表の上から数えた番号（シードの番号を別に付けていても、通し番号）
+T.placeNos = doc => { const m = new Map(); let k = 0; for (const id of doc.slots) if (id){ k++; if (!T.isLotSpot(id)) m.set(id, k); } return m; };
+
+// ---------- 名簿のファイル（Excel など）との行き来 ----------
+// rows：{row, tag：区分（「1A」など。なければ ''）, name, place：先に決まっている番号か null}。
+// 名前がまだない行は区分を名前の代わりにする。同じ名前がもう一度出てきたら、上の行だけを使う（シードを上に書き、五十音順の一覧にも残してあることがある）
+const rowKey = r => str(r.name || r.tag, T.LIMIT.name).trim();
+T.readRoster = rows => {
+  const seen = new Map(), use = [], dup = [], blank = [];
+  const last = rows.reduce((a, r, i) => rowKey(r) ? i : a, -1);
+  rows.forEach((r, i) => { const k = rowKey(r); if (!k){ if (i < last) blank.push(r); } else if (seen.has(k)) dup.push(r); else { seen.set(k, r); use.push(r); } });
+  return {use, dup, blank, noName: use.filter(r => !r.name), fixed: use.filter(r => r.place)};
+};
+// tags：Map(番号 → 印)。まだ名前の決まっていない枠（予選の代表など）を、その番号の参加者として足す
+T.applyRoster = (doc, use, tags, tagName) => {
+  const used = new Set(), taken = new Set(use.map(r => r.place).filter(Boolean));
+  use = use.concat([...tags || []].filter(([no, t]) => !taken.has(no) && !use.some(r => rowKey(r) === t)).sort((a, b) => a[0] - b[0]).map(([no, t]) => ({name: t, tag: tagName || '', place: no})));
+  doc.entries = use.slice(0, T.MAX).map(r => Object.assign({id: T.newId(used), name: rowKey(r), affil: r.name ? str(r.tag, T.LIMIT.affil) : ''}, r.place && r.place <= T.MAX ? {fix: r.place} : {}));
+  doc.slots = T.place(doc.entries, {mode: 'order'}); doc.results = {}; doc.lot = null; doc.draw = {mode: 'order', seeds: 0, avoid: doc.draw.avoid};
+};
+// いまの組み合わせの番号を、名簿の行に合わせる。nums：行 → 番号（書かない行は null）
+T.matchRoster = (doc, rows) => {
+  const no = T.placeNos(doc), {use, dup, noName} = T.readRoster(rows), left = new Map(), nums = new Map(rows.map(r => [r.row, null]));
+  const key = s => str(s, T.LIMIT.name).trim();
+  for (const e of doc.entries){ const k = key(e.name); if (!left.has(k)) left.set(k, []); left.get(k).push(e); }
+  const done = new Set(), miss = [], moved = [];
+  const take = (r, e) => { done.add(e.id); nums.set(r.row, no.get(e.id)); if (r.place && r.place !== no.get(e.id)) moved.push(r); };
+  const rest = use.filter(r => { const a = left.get(rowKey(r)); if (!a || !a.length) return true; take(r, a.shift()); return false; });
+  // 名簿では区分だけの行に、アプリで名前を書いたとき：所属に残した区分で合わせる
+  for (const r of rest){ const e = r.name ? null : doc.entries.find(x => !done.has(x.id) && key(x.affil) === r.tag); if (e) take(r, e); else miss.push(r); }
+  return {nums, count: done.size, miss, extra: doc.entries.filter(e => !done.has(e.id)), moved, dup, noName: noName.filter(r => nums.get(r.row))};
 };
 
 // ---------- 結果の表（コピー・CSV） ----------
