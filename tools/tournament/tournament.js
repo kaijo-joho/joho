@@ -13,7 +13,7 @@ const say = !LOTTERY ? s => s : s => String(s).replace(/人（団体）/g, '校'
   .replace(/(引いた|引く|シードの|でない|上の|その|次の|残りの|ほかの)人/g, '$1学校').replace(/参加者|出場者/g, '出場校').replace(/全員/g, '全校');
 const toast = (msg, ms) => { if (hasUI) JohoUI.toast(say(msg), ms); else console.log(msg); };
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-const KEY = {tabs: 'joho.tournament.tabs', saves: 'joho.tournament.saves', view: 'joho.tournament.view', lotZoom: 'joho.tournament.lotZoom',
+const KEY = {tabs: 'joho.tournament.tabs', saves: 'joho.tournament.saves', view: 'joho.tournament.view', lotZoom: 'joho.tournament.lotZoom', lotScreen: 'joho.tournament.lotScreen',
   side: 'joho.tournament.side', sideW: 'joho.tournament.sideW', help: 'joho.tournament.help.v1', print: 'joho.tournament.print'};
 const memo = new Map();   // LOTTERY のときの、このページだけの覚え書き
 const lsGet = k => { if (LOTTERY) return memo.has(k) ? JSON.parse(memo.get(k)) : null; try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
@@ -159,7 +159,7 @@ function renderEntries(){
     if (doc.lot){   // 抽選会の途中：引いた番号か、次に引く人を選ぶボタンを出す
       const n = doc.lot.drawn[e.id], c = el(n ? 'span' : 'button', n ? 'lot-got' : 'lot-pick' + (lotNext() === e ? ' on' : ''));
       c.textContent = n ? lotLbl(n) + '番' : lotNext() === e ? '次' : '選ぶ';
-      if (!n){ c.title = '「' + nameOf(e.id) + '」が次に引く'; c.setAttribute('aria-pressed', String(lotNext() === e)); c.onclick = () => { if (lot.spin) return; lot.pick = e.id; refresh(); $('btnLot').focus(); }; }
+      if (!n){ c.title = '「' + nameOf(e.id) + '」が次に引く'; c.setAttribute('aria-pressed', String(lotNext() === e)); c.onclick = () => { if (lot.spin) return; lot.pick = e.id; refresh(); lotFocus(); }; }
       row.append(no, nm, af, c);
     } else row.append(no, nm, af, del);
     box.append(row);
@@ -170,9 +170,15 @@ function renderEntries(){
 function syncEntryMeta(){
   const n = doc.entries.length, k = Math.min(doc.lot ? doc.lot.seeds : doc.draw.seeds, n);
   $('entryCount').textContent = say('参加者（' + n + (n >= T.MAX ? '・上限' : '') + '）');
+  // シードは一覧の先頭から k 人。見出しで分け、行にも印を付ける
+  document.querySelectorAll('#entryList .entry-group').forEach(x => x.remove());
   document.querySelectorAll('#entryList .entry').forEach((row, i) => {
-    const no = row.querySelector('.no'); no.classList.toggle('seed', i < k);
-    no.title = i < k ? '第 ' + (i + 1) + ' シード' : '';
+    const seed = i < k, no = row.querySelector('.no');
+    row.classList.toggle('seed', seed); no.classList.toggle('seed', seed);
+    no.title = seed ? '第 ' + (i + 1) + ' シード' : '';
+    if (!k || (i !== 0 && i !== k)) return;
+    const h = el('div', 'entry-group' + (seed ? ' seed' : '')); h.textContent = say(seed ? 'シード（' + k + ' 人）' : 'シード以外（' + (n - k) + ' 人）');
+    row.before(h);
   });
   const parts = [n ? n + ' 人・' + st.S + ' 枠' + (st.S > n ? '（1 回戦なし ' + (st.S - n) + ' 人）' : '') : 'まだ参加者がいません'];
   if (n) parts.push(doc.lot ? '抽選会の途中（残り ' + T.lotRest(doc).length + '）' : doc.draw.mode === 'random' ? 'ランダム' + (doc.draw.avoid ? '（同じ所属を離す）' : '') : {order: '入力順', direct: '直接編集', csv: 'CSV', lot: '抽選会'}[doc.draw.mode]);
@@ -398,8 +404,14 @@ $('lotOk').onclick = () => {
   $('dlgLot').close();
   lot.pick = ''; lot.last = null;
   zoom.fit = true;
-  edit(() => T.lotStart(doc, rule)); openTools(false); $('btnLot').focus();
+  edit(() => T.lotStart(doc, rule)); openTools(false); lotFocus();
 };
+// ふだんは会場で実物のくじを引き、出た番号を入れる。画面でくじを引くボタンは、選んだときだけ出す（この端末で覚える）
+$('lotScreen').checked = lsGet(KEY.lotScreen) === true;
+const syncLotScreen = () => { $('app').dataset.lotScreen = $('lotScreen').checked ? '1' : '0'; };
+$('lotScreen').onchange = () => { lsSet(KEY.lotScreen, $('lotScreen').checked); if (!$('lotScreen').checked && lot.spin){ stopSpin(); syncLot(); } syncLotScreen(); };
+syncLotScreen();
+const lotFocus = () => $($('lotScreen').checked ? 'btnLot' : 'lotNo').focus();
 // 引いた人のまわりを拡大するか（この端末で覚える。文書の変更ではない）
 $('lotZoom').checked = lsGet(KEY.lotZoom) !== false;
 $('lotZoom').onchange = () => {

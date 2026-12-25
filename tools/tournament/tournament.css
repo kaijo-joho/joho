@@ -394,3 +394,20 @@ button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visi
 #app[data-show="lottery"] #sheet svg .leaf:not(.spot){cursor:default}
 #app[data-show="lottery"] .entry{grid-template-columns:26px 1fr 46px}
 #app[data-show="lottery"] :is(.entry .af,.chip:not(:first-child)){display:none!important}
+/* 一覧でシードを見分ける・番号の入力を基本にする（0.9） */
+:root{--seed:#a15c00; --seed-soft:#fff1d6}
+:root[data-theme="dark"], :root[data-resolved-theme="dark"]{--seed:#f5b453; --seed-soft:#45361d}
+.entry-group{position:sticky;top:-8px;z-index:1;margin-top:4px;padding:4px 8px;background:var(--panel);border-bottom:1px solid var(--line);font-size:12px;font-weight:700;color:var(--muted)}
+.entry-group.seed{margin-top:0;background:var(--seed-soft);color:var(--seed);border-bottom-color:var(--seed);border-radius:6px 6px 0 0}
+.entry .lot-pick,.entry input{scroll-margin-top:34px}
+.entry.seed{box-shadow:inset 3px 0 0 var(--seed)}
+.entry.seed input.nm{background:var(--seed-soft);border-color:var(--seed);font-weight:700}
+.entry .no.seed{color:var(--seed)}
+#app:not([data-lot-screen="1"]) .screen-only{display:none!important}
+.lot-form{font-size:14px;color:var(--text);gap:8px}
+.lot-form input{width:3.4em;min-height:44px;font-size:22px;font-weight:700}
+.lot-form .sbtn{font-size:15px;font-weight:700;padding:6px 18px;min-height:44px}
+.lot-go{font-size:14px;padding:6px 14px}
+.lot-opts{display:flex;flex-wrap:wrap;gap:4px 14px}
+@media (min-width:901px){ .lot-opts{flex-direction:column} }
+@container (max-width:520px){ .lot-form{flex:1 1 100%} .lot-form input{flex:1;min-width:0} }
