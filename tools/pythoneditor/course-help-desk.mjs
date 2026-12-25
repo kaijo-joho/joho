@@ -9,7 +9,7 @@ const appId = guide.app_id;
 const entries = validateGuide(guide);
 const operations = Object.entries(guide.operations).filter(([, item]) => item.in_app_help);
 const operationIds = new Set(operations.map(([id]) => id));
-const courseHelpURL = 'https://joho.kaijo.ed.jp/help-desk/preview/?app=pythoneditor&mode=course';
+export const courseHelpURL = 'https://joho.kaijo.ed.jp/help-desk/preview/?app=pythoneditor&mode=course';
 
 export function schoolConsultationsLink() {
   return chatLink('先生への相談履歴を開く', deskCasesUrl());
@@ -73,7 +73,7 @@ export function createCourseHelpDesk({ append, remember, writeReply, showReplyCh
       ...entries.map(id => [guide.nodes[id].title, next => question(next, startFlow(guide, appId, id))]),
       ['使い方を一覧で見る', list],
       ['先生に相談したい', teacher]
-    ], [chatLink('ヘルプを別タブで開く', courseHelpURL)]);
+    ]);
   }
 
   function keyboardMenu(body) {
@@ -236,6 +236,11 @@ export function createCourseHelpDesk({ append, remember, writeReply, showReplyCh
     },
     openKeyboard() {
       if (!busy) advance(keyboardQuestion, keyboardMenu, 'senpai');
+    },
+    resume() {
+      speaker = 'desk';
+      present(composer);
+      updateSearch();
     },
     reset() {
       generation++;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CourseChatArchive } from '../course-chat-archive.mjs';
+import { CourseChatArchive, mergeConversation } from '../course-chat-archive.mjs';
 import { Py21QuizPanel } from '../py21-quiz.mjs';
 
 function quizWithStorageFailure(pending) {
@@ -71,4 +71,19 @@ test('相談履歴の接続が異常終了したら開き直し、古い切断�
     if (previous) Object.defineProperty(globalThis, 'indexedDB', previous);
     else delete globalThis.indexedDB;
   }
+});
+
+test('開き直した会話は別タブの発言を残し、受付待ち・削除済みの発言を復活させない', () => {
+  const question = { id: 'question', speaker: 'student', blocks: [{ kind: 'text', text: '保存方法' }] };
+  const answer = { id: 'answer', speaker: 'senpai', blocks: [{ kind: 'text', text: '回答です。' }] };
+  const pending = { ...answer, receipt: '受付番号' };
+  const removed = { id: 'discarded', speaker: 'senpai', blocks: [{ kind: 'text', text: '取り消した受付' }] };
+  const followUp = { id: 'follow-up', speaker: 'student', blocks: [{ kind: 'text', text: 'もう一つ確認したい' }] };
+  const saved = { messages: [question, answer], removedMessageIds: [removed.id] };
+  const opened = { messages: [question, pending, removed, followUp] };
+  assert.deepEqual(mergeConversation(saved, opened), {
+    messages: [question, answer, followUp],
+    removedMessageIds: [removed.id]
+  });
+  assert.deepEqual(mergeConversation(opened, saved), mergeConversation(saved, opened));
 });

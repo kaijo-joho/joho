@@ -43,7 +43,7 @@ const draft = '# テスト用の下書き\nprint(3)';
 const openHelp = () => page.getByRole('button', { name: 'ヘルプデスク', exact: true }).click();
 const article = '確認テストを始める・保存する・提出する';
 const search = panel.getByRole('searchbox', { name: '使い方を検索' });
-const history = panel.getByRole('button', { name: '自分の相談', exact: true });
+const history = panel.getByRole('button', { name: '会話一覧', exact: true });
 
 try {
   await page.goto(site + '/tools/pythoneditor/production-test-py21.html?question=demo-py21-if');
@@ -92,13 +92,19 @@ try {
   assert.equal(await search.evaluate(() => document.documentElement.style.getPropertyValue('--site-text-scale')), '1.2');
   console.log('PASS shared transcript, robot avatar, minimum typing time, dark theme and enlarged text');
 
-  const lastChoice = 'ヘルプを別タブで開く';
-  await chat.getByRole('link', { name: lastChoice, exact: true }).waitFor();
+  const standalone = panel.locator('.tool-help__header').getByRole('link', { name: 'ヘルプを別タブで開く', exact: true });
+  assert.equal(await standalone.getAttribute('href'), 'https://joho.kaijo.ed.jp/help-desk/preview/?app=pythoneditor&mode=course');
+  assert.equal(await standalone.getAttribute('target'), '_blank');
+  assert.equal(await standalone.getAttribute('rel'), 'noopener noreferrer');
+  assert.equal(await chat.getByRole('link', { name: 'ヘルプを別タブで開く', exact: true }).count(), 0);
+
+  const lastChoice = '先生に相談したい';
+  await chat.getByRole('button', { name: lastChoice, exact: true }).waitFor();
   await page.waitForFunction(label => {
     const content = document.querySelector('#operation-help .tool-help__content');
-    const link = [...content.querySelectorAll('.help-chat-choices a')].find(item => item.textContent === label);
+    const button = [...content.querySelectorAll('.help-chat-choices button')].find(item => item.textContent === label);
     const bounds = content.getBoundingClientRect();
-    const choice = link?.getBoundingClientRect();
+    const choice = button?.getBoundingClientRect();
     return choice?.height > 0 && choice.top >= bounds.top && choice.bottom <= bounds.bottom + 1;
   }, lastChoice);
   const { counts, total } = await chat.evaluate(transcript => ({
@@ -106,6 +112,13 @@ try {
   }));
   assert.ok(total > 1);
   assert.deepEqual(counts, Array.from({ length: total }, (_, index) => index + 1));
+
+  if (engine !== 'webkit') {
+    const [popup] = await Promise.all([context.waitForEvent('page'), standalone.click()]);
+    await popup.waitForURL(await standalone.getAttribute('href'));
+    await popup.close();
+    await chat.getByRole('button', { name: lastChoice, exact: true }).waitFor();
+  }
 
   const firstChoice = chat.getByRole('button', { name: '確認テストの使い方を知りたい', exact: true });
   assert.equal(await firstChoice.evaluate(choice => choice.closest('.help-chat-choices') !== null &&
@@ -171,16 +184,39 @@ try {
   assert.deepEqual(posts, []);
   console.log('PASS teacher connection receives only the approved app identifier; no form or consultation submitted');
 
+  const savedConversation = panel.locator('.senpai-archive-list').getByRole('button', { name: /使い方の相談.*確認テスト/ });
+  await history.click();
+  assert.equal(await savedConversation.getAttribute('aria-current'), 'true');
+  await panel.getByRole('button', { name: '新しい会話', exact: true }).click();
+  await chat.getByText('何を確認したいですか？', { exact: true }).waitFor();
+  assert.equal(await chat.getByText(article, { exact: true }).count(), 0);
+  await history.click();
+  await panel.locator('.senpai-archive-list').getByRole('button', { name: /パイソン先輩.*学習の相談/ }).waitFor();
+  await savedConversation.click();
+  await chat.getByText('先生に相談したい', { exact: true }).waitFor();
+  await search.fill('クラウド保存');
+  await search.press('Enter');
+  await chat.locator('[data-speaker="student"]').getByText('クラウド保存', { exact: true }).waitFor();
+  await chat.getByRole('group', { name: '選択肢' }).waitFor();
+  await history.click();
+  await panel.locator('.senpai-archive-list > button').last().waitFor();
+  assert.equal(await panel.locator('.senpai-archive-list > button').count(), 2);
+  assert.equal(await savedConversation.getAttribute('aria-current'), 'true');
+  console.log('PASS new conversation, switch back, continue in the same saved conversation');
+
   const url = page.url();
   await page.reload();
+  await page.locator('.senpai-resident > button').waitFor();
   await page.locator('#topbar #help-button').click();
   await history.click();
-  await panel.locator('.senpai-archive-list').getByRole('button', { name: /使い方の相談/ }).click();
-  await panel.locator('.senpai-archive-detail').getByText('先生に相談したい', { exact: true }).waitFor();
+  await savedConversation.click();
+  await chat.getByText('先生に相談したい', { exact: true }).waitFor();
+  await chat.locator('[data-speaker="student"]').getByText('クラウド保存', { exact: true }).waitFor();
   const otherTab = await context.newPage();
   await otherTab.goto(url);
+  await otherTab.locator('.senpai-resident > button').waitFor();
   await otherTab.locator('#topbar #help-button').click();
-  await otherTab.locator('#operation-help').getByRole('button', { name: '自分の相談', exact: true }).click();
+  await otherTab.locator('#operation-help').getByRole('button', { name: '会話一覧', exact: true }).click();
   await otherTab.getByText('まだ会話の記録がありません。').waitFor();
   await otherTab.close();
   assert.deepEqual(errors, []);

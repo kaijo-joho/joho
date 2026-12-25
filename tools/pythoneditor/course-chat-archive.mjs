@@ -24,12 +24,30 @@ function validBlock(block) {
 }
 
 function validConversation(conversation, owner, now) {
+  const removed = conversation?.removedMessageIds;
   return conversation?.owner === owner && strings(conversation, 'id', 'unit', 'title', 'label') && uuid.test(conversation.id) &&
     Number.isSafeInteger(conversation.startedAt) && conversation.startedAt > now - week && conversation.startedAt <= now + 60000 &&
-    Array.isArray(conversation.messages) && conversation.messages.length > 0 &&
+    (removed === undefined || Array.isArray(removed) && removed.every(id => typeof id === 'string' && uuid.test(id))) &&
+    Array.isArray(conversation.messages) && (conversation.messages.length > 0 || removed?.length > 0) &&
     conversation.messages.every(message => message && uuid.test(message.id) && speakers.has(message.speaker) &&
       (message.receipt === undefined || receiptPattern.test(message.receipt)) &&
       Array.isArray(message.blocks) && message.blocks.length > 0 && message.blocks.every(validBlock));
+}
+
+export function mergeConversation(saved, opened) {
+  if (!saved) return opened;
+  const removed = new Set([...(saved.removedMessageIds ?? []), ...(opened.removedMessageIds ?? [])]);
+  const messages = new Map(saved.messages.map(message => [message.id, message]));
+  for (const message of opened.messages) {
+    const previous = messages.get(message.id);
+    // 照会で確定した回答が、別タブの受付待ちに戻らないようにする。
+    if (message.receipt && previous && !previous.receipt) continue;
+    messages.set(message.id, message);
+  }
+  for (const id of removed) messages.delete(id);
+  const merged = { ...opened, messages: [...messages.values()] };
+  if (removed.size) merged.removedMessageIds = [...removed];
+  return merged;
 }
 
 export class CourseChatArchive {
@@ -105,16 +123,13 @@ export class CourseChatArchive {
       await this.transact(store => {
         store.get([owner, snapshot.id]).onsuccess = ({ target }) => {
           const previous = target.result;
-          if (validConversation(previous, owner, this.now())) {
-            const resolved = new Map(previous.messages.filter(message => !message.receipt).map(message => [message.id, message]));
-            snapshot.messages = snapshot.messages.map(message => message.receipt && resolved.get(message.id) || message);
-          }
-          store.put(snapshot);
+          store.put(validConversation(previous, owner, this.now()) ? mergeConversation(previous, snapshot) : snapshot);
         };
       });
     } else {
-      const records = this.tabConversations().filter(entry => entry.id !== snapshot.id);
-      sessionStorage.setItem(tabKey, JSON.stringify([...records, snapshot]));
+      const records = new Map(this.tabConversations().map(entry => [entry.id, entry]));
+      records.set(snapshot.id, mergeConversation(records.get(snapshot.id), snapshot));
+      sessionStorage.setItem(tabKey, JSON.stringify([...records.values()]));
     }
     if (this.missing.get(snapshot.id) === snapshot) this.missing.delete(snapshot.id);
   }
@@ -135,11 +150,11 @@ export class CourseChatArchive {
     const records = new Map(saved.filter(entry => validConversation(entry, owner, now)).map(entry => [entry.id, entry]));
     for (const [id, entry] of this.missing) {
       if (entry.startedAt <= now - week) this.missing.delete(id);
-      else if (entry.owner === owner) records.set(id, entry);
+      else if (entry.owner === owner) records.set(id, mergeConversation(records.get(id), entry));
     }
     return {
       failed,
-      conversations: [...records.values()].sort((a, b) => b.startedAt - a.startedAt)
+      conversations: [...records.values()].filter(entry => entry.messages.length).sort((a, b) => b.startedAt - a.startedAt)
     };
   }
 
