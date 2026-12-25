@@ -145,10 +145,11 @@ try {
   await unitButton.press('Enter');
   await unitPageLink.press('Enter');
   await page.getByRole('heading', { name: '2-1. 条件分岐（if文）', exact: true, level: 1 }).waitFor();
-  assert.match(page.url(), /lesson-test-py21\.html/);
+  assert.equal(page.url(), site.url + 'lesson-test-py21.html');
   assert.equal(await page.locator('#question-id').textContent(), stageBeforeSwitch);
   await page.getByRole('link', { name: 'エディタ形式で開く', exact: true }).press('Enter');
   assert.match(page.url(), /production-test-py21\.html/);
+  assert.equal(new URL(page.url()).searchParams.get('question'), stageBeforeSwitch);
   assert.equal(await page.locator('#question-id').textContent(), stageBeforeSwitch);
   assert.equal(await page.locator('.course-step-group').count(), 4);
   assert.equal(await page.locator('.course-step-group[open]').count(), 1);

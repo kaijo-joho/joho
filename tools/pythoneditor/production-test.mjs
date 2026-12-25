@@ -46,6 +46,30 @@ export function productionTestEditorRevision(unitId) {
 
 export const productionTestTabs = Object.freeze(['lesson', 'exercises', 'quiz']);
 
+const lessonPositionKey = 'pythonCourseLessonPosition';
+
+export function restoreProductionTestLocation(entryURL, state) {
+  const url = new URL(entryURL);
+  const position = state?.[lessonPositionKey];
+  if (!url.search && position?.pathname === url.pathname && typeof position.search === 'string') {
+    url.search = position.search;
+  }
+  return url;
+}
+
+export function productionTestLocation(url, state, unitPage) {
+  const address = new URL(url);
+  if (unitPage) {
+    const position = { pathname: address.pathname, search: address.search };
+    address.search = '';
+    return { address, state: { ...state, [lessonPositionKey]: position } };
+  }
+  if (!Object.hasOwn(state ?? {}, lessonPositionKey)) return { address, state };
+  const current = { ...state };
+  delete current[lessonPositionKey];
+  return { address, state: current };
+}
+
 export function productionTestEditorURL(entryURL) {
   const entry = new URL(entryURL);
   const filename = entry.pathname.split('/').at(-1);

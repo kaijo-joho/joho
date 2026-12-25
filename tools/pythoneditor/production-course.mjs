@@ -1,5 +1,5 @@
-import { productionTestExerciseRevision, productionTestLessonPage, productionTestLessonUnits, productionTestPage,
-  productionTestTabs, productionTestUnits } from './production-test.mjs?v=unit-page-preview1';
+import { productionTestExerciseRevision, productionTestLessonPage, productionTestLessonUnits, productionTestLocation,
+  productionTestPage, productionTestTabs, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=unit-page-address1';
 import { CourseActivities } from './course-activities.mjs?v=astra-max-fixes1';
 import { questionKey } from './core.mjs';
 
@@ -294,7 +294,7 @@ export class ProductionCourse {
       link.hidden = false;
     }
     this.setUnitPage(document.body.hasAttribute('data-course-unit-page'));
-    this.updatePageLinks(new URL(location.href));
+    this.updatePageLinks(restoreProductionTestLocation(location.href, history.state));
     for (const [id, showUnitPage] of [['course-view-unit', true], ['course-view-editor', false]]) {
       $(id).addEventListener('click', event => {
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -304,8 +304,7 @@ export class ProductionCourse {
         $('course-unit-field').open = false;
         this.setUnitPage(showUnitPage);
         // 同じ単元の表示だけを切り替え、編集中のコードや開いている相談を引き継ぐ。
-        history.replaceState(history.state, '', url);
-        this.updatePageLinks(url);
+        this.showLocation(url);
         (showUnitPage ? title : $('course-unit')).focus();
       });
     }
@@ -703,7 +702,13 @@ export class ProductionCourse {
     if (this.tab !== 'lesson') url.searchParams.set('tab', this.tab);
     if (this.legacyExercises) url.searchParams.set('legacy', '1');
     for (const name of ['set', 'question', 'version', 'quiz']) if (target[name]) url.searchParams.set(name, target[name]);
-    history.replaceState(history.state, '', url);
+    this.showLocation(url);
+  }
+
+  showLocation(url) {
+    // 単元別ページのアドレスには単元名だけを使い、設問・版は履歴に保持する。
+    const { address, state } = productionTestLocation(url, history.state, this.unitPage);
+    history.replaceState(state, '', address);
     this.updatePageLinks(url);
   }
 
@@ -718,12 +723,16 @@ export class ProductionCourse {
         $(id).href = link.href;
       }
     }
-    if (this.legacyExercises) {
-      const current = new URL(url);
-      current.searchParams.delete('legacy');
-      current.searchParams.delete('version');
-      $('course-exercise-edition-link').href = current.href;
-    }
+    this.updateExerciseEditionLink(url);
+  }
+
+  updateExerciseEditionLink(url = restoreProductionTestLocation(location.href, history.state)) {
+    if ($('course-exercise-edition').hidden) return;
+    const target = new URL(url);
+    target.searchParams.delete('version');
+    if (this.legacyExercises) target.searchParams.delete('legacy');
+    else target.searchParams.set('legacy', '1');
+    $('course-exercise-edition-link').href = target.href;
   }
 
   openProgress() {

@@ -18,7 +18,8 @@ import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no
 import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=astra-max-fixes1';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
-import { productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=unit-page-preview1';
+import { productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
+  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=unit-page-address1';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
 import { loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=20261220-stage2';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
@@ -54,7 +55,7 @@ let catalogGeneration=0;
 let showDemoRatings=false;
 let exerciseCheckKey = '';
 const params = document.body.hasAttribute('data-course-unit-page')
-  ? productionTestEditorURL(location.href).searchParams
+  ? productionTestEditorURL(restoreProductionTestLocation(location.href, history.state)).searchParams
   : new URLSearchParams(location.search);
 const productionTestMode = params.get('mode') === 'production-test';
 const productionTest = productionTestMode ? productionTestUnit(params.get('unit')) : undefined;
@@ -574,12 +575,8 @@ function renderExerciseChecks() {
   if (!productionCourse?.legacyExercises) {
     edition.hidden = !stage?.exerciseArchive || !productionTest.exercises.includes(question.setId) || question.setId.endsWith('c');
     if (!edition.hidden) {
-      const url = new URL(location.href);
-      url.searchParams.delete('version');
-      url.searchParams.set('legacy', '1');
-      const link = $('course-exercise-edition-link');
-      link.href = url.href;
-      link.textContent = '旧版の下書き・提出を開く';
+      $('course-exercise-edition-link').textContent = '旧版の下書き・提出を開く';
+      productionCourse?.updateExerciseEditionLink();
     }
   }
   const study = exerciseStudy(question);
@@ -3184,7 +3181,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry] = await Promise.all([
-        import('./production-course.mjs?v=unit-page-preview1'), import('./course-retry.mjs?v=20261220-work-history-fixes')
+        import('./production-course.mjs?v=unit-page-address1'), import('./course-retry.mjs?v=20261220-work-history-fixes')
       ]);
       setupCourseRetry(retry);
       const { py21ValidationLessonSet } = productionTest.id === 'py21'

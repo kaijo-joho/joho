@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ProductionTestBridge } from '../production-test-connection.mjs';
 import { TrialPanel } from '../trial-ui.mjs';
-import { productionTestEditorURL, productionTestLessonPage, productionTestStoragePrefix, productionTestUnit } from '../production-test.mjs';
+import { productionTestEditorURL, productionTestLessonPage, productionTestLocation, productionTestStoragePrefix,
+  productionTestUnit, restoreProductionTestLocation } from '../production-test.mjs';
 
 const hour = 60 * 60 * 1000;
 const config = {
@@ -96,6 +97,26 @@ test('比較用の単元ページはエディタ形式と同じ単元・教材�
   }
   assert.equal(productionTestLessonPage(productionTestUnit('py23')), null);
   assert.throws(() => productionTestEditorURL(base + 'lesson-test-py23.html'), /単元が登録されていません/);
+});
+
+test('単元ページは短いURLを表示し、同じ履歴の設問・版と明示指定を復元する', () => {
+  const root = 'https://example.test/tools/pythoneditor/';
+  const unitPage = root + 'lesson-test-py22.html';
+  const editorPage = root + 'production-test-py22.html';
+  const selection = '?tab=exercises&set=py22b&question=py22b_1-04&version=colab-import-20261014-v1&legacy=1';
+  const initialState = { other: '保持' };
+  const { address, state } = productionTestLocation(unitPage + selection, initialState, true);
+  assert.equal(address.href, unitPage);
+  const saved = restoreProductionTestLocation(address, state);
+  assert.equal(saved.href, unitPage + selection);
+  assert.equal(productionTestEditorURL(saved).searchParams.get('legacy'), '1');
+  const explicit = unitPage + '?tab=quiz&quiz=py22a';
+  assert.equal(restoreProductionTestLocation(explicit, state).href, explicit);
+  const another = root + 'lesson-test-py21.html';
+  assert.equal(restoreProductionTestLocation(another, state).href, another);
+  const editor = productionTestLocation(editorPage + selection, state, false);
+  assert.equal(editor.address.href, editorPage + selection);
+  assert.deepEqual(editor.state, initialState);
 });
 
 test('a new unit rechecks authorization and keeps the original one-hour expiry', async t => {
