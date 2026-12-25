@@ -383,16 +383,20 @@ T.wouldLose = (doc, fn) => {
 };
 
 // ---------- 文書 ----------
-T.blankDoc = () => ({app: T.APP, version: T.VERSION, name: '無題', title: '', sub: '', entries: [], slots: [null, null], results: {}, third: false,
+T.blankDoc = () => ({app: T.APP, version: T.VERSION, name: '無題', title: '', date: '', place: '', sub: '', entries: [], slots: [null, null], results: {}, third: false,
   lot: null,   // 抽選会の途中の様子（していなければ null）
-  phase: 'draw',   // 段階：'draw' ① 組み合わせを決める・'result' ② 結果を入れる（組み合わせは動かせない）
-  draw: {mode: 'order', seeds: 0, avoid: true},
+  phase: 'setup',   // 段階：'setup' ① 大会と参加者・'draw' ② 組み合わせを決める・'result' ③ 結果を入れる
+  draw: {mode: 'yet', seeds: 0, avoid: true},
   view: {layout: 'h', nums: true, affil: true, red: true}});
-// 組み合わせの作り方：入力順・ランダム・直接編集・CSV・抽選会（表示のためだけ。並べ方は T.place が order と random を使い分ける）
-T.DRAW_MODES = ['order', 'random', 'direct', 'csv', 'lot'];
+// 組み合わせの作り方：yet はまだ決めていない（slots は仮のもので、表は見せない）。入力順・ランダム・直接編集・CSV・抽選会（表示のためだけ。並べ方は T.place が order と random を使い分ける）
+T.DRAW_MODES = ['yet', 'order', 'random', 'direct', 'csv', 'lot'];
+// 組み合わせをまだ決めていない状態にする（結果も消える）
+T.resetDraw = doc => { doc.slots = T.place(doc.entries, {mode: 'order'}); doc.results = {}; doc.lot = null; doc.draw = {mode: 'yet', seeds: 0, avoid: doc.draw.avoid}; };
+// 大会の名前の下に出す 1 行：日付・会場・そのほか
+T.subLine = doc => [doc.date, doc.place, doc.sub].map(s => s.trim()).filter(Boolean).join('　');
 T.newId = used => { let i = used.size + 1; while (used.has('e' + i)) i++; used.add('e' + i); return 'e' + i; };
 const str = (v, max) => typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').slice(0, max) : '';
-T.LIMIT = {name: 40, affil: 30, title: 80, sub: 120, score: 12, note: 40, docName: 60};
+T.LIMIT = {name: 40, affil: 30, title: 80, date: 40, place: 60, sub: 120, score: 12, note: 40, docName: 60};
 const okPrev = (s, n) => s.length >= 2 && s.length <= T.MAX && (s.length & (s.length - 1)) === 0 && s.length >= n;
 // 読み込んだ内容を確かめて、足りないところを補う（ファイル・ブラウザの保存・元に戻すから読むとき）
 T.sanitize = o => {
@@ -401,7 +405,7 @@ T.sanitize = o => {
   if (typeof o.version === 'number' && o.version > T.VERSION) throw new Error('新しい版のアプリで作ったファイルです。アプリを再読み込みしてください');
   const L = T.LIMIT, d = T.blankDoc();
   d.name = str(o.name, L.docName).trim() || '無題';
-  d.title = str(o.title, L.title); d.sub = str(o.sub, L.sub);
+  d.title = str(o.title, L.title); d.date = str(o.date, L.date); d.place = str(o.place, L.place); d.sub = str(o.sub, L.sub);
   const used = new Set();
   for (const e of Array.isArray(o.entries) ? o.entries.slice(0, T.MAX) : []){
     if (!e || typeof e !== 'object') continue;
@@ -446,13 +450,16 @@ T.sanitize = o => {
     const prev = Array.isArray(o.lot.prev) && okPrev(o.lot.prev, n) ? o.lot.prev.map(x => typeof x === 'string' ? x : null) : T.place(d.entries, {mode: 'order'});
     d.slots = T.lotSlots(n, drawn, L.spots, L); d.results = {};
     d.lot = Object.assign({}, L, {drawn, prev: T.fitSlots(prev, d.entries) || T.place(d.entries, {mode: 'order'})});
-    if (taken.size === n) d.lot = null;
+    if (taken.size === n){ d.lot = null; d.draw.mode = 'lot'; }
     d.phase = 'draw';
     if (d.lot) return d;
   }
   // 段階。書いていない前の版（0.2 まで）のファイルは、結果が入っていれば ②
-  d.phase = o.phase === 'draw' || o.phase === 'result' ? o.phase : Object.keys(d.results).length ? 'result' : 'draw';
-  if (d.entries.length < 2) d.phase = 'draw';
+  d.phase = ['setup', 'draw', 'result'].includes(o.phase) ? o.phase : Object.keys(d.results).length ? 'result' : 'draw';
+  // 0.12 で Excel から読んだだけの表（番号が決まっている人がいるのに入力順）は、まだ決めていないことにする
+  if (d.draw.mode === 'order' && d.phase === 'draw' && !Object.keys(d.results).length && d.entries.some(e => e.fix)) d.draw.mode = 'yet';
+  if (d.entries.length < 2){ d.phase = 'setup'; d.draw.mode = 'yet'; }
+  if (d.draw.mode === 'yet'){ T.resetDraw(d); if (d.phase === 'result') d.phase = 'draw'; }
   return d;
 };
 
@@ -591,17 +598,11 @@ T.readRoster = rows => {
   return {use, dup, blank, noName: use.filter(r => !r.name), fixed: use.filter(r => r.place)};
 };
 // tags：Map(番号 → 印)。まだ名前の決まっていない枠（予選の代表など）を、その番号の参加者として足す
-// 抽選会の前の仮の並び：番号が決まっている参加者はその番号に、ほかの人は残りの番号に上から入れる。o（T.lotRule と同じ形）を渡すと、その 1 回戦の置き方にする
-T.applyRoster = (doc, use, tags, tagName, o) => {
+T.applyRoster = (doc, use, tags, tagName) => {
   const used = new Set(), taken = new Set(use.map(r => r.place).filter(Boolean));
   use = use.concat([...tags || []].filter(([no, t]) => !taken.has(no) && !use.some(r => rowKey(r) === t)).sort((a, b) => a[0] - b[0]).map(([no, t]) => ({name: t, tag: tagName || '', place: no})));
   doc.entries = use.slice(0, T.MAX).map(r => Object.assign({id: T.newId(used), name: rowKey(r), affil: r.name ? str(r.tag, T.LIMIT.affil) : ''}, r.place && r.place <= T.MAX ? {fix: r.place} : {}));
-  const n = doc.entries.length, at = new Array(n).fill(null), L = o && T.lotRule(n, o);
-  const rest = doc.entries.filter(e => { if (!e.fix || e.fix > n || at[e.fix - 1]) return true; at[e.fix - 1] = e.id; return false; });
-  for (let i = 0; i < n; i++) if (!at[i]) at[i] = rest.shift().id;
-  doc.slots = T.place(doc.entries, {mode: 'order'}).fill(null);
-  T.lotPos(n, L && L.enter === 2 ? L.spots : null, L && L.enter === 2 ? L : null).forEach((p, i) => { doc.slots[p] = at[i]; });
-  doc.results = {}; doc.lot = null; doc.draw = {mode: 'order', seeds: 0, avoid: doc.draw.avoid};
+  T.resetDraw(doc);
 };
 // いまの組み合わせの番号を、名簿の行に合わせる。nums：行 → 番号（書かない行は null）
 T.matchRoster = (doc, rows) => {
