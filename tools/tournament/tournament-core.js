@@ -87,47 +87,109 @@ T.fitSlots = (slots, entries) => {
 };
 
 // ---------- 抽選会 ----------
-// 番号は、表の上から数えた参加者の番号（1〜人数）。不戦勝の空きは標準の位置に置き、番号には数えない。
-// 途中の様子は doc.lot = {seeds：先に位置が決まっている人数, drawn：{参加者 ID: 番号}, prev：抽選会の前の組み合わせ}。
+// 番号は、表の上から数えた参加者の番号（1〜人数）。人数が 2 のべき乗に足りない分は、シードの枠を 1 回戦なしにする（空きは番号に数えない）。
+// 途中の様子は doc.lot = {seeds：シードの人数（一覧の上から）, draw：シードどうしでもくじを引くか, sep：シードの枠の番号を別に付けるか,
+//   spots：シードの枠（上から数えた番号。並びは S1・S2…の順）, drawn：{参加者 ID: 番号}, prev：抽選会の前の組み合わせ}。
+// drawn と '#番号' は、いつも上から数えた番号。人に見せる番号（くじに書く番号）は T.lotLabel で直す。
 // まだ引かれていない番号の枠には '#番号' を入れておく（参加者 ID には # を使えないので、まぎれない）
 T.isLotSpot = id => typeof id === 'string' && id[0] === '#';
 // 番号 → 枠の位置（[0] が 1 番）
-T.lotPos = n => { const out = []; T.seedOrder(T.pow2(n)).forEach((s, p) => { if (s <= n) out.push(p); }); return out; };
-T.lotSlots = (n, drawn) => {
-  const slots = new Array(T.pow2(n)).fill(null), pos = T.lotPos(n);
+// spots（シードの枠の番号）を渡すと、1 回戦のない枠をシードの枠に合わせる。渡さなければ標準の位置
+T.lotPos = (n, spots) => {
+  const std = []; T.seedOrder(T.pow2(n)).forEach((s, p) => { if (s <= n) std.push(p); });
+  const S = T.pow2(n), b = S - n; if (!b || !spots || !spots.length) return std;
+  // 1 回戦を上から「2 人の試合」か「1 人だけ（1 回戦なし）」に分ける。1 人だけがちょうど b 組になる分け方のうち、
+  // シードがなるべく多く 1 人だけになり、残りはなるべく標準の位置に近いものを選ぶ（動的計画法）
+  const seed = new Set(spots), stdBye = std.map((p, i) => std.includes(p ^ 1) ? 0 : i + 1).filter(Boolean);
+  const far = no => Math.min(...stdBye.map(x => Math.abs(x - no))), BIG = 1e5, W = b + 1;
+  const cost = new Array((n + 1) * W).fill(Infinity), from = new Array((n + 1) * W).fill(0); cost[0] = 0;
+  for (let i = 0; i < n; i++) for (let s = 0; s <= b; s++){
+    const c = cost[i * W + s]; if (c === Infinity) continue;
+    if (s < b){ const c1 = c + far(i + 1), k = (i + 1) * W + s + 1; if (c1 < cost[k]){ cost[k] = c1; from[k] = 1; } }
+    if (i + 2 <= n){ const m = (seed.has(i + 1) ? 1 : 0) + (seed.has(i + 2) ? 1 : 0), c2 = c + m * BIG, k = (i + 2) * W + s; if (c2 < cost[k]){ cost[k] = c2; from[k] = 2; } }
+  }
+  const sizes = []; for (let i = n, s = b; i > 0;){ const t = from[i * W + s]; sizes.push(t); i -= t; if (t === 1) s--; }
+  const out = []; sizes.reverse().forEach((t, q) => { out.push(2 * q); if (t === 2) out.push(2 * q + 1); });
+  return out;
+};
+// 1 回戦のない（2 回戦から出る）枠の番号
+T.lotByes = (n, spots) => { const pos = T.lotPos(n, spots), on = new Set(pos); return pos.map((p, i) => on.has(p ^ 1) ? 0 : i + 1).filter(Boolean); };
+T.lotSlots = (n, drawn, spots) => {
+  const slots = new Array(T.pow2(n)).fill(null), pos = T.lotPos(n, spots);
   pos.forEach((p, i) => { slots[p] = '#' + (i + 1); });
   for (const id of Object.keys(drawn)) slots[pos[drawn[id] - 1]] = id;
   return slots;
 };
-// シードの人（一覧の上から k 人）は、くじを引かずに標準の位置の番号になる
-T.lotSeeds = (entries, k) => {
-  const n = entries.length, pos = T.lotPos(n), order = T.seedOrder(T.pow2(n)), drawn = {};
-  for (let j = 1; j <= Math.min(k, n); j++) drawn[entries[j - 1].id] = pos.indexOf(order.indexOf(j)) + 1;
-  return drawn;
+// 標準のシードの枠（第 1 シードから順に、上から数えた番号）
+T.seedSpots = (n, k) => {
+  const pos = T.lotPos(n), order = T.seedOrder(T.pow2(n)), out = [];
+  for (let j = 1; j <= Math.min(k, n); j++) out.push(pos.indexOf(order.indexOf(j)) + 1);
+  return out;
 };
-T.lotStart = (doc, seeds) => {
-  const k = Math.max(0, Math.min(doc.entries.length - 1, Math.floor(+seeds) || 0));   // 少なくとも 1 人は引く
-  doc.lot = {seeds: k, drawn: T.lotSeeds(doc.entries, k), prev: doc.slots.slice()};
-  doc.slots = T.lotSlots(doc.entries.length, doc.lot.drawn);
+const okSpots = (a, n, k) => Array.isArray(a) && a.length === k && new Set(a).size === k && a.every(x => Number.isInteger(x) && x >= 1 && x <= n);
+// 抽選会の決め方をととのえる。o は人数だけでもよい（くじを引かずに標準の枠へ、通し番号）
+T.lotRule = (n, o) => {
+  if (!o || typeof o !== 'object') o = {seeds: o};
+  const seeds = Math.max(0, Math.min(n - 1, Math.floor(+o.seeds) || 0));   // 少なくとも 1 人は、シードでない人にする
+  const draw = seeds > 0 && o.draw === true, sep = seeds > 0 && o.sep === true, std = T.seedSpots(n, seeds);
+  // シードどうしで引くときは、標準の枠を上から順に S1・S2… とする
+  return {seeds, draw, sep, spots: okSpots(o.spots, n, seeds) ? o.spots.slice() : draw ? std.sort((a, b) => a - b) : std};
+};
+// 引かないシードの人は、はじめから番号が決まっている
+const lotFixed = (entries, L) => { const d = {}; if (!L.draw) L.spots.forEach((no, i) => { d[entries[i].id] = no; }); return d; };
+T.lotStart = (doc, o) => {
+  const L = T.lotRule(doc.entries.length, o);
+  doc.lot = {seeds: L.seeds, draw: L.draw, sep: L.sep, spots: L.spots, drawn: lotFixed(doc.entries, L), prev: doc.slots.slice()};
+  doc.slots = T.lotSlots(doc.entries.length, doc.lot.drawn, L.spots);
   doc.results = {};
 };
-// 残っている番号・まだ引いていない人
-T.lotRest = doc => doc.slots.filter(T.isLotSpot).map(x => +x.slice(1)).sort((a, b) => a - b);
+T.lotIsSeed = (doc, id) => { const i = doc.entries.findIndex(e => e.id === id); return i >= 0 && i < doc.lot.seeds; };
+// 残っている番号。id を渡すと、その人が引ける番号だけ（シードの人はシードの枠、ほかの人はそれ以外）
+T.lotRest = (doc, id) => {
+  const a = doc.slots.filter(T.isLotSpot).map(x => +x.slice(1)).sort((x, y) => x - y);
+  if (id === undefined) return a;
+  const seed = T.lotIsSeed(doc, id); return a.filter(no => doc.lot.spots.includes(no) === seed);
+};
 T.lotWaiting = doc => doc.entries.filter(e => !(e.id in doc.lot.drawn));
-// id の人が no 番を引いた。全員が引き終わったら抽選会を終える。引けない番号なら何もせず false
+// くじに書く番号。別に付けるときは、シードの枠が S1・S2…、ほかの枠が上から 1・2…（抜けなし）
+T.lotLabel = (doc, no) => {
+  const L = doc.lot; if (!L.sep) return String(no);
+  const i = L.spots.indexOf(no); return i >= 0 ? 'S' + (i + 1) : String(no - L.spots.filter(x => x < no).length);
+};
+// 打ちこまれた番号を、上から数えた番号に直す（id：引いた人）。番号として読めない・範囲にないときは 0。
+// 別に付けているとき、シードの人は 3 でも S3 でもよい
+T.lotFind = (doc, text, id) => {
+  const L = doc.lot, m = /^(s?)0*(\d{1,3})$/i.exec(String(text).normalize('NFKC').trim()); if (!m) return 0;
+  const n = doc.entries.length, seed = T.lotIsSeed(doc, id);
+  if (m[1] && !(L.sep && seed)) return 0;
+  const want = (L.sep && seed ? 'S' : '') + m[2];
+  for (let no = 1; no <= n; no++) if (T.lotLabel(doc, no) === want) return no;
+  return 0;
+};
+// id の人が no 番（上から数えた番号）を引いた。全員が引き終わったら抽選会を終える。引けない番号なら何もせず false
 T.lotPut = (doc, id, no) => {
-  if (!doc.lot || id in doc.lot.drawn || !doc.entries.some(e => e.id === id)) return false;
-  const p = doc.slots.indexOf('#' + no); if (p < 0) return false;
-  doc.slots[p] = id; doc.lot.drawn[id] = no;
-  if (!T.lotRest(doc).length){ doc.draw = Object.assign({}, doc.draw, {mode: 'lot', seeds: doc.lot.seeds}); doc.lot = null; }
+  if (!doc.lot || id in doc.lot.drawn || !doc.entries.some(e => e.id === id) || !T.lotRest(doc, id).includes(no)) return false;
+  doc.slots[doc.slots.indexOf('#' + no)] = id; doc.lot.drawn[id] = no;
+  if (!T.lotRest(doc).length){
+    doc.draw = {mode: 'lot', seeds: doc.lot.seeds, avoid: doc.draw.avoid};
+    // 別に付けた番号は、終わったあとも表に残す（配ったくじの番号と表の番号をそろえるため）
+    if (doc.lot.sep){ const pos = T.lotPos(doc.entries.length, doc.lot.spots); doc.draw.spots = doc.lot.spots.map(x => pos[x - 1]); doc.draw.size = doc.slots.length; }
+    doc.lot = null;
+  }
   return true;
 };
-// 引いたくじを取り消して、番号を戻す（シードの人は戻せない）
+// 引いたくじを取り消して、番号を戻す（くじを引かないシードの人は戻せない）
 T.lotBack = (doc, id) => {
-  if (!doc.lot || !(id in doc.lot.drawn) || doc.entries.findIndex(e => e.id === id) < doc.lot.seeds) return false;
+  if (!doc.lot || !(id in doc.lot.drawn) || (!doc.lot.draw && T.lotIsSeed(doc, id))) return false;
   delete doc.lot.drawn[id];
-  doc.slots = T.lotSlots(doc.entries.length, doc.lot.drawn);
+  doc.slots = T.lotSlots(doc.entries.length, doc.lot.drawn, doc.lot.spots);
   return true;
+};
+// 表に出す番号（枠ごと。だれも来ない枠は ''）
+T.slotNos = doc => {
+  const d = doc.draw, sp = !doc.lot && d.mode === 'lot' && Array.isArray(d.spots) && d.size === doc.slots.length ? d.spots : [];
+  let k = 0, no = 0;
+  return doc.slots.map((id, p) => { if (!id) return ''; no++; if (doc.lot) return T.lotLabel(doc, no); const i = sp.indexOf(p); return i >= 0 ? 'S' + (i + 1) : String(++k); });
 };
 T.lotQuit = doc => { doc.slots = T.fitSlots(doc.lot.prev, doc.entries) || T.place(doc.entries, {mode: 'order'}); doc.lot = null; };
 
@@ -231,6 +293,8 @@ T.sanitize = o => {
   }
   const dr = o.draw && typeof o.draw === 'object' ? o.draw : {};
   d.draw = {mode: T.DRAW_MODES.includes(dr.mode) ? dr.mode : 'order', seeds: Math.max(0, Math.min(T.MAX, Math.floor(+dr.seeds) || 0)), avoid: dr.avoid !== false};
+  const sp = Array.isArray(dr.spots) && d.draw.mode === 'lot' ? dr.spots : [];
+  if (sp.length && sp.length <= T.MAX && new Set(sp).size === sp.length && Number.isInteger(dr.size) && dr.size <= T.MAX && sp.every(x => Number.isInteger(x) && x >= 0 && x < dr.size)){ d.draw.spots = sp.slice(); d.draw.size = dr.size; }
   const v = o.view && typeof o.view === 'object' ? o.view : {};
   d.view = {layout: ['h', 'both', 'v'].includes(v.layout) ? v.layout : 'h', nums: v.nums !== false, affil: v.affil !== false, red: v.red !== false};
   d.third = o.third === true;
@@ -250,17 +314,17 @@ T.sanitize = o => {
   T.prune(d);
   // 抽選会の途中：引いた番号から枠を作り直す。重なった番号・いない人・範囲外は捨てる
   if (o.lot && typeof o.lot === 'object' && d.entries.length >= 2){
-    const n = d.entries.length, seeds = Math.max(0, Math.min(n - 1, Math.floor(+o.lot.seeds) || 0));
-    const drawn = T.lotSeeds(d.entries, seeds), taken = new Set(Object.values(drawn));
+    const n = d.entries.length, L = T.lotRule(n, o.lot);
+    const drawn = lotFixed(d.entries, L), taken = new Set(Object.values(drawn));
     const src = o.lot.drawn && typeof o.lot.drawn === 'object' ? o.lot.drawn : {};
     for (const id of Object.keys(src)){
       const no = src[id];
-      if (id in drawn || !d.entries.some(e => e.id === id) || !Number.isInteger(no) || no < 1 || no > n || taken.has(no)) continue;
+      if (id in drawn || !d.entries.some(e => e.id === id) || !Number.isInteger(no) || no < 1 || no > n || taken.has(no) || L.spots.includes(no) !== (d.entries.findIndex(e => e.id === id) < L.seeds)) continue;
       drawn[id] = no; taken.add(no);
     }
     const prev = Array.isArray(o.lot.prev) && okPrev(o.lot.prev, n) ? o.lot.prev.map(x => typeof x === 'string' ? x : null) : T.place(d.entries, {mode: 'order'});
-    d.slots = T.lotSlots(n, drawn); d.results = {};
-    d.lot = {seeds, drawn, prev: T.fitSlots(prev, d.entries) || T.place(d.entries, {mode: 'order'})};
+    d.slots = T.lotSlots(n, drawn, L.spots); d.results = {};
+    d.lot = {seeds: L.seeds, draw: L.draw, sep: L.sep, spots: L.spots, drawn, prev: T.fitSlots(prev, d.entries) || T.place(d.entries, {mode: 'order'})};
     if (taken.size === n) d.lot = null;
     d.phase = 'draw';
     if (d.lot) return d;
@@ -366,7 +430,7 @@ T.readBracketCSV = text => {
   if (blank) warns.push('名前のない行が ' + blank + ' 行あります（「名前なし」で入れます）');
   if (people.length < 2) errors.push('参加者が 2 人以上必要です');
   if (items.length > T.MAX) errors.push(T.MAX + ' 行までです（いま ' + items.length + ' 行）');
-  else if (full && T.pow2(items.length) !== items.length) errors.push('「不戦勝」の行を書くときは、全部で 2・4・8・16… 行にします（いま ' + items.length + ' 行）');
+  else if (full && T.pow2(items.length) !== items.length) errors.push('「空き」の行を書くときは、全部で 2・4・8・16… 行にします（いま ' + items.length + ' 行）');
   return {list: items.map(x => x.bye ? null : {name: x.name, affil: x.affil}), full, errors, warns, hasNo: col.no >= 0};
 };
 // 読んだ並びを文書に入れる（参加者と結果はすべて入れ替わる）
@@ -376,14 +440,14 @@ T.applyBracket = (doc, list, full) => {
   if (full) doc.slots = slots;
   else { doc.slots = new Array(T.pow2(list.length)).fill(null); T.lotPos(list.length).forEach((p, i) => { doc.slots[p] = slots[i]; }); }
   doc.results = {}; doc.lot = null;
-  doc.draw = Object.assign({}, doc.draw, {mode: 'csv', seeds: 0});
+  doc.draw = {mode: 'csv', seeds: 0, avoid: doc.draw.avoid};
 };
 // いまの組み合わせを、同じ形の表にする（そのまま流し込める）。不戦勝が標準の位置なら書かない
 T.bracketRows = doc => {
   const by = new Map(doc.entries.map(e => [e.id, e])), n = doc.entries.length;
   const std = doc.slots.length === T.pow2(n) && T.lotPos(n).every(p => doc.slots[p]);
   const ids = std ? doc.slots.filter(Boolean) : doc.slots;
-  return [['番号', '名前', '所属']].concat(ids.map((id, i) => { const e = by.get(id); return [String(i + 1), e ? e.name : id ? '' : '不戦勝', e ? e.affil : '']; }));
+  return [['番号', '名前', '所属']].concat(ids.map((id, i) => { const e = by.get(id); return [String(i + 1), e ? e.name : id ? '' : '空き', e ? e.affil : '']; }));
 };
 
 // ---------- 結果の表（コピー・CSV） ----------

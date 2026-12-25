@@ -374,3 +374,16 @@ button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visi
 #sheet svg .leaf.just .lhit{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2}
 @container (max-width:520px){ .lot-bar{gap:6px 10px;padding:6px 8px} .lot-num{min-width:58px;height:48px;font-size:28px} .lot-text{flex-basis:150px} .lot-next b{font-size:17px} .lot-go{flex:1 1 100%} }
 @media (pointer:coarse){ .lot-pick,.lot-form input{min-height:40px} }
+
+/* 抽選会：引いた人のまわりを拡大（0.6）。決まった人の名前は、会場からも読める大きさに */
+.lot-last{font-size:18px;font-weight:700;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+.lot-zoom{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text);cursor:pointer;white-space:nowrap}
+.lot-zoom input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+@container (max-width:520px){ .lot-last{font-size:15px} }
+@media (pointer:coarse){ .lot-zoom{min-height:40px} }
+#hint[hidden]{display:none}
+/* 抽選会の設定：シードの引き方と番号の付け方（0.7） */
+.lot-seed{margin-top:6px;padding:4px 12px 10px;border:1px solid var(--line);border-radius:8px}
+.lot-seed[hidden]{display:none}
+.lot-seed #lotSpots{flex:1 1 200px;min-width:0}
+.lot-next b{display:inline-block;max-width:100%}
