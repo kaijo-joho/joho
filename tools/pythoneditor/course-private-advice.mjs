@@ -1,5 +1,5 @@
 import { helpChatChoices, helpChatComposer, helpChatTyping } from '../shared/help-chat.mjs?v=1';
-import { archivedBlocks, chatButton as action, chatElement, chatMessage, codeSnapshot, replyDelay } from './course-chat.mjs?v=4';
+import { archivedBlocks, chatButton as action, chatElement, chatMessage, codeSnapshot, replyDelay } from './course-chat.mjs?v=senpai-history-fixes1';
 
 const evidenceLimit = 3000;
 const encoder = new TextEncoder();
@@ -163,7 +163,7 @@ function answerView(reply, code) {
 
 export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount, onRpcError, history, currentRun, handoff, openHelp,
   openHistory, openAuthorization, problemTitle, pendingNotice, append, remember, forgetMessage, activeConversation,
-  restoreReplies, reveal, writeReply, showReplyChoices, present, isActive, resume }) {
+  restoreReplies, reveal, writeReply, showReplyChoices, present, isActive, canFocus, resume }) {
   const getClient = () => getConnection().client;
   let client = null, identity = '', unit = '', policy = null;
   let quota = null, quotaFlight = null, checking = false, quotaRead = 0, historyRead = 0, historyList = null;
@@ -540,7 +540,7 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
         draft.reapproval = error.code === 'private_advice_disabled' && error.message.includes('再承認');
         if (draft.view) draft.view.feedback.textContent = draft.feedback;
         loadQuota();
-        if (draft.view?.panel.isConnected) draft.view.feedback.focus({ preventScroll: true });
+        if (draft.view?.panel.isConnected && canFocus()) draft.view.feedback.focus({ preventScroll: true });
         return;
       }
       record.issue = rejectedBeforeAcceptance.has(error.code) ? error.message : uncertainText;
@@ -591,6 +591,7 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
 
     function submit(minimumTyping) {
       if (!isActive() || draft.requestId || sendIssue(draft)) return;
+      const focus = canFocus();
       if (expected?.update()) {
         feedback.textContent = '期待した出力を' + format(policy.freeTextCharacters) + '文字以内で確認してください。';
         expected.input.focus({ preventScroll: true });
@@ -615,7 +616,7 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
       remember(sent.row, record.conversation);
       request(record, 'privateAdviceAsk', minimumTyping);
       const message = makeReceiptMessage(record);
-      message.body.querySelector('[role="status"]')?.focus({ preventScroll: true });
+      if (focus) message.body.querySelector('[role="status"]')?.focus({ preventScroll: true });
     }
     return view;
   }

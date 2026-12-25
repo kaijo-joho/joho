@@ -1,4 +1,4 @@
-import { chatButton, chatElement } from './course-chat.mjs?v=4';
+import { chatButton, chatElement } from './course-chat.mjs?v=senpai-history-fixes1';
 
 export const keyboardQuestion = '記号の入力方法を知りたい';
 export const keyboardGroups = [
@@ -195,30 +195,55 @@ function keyboardZoomButton(diagram, combo) {
   return button;
 }
 
-export async function renderKeyboardAnswer(body, label, { symbol, key }) {
+async function keyboardPresentation({ symbol, key }) {
+  if (key ? !Object.hasOwn(keyLocations, key) : !listedSymbols.has(symbol)) return null;
   const [layout, svg] = await Promise.all([key ? null : loadKeyboardLayout(), loadKeyboardDiagram()]);
   const keyIds = key ? [key] : layout?.get(symbol);
-  body.append(chatElement('h3', 'senpai-hint-title senpai-keyboard-title', label));
-  if (!keyIds?.length) {
-    body.append(chatElement('p', '', '記号の入力方法を読み込めませんでした。もう一度記号を選んでください。'));
-  } else {
-    const keys = keyIds.map(id => keyLocations[id]);
-    const combo = chatElement('p', 'senpai-key-combination');
-    if (symbol) combo.append(chatElement('code', '', symbol), '　');
-    for (const [index, [name]] of keys.entries()) {
-      const held = index !== keys.length - 1;
-      const keycap = chatElement('kbd', '', name);
-      keycap.dataset.highlight = held ? 'hold' : 'press';
-      combo.append(keycap, held ? ' を押したまま ' : key ? ' の位置' : ' を押す');
-    }
-    if (!key && !keyIds.includes('key_shift')) combo.append('（Shiftなし）');
-    const diagram = highlightedDiagram(svg, keys);
-    if (diagram) body.prepend(keyboardZoomButton(diagram, combo));
-    else body.append(chatElement('p', '', 'キーボード図を読み込めませんでした。'));
-    body.append(combo, chatElement('p', '', keys.map(([name, position]) => name + ' は' + position + 'です。').join('')));
-    if (symbol === '\\') {
-      body.append(chatElement('p', '', 'Python の改行は、半角のバックスラッシュに n を続けて \\n と書きます。円記号 ¥ は別の文字です。'),
-        chatElement('pre', '', 'print("A\\nB")'));
-    }
+  if (!keyIds?.length) return null;
+  const keys = keyIds.map(id => keyLocations[id]);
+  const combo = chatElement('p', 'senpai-key-combination');
+  if (symbol) combo.append(chatElement('code', '', symbol), '　');
+  for (const [index, [name]] of keys.entries()) {
+    const held = index !== keys.length - 1;
+    const keycap = chatElement('kbd', '', name);
+    keycap.dataset.highlight = held ? 'hold' : 'press';
+    combo.append(keycap, held ? ' を押したまま ' : key ? ' の位置' : ' を押す');
   }
+  if (!key && !keyIds.includes('key_shift')) combo.append('（Shiftなし）');
+  const diagram = highlightedDiagram(svg, keys);
+  return { keys, combo, zoom: diagram && keyboardZoomButton(diagram, combo) };
+}
+
+export async function renderKeyboardAnswer(body, label, { symbol, key }) {
+  const presentation = await keyboardPresentation({ symbol, key });
+  body.append(chatElement('h3', 'senpai-hint-title senpai-keyboard-title', label));
+  if (!presentation) {
+    body.append(chatElement('p', '', '記号の入力方法を読み込めませんでした。もう一度記号を選んでください。'));
+    return;
+  }
+  if (symbol) body.dataset.keyboardSymbol = symbol;
+  if (key) body.dataset.keyboardKey = key;
+  const { keys, combo, zoom } = presentation;
+  if (zoom) body.prepend(zoom);
+  else body.append(chatElement('p', '', 'キーボード図を読み込めませんでした。'));
+  body.append(combo, chatElement('p', '', keys.map(([name, position]) => name + ' は' + position + 'です。').join('')));
+  if (symbol === '\\') {
+    body.append(chatElement('p', '', 'Python の改行は、半角のバックスラッシュに n を続けて \\n と書きます。円記号 ¥ は別の文字です。'),
+      chatElement('pre', '', 'print("A\\nB")'));
+  }
+}
+
+export async function restoreArchivedKeyboard(row, { keyboard, blocks }) {
+  let selection = keyboard;
+  if (!selection) {
+    // 旧履歴では図を保存していないため、既知の見出しと操作文から記号・キーを照合する。
+    const heading = blocks.find(block => block.kind === 'heading')?.text;
+    if (!heading || !blocks.some(block => block.kind === 'text' && / を押す| の位置$/.test(block.text))) return;
+    const symbol = [...listedSymbols].find(value => keyboardSymbolLabel(value) === heading);
+    const key = keyboardKeys.find(([label]) => heading === label)?.[1];
+    if (!symbol && !key) return;
+    selection = { symbol, key };
+  }
+  const presentation = await keyboardPresentation(selection);
+  if (presentation?.zoom && row.isConnected) row.querySelector('.senpai-message-body').prepend(presentation.zoom);
 }

@@ -1,11 +1,31 @@
 const databaseName = 'joho.pythoneditor.consultations.v1';
 const storeName = 'conversations';
 const tabKey = databaseName + '.tab';
+const tabOwnerKey = tabKey + '.owner';
+const tabNameMarker = '\njoho-pythoneditor-consultation:';
 const week = 7 * 24 * 60 * 60 * 1000;
 const speakers = new Set(['senpai', 'desk', 'student']);
 const uuid = /^[0-9a-f-]{36}$/;
 const receiptPattern = /^[0-9]{13}-[0-9a-f]{32}$/;
 const ownerKey = /^(?:[0-9a-f]{32}\.[0-9a-f]{64})?$/;
+
+function claimTabHistory() {
+  const storage = window.sessionStorage;
+  const marker = window.name.lastIndexOf(tabNameMarker);
+  const nameOwner = marker < 0 ? '' : window.name.slice(marker + tabNameMarker.length);
+  const storedOwner = storage.getItem(tabOwnerKey);
+  if (uuid.test(nameOwner) && nameOwner === storedOwner) return storage;
+
+  // 同じオリジンへの再読み込みや単元移動では、タブの名前を引き継ぐ。
+  // openerのある新規タブにはsessionStorageが複製されるので、そのコピーを取り除く。
+  const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload';
+  if (storedOwner || window.opener && !reload) storage.removeItem(tabKey);
+  const owner = crypto.randomUUID();
+  const name = uuid.test(nameOwner) ? window.name.slice(0, marker) : window.name;
+  window.name = name + tabNameMarker + owner;
+  storage.setItem(tabOwnerKey, owner);
+  return storage;
+}
 
 function strings(record, ...keys) {
   return keys.every(key => typeof record[key] === 'string');
@@ -23,6 +43,13 @@ function validBlock(block) {
   }
 }
 
+function validKeyboardSelection(selection) {
+  return selection === undefined || selection && (
+    typeof selection.symbol === 'string' && Array.from(selection.symbol).length === 1 ||
+    typeof selection.key === 'string' && /^key(?:[0-9]|_[a-z_]+)$/.test(selection.key)
+  );
+}
+
 function validConversation(conversation, owner, now) {
   const removed = conversation?.removedMessageIds;
   return conversation?.owner === owner && strings(conversation, 'id', 'unit', 'title', 'label') && uuid.test(conversation.id) &&
@@ -31,6 +58,7 @@ function validConversation(conversation, owner, now) {
     Array.isArray(conversation.messages) && (conversation.messages.length > 0 || removed?.length > 0) &&
     conversation.messages.every(message => message && uuid.test(message.id) && speakers.has(message.speaker) &&
       (message.receipt === undefined || receiptPattern.test(message.receipt)) &&
+      validKeyboardSelection(message.keyboard) &&
       Array.isArray(message.blocks) && message.blocks.length > 0 && message.blocks.every(validBlock));
 }
 
@@ -54,6 +82,7 @@ export class CourseChatArchive {
   constructor({ now = Date.now } = {}) {
     this.now = now;
     this.missing = new Map();
+    try { this.tabStorage = claimTabHistory(); } catch {}
   }
 
   open() {
@@ -109,7 +138,8 @@ export class CourseChatArchive {
   }
 
   tabConversations() {
-    const value = JSON.parse(sessionStorage.getItem(tabKey) || '[]');
+    this.tabStorage ??= claimTabHistory();
+    const value = JSON.parse(this.tabStorage.getItem(tabKey) || '[]');
     if (!Array.isArray(value)) throw new Error('このタブの相談履歴を読み取れません。');
     return value.filter(entry => validConversation(entry, '', this.now()));
   }
@@ -129,7 +159,7 @@ export class CourseChatArchive {
     } else {
       const records = new Map(this.tabConversations().map(entry => [entry.id, entry]));
       records.set(snapshot.id, mergeConversation(records.get(snapshot.id), snapshot));
-      sessionStorage.setItem(tabKey, JSON.stringify([...records.values()]));
+      this.tabStorage.setItem(tabKey, JSON.stringify([...records.values()]));
     }
     if (this.missing.get(snapshot.id) === snapshot) this.missing.delete(snapshot.id);
   }

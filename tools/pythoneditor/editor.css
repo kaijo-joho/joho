@@ -112,6 +112,7 @@ code, tt, kbd, samp { font-family: var(--font-code); }
 .status-body .cloud-controls span,.status-body p{overflow-wrap:anywhere}
 .school-login-guide{border-top:1px solid var(--line);padding-top:10px;margin-top:10px;font-size:.9em}.school-login-guide details{margin-top:8px}.school-login-guide summary{min-height:44px;padding-block:8px;white-space:normal;font-weight:600}.school-login-guide ol{padding-left:1.5em;margin:.6em 0}.school-login-guide li+li{margin-top:.5em}.school-login-guide p{margin-top:.5em}.cloud-controls a[aria-disabled="true"]{opacity:.6;cursor:default}
 #status-menu.has-alert>summary{color:var(--message-text);border-color:var(--message-line)}
+#notice{white-space:pre-line}
 .output-transcript{max-height:480px;overflow:auto;padding:0;line-height:var(--site-code-line-height,1.7);font-family:var(--font-code)}
 .output-cell .output-transcript #output{display:inline;white-space:pre-wrap;padding:0;margin:0;max-height:none;overflow:visible;min-height:0;font:inherit}
 .output-cell .output-transcript #output:empty{display:none}

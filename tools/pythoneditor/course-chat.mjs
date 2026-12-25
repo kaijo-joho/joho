@@ -141,8 +141,11 @@ export function archivedBlocks(body) {
 }
 
 export function archiveChatMessage(row) {
-  const blocks = archivedBlocks(row.querySelector('.senpai-message-body'));
+  const body = row.querySelector('.senpai-message-body');
+  const blocks = archivedBlocks(body);
   const message = { id: row.dataset.chatMessage, speaker: row.dataset.speaker, blocks };
+  if (body.dataset.keyboardSymbol) message.keyboard = { symbol: body.dataset.keyboardSymbol };
+  if (body.dataset.keyboardKey) message.keyboard = { key: body.dataset.keyboardKey };
   if (row.dataset.adviceReceipt) message.receipt = row.dataset.adviceReceipt;
   return message;
 }

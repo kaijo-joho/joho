@@ -222,8 +222,9 @@ try {
   await chat.getByText('何を確認したいですか？', { exact: true }).waitFor();
   assert.equal(await chat.getByText(article, { exact: true }).count(), 0);
   await history.click();
-  await panel.locator('.senpai-archive-list').getByRole('button', { name: /パイソン先輩.*学習の相談/ }).waitFor();
-  await savedConversation.click();
+  await savedConversation.waitFor();
+  assert.equal(await panel.locator('.senpai-archive-list > button').count(), 1);
+  await recentConversation.click();
   await chat.getByText('先生に相談したい', { exact: true }).waitFor();
   await search.fill('クラウド保存');
   await search.press('Enter');
@@ -231,7 +232,7 @@ try {
   await chat.getByRole('group', { name: '選択肢' }).waitFor();
   await history.click();
   await panel.locator('.senpai-archive-list > button').last().waitFor();
-  assert.equal(await panel.locator('.senpai-archive-list > button').count(), 2);
+  assert.equal(await panel.locator('.senpai-archive-list > button').count(), 1);
   assert.equal(await savedConversation.getAttribute('aria-current'), 'true');
   console.log('PASS new conversation, switch back, continue in the same saved conversation');
 
@@ -240,7 +241,7 @@ try {
   await page.locator('.senpai-resident > button').waitFor();
   await page.locator('#topbar #help-button').click();
   await history.click();
-  await savedConversation.click();
+  await recentConversation.click();
   await chat.getByText('先生に相談したい', { exact: true }).waitFor();
   await chat.locator('[data-speaker="student"]').getByText('クラウド保存', { exact: true }).waitFor();
   const otherTab = await context.newPage();
@@ -250,7 +251,27 @@ try {
   await otherTab.locator('#operation-help').getByRole('button', { name: '会話履歴に戻る', exact: true }).click();
   await otherTab.getByText('まだ会話の記録がありません。').waitFor();
   await otherTab.close();
+  const [openedTab] = await Promise.all([
+    context.waitForEvent('page'),
+    page.evaluate(address => { window.open(address, '_blank'); }, url)
+  ]);
+  await openedTab.locator('#topbar #help-button').click();
+  await openedTab.locator('#operation-help').getByRole('button', { name: '会話履歴に戻る', exact: true }).click();
+  await openedTab.getByText('まだ会話の記録がありません。').waitFor();
+  await openedTab.close();
   console.log('PASS unsigned conversation history survives reload and stays in its original tab');
+
+  await history.click();
+  await newConversation.click();
+  await chat.getByRole('button', { name: 'ヘルプデスクで使い方を調べたい', exact: true }).click();
+  await chat.getByRole('button', { name: '先生に相談したい', exact: true }).click();
+  await history.click();
+  await newConversation.click();
+  await chat.getByText('何を確認したいですか？', { exact: true }).waitFor();
+  await history.click();
+  await panel.locator('.senpai-archive-list').getByRole('button', { name: /ヘルプデスクで使い方を調べたい/ }).click();
+  await chat.getByText(/学校アカウントで相談フォームを開けます/).waitFor();
+  console.log('PASS a reply still reaches its original conversation after switching');
 
   const learner = await context.newPage();
   learner.on('pageerror', error => errors.push(error.message));
@@ -293,7 +314,11 @@ try {
 
   await learner.locator('#question-list').getByRole('button', { name: /条件分岐の流れ/ }).click();
   await waitForTip('「条件分岐の流れ」の解説');
+  await learner.getByRole('button', { name: 'パイソン先輩の案内を縮める', exact: true }).click();
   await learner.locator('#course-tabs').getByRole('tab', { name: /確認テスト/ }).first().click();
+  const newGuide = learner.getByRole('button', { name: 'パイソン先輩の新しい案内を表示', exact: true });
+  assert.equal(await newGuide.locator('.senpai-callout-new').innerText(), '新着');
+  await newGuide.click();
   await waitForTip('学校アカウント');
   const restrictedTip = await tip.textContent();
   assert.equal(await nextTip.count(), 0);

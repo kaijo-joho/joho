@@ -2,8 +2,8 @@ import { helpChatChoices, helpChatComposer, helpChatTyping } from '../shared/hel
 import { choose, findArticles, startFlow, validateGuide } from '../../help-desk/preview/core.mjs';
 import { deskCasesUrl, deskHandoffUrl } from '../../help-desk/preview/handoff.mjs';
 import { pythonCourseGuide as guide } from '../../help-desk/preview/python-course-guide.mjs?v=course-guide-7';
-import { chatButton, chatElement, chatLink, chatMessage, replyDelay } from './course-chat.mjs?v=4';
-import { keyboardGroups, keyboardKeys, keyboardQuestion, keyboardSymbolLabel, prepareKeyboardGuide, renderKeyboardAnswer } from './course-keyboard.mjs?v=senpai-symbol-tips1';
+import { chatButton, chatElement, chatLink, chatMessage, replyDelay } from './course-chat.mjs?v=senpai-history-fixes1';
+import { keyboardGroups, keyboardKeys, keyboardQuestion, keyboardSymbolLabel, prepareKeyboardGuide, renderKeyboardAnswer } from './course-keyboard.mjs?v=senpai-history-fixes1';
 
 const appId = guide.app_id;
 const entries = validateGuide(guide);
@@ -182,7 +182,8 @@ export function createCourseHelpDesk({ append, remember, writeReply, showReplyCh
   async function advance(label, render, voice = 'desk') {
     const conversation = activeConversation();
     if (!conversation) return;
-    retire();
+    const previousChoices = latest;
+    latest = null;
     busy = true;
     speaker = voice;
     present(voice === 'desk' ? composer : null);
@@ -196,9 +197,9 @@ export function createCourseHelpDesk({ append, remember, writeReply, showReplyCh
     const typing = helpChatTyping();
     body.append(typing);
     append(row, true);
+    previousChoices?.remove();
     const start = generation;
     await replyDelay();
-    if (generation !== start) return;
     await render(body);
     typing.remove();
     remember(row, conversation);

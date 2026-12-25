@@ -39,7 +39,7 @@ const avatar = page.locator('.senpai-resident > button');
 const callout = id('senpai-callout');
 const bubble = id('senpai-callout-content');
 const collapseBubble = callout.getByRole('button', { name: 'パイソン先輩の案内を縮める', exact: true });
-const expandBubble = callout.getByRole('button', { name: 'パイソン先輩の案内を表示', exact: true });
+const expandBubble = callout.locator('.senpai-callout-expand');
 const panel = id('operation-help');
 const hint = panel.locator('[data-help-topic="conversation"]');
 const independent = panel.locator('.tool-help__header').getByRole('link', { name: 'ヘルプを別タブで開く' });
@@ -60,7 +60,7 @@ try {
   await collapseBubble.click();
   assert.equal(await bubble.isHidden(), true);
   assert.equal(await panel.isHidden(), true);
-  assert.equal(await expandBubble.textContent(), '・・・');
+  assert.equal(await expandBubble.innerText(), '・・・');
   assert.equal(await isFocused(expandBubble), true);
   await expandBubble.press('Enter');
   assert.equal(await panel.isHidden(), true);
@@ -460,6 +460,29 @@ try {
   assert.equal(await page.evaluate(() => document.querySelector('.CodeMirror').CodeMirror.getValue()), secondDraft);
   assert.match(await id('py21-practice-steps').locator('[aria-selected="true"]').getAttribute('aria-label'), /確認2/);
   console.log('PASS successful guidance, guided practice step, next-check draft restored');
+
+  await page.evaluate(() => {
+    sessionStorage.setItem('joho.pythoneditor.consultations.v1.tab', JSON.stringify([{
+      id: crypto.randomUUID(), owner: '', startedAt: Date.now(), unit: '条件分岐', title: '以前の記号案内', label: '学習の相談',
+      messages: [
+        { id: crypto.randomUUID(), speaker: 'student', blocks: [{ kind: 'text', text: 'バックスラッシュを知りたい' }] },
+        { id: crypto.randomUUID(), speaker: 'senpai', blocks: [
+          { kind: 'heading', text: '\\ バックスラッシュ' },
+          { kind: 'text', text: '\\　Option を押したまま ¥ を押す（Shiftなし）' }
+        ] }
+      ]
+    }]));
+  });
+  await page.reload();
+  await avatar.click();
+  await history.click();
+  await panel.locator('.senpai-archive-list').getByRole('button', { name: /以前の記号案内/ }).click();
+  const archivedZoom = panel.getByRole('button', { name: 'キーボード図を拡大', exact: true });
+  await archivedZoom.locator('[data-key="option"][data-highlight="hold"]').waitFor();
+  await archivedZoom.press('Enter');
+  await zoomViewport.locator('[data-key="yen"][data-highlight="press"]').waitFor();
+  await zoom.getByRole('button', { name: '閉じる', exact: true }).click();
+  console.log('PASS previous keyboard help is restored with the highlighted and zoomable diagram');
 
   await page.goto(base + 'index.html');
   await id('help-button').waitFor({ state: 'attached' });

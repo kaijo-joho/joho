@@ -110,8 +110,10 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
   text-decoration: none;
 }
 .senpai-callout .senpai-callout-collapse { grid-area: 1 / 2; }
-.senpai-callout .senpai-callout-expand { padding-inline: .35em; }
+.senpai-callout .senpai-callout-expand { display: flex; justify-content: center; gap: .35em; padding-inline: .35em; }
 .senpai-callout[data-new-guide] .senpai-callout-expand { color: var(--accent); }
+.senpai-callout-new { border: 1px solid currentColor; border-radius: .3em; padding: .1em .3em; font-size: .75em; }
+.senpai-callout-new[hidden] { display: none; }
 .senpai-callout :is(.senpai-callout-collapse, .senpai-callout-expand):hover { background-color: var(--hover); }
 
 .senpai-window { z-index: 18; }

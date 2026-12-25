@@ -115,9 +115,13 @@ export class TrialPanel {
       this.pauseCloud();
       if (this.client) this.host.suspendTrialWorkspace();
     } else if (error.code === 'disconnected') this.connected = false;
-    this.host.notice(error.message || '試用の通信を確認できません。コードと送信控えは保持しています。', 'error', false,
-      { connectionAlert: connecting && !!this.stageUnit });
+    const message = error.message || '試用の通信を確認できません。コードと送信控えは保持しています。';
+    if (connecting && this.stageUnit) this.connectionNotice(message, 'error');
+    else this.host.notice(message, 'error', false);
     this.render();
+  }
+  connectionNotice(message, tone) {
+    this.host.notice(message, tone, false, { group: 'connection', preserveAlert: true });
   }
   privateAdviceFailure(client, error) {
     if (this.client === client && (authErrors.has(error.code) || error.code === 'disconnected')) this.fail(error);
@@ -134,7 +138,10 @@ export class TrialPanel {
     return this.withWork(async () => {
       const generation = ++this.generation;
       const previous = this.activeSession;
-      if (this.stageUnit) $('course-reconnect-issue').hidden = true;
+      if (this.stageUnit) {
+        $('course-reconnect-issue').hidden = true;
+        this.host.clearConnectionNotices();
+      }
       const unreadableLegacy = !this.client && ['storage', 'storage_invalid'].includes(this.host.confirmationStore?.lastError?.code);
       clearTimeout(this.connectionTimer);
       this.pauseCloud();
@@ -160,7 +167,9 @@ export class TrialPanel {
           this.pauseCloud();
           this.bridge.dispose();
           this.host.onTrialReady(previous, { offline: true });
-          this.host.notice('通信を確認できません。このタブの作業を続けるか、「ファイルに保存」で控えを残せます。クラウド保存と提出には再接続が必要です。', true);
+          const message = '通信を確認できません。このタブの作業を続けるか、「ファイルに保存」で控えを残せます。クラウド保存と提出には再接続が必要です。';
+          if (this.stageUnit) this.connectionNotice(message, 'error');
+          else this.host.notice(message, true);
           return;
         }
         this.activeSession = null;
@@ -169,7 +178,7 @@ export class TrialPanel {
       this.activeSession = session;
       this.allowOfflineResume = true;
       this.connected = true;
-      this.connecting = false;
+      if (!this.stageUnit) this.connecting = false;
       if (this.stageUnit) {
         this.bridge.remember(session);
         this.connectionTimer = setTimeout(() => {
@@ -178,19 +187,27 @@ export class TrialPanel {
           this.drafts.fail(new CloudError('binding_expired', '接続から60分が経過しました。学校アカウントへ再接続してください。'));
         }, this.bridge.expiresAt - Date.now());
       }
-      if (this.stageUnit && !unreadableLegacy) {
-        // 作業画面の復帰時に警告が出た場合は、その警告をⓘに残す。
-        this.host.notice('学校アカウントに接続しました。演習、確認テスト、クラウドの保存と復元を確認できます。', 'success', false);
-      }
       this.host.onTrialReady(session);
       this.render();
-      if (unreadableLegacy) {
-        const name = this.stageUnit ? '学校アカウント' : '限定試用';
-        this.host.notice(name + 'に接続しました。以前のブラウザの確認記録は読み取れないため、このブラウザに元の記録を残しています。', 'warning');
-      } else if (!this.stageUnit) {
-        this.host.notice('限定試用に接続しました。保存・復元・試用提出を確認できます。試用評価は本番成績へ反映しません。', 'success', reveal);
+      if (this.stageUnit) {
+        if (unreadableLegacy) {
+          this.connectionNotice('以前のブラウザの確認記録は読み取れないため、このブラウザに元の記録を残しています。', 'warning');
+        }
+        await this.refreshCurrent();
+        if (generation !== this.generation) return;
+        const failure = this.drafts.lastFailure;
+        if (!this.drafts.connected) {
+          throw failure || new CloudError('disconnected', '保存先との接続を確認できません。');
+        }
+        if (failure) this.connectionNotice('クラウドの保存内容を確認できませんでした。' + failure.message, 'warning');
+        else this.connectionNotice('学校アカウントに接続しました。演習、確認テスト、クラウドの保存と復元を確認できます。', 'success');
+      } else {
+        this.host.notice(unreadableLegacy
+          ? '限定試用に接続しました。以前のブラウザの確認記録は読み取れないため、このブラウザに元の記録を残しています。'
+          : '限定試用に接続しました。保存・復元・試用提出を確認できます。試用評価は本番成績へ反映しません。',
+          unreadableLegacy ? 'warning' : 'success', reveal);
+        await this.refreshCurrent();
       }
-      await this.refreshCurrent();
     }, { connecting:true });
   }
   async attachSession(session, generation) {

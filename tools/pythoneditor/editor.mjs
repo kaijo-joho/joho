@@ -23,7 +23,7 @@ import { loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
 import { studyGuidance } from './course-study-guidance.mjs?v=senpai-symbol-tips1';
-import { studyKeyboardSymbol } from './course-keyboard.mjs?v=senpai-symbol-tips1';
+import { studyKeyboardSymbol } from './course-keyboard.mjs?v=senpai-history-fixes1';
 const $ = id => document.getElementById(id);
 // Only decoration is shared; the existing handlers retain their actions and labels.
 function addOperationIcon(button, id) {
@@ -63,20 +63,42 @@ const py21Mode = schoolTrialMode && params.get('pilot') === 'py21';
 let reopenQuiz = py21Mode && params.get('view') === 'quiz';
 let productionPanel, productionPublicCatalog, productionCourse, courseRetry, courseSenpai;
 let py21UI, py21Quiz, py21, py21Course, trialStoragePrefix = '', trialSuspended = false, removeJournalListener;
+let restoreTrialCodeFocus = false;
 const includesVersion = version => py21Mode === py21TrialVersion(version);
 const requested = { set: params.get('set'), question: params.get('question') || params.get('practice'), version: params.get('version') };
-for (const value of Object.values(requested)) if (value && !validId(value)) showNotice('URLのIDが不正です。問題一覧から選んでください。', 'warning');
+const savedNotices = new Map();
+let latestNotice;
+for (const value of Object.values(requested)) if (value && !validId(value)) {
+  showNotice('URLのIDが不正です。問題一覧から選んでください。', 'warning', false, { group: 'course-location' });
+}
 pendingRequested=(teacherPreviewMode||schoolTrialMode||productionTestSchool||cloudConfig.enabled)&&!!(requested.set||requested.question);
 function setStatusText(element, message, tone) {
   element.dataset.tone = tone;
   if (element.textContent !== message) element.textContent = message;
 }
-function showNotice(message, level = 'info', reveal = false, { connectionAlert = false } = {}) {
-  const tone = level === true ? 'error' : level || 'info';
-  const needsAttention = tone === 'error' || tone === 'warning';
+function isAlertTone(tone) { return tone === 'error' || tone === 'warning'; }
+function renderNotices() {
+  const alerts = new Map();
+  for (const group of savedNotices.values()) for (const [message, tone] of group) alerts.set(message, tone);
+  if (latestNotice && isAlertTone(latestNotice.tone)) alerts.set(latestNotice.message, latestNotice.tone);
+  const tone = [...alerts.values()].includes('error') ? 'error' : alerts.size ? 'warning' : latestNotice?.tone ?? 'info';
+  const message = alerts.size ? [...alerts.keys()].join('\n') : latestNotice?.message ?? '';
   setStatusText($('notice'), message, tone);
   $('status-menu').dataset.tone = tone;
-  $('status-menu').classList.toggle('has-alert', needsAttention);
+  $('status-menu').classList.toggle('has-alert', alerts.size > 0);
+}
+function clearConnectionNotices() {
+  savedNotices.delete('connection');
+  renderNotices();
+}
+function showNotice(message, level = 'info', reveal = false, { group, preserveAlert = false } = {}) {
+  const tone = level === true ? 'error' : level || 'info';
+  const needsAttention = isAlertTone(tone);
+  if (productionTestSchool && group && needsAttention) {
+    if (!savedNotices.has(group)) savedNotices.set(group, new Map());
+    savedNotices.get(group).set(message, tone);
+  } else if (!preserveAlert || needsAttention || !isAlertTone(latestNotice?.tone)) latestNotice = { message, tone };
+  renderNotices();
   if (needsAttention || reveal) {
     closeMenus();
     const inRecovery = needsAttention && !$('course-reconnect-panel').hidden;
@@ -85,7 +107,7 @@ function showNotice(message, level = 'info', reveal = false, { connectionAlert =
       setStatusText(issue, message, tone);
       issue.hidden = false;
     }
-    if (!inRecovery || connectionAlert) $('status-menu').open = true;
+    if (!inRecovery || group === 'connection') $('status-menu').open = true;
   }
 }
 function expandedCourseSaveButton() {
@@ -2623,6 +2645,7 @@ function bindJournal() {
 }
 function suspendTrialWorkspace() {
   if (trialSuspended) return;
+  restoreTrialCodeFocus = productionTestSchool && $('code-cell').contains(document.activeElement);
   trialSuspended = true;
   document.body.dataset.trialLocked = '';
   if (productionTestSchool) {
@@ -2729,7 +2752,8 @@ async function init() {
     showNotice('検証する単元が登録されていません。単元別の検証ページを開いてください。', true, true);
     return;
   }
-  try { store = new DraftStore(undefined, { keyPrefix: productionTestPrefix }); } catch { showNotice('ブラウザ保存を利用できません。ファイルに保存してください。', true); }
+  try { store = new DraftStore(undefined, { keyPrefix: productionTestPrefix }); }
+  catch { showNotice('ブラウザ保存を利用できません。ファイルに保存してください。', 'error', false, { group: 'browser-storage' }); }
   confirmationStore = new ConfirmationStore(undefined, { includesVersion, keyPrefix: productionTestPrefix });
   confirmationPanel = new ConfirmationPanel({
     question: () => question,
@@ -2743,7 +2767,9 @@ async function init() {
     warning: message => showNotice(message, true),
     changed: () => { editGeneration++; updateProgress(); confirmationPanel.render(question); }
   }, confirmationStore, $('confirmation-panel'));
-  if (confirmationStore.lastError) showNotice(confirmationStore.lastError.message, true);
+  if (confirmationStore.lastError) showNotice(confirmationStore.lastError.message,
+    confirmationStore.lastError.code === 'storage_invalid' && productionTestSchool ? 'warning' : 'error',
+    false, { group: 'browser-storage' });
   cm = mountCodeMirror();
   // Webフォントが届いたら、CodeMirrorが保持する文字幅と行の高さを測り直す。
   document.fonts?.load('1em "Roboto Mono"').then(fonts => {
@@ -2822,7 +2848,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=connection-notice1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=senpai-history-fixes1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     renderCourseWork: () => {
       renderCourseQuestionWork();
@@ -2834,6 +2860,7 @@ async function init() {
     draftQuestion, materialQuestion, workTrials: productionTest ? workTrials : undefined,
     draftLabel: productionTest ? ref => canVersionDraft(ref) ? workVersionLabel(ref) : ref.version : undefined,
     notice: (message, level, reveal = true, options) => showNotice(message, level, reveal, options),
+    clearConnectionNotices,
     closeMenus: () => closeMenus(true), addCatalog: addCloudCatalog, importDraft: importCloudDraft, pendingRecords,
     archive:(e,reason)=>{if(!store)throw new Error('ローカルの控えを保存できません。コードをファイルに保存してください。');store.archive(e,reason);},
     archiveEntries:reason=>{if(!store)throw new Error('切り替え前の控えを保存できません。ファイルに保存してください。');for(const e of entries.values())store.archive(e,reason);},
@@ -2862,6 +2889,11 @@ async function init() {
       if (recovering) $('course-tabs').querySelector('[aria-selected="true"]')?.focus({ preventScroll: true });
       if (question) renderExerciseChecks();
       cm?.refresh();
+      const active = document.activeElement;
+      if (restoreTrialCodeFocus && (!active?.isConnected || active.matches('body, html')) && $('code-cell').getClientRects().length) {
+        (cm?.getInputField() ?? $('code')).focus({ preventScroll: true });
+      }
+      restoreTrialCodeFocus = false;
       advicePanel.useTrialWorkspace(trialStoragePrefix);
       renderErrorSearchRecord();
       courseSenpai?.update();
@@ -2900,7 +2932,7 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=senpai-symbol-tips1');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=senpai-history-fixes1');
       courseSenpai = createCourseSenpai({
         ...helpOptions, closeMenus, guide: courseSenpaiGuide, currentRun: () => diagnosticRun()?.runId,
         refreshEditor: () => cm?.refresh(), unitTitle: productionTest.title,
@@ -3184,7 +3216,7 @@ async function init() {
             return publicStore?.last(undefined, key);
           } catch { return undefined; }
         },
-        notice: showNotice,
+        notice: (message, tone) => showNotice(message, tone, false, { group: 'course-location' }),
         openDialog
       });
       const target = Object.fromEntries(Object.entries(requested).filter(([, value]) => validId(value)));
@@ -3192,7 +3224,7 @@ async function init() {
       productionCourse.start(target, params.get('tab'), productionTest.quizzes.find(id => id === params.get('quiz')));
       cloudPanel.render();
       showNotice(productionTestSchool ? '学校アカウントに接続すると、学習結果をクラウドに保存し、配付された演習や確認テストを開けます。' :
-        'この単元の練習結果はこのブラウザに保存します。学校アカウントとの連携は準備中です。');
+        'この単元の練習結果はこのブラウザに保存します。学校アカウントとの連携は準備中です。', 'info', false, { preserveAlert: true });
       if (productionTestSchool) await cloudPanel.resume();
       return;
     } else {
