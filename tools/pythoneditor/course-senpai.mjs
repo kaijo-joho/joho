@@ -1,6 +1,6 @@
 import { helpChatChoices, helpChatTyping } from '../shared/help-chat.mjs?v=1';
 import { CourseChatArchive, conversationActivity, conversationWithinRetention, mergeConversation } from './course-chat-archive.mjs?v=senpai-history-fixes2';
-import { courseHelpURL, createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=senpai-history-fixes2';
+import { courseHelpURL, createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=companion-profiles1';
 import { chatAvatar as avatar, chatButton as button, chatElement as element, archiveChatMessage, chatLink, chatMessage, codeSnapshot, replyDelay, setChatFace as setFace, showArchivedChatMessage, typeChatReply } from './course-chat.mjs?v=senpai-history-fixes1';
 import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=senpai-history-fixes2';
 import { keyboardQuestion, keyboardTipText, loadKeyboardLayout, restoreArchivedKeyboard } from './course-keyboard.mjs?v=senpai-history-fixes1';
@@ -55,8 +55,13 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   unitTitle, getConversationOwner, privateAdviceConnection, connectSchoolAccount, privateAdviceFailure, privateAdviceProblemTitle, openAdviceAuthorization }) {
   const documentRoot = document.body;
   const conversation = topic('conversation', '会話');
+  conversation.id = 'senpai-conversation';
   const history = topic('ai-history', '会話履歴');
   history.id = 'senpai-history';
+  const profile = topic('profile', 'プロフィール');
+  profile.id = 'senpai-profile';
+  profile.className = 'senpai-profile';
+  profile.setAttribute('aria-labelledby', 'senpai-profile-name');
   const archive = new CourseChatArchive();
   const archiveDate = new Intl.DateTimeFormat('ja-JP', { dateStyle: 'short', timeStyle: 'short' });
   const archiveList = element('div', 'senpai-archive-list');
@@ -101,14 +106,15 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     handoff, openHelp: openDeskInConversation, openHistory, openAuthorization: openAdviceAuthorization, problemTitle: privateAdviceProblemTitle
   });
   const legacyAdvice = $('legacy-error-advice-help');
-  legacyAdvice?.replaceWith(element('p', '', '「エラーを探す」で強調した行か行番号の⚠を押すと、パイソン先輩がヒントを出します。構文や字下げなどのヒントでは、下に出る質問を選んで詳しく聞けます。AI相談を利用できる実行エラーでは「それでもわからない」でAIに聞けます。通信が途切れたときも、一時的にヒントや使い方の案内を確認できます。小窓の「相談」の左にある ‹ を押すと、「会話履歴」から新しい会話を始めたり、以前の会話に戻ったりできます。「直近の会話に戻る」を押すと、最後にやり取りした会話が開きます。学校アカウントに接続中は、このブラウザに7日間保存します。接続前の会話は、このタブで読み返せます。'));
+  legacyAdvice?.replaceWith(element('p', '', '「エラーを探す」で強調した行か行番号の⚠を押すと、パイソン先輩がヒントを出します。構文や字下げなどのヒントでは、下に出る質問を選んで詳しく聞けます。AI相談を利用できる実行エラーでは「それでもわからない」でAIに聞けます。通信が途切れたときも、一時的にヒントや使い方の案内を確認できます。小窓の「相談」の左にある ‹ を押すと、「会話履歴」から新しい会話を始めたり、以前の会話に戻ったりできます。「直近の会話に戻る」を押すと、最後にやり取りした会話が開きます。学校アカウントに接続中は、このブラウザに7日間保存します。接続前の会話は、このタブで読み返せます。'),
+    element('p', '', '会話の中でパイソン先輩や情報科ヘルプデスクのアイコンか名前を押すと、プロフィールが開きます。左上の ‹ を押すと、入力途中の文を残したまま元の会話に戻れます。'));
   root.querySelector('[data-help-topic="about"]').replaceChildren(
     element('h3', '', 'このアプリについて'),
     element('p', '', 'Python講座 0.1.2 BETA・本番前検証版。海城中学高等学校 情報科 © 2026。'),
     element('p', '', '学校のMacのGoogle Chromeを推奨します。Pythonはブラウザ内で実行します。'),
     element('p', '', '作業はブラウザに保存します。学校アカウントへの接続中は、教材に応じてクラウドへの保存と試用提出が使えます。学校への相談はヘルプデスクの相談フォームから送信します。')
   );
-  root.prepend(conversation, history);
+  root.prepend(conversation, history, profile);
   root.classList.add('senpai-window');
 
   const resident = element('aside', 'senpai-resident');
@@ -225,14 +231,16 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   divider.setAttribute('aria-label', '相談の小窓の幅を変更');
   divider.dataset.tip = '矢印キーまたはドラッグで幅を変更';
   divider.hidden = true;
-  const historyButton = button('', openHistory);
-  historyButton.classList.add('senpai-history-back');
+  const backButton = button('', () => {
+    if (root.dataset.topic === 'profile') returnToConversation();
+    else openHistory();
+  });
+  backButton.classList.add('senpai-window-back');
   const backIcon = element('span', '', '‹');
   backIcon.setAttribute('aria-hidden', 'true');
-  historyButton.append(backIcon);
-  labelHelpIcon(historyButton, '会話履歴に戻る');
-  historyButton.setAttribute('aria-controls', history.id);
-  historyButton.hidden = true;
+  backButton.append(backIcon);
+  labelHelpIcon(backButton, '会話履歴に戻る');
+  backButton.hidden = true;
   const standaloneHelp = chatLink('', courseHelpURL);
   labelHelpIcon(standaloneHelp, 'ヘルプを別タブで開く');
   standaloneHelp.append(courseIcon('open-tab'));
@@ -271,7 +279,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   const headingElement = heading.closest('h2');
   const titleGroup = element('div', 'senpai-window-title');
   headingElement.before(titleGroup);
-  titleGroup.append(historyButton, headingElement);
+  titleGroup.append(backButton, headingElement);
   const topicLabel = root.querySelector('.tool-help__topic-label');
   const content = root.querySelector('.tool-help__content');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -303,14 +311,28 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     present: form => { mode = 'desk'; presentComposer(form); },
     isActive: () => mode === 'desk' && conversationVisible()
   });
-  root.querySelector('option[value="ai-history"]').hidden = true;
+  const profiles = {
+    senpai: {
+      face: 'normal',
+      message: '「どこで値が変わったか、一緒に追ってみよう。」',
+      description: 'コードを一緒に読む先輩。半角の「:」を見ると、次の行を4スペース下げたくなる。',
+      actions: [['記号の入力方法', desk.openKeyboard], ['コードのヒント', desk.openCodeGuide]]
+    },
+    desk: {
+      face: 'help-desk-robot',
+      message: '「接続・保存・提出。順番に確認します。」',
+      description: 'ヘッドセットが目印の案内ロボット。いちばん好きな画面表示は「提出済み」。',
+      actions: [['使い方を調べる', desk.openGuide], ['先生への相談方法', desk.openTeacherGuide]]
+    }
+  };
+  for (const id of ['ai-history', 'profile']) root.querySelector('option[value="' + id + '"]').hidden = true;
   root.addEventListener('focusin', event => {
     if (conversationVisible() && (content.contains(event.target) || composer.contains(event.target))) {
       lastConversationFocus = event.target;
     }
   });
   root.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || event.isComposing || root.dataset.topic !== 'ai-history' ||
+    if (event.key !== 'Escape' || event.isComposing || !['ai-history', 'profile'].includes(root.dataset.topic) ||
         event.target.closest('details[open]')) return;
     event.preventDefault();
     event.stopPropagation();
@@ -573,9 +595,33 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     }
   }
 
+  function addProfileControls(row) {
+    const face = row.querySelector(':scope > .senpai-face');
+    if (!profiles[row.dataset.speaker] || !face) return;
+    const open = event => openProfile(event.currentTarget);
+    const portrait = button('', open);
+    portrait.className = 'senpai-profile-avatar';
+    // 名前と同じ操作なので、Tabでは名前のボタンに移動する。
+    portrait.tabIndex = -1;
+    const name = row.querySelector(':scope > .senpai-name');
+    const nameButton = button(name.textContent, open);
+    nameButton.className = 'senpai-name';
+    for (const control of [portrait, nameButton]) {
+      control.setAttribute('aria-label', name.textContent + 'のプロフィールを開く');
+      control.setAttribute('aria-controls', profile.id);
+      control.dataset.tip = 'プロフィールを開く';
+    }
+    face.replaceWith(portrait);
+    portrait.append(face);
+    name.replaceWith(nameButton);
+  }
+
   function appendMessage(row, focus = false, conversation = currentConversation) {
     if (conversation !== currentConversation) return;
-    if (row.parentNode !== transcript) transcript.append(row);
+    if (row.parentNode !== transcript) {
+      addProfileControls(row);
+      transcript.append(row);
+    }
     if (!conversationVisible()) return;
     if (focus && canFocusConversation()) {
       row.tabIndex = -1;
@@ -586,6 +632,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
 
   function restoreMessage(message) {
     const row = showArchivedChatMessage(message);
+    addProfileControls(row);
     if (message.speaker === 'senpai') void restoreArchivedKeyboard(row, message);
     return row;
   }
@@ -910,11 +957,17 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     scrollTarget = undefined;
     const chat = id === 'conversation';
     const readingHistory = id === 'ai-history';
-    heading.textContent = readingHistory ? '会話履歴' : chat ? '相談' : '学習のヘルプ';
+    const readingProfile = id === 'profile';
+    heading.textContent = readingProfile ? 'プロフィール' : readingHistory ? '会話履歴' : chat ? '相談' : '学習のヘルプ';
     headingElement.setAttribute('aria-label', chat ? 'Python講座の相談' : heading.textContent);
-    topicLabel.hidden = chat || readingHistory;
-    content.setAttribute('aria-label', readingHistory ? '会話履歴' : chat ? '相談の会話' : '選択した項目の説明');
-    historyButton.hidden = !chat;
+    topicLabel.hidden = chat || readingHistory || readingProfile;
+    about.hidden = standaloneHelp.hidden = readingProfile;
+    content.setAttribute('aria-label', chat ? '相談の会話' : topicLabel.hidden ? heading.textContent : '選択した項目の説明');
+    backButton.hidden = !chat && !readingProfile;
+    const backLabel = readingProfile ? '会話に戻る' : '会話履歴に戻る';
+    backButton.setAttribute('aria-label', backLabel);
+    setWorkTooltip(backButton, backLabel);
+    backButton.setAttribute('aria-controls', readingProfile ? conversation.id : history.id);
     if (readingHistory) {
       showArchiveList();
       privateAdvice.showHistory();
@@ -1001,6 +1054,36 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     if (currentConversation !== conversation) return;
     await replyDelay();
     if (currentConversation === conversation) desk.open(true);
+  }
+
+  function openProfile(source) {
+    if (!conversationVisible()) return;
+    lastConversationFocus = source;
+    const reply = source.closest('.senpai-reply');
+    const speaker = reply.dataset.speaker;
+    const character = profiles[speaker];
+    const name = element('h3', '', reply.querySelector('.senpai-name').textContent);
+    name.id = 'senpai-profile-name';
+    name.tabIndex = -1;
+    profile.dataset.speaker = speaker;
+    const notice = element('p', 'senpai-profile-notice muted');
+    notice.setAttribute('role', 'status');
+    const actions = element('div', 'senpai-profile-actions');
+    actions.append(...character.actions.map(([label, choose]) => button(label, () => {
+      if (desk.answering) {
+        notice.textContent = '返事が届いてから、もう一度選んでください。';
+        return;
+      }
+      returnToConversation();
+      if (conversationVisible()) choose();
+    })));
+    profile.replaceChildren(avatar(character.face), name, element('p', 'senpai-profile-message', character.message),
+      element('p', 'senpai-profile-description', character.description), actions, notice);
+    open('profile');
+    if (root.dataset.topic !== 'profile') return;
+    content.scrollTop = 0;
+    requestAnimationFrame(() => { if (root.dataset.topic === 'profile') content.scrollTop = 0; });
+    name.focus({ preventScroll: true });
   }
 
   function openHistory() {

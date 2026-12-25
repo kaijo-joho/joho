@@ -235,6 +235,16 @@ export function createCourseHelpDesk({ append, remember, writeReply, showReplyCh
       if (busy || isActive() && speaker === 'desk' && latest && !fromSenpai) return;
       advance(label, body => entry(body, fromSenpai));
     },
+    get answering() { return busy; },
+    openGuide() {
+      if (!busy) advance('使い方を調べる', entry);
+    },
+    openTeacherGuide() {
+      if (!busy) advance('先生への相談方法', teacher);
+    },
+    openCodeGuide() {
+      if (!busy) advance('コードのヒント', body => operation(body, 'op-find-error'), 'senpai');
+    },
     openKeyboard() {
       if (!busy) advance(keyboardQuestion, keyboardMenu, 'senpai');
     },
