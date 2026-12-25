@@ -71,7 +71,7 @@ function setStatusText(element, message, tone) {
   element.dataset.tone = tone;
   if (element.textContent !== message) element.textContent = message;
 }
-function showNotice(message, level = 'info', reveal = false) {
+function showNotice(message, level = 'info', reveal = false, { connectionAlert = false } = {}) {
   const tone = level === true ? 'error' : level || 'info';
   const needsAttention = tone === 'error' || tone === 'warning';
   setStatusText($('notice'), message, tone);
@@ -79,11 +79,13 @@ function showNotice(message, level = 'info', reveal = false) {
   $('status-menu').classList.toggle('has-alert', needsAttention);
   if (needsAttention || reveal) {
     closeMenus();
-    if (needsAttention && !$('course-reconnect-panel').hidden) {
+    const inRecovery = needsAttention && !$('course-reconnect-panel').hidden;
+    if (inRecovery) {
       const issue = $('course-reconnect-issue');
       setStatusText(issue, message, tone);
       issue.hidden = false;
-    } else $('status-menu').open = true;
+    }
+    if (!inRecovery || connectionAlert) $('status-menu').open = true;
   }
 }
 function expandedCourseSaveButton() {
@@ -2820,7 +2822,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=senpai-review1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=connection-notice1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     renderCourseWork: () => {
       renderCourseQuestionWork();
@@ -2831,7 +2833,8 @@ async function init() {
     entry:q=>({...draftEntry(q)}), run:visibleRun, running:()=>!!runner.active,
     draftQuestion, materialQuestion, workTrials: productionTest ? workTrials : undefined,
     draftLabel: productionTest ? ref => canVersionDraft(ref) ? workVersionLabel(ref) : ref.version : undefined,
-    notice:(message,level,reveal=true)=>showNotice(message,level,reveal),closeMenus:()=>closeMenus(true),addCatalog:addCloudCatalog,importDraft:importCloudDraft,pendingRecords,
+    notice: (message, level, reveal = true, options) => showNotice(message, level, reveal, options),
+    closeMenus: () => closeMenus(true), addCatalog: addCloudCatalog, importDraft: importCloudDraft, pendingRecords,
     archive:(e,reason)=>{if(!store)throw new Error('ローカルの控えを保存できません。コードをファイルに保存してください。');store.archive(e,reason);},
     archiveEntries:reason=>{if(!store)throw new Error('切り替え前の控えを保存できません。ファイルに保存してください。');for(const e of entries.values())store.archive(e,reason);},
     findQuestion:findDraftQuestion,
@@ -3038,8 +3041,10 @@ async function init() {
     closeMenus(true);
     $('cloud-connect').focus();
     await cloudPanel.connect();
-    if (cloudPanel.connected && trialStoragePrefix && !trialSuspended)
-      showNotice('学校アカウントに接続しました。「ファイルから開く…」で同じファイルを選んでください。', 'success', true);
+    if (cloudPanel.connected && trialStoragePrefix && !trialSuspended &&
+        (!productionTestSchool || !$('status-menu').classList.contains('has-alert'))) {
+      showNotice('学校アカウントに接続しました。「ファイルから開く…」で同じファイルを選んでください。', 'success', !productionTestSchool);
+    }
   });
   $('interactive-input').addEventListener('submit', e => { e.preventDefault(); try { if (runner.input($('input-line').value)) $('interactive-input').hidden = true; } catch (error) { showNotice(error.message, true); } });
   $('input-eof').addEventListener('click', () => { runner.input('',true); $('interactive-input').hidden = true; });

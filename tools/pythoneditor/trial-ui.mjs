@@ -93,7 +93,7 @@ export class TrialPanel {
     try {
       return await fn();
     } catch (error) {
-      this.fail(error);
+      this.fail(error, { connecting });
     } finally {
       this.working = false;
       this.connecting = false;
@@ -104,7 +104,7 @@ export class TrialPanel {
       }
     }
   }
-  fail(error) {
+  fail(error, { connecting = false } = {}) {
     this.drafts?.fail(error);
     if (authErrors.has(error.code)) {
       if (this.stageUnit) {
@@ -115,7 +115,9 @@ export class TrialPanel {
       this.pauseCloud();
       if (this.client) this.host.suspendTrialWorkspace();
     } else if (error.code === 'disconnected') this.connected = false;
-    this.host.notice(error.message || '試用の通信を確認できません。コードと送信控えは保持しています。', true); this.render();
+    this.host.notice(error.message || '試用の通信を確認できません。コードと送信控えは保持しています。', 'error', false,
+      { connectionAlert: connecting && !!this.stageUnit });
+    this.render();
   }
   privateAdviceFailure(client, error) {
     if (this.client === client && (authErrors.has(error.code) || error.code === 'disconnected')) this.fail(error);
@@ -176,11 +178,18 @@ export class TrialPanel {
           this.drafts.fail(new CloudError('binding_expired', '接続から60分が経過しました。学校アカウントへ再接続してください。'));
         }, this.bridge.expiresAt - Date.now());
       }
+      if (this.stageUnit && !unreadableLegacy) {
+        // 作業画面の復帰時に警告が出た場合は、その警告をⓘに残す。
+        this.host.notice('学校アカウントに接続しました。演習、確認テスト、クラウドの保存と復元を確認できます。', 'success', false);
+      }
       this.host.onTrialReady(session);
       this.render();
-      this.host.notice(this.stageUnit ? '学校アカウントに接続しました。演習、確認テスト、クラウドの保存と復元を確認できます。' : unreadableLegacy
-        ? '限定試用に接続しました。以前のブラウザの確認記録は読み取れないため、このブラウザに元の記録を残しています。'
-        : '限定試用に接続しました。保存・復元・試用提出を確認できます。試用評価は本番成績へ反映しません。', unreadableLegacy ? 'warning' : 'success', reveal);
+      if (unreadableLegacy) {
+        const name = this.stageUnit ? '学校アカウント' : '限定試用';
+        this.host.notice(name + 'に接続しました。以前のブラウザの確認記録は読み取れないため、このブラウザに元の記録を残しています。', 'warning');
+      } else if (!this.stageUnit) {
+        this.host.notice('限定試用に接続しました。保存・復元・試用提出を確認できます。試用評価は本番成績へ反映しません。', 'success', reveal);
+      }
       await this.refreshCurrent();
     }, { connecting:true });
   }
