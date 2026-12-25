@@ -24,7 +24,7 @@ if (guideTarget?.mode === 'final') {
 } else if (guideTarget?.mode === 'practice') {
   modeGuide = await import('./html-practice-guide.mjs?v=html-lesson-help-20261120-r1').then(module => module.htmlPracticeGuide, () => null);
 } else if (guideTarget?.mode === 'course') {
-  modeGuide = await import('./python-course-guide.mjs?v=course-guide-6').then(module => module.pythonCourseGuide, () => null);
+  modeGuide = await import('./python-course-guide.mjs?v=course-guide-7').then(module => module.pythonCourseGuide, () => null);
 }
 const embedding = embedGuide(request, modeGuide);
 const draftGuides = embedding ? { [request.appId]: modeGuide }

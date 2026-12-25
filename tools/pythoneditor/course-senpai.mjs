@@ -1,6 +1,6 @@
 import { helpChatChoices, helpChatTyping } from '../shared/help-chat.mjs?v=1';
 import { CourseChatArchive } from './course-chat-archive.mjs?v=2';
-import { createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=senpai-review1';
+import { createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=course-guide-7';
 import { chatAvatar as avatar, chatButton as button, chatElement as element, archiveChatMessage, chatMessage, codeSnapshot, replyDelay, setChatFace as setFace, showArchivedChatMessage } from './course-chat.mjs?v=2';
 import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=senpai-review1';
 import { keyboardQuestion } from './course-keyboard.mjs?v=1';
@@ -273,7 +273,8 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   }
 
   function updateCallout() {
-    resident.hidden = !suggestion;
+    const opened = !root.hidden && root.dataset.minimized !== 'true';
+    resident.hidden = !suggestion || opened;
     const expanded = calloutChoice ?? autoCallout.matches;
     callout.hidden = !suggestion || !root.hidden;
     calloutContent.hidden = !expanded;
@@ -284,7 +285,6 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     const newGuide = !callout.hidden && !expanded && suggestion.key !== seenSuggestion;
     callout.toggleAttribute('data-new-guide', newGuide);
     setWorkTooltip(expandCallout, newGuide ? '新しい案内を表示' : '案内を表示');
-    const opened = !root.hidden && root.dataset.minimized !== 'true';
     const label = opened ? 'パイソン先輩の小窓へ' : 'パイソン先輩の小窓を開く';
     residentButton.setAttribute('aria-label', label);
     setWorkTooltip(residentButton, label);

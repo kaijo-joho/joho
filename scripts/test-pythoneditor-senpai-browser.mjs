@@ -68,9 +68,11 @@ try {
   await avatar.click();
   await hint.locator('[data-speaker="senpai"]').getByText('何を確認したいですか？', { exact: true }).waitFor();
   assert.equal(await avatar.getAttribute('aria-expanded'), 'true');
+  assert.equal(await avatar.isHidden(), true);
   assert.equal(await callout.isHidden(), true);
   await panel.locator('[data-help-close]').click();
   await bubble.waitFor();
+  assert.equal(await avatar.isVisible(), true);
   assert.equal(await isFocused(avatar), true);
   await bubble.getByRole('button', { name: 'コード欄へ' }).click();
   assert.equal(await page.evaluate(() => document.activeElement.closest('.CodeMirror') != null), true);
@@ -221,6 +223,7 @@ try {
   await dockToggle.click();
   await page.waitForFunction(() => document.body.hasAttribute('data-senpai-docked'));
   assert.equal(await dockToggle.getAttribute('aria-pressed'), 'true');
+  assert.equal(await avatar.isHidden(), true);
   assert.equal(await panel.locator('[data-help-resize="se"]').isHidden(), true);
   const bounds = () => page.evaluate(() => [document.querySelector('#workspace').getBoundingClientRect().right,
     document.querySelector('#operation-help').getBoundingClientRect().left]);
@@ -265,7 +268,9 @@ try {
     Math.abs(afterDrag.x + afterDrag.width - afterKeyboard.x - afterKeyboard.width) < 2);
   await panel.locator('[data-help-minimize]').click();
   assert.equal(await hint.isHidden(), true);
+  await avatar.waitFor();
   await avatar.press('Enter');
+  await avatar.waitFor({ state: 'hidden' });
   assert.equal(await hint.textContent(), guideText);
   await setCode('print(99)');
   await hint.getByText('前の実行についてのヒントです。', { exact: true }).last().waitFor();
@@ -303,6 +308,7 @@ try {
   assert.equal(await hint.locator('details pre').last().textContent(), '99\n');
   await page.setViewportSize({ width: 390, height: 850 });
   await page.waitForFunction(() => document.querySelector('#operation-help').dataset.compact === 'true');
+  assert.equal(await avatar.isHidden(), true);
   const [rootWidth, viewport, right] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth,
     document.querySelector('#operation-help').getBoundingClientRect().right]);
   assert.ok(rootWidth <= viewport + 1 && right <= viewport);

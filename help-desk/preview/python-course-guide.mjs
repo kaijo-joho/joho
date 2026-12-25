@@ -3,12 +3,12 @@ export const pythonCourseGuide = {
   "format_version": 2,
   "app_id": "pythoneditor",
   "app_name": "Python講座",
-  "guide_revision": 6,
+  "guide_revision": 7,
   "version_basis": "version",
   "app_version": "0.1.2 BETA",
   "verified_on": "2026-12-25",
   "preview_only": true,
-  "source_sha256": "72ad7d0db47ad92ef40ffc22ab4fdfa13067ba4fb0fb512170a0dfcaddd402d2",
+  "source_sha256": "183c819f7f769f6e0a94f3fbed9cef40b0d59733cf1cca45e372aab38db7fc54",
   "general_conditions": "| 項目 | 内容 |\n| --- | --- |\n| 対応環境 | 学校のMacのGoogle Chromeを推奨します。実行に必要なライブラリを最初に取得します。 |\n| 必要なアカウント | 公開の解説・例文練習はログインなしで使えます。配付された演習問題・確認テストとクラウド保存は、学校アカウントへの接続が必要です。 |\n| 対象となる利用モード | 「Python講座」と表示される本番前検証ページです。試用提出の扱いは授業担当者の案内を確認してください。 |",
   "operations": {
     "op-select-question": {
@@ -84,7 +84,7 @@ export const pythonCourseGuide = {
         "今の作業を案内する吹き出しは、右上の×を押すと「・・・」だけの小さな吹き出しになります。",
         "「・・・」を押すと、吹き出しの案内が表示されます。"
       ],
-      "expected": "パイソン先輩のアイコンから、そのページで続けていた会話を開けます。",
+      "expected": "パイソン先輩のアイコンから、そのページで続けていた会話を開けます。 小窓を表示している間は右下のアイコンが隠れ、閉じるか最小化すると戻ります。",
       "caution": "吹き出しを縮めるか広げるかの選択は、このタブに記憶します。",
       "supplement": "",
       "in_app_help": true
