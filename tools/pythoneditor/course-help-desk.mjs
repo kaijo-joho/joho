@@ -2,8 +2,8 @@ import { helpChatChoices, helpChatComposer, helpChatTyping } from '../shared/hel
 import { choose, findArticles, startFlow, validateGuide } from '../../help-desk/preview/core.mjs';
 import { deskCasesUrl, deskHandoffUrl } from '../../help-desk/preview/handoff.mjs';
 import { pythonCourseGuide as guide } from '../../help-desk/preview/python-course-guide.mjs?v=course-guide-7';
-import { chatButton, chatElement, chatLink, chatMessage, replyDelay } from './course-chat.mjs?v=2';
-import { keyboardGroups, keyboardKeys, keyboardQuestion, keyboardSymbolNames, prepareKeyboardGuide, renderKeyboardAnswer } from './course-keyboard.mjs?v=4';
+import { chatButton, chatElement, chatLink, chatMessage, replyDelay } from './course-chat.mjs?v=3';
+import { keyboardGroups, keyboardKeys, keyboardQuestion, keyboardSymbolNames, prepareKeyboardGuide, renderKeyboardAnswer } from './course-keyboard.mjs?v=5';
 
 const appId = guide.app_id;
 const entries = validateGuide(guide);

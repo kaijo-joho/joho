@@ -1,5 +1,5 @@
 import { helpChatChoices, helpChatComposer, helpChatTyping } from '../shared/help-chat.mjs?v=1';
-import { archivedBlocks, chatButton as action, chatElement, chatMessage, codeSnapshot, replyDelay } from './course-chat.mjs?v=2';
+import { archivedBlocks, chatButton as action, chatElement, chatMessage, codeSnapshot, replyDelay } from './course-chat.mjs?v=3';
 
 const evidenceLimit = 3000;
 const encoder = new TextEncoder();

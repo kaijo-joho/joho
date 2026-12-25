@@ -229,6 +229,17 @@ try {
     document.querySelector('#operation-help').getBoundingClientRect().left]);
   const [editorRight, dockLeft] = await bounds();
   assert.ok(editorRight < dockLeft, [editorRight, dockLeft].join(' '));
+  const placement = await panel.evaluate(window => {
+    const { width, right } = window.getBoundingClientRect();
+    return { width, rightGap: document.documentElement.clientWidth - right };
+  });
+  assert.deepEqual(placement, { width: 390, rightGap: 0 });
+  for (const speaker of ['student', 'senpai', 'desk']) {
+    const reply = hint.locator(`[data-speaker="${speaker}"]`).last();
+    const name = reply.locator(':scope > .senpai-name');
+    assert.equal(await name.evaluate(element => getComputedStyle(element).fontWeight), '400');
+    assert.equal(await reply.locator('.senpai-message .senpai-name').count(), 0);
+  }
   const dock = panel.locator('.senpai-dock-width');
   await dock.press('ArrowLeft');
   assert.ok((await bounds())[1] < dockLeft);

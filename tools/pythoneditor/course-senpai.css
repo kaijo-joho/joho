@@ -1,7 +1,7 @@
 :root {
   --senpai-circle: #fff0d8;
   --desk-circle: #e8ecff;
-  --senpai-dock-width: 370px;
+  --senpai-dock-width: 390px;
 }
 :root[data-resolved-theme="dark"] {
   --senpai-circle: #587286;
@@ -126,32 +126,50 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
 .senpai-window .senpai-desk-icon[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
 .senpai-window .tool-help__main:has(.tool-help__topic-label[hidden]) { grid-template-rows: minmax(0, 1fr); }
 .senpai-window[data-topic="conversation"] .tool-help__main { grid-template-rows: minmax(0, 1fr) auto; }
-.senpai-window .tool-help__content { padding: .65em .75em; }
-.senpai-transcript { display: grid; gap: .65em; }
+.senpai-window .tool-help__content { padding: .45em .55em; }
+.senpai-transcript { display: grid; gap: .5em; }
 .senpai-reply {
-  display: flex;
-  align-items: flex-start;
-  gap: .45em;
-  margin: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, max-content);
+  grid-template-areas: ". name"
+                       "face message";
+  align-items: start;
+  gap: .15em .4em;
   min-width: 0;
 }
+.senpai-reply > .senpai-face { grid-area: face; }
 .senpai-reply[data-speaker="desk"] .senpai-face { background: var(--desk-circle); }
-.senpai-reply[data-speaker="student"] { justify-content: flex-end; padding-inline-start: 2em; }
+.senpai-reply[data-speaker="student"] {
+  grid-template-columns: minmax(0, max-content);
+  grid-template-areas: "name" "message";
+  justify-content: end;
+  padding-inline-start: 2em;
+}
+.senpai-reply[data-speaker="student"] :is(.senpai-name, .senpai-message) { justify-self: end; }
 .senpai-reply[data-speaker="student"] .senpai-message {
   background: var(--accent-soft);
   border-radius: 14px 14px 4px 14px;
 }
 .senpai-message {
+  grid-area: message;
+  justify-self: start;
   min-width: 0;
   max-width: 100%;
-  padding: .55em .7em;
+  padding: .4em .55em;
   border: 1px solid var(--line);
-  border-radius: 14px 14px 14px 4px;
+  border-radius: 4px 14px 14px 14px;
   background: var(--bg);
 }
-.senpai-name { display: block; margin-bottom: .25em; font-size: .85em; color: var(--muted); }
+.senpai-name {
+  grid-area: name;
+  padding-inline: .3em;
+  font-size: .8em;
+  font-weight: 400;
+  line-height: 1.25;
+  color: var(--muted);
+}
 .senpai-window .senpai-hint-title { margin: 0; }
-.senpai-message-body { display: grid; gap: .45em; min-width: 0; }
+.senpai-message-body { display: grid; gap: .35em; min-width: 0; }
 .senpai-window .tool-help__content .senpai-message :is(p, ol, ul, details, summary) { margin: 0; }
 .senpai-message :is(ol, ul) { padding-inline-start: 1.35em; }
 .senpai-window :is(.senpai-message, .senpai-hint-actions) pre {
@@ -321,7 +339,7 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
 .senpai-window[data-topic="conversation"] .senpai-composer:has(> .help-chat-composer:not([hidden])) {
   display: block;
   min-width: 0;
-  padding: .4em .65em;
+  padding: .3em .5em;
   border-top: 1px solid var(--line);
 }
 .senpai-advice-field { display: grid; min-width: 0; gap: .12em; font-size: .9em; }
@@ -350,7 +368,7 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
 .senpai-window [data-help-topic="ai-history"] h3 { margin-block: .8em .35em; }
 
 body[data-senpai-docked] #course-content {
-  width: calc(100% - var(--senpai-dock-width) - 14px);
+  width: calc(100% - var(--senpai-dock-width));
   margin-inline: 0 auto;
 }
 body[data-senpai-docked] .senpai-resident {
@@ -358,11 +376,14 @@ body[data-senpai-docked] .senpai-resident {
 }
 body[data-senpai-docked] .senpai-window {
   top: var(--senpai-dock-top, 100px) !important;
-  right: 8px !important;
-  bottom: 8px;
+  right: 0 !important;
+  bottom: 0;
   left: auto !important;
   width: var(--senpai-dock-width) !important;
   height: auto !important;
+  padding: 4px;
+  border-radius: 0;
+  box-shadow: none;
 }
 body[data-senpai-docked] .senpai-window .tool-help__resize { display: none; }
 .senpai-window .senpai-dock-width {

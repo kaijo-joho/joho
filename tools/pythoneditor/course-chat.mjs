@@ -45,12 +45,11 @@ export function chatMessage(speaker, text) {
   row.dataset.speaker = speaker;
   row.dataset.chatMessage = crypto.randomUUID();
   const bubble = chatElement('div', 'senpai-message');
-  bubble.append(chatElement('strong', 'senpai-name', names[speaker]));
   const body = chatElement('div', 'senpai-message-body');
   if (text) body.append(chatElement('p', '', text));
   bubble.append(body);
   if (portraits[speaker]) row.append(chatAvatar(portraits[speaker]));
-  row.append(bubble);
+  row.append(chatElement('span', 'senpai-name', names[speaker]), bubble);
   return { row, body };
 }
 

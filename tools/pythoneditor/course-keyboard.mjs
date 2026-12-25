@@ -1,4 +1,4 @@
-import { chatButton, chatElement } from './course-chat.mjs?v=2';
+import { chatButton, chatElement } from './course-chat.mjs?v=3';
 
 export const keyboardQuestion = '記号の入力方法を知りたい';
 export const keyboardGroups = [

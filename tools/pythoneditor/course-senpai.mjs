@@ -1,13 +1,14 @@
 import { helpChatChoices, helpChatTyping } from '../shared/help-chat.mjs?v=1';
 import { CourseChatArchive } from './course-chat-archive.mjs?v=2';
-import { createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=senpai-keyboard-zoom2';
-import { chatAvatar as avatar, chatButton as button, chatElement as element, archiveChatMessage, chatMessage, codeSnapshot, replyDelay, setChatFace as setFace, showArchivedChatMessage } from './course-chat.mjs?v=2';
-import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=senpai-review1';
-import { keyboardQuestion } from './course-keyboard.mjs?v=4';
+import { createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=senpai-chat-layout1';
+import { chatAvatar as avatar, chatButton as button, chatElement as element, archiveChatMessage, chatMessage, codeSnapshot, replyDelay, setChatFace as setFace, showArchivedChatMessage } from './course-chat.mjs?v=3';
+import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=senpai-chat-layout1';
+import { keyboardQuestion } from './course-keyboard.mjs?v=5';
 import { setWorkTooltip } from './course-work-status.mjs?v=20261221-step-icons';
 const geometryKey = 'joho.pythoneditor.senpai-window.v1';
 const dockKey = 'joho.pythoneditor.senpai-dock.v1';
 const calloutKey = 'joho.pythoneditor.senpai-callout.v1';
+const defaultDockWidth = 390;
 const $ = id => document.getElementById(id);
 
 function courseIcon(name) {
@@ -42,8 +43,11 @@ function focusVisible(node, fallback) {
 function readDock() {
   try {
     const value = JSON.parse(localStorage.getItem(dockKey) ?? 'null');
-    return { docked: value?.docked === true, width: Number.isFinite(value?.width) ? value.width : 370 };
-  } catch { return { docked: false, width: 370 }; }
+    const width = value?.width;
+    // 以前の標準幅を更新し、変更済みの幅は引き継ぐ。
+    const usesOldDefault = value?.version !== 2 && width === 370;
+    return { docked: value?.docked === true, width: Number.isFinite(width) && !usesOldDefault ? width : defaultDockWidth };
+  } catch { return { docked: false, width: defaultDockWidth }; }
 }
 
 export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEditor, currentRun, guide,
@@ -162,10 +166,10 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   const archiveEntries = new Map();
   const preferred = readDock();
   const roomToDock = () => innerWidth >= 1140;
-  const availableWidth = () => Math.min(460, innerWidth - 770);
+  const availableWidth = () => Math.min(460, innerWidth - 750);
   const clampWidth = width => Math.max(300, Math.min(availableWidth(), width));
   function saveDock() {
-    try { localStorage.setItem(dockKey, JSON.stringify(preferred)); } catch { /* 表示は続ける。 */ }
+    try { localStorage.setItem(dockKey, JSON.stringify({ version: 2, ...preferred })); } catch { /* 表示は続ける。 */ }
   }
 
   const dockButton = button('', () => {
@@ -210,7 +214,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
       else reset.textContent = '↺';
       reset.addEventListener('click', () => {
         preferred.docked = false;
-        preferred.width = 370;
+        preferred.width = defaultDockWidth;
         saveDock();
         updatePlacement();
       });
