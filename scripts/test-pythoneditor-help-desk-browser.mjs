@@ -59,7 +59,13 @@ try {
   const dots = typing.locator('.help-chat-typing-dots > span');
   assert.equal(await dots.count(), 3);
   assert.deepEqual(await dots.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).animationDelay)), ['0s', '0.12s', '0.24s']);
-  await desk.getByText(/Python講座の使い方を案内します/).waitFor();
+  const introduction = 'Python講座の使い方を案内します。困っていることを選ぶか、下の欄で操作を探してください。';
+  const writing = desk.locator('.senpai-message-body[aria-busy="true"]');
+  await writing.waitFor();
+  const partial = await writing.locator('p').textContent();
+  assert.ok(partial.length > 0 && partial.length < introduction.length && introduction.startsWith(partial));
+  assert.equal(await chat.getByRole('group', { name: '選択肢' }).count(), 0);
+  await desk.getByText(introduction, { exact: true }).waitFor();
   assert.ok(Date.now() - opened >= 1950);
   assert.equal(await panel.locator('iframe').count(), 0);
   const avatar = desk.getByRole('img', { includeHidden: true });

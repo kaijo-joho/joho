@@ -138,7 +138,7 @@ try {
   assert.ok(timing.typing >= timing.student && timing.hint - timing.typing >= 1950, JSON.stringify(timing));
   assert.equal(timing.dots, 3);
   assert.equal(await hint.getByRole('button', { name: /行目へ|それでもわからない|ヘルプデスクに引き継ぐ/ }).count(), 0);
-  assert.ok(await log.getByRole('button', { name: '記号の入力方法を知りたい', exact: true }).isVisible());
+  await log.getByRole('button', { name: '記号の入力方法を知りたい', exact: true }).waitFor();
   assert.match(await hint.textContent(), /コロン/);
   await panel.locator('.tool-help__content').press('Escape');
   assert.equal(await panel.isHidden(), true);
@@ -178,12 +178,12 @@ try {
   await setCode(syntax.replace('if age < 15', 'if age < 15:'));
   await log.getByText('前の実行についてのヒントです。', { exact: true }).waitFor();
   const previousHint = log.getByRole('button', { name: '直ったかどうやって確かめる？', exact: true });
-  assert.equal(await previousHint.isVisible(), true);
+  await previousHint.waitFor();
   await previousHint.press('Enter');
   await log.getByText(/同じ入力値で▶を押して/).waitFor();
   await log.getByText('前の実行についてのヒントです。', { exact: true }).waitFor();
   assert.equal(await previousHint.count(), 0);
-  assert.equal(await log.getByRole('button', { name: '記号の入力方法を知りたい', exact: true }).isVisible(), true);
+  await log.getByRole('button', { name: '記号の入力方法を知りたい', exact: true }).waitFor();
   assert.deepEqual(externalPosts, []);
   await panel.locator('[data-help-close]').click();
   console.log('PASS Python traceback, local syntax follow-ups, reply timing, keyboard return, editing focus and previous-run follow-ups');
@@ -224,6 +224,7 @@ try {
   await hint.getByRole('log').getByText(/Python講座の使い方を案内します/).waitFor();
   assert.ok(await hint.getByRole('log').getByRole('heading', { name: /行目のヒント/ }).count());
   assert.deepEqual(externalPosts, []);
+  await independent.waitFor();
   const guideText = await hint.textContent();
   const dockToggle = panel.getByRole('button', { name: '右に固定', exact: true });
   assert.equal(await dockToggle.textContent(), '');

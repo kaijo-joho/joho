@@ -1,5 +1,5 @@
 import { helpChatChoices, helpChatComposer, helpChatTyping } from '../shared/help-chat.mjs?v=1';
-import { archivedBlocks, chatButton as action, chatElement, chatMessage, codeSnapshot, replyDelay } from './course-chat.mjs?v=3';
+import { archivedBlocks, chatButton as action, chatElement, chatMessage, codeSnapshot, replyDelay } from './course-chat.mjs?v=4';
 
 const evidenceLimit = 3000;
 const encoder = new TextEncoder();
@@ -162,7 +162,8 @@ function answerView(reply, code) {
 }
 
 export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount, onRpcError, history, currentRun, handoff, openHelp,
-  openHistory, openAuthorization, problemTitle, pendingNotice, append, remember, forgetMessage, activeConversation, restoreReplies, reveal, present, isActive, resume }) {
+  openHistory, openAuthorization, problemTitle, pendingNotice, append, remember, forgetMessage, activeConversation,
+  restoreReplies, reveal, writeReply, showReplyChoices, present, isActive, resume }) {
   const getClient = () => getConnection().client;
   let client = null, identity = '', unit = '', policy = null;
   let quota = null, quotaFlight = null, checking = false, quotaRead = 0, historyRead = 0, historyList = null;
@@ -386,7 +387,7 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     displayText(section.querySelector('[data-advice-retry-reason]'), reason);
   }
 
-  function renderReceipt(section, record, inConversation = false) {
+  function renderReceipt(section, record, { inConversation = false, deferChoices = false } = {}) {
     const oldControls = inConversation ? record.controls : null;
     const focused = section.contains(document.activeElement) || oldControls?.contains(document.activeElement);
     oldControls?.remove();
@@ -437,10 +438,10 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
           const response = chatMessage('student', '解決した');
           post(response, true, record.conversation);
           remember(response.row, record.conversation);
-          renderReceipt(section, record, true);
+          renderReceipt(section, record, { inConversation: true });
         }), action('それでも解決しない', () => {
           record.handedOff = true;
-          renderReceipt(section, record, true);
+          renderReceipt(section, record, { inConversation: true });
           handoff(record.conversation);
         }));
       } else if (['unavailable', 'expired'].includes(record.reply?.state)) {
@@ -448,7 +449,7 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
       }
       if (options.childElementCount) controls.append(helpChatChoices(options));
       record.controls = controls;
-      record.message.row.after(controls);
+      if (!deferChoices) record.message.row.after(controls);
     } else {
       section.append(controls);
     }
@@ -478,16 +479,25 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     update();
   }
 
-  function redrawReceipt(record) {
+  function redrawReceipt(record, animate = false) {
     const row = historyRows.get(record.id);
     if (row) {
       row.closest('details').querySelector('summary').textContent = caption(record);
       renderReceipt(row, record);
     }
-    if (record.message) {
-      renderReceipt(record.message.body, record, true);
-      if (record.conversation) remember(record.message.row, record.conversation);
-      if (record.message.row.contains(document.activeElement)) reveal(record.message.row);
+    const message = record.message;
+    if (message) {
+      const deferChoices = animate && !!record.reply;
+      renderReceipt(message.body, record, { inConversation: true, deferChoices });
+      if (record.conversation) remember(message.row, record.conversation);
+      if (deferChoices) {
+        const controls = record.controls;
+        writeReply(message.row, record.conversation).then(() => {
+          if (controls && record.controls === controls) showReplyChoices(message.row, controls);
+        });
+      } else if (message.row.contains(document.activeElement)) {
+        reveal(message.row);
+      }
     }
     update();
   }
@@ -538,7 +548,7 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     } finally {
       if (current()) {
         record.flight = null;
-        redrawReceipt(record);
+        redrawReceipt(record, true);
       }
     }
   }
@@ -614,7 +624,7 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     const message = chatMessage('senpai');
     record.message = message;
     post(message, true, record.conversation);
-    renderReceipt(message.body, record, true);
+    renderReceipt(message.body, record, { inConversation: true });
     remember(message.row, record.conversation);
     return message;
   }

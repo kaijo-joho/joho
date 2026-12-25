@@ -1,9 +1,9 @@
 import { helpChatChoices, helpChatTyping } from '../shared/help-chat.mjs?v=1';
 import { CourseChatArchive } from './course-chat-archive.mjs?v=2';
-import { createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=senpai-chat-layout1';
-import { chatAvatar as avatar, chatButton as button, chatElement as element, archiveChatMessage, chatMessage, codeSnapshot, replyDelay, setChatFace as setFace, showArchivedChatMessage } from './course-chat.mjs?v=3';
-import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=senpai-chat-layout1';
-import { keyboardQuestion } from './course-keyboard.mjs?v=5';
+import { createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=senpai-reply-motion1';
+import { chatAvatar as avatar, chatButton as button, chatElement as element, archiveChatMessage, chatMessage, codeSnapshot, replyDelay, setChatFace as setFace, showArchivedChatMessage, typeChatReply } from './course-chat.mjs?v=4';
+import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=senpai-reply-motion1';
+import { keyboardQuestion } from './course-keyboard.mjs?v=6';
 import { setWorkTooltip } from './course-work-status.mjs?v=20261221-step-icons';
 const geometryKey = 'joho.pythoneditor.senpai-window.v1';
 const dockKey = 'joho.pythoneditor.senpai-dock.v1';
@@ -89,7 +89,8 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   const privateAdvice = createCoursePrivateAdvice({
     getConnection: privateAdviceConnection, connectSchoolAccount: connectFromAdvice, onRpcError: privateAdviceFailure,
     history: adviceHistory, currentRun, pendingNotice, append: appendMessage, reveal: revealMessage,
-    remember: rememberMessage, forgetMessage, activeConversation: () => currentConversation, restoreReplies: restoreArchivedReplies,
+    writeReply, showReplyChoices, remember: rememberMessage, forgetMessage,
+    activeConversation: () => currentConversation, restoreReplies: restoreArchivedReplies,
     present: form => { if (mode === 'ai') presentComposer(form); },
     isActive: () => mode === 'ai' && conversationVisible(), resume: openAdvice,
     handoff, openHelp: openDeskInConversation, openHistory, openAuthorization: openAdviceAuthorization, problemTitle: privateAdviceProblemTitle
@@ -226,10 +227,28 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   const heading = root.querySelector('.tool-help__heading-text');
   const topicLabel = root.querySelector('.tool-help__topic-label');
   const content = root.querySelector('.tool-help__content');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let followLatest = true, lastScrollTop = 0, scrollTarget;
+  content.addEventListener('scroll', () => {
+    const top = Math.max(0, content.scrollTop);
+    if (conversationVisible()) {
+      if (top < lastScrollTop - 1) followLatest = false;
+      if (content.scrollHeight - content.clientHeight - top <= 16) followLatest = true;
+      if (!followLatest || Math.abs(top - scrollTarget) < 1) scrollTarget = undefined;
+    }
+    lastScrollTop = top;
+  }, { passive: true });
+  content.addEventListener('wheel', event => {
+    if (event.deltaY >= 0 || event.ctrlKey || content.scrollTop <= 0 || !conversationVisible()) return;
+    followLatest = false;
+    if (scrollTarget === undefined) return;
+    scrollTarget = undefined;
+    content.scrollTo({ top: content.scrollTop, behavior: 'auto' });
+  }, { passive: true });
   const composer = element('div', 'senpai-composer');
   content.after(composer);
   const desk = createCourseHelpDesk({
-    append: appendMessage, remember: rememberMessage, reveal: revealMessage, activeConversation: () => currentConversation,
+    append: appendMessage, remember: rememberMessage, writeReply, showReplyChoices, activeConversation: () => currentConversation,
     present: form => { mode = 'desk'; presentComposer(form); },
     isActive: () => mode === 'desk' && conversationVisible()
   });
@@ -304,27 +323,50 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   }
 
   function revealMessage(row, following = row) {
-    if (!conversationVisible() || !row.isConnected) return false;
+    if (!followLatest || !conversationVisible() || row.parentNode !== transcript) return false;
     const client = content.getBoundingClientRect();
     const message = row.getBoundingClientRect();
     const bottom = Math.max(message.bottom, following.getBoundingClientRect().bottom);
-    const fits = bottom - message.top + 8 <= client.height;
-    if (message.top < client.top || (fits ? bottom : message.bottom) > client.bottom) {
-      content.scrollTop += message.top - client.top - 8;
+    const top = content.scrollTop;
+    const target = Math.min(content.scrollHeight - content.clientHeight, top + bottom - client.bottom + 8);
+    if (target > top + 1 && (scrollTarget === undefined || Math.abs(target - scrollTarget) > 1)) {
+      scrollTarget = target;
+      content.scrollTo({ top: target, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
     }
-    return fits;
+    return bottom - message.top + 8 <= client.height;
+  }
+
+  async function writeReply(row, conversation = currentConversation) {
+    const active = () => conversation === currentConversation && row.parentNode === transcript &&
+      conversationVisible() && !document.hidden && !reducedMotion.matches;
+    await typeChatReply(row.querySelector('.senpai-message-body'), active, () => revealMessage(row));
+    if (conversation === currentConversation) revealMessage(row);
+  }
+
+  function showReplyChoices(row, choices, moveFocus = false) {
+    if (row.parentNode !== transcript) return;
+    row.after(choices);
+    if (conversationVisible() && !reducedMotion.matches) {
+      choices.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+    }
+    const first = choices.querySelector('button:not(:disabled), a[href], summary');
+    if (revealMessage(row, first ?? row) && first && moveFocus && document.activeElement === row) {
+      first.focus({ preventScroll: true });
+    }
   }
 
   function appendMessage(row, focus = false, conversation = currentConversation) {
     if (conversation !== currentConversation) return;
-    const following = content.scrollHeight - content.clientHeight - content.scrollTop < 72;
     if (row.parentNode !== transcript) transcript.append(row);
     if (!conversationVisible()) return;
     if (focus) {
+      followLatest = true;
+      lastScrollTop = content.scrollTop;
+      scrollTarget = undefined;
       row.tabIndex = -1;
       row.focus({ preventScroll: true });
     }
-    if (focus || following) requestAnimationFrame(() => revealMessage(row));
+    requestAnimationFrame(() => revealMessage(row));
   }
 
   function beginConversation(title, label) {
@@ -333,6 +375,9 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
       id: crypto.randomUUID(), owner, startedAt: Date.now(), unit: unitTitle, title, label, messages: []
     };
     content.scrollTop = 0;
+    followLatest = true;
+    lastScrollTop = 0;
+    scrollTarget = undefined;
   }
 
   async function saveArchive(conversation) {
@@ -546,6 +591,8 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   function syncTopic() {
     const id = root.querySelector('.tool-help__topics').value;
     root.dataset.topic = id;
+    lastScrollTop = content.scrollTop;
+    scrollTarget = undefined;
     const chat = id === 'conversation';
     const readingHistory = id === 'ai-history';
     heading.textContent = readingHistory ? '自分の相談' : chat ? '相談' : '学習のヘルプ';
@@ -605,7 +652,8 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     if (conversation.owner !== owner) return;
     reply.body.replaceChildren(element('p', '', 'システムの不具合の可能性もあるので、ヘルプデスクに引き継ぎます。'));
     rememberMessage(reply.row, conversation);
-    revealMessage(reply.row);
+    await writeReply(reply.row, conversation);
+    if (currentConversation !== conversation) return;
     await replyDelay();
     if (currentConversation === conversation) desk.open(true);
   }
@@ -750,16 +798,16 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
       reply.body.replaceChildren(element('p', '', item.reply));
       if (item.example) reply.body.append(element('pre', '', item.example));
       rememberMessage(reply.row, conversation);
+      await writeReply(reply.row, conversation);
       if (currentDiagnosis !== diagnosis) return;
 
       reply.body.append(diagnosis.stale);
       showFollowUps(reply.row, diagnosis, conversation, questions.filter(question => question !== item), deskAvailable);
-      if (document.activeElement === reply.row) revealMessage(reply.row);
       update();
     })));
     options.append(button(keyboardQuestion, desk.openKeyboard));
     if (deskAvailable) options.append(button('ヘルプデスクで調べる', () => openDeskInConversation(conversation)));
-    row.after(group);
+    showReplyChoices(row, group);
   }
 
   async function localHint({ runId, title, heading, error, errorName, line, locationSource, code, output, hint, followUps, consultation, source, newConversation }) {
@@ -814,6 +862,14 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     body.append(stale);
     const adviceState = privateAdviceConnection().state;
     const adviceUnavailable = ['restricted', 'unavailable'].includes(adviceState);
+    if (consultation && adviceUnavailable) {
+      body.append(element('p', 'senpai-advice-notice', adviceState === 'restricted'
+        ? 'この学校アカウントではAI相談を利用できません。'
+        : 'このページではAI相談を利用できません。'));
+    }
+    await writeReply(row, conversation);
+    if (currentDiagnosis !== diagnosis) return;
+
     if (consultation && !adviceUnavailable) {
       const actions = element('div', 'senpai-hint-actions');
       const options = element('div', 'choices');
@@ -833,11 +889,8 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
         actions.append(notice, details);
       }
       actions.append(helpChatChoices(options));
-      row.after(actions);
+      showReplyChoices(row, actions);
     } else if (error || consultation) {
-      if (consultation) body.append(element('p', 'senpai-advice-notice', adviceState === 'restricted'
-        ? 'この学校アカウントではAI相談を利用できません。'
-        : 'このページではAI相談を利用できません。'));
       showFollowUps(row, diagnosis, conversation, followUps || [], !!consultation);
     }
     update();

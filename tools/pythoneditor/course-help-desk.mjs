@@ -2,8 +2,8 @@ import { helpChatChoices, helpChatComposer, helpChatTyping } from '../shared/hel
 import { choose, findArticles, startFlow, validateGuide } from '../../help-desk/preview/core.mjs';
 import { deskCasesUrl, deskHandoffUrl } from '../../help-desk/preview/handoff.mjs';
 import { pythonCourseGuide as guide } from '../../help-desk/preview/python-course-guide.mjs?v=course-guide-7';
-import { chatButton, chatElement, chatLink, chatMessage, replyDelay } from './course-chat.mjs?v=3';
-import { keyboardGroups, keyboardKeys, keyboardQuestion, keyboardSymbolNames, prepareKeyboardGuide, renderKeyboardAnswer } from './course-keyboard.mjs?v=5';
+import { chatButton, chatElement, chatLink, chatMessage, replyDelay } from './course-chat.mjs?v=4';
+import { keyboardGroups, keyboardKeys, keyboardQuestion, keyboardSymbolNames, prepareKeyboardGuide, renderKeyboardAnswer } from './course-keyboard.mjs?v=6';
 
 const appId = guide.app_id;
 const entries = validateGuide(guide);
@@ -15,7 +15,7 @@ export function schoolConsultationsLink() {
   return chatLink('先生への相談履歴を開く', deskCasesUrl());
 }
 
-export function createCourseHelpDesk({ append, remember, reveal, present, isActive, activeConversation }) {
+export function createCourseHelpDesk({ append, remember, writeReply, showReplyChoices, present, isActive, activeConversation }) {
   const input = chatElement('input');
   input.type = 'search';
   input.placeholder = '例 保存したコードを開く';
@@ -51,7 +51,6 @@ export function createCourseHelpDesk({ append, remember, reveal, present, isActi
       connections.append(...links);
       group.append(connections);
     }
-    row.after(group);
     latest = group;
   }
 
@@ -204,11 +203,10 @@ export function createCourseHelpDesk({ append, remember, reveal, present, isActi
     typing.remove();
     remember(row, conversation);
     if (generation !== start) return;
+    await writeReply(row, conversation);
+    if (generation !== start) return;
     busy = false;
-    if (isActive() && document.activeElement === row) {
-      const first = latest?.querySelector('button, a');
-      if (reveal(row, first) && first) first.focus({ preventScroll: true });
-    }
+    if (latest) showReplyChoices(row, latest, isActive());
     updateSearch();
   }
 

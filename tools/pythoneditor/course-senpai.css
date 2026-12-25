@@ -127,6 +127,7 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
 .senpai-window .tool-help__main:has(.tool-help__topic-label[hidden]) { grid-template-rows: minmax(0, 1fr); }
 .senpai-window[data-topic="conversation"] .tool-help__main { grid-template-rows: minmax(0, 1fr) auto; }
 .senpai-window .tool-help__content { padding: .45em .55em; }
+.senpai-window[data-topic="conversation"] .tool-help__content { overflow-anchor: none; }
 .senpai-transcript { display: grid; gap: .5em; }
 .senpai-reply {
   display: grid;

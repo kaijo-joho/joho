@@ -2,6 +2,7 @@ import { helpChatReplyTime } from '../shared/help-chat.mjs?v=1';
 
 const names = { senpai: 'パイソン先輩', desk: '情報科ヘルプデスク', student: 'あなた' };
 const portraits = { senpai: 'hint', desk: 'help-desk-robot' };
+const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ja', { granularity: 'grapheme' }) : null;
 
 export function chatElement(tag, className, text) {
   const node = document.createElement(tag);
@@ -67,6 +68,56 @@ export function codeSnapshot(label, code, resultLabel, evidence) {
 
 export function replyDelay() {
   return new Promise(resolve => setTimeout(resolve, helpChatReplyTime));
+}
+
+export function typeChatReply(body, active, onFrame) {
+  if (!active()) return;
+  const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+  const parts = [];
+  let length = 0;
+  // コード例や、拡大図にも表示するキーの組み合わせは一まとまりで表示する。
+  const fixedContent = 'pre, code, kbd, .senpai-key-combination, details, svg, button, a, [hidden], [role="status"]';
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node.data;
+    if (!text.trim() || node.parentElement.closest(fixedContent)) continue;
+    const characters = segmenter ? Array.from(segmenter.segment(text), item => item.segment) : Array.from(text);
+    parts.push({ node, characters, start: length, visible: characters.length });
+    length += characters.length;
+  }
+  if (length < 2) return;
+
+  const duration = Math.min(1450, length * 16);
+  const started = performance.now();
+  function draw(count) {
+    for (const part of parts) {
+      const visible = Math.max(0, Math.min(part.characters.length, count - part.start));
+      if (visible === part.visible) continue;
+      part.node.data = part.characters.slice(0, visible).join('');
+      part.visible = visible;
+    }
+  }
+
+  body.setAttribute('aria-busy', 'true');
+  draw(1);
+  onFrame();
+  return new Promise(resolve => {
+    let frame;
+    const backstop = setTimeout(finish, duration + 120);
+    function finish() {
+      cancelAnimationFrame(frame);
+      clearTimeout(backstop);
+      draw(length);
+      body.removeAttribute('aria-busy');
+      resolve();
+    }
+    function step(now) {
+      if (!active() || now - started >= duration) return finish();
+      draw(Math.max(1, Math.floor(length * (now - started) / duration)));
+      onFrame();
+      frame = requestAnimationFrame(step);
+    }
+    frame = requestAnimationFrame(step);
+  });
 }
 
 export function archivedBlocks(body) {
