@@ -1,9 +1,10 @@
+import { allowTabFocusWithEscape } from './code-keyboard.mjs?v=astra-max-fixes1';
 import { LIMITS, APP, FORMAT, DRAFT_FILE_LIMITS, questionKey, validId, validateCatalog, validateDraft, stdinLines, readWorkVersion, newWorkVersion } from './core.mjs?v=20261220-work-history-fixes';
 import { demoCatalog } from './demo.mjs?v=20261218-lesson-code1';
 import { PY21_DEMO_SET, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks,
   py21PracticeSteps, py21PracticeParent, py21PracticeRef, py21PracticeTrialIndex } from './demo-py21.mjs?v=20261223-practice-check-drafts';
 import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261220-stage2';
-import { DraftStore, draftFileParts } from './storage.mjs?v=20261220-work-history-fixes';
+import { DraftStore, draftFileParts } from './storage.mjs?v=astra-max-fixes1';
 import { PythonRunner } from './runner.mjs?v=20261220-stage2';
 import { studyResults } from './local-assessment.mjs?v=20261221-exercise-c';
 import { classifyPythonError, errorFollowUps, errorHints } from './diagnostics.mjs?v=senpai-follow-up1';
@@ -14,7 +15,7 @@ import { cloudConfig } from './cloud-config.mjs';
 import { questionGroups, questionStructure, setRating, renderRating } from './navigation.mjs?v=20261017-school-trial1';
 import { demoRatings } from './demo-ratings.mjs';
 import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no-expiry1';
-import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=20261220-work-history-fixes';
+import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=astra-max-fixes1';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { productionTestCatalog, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261222-practice-review';
@@ -381,15 +382,9 @@ function mountCodeMirror() {
   const input = editor.getInputField();
   input.setAttribute('aria-label', 'Pythonコード');
   input.setAttribute('aria-describedby', 'code-keyboard-hint');
-  let tabMovesFocus = false;
-  editor.on('blur', () => { tabMovesFocus = false; });
+  allowTabFocusWithEscape(editor);
   editor.on('keydown', (active, event) => {
     const plainKey = !event.isComposing && event.keyCode !== 229 && !event.altKey && !event.ctrlKey && !event.metaKey;
-    if (event.key !== 'Shift') {
-      // Escの後のTabは、字下げより先にブラウザのフォーカス移動へ渡す。
-      if (tabMovesFocus && plainKey && event.key === 'Tab') event.codemirrorIgnore = true;
-      tabMovesFocus = plainKey && event.key === 'Escape' && !event.shiftKey;
-    }
     if (active.isReadOnly()) return;
     if (plainKey && event.key === 'Backspace' && !event.shiftKey && !event.defaultPrevented &&
         event.cancelable && deleteLeadingIndent(active)) {
@@ -401,10 +396,7 @@ function mountCodeMirror() {
     active.replaceSelections(active.listSelections().map(() => event.key), 'end', '+input');
   });
   editor.on('renderLine', renderIndentGuides);
-  editor.on('change', () => {
-    tabMovesFocus = false;
-    dirty();
-  });
+  editor.on('change', dirty);
   editor.on('update', () => {
     // CodeMirrorのガター内にある警告ボタンを読み上げ対象にする。
     for (const marker of editor.getWrapperElement().querySelectorAll('.error-hint-marker')) marker.closest('.CodeMirror-gutter-wrapper')?.removeAttribute('aria-hidden');
@@ -1324,7 +1316,13 @@ function renderCourseQuestionWork() {
   renderCourseSave(q, ref, browser, cloud);
   const checksComplete = exerciseCheckKey === key && $('course-exercise-check-count').dataset.tone === 'success';
   const [label = '', tone = ''] = submission ?? [];
+  const score = cloudPanel?.courseResult?.(q);
   setStatusText($('course-exercise-submit-status'), checksComplete && label === '未提出' ? '動作確認済み・未提出' : label, tone);
+  const scoreNode = $('course-exercise-score');
+  const scoreLabel = score ? '最新の得点 ' + score : '';
+  if (scoreNode.textContent !== scoreLabel) scoreNode.textContent = scoreLabel;
+  scoreNode.hidden = $('course-exercise-results-open').hidden = !score;
+  $('course-exercise-star-note').hidden = !cloudPanel?.client?.policy?.(q)?.checks.some(check => check.points > 0);
   if (historyView && sameHistory(historyView) && !historyView.opening) historyChoices(historyView);
 }
 function updateProgress() {
@@ -1685,7 +1683,6 @@ function buildQuestionGroup(group, level = 3, collapsible = false) {
   return li;
 }
 function renderOutput() {
-  courseSenpai?.update();
   if (question.kind === 'explanation') {
     $('run').disabled = true;
     advicePanel?.contextChanged();
@@ -1702,6 +1699,7 @@ function renderOutput() {
     result.setupCode !== (effectiveSetupCode(question) || '') || result.stdin !== stdin);
   $('result-note').hidden = !changed;
   $('result-note').textContent = changed ? '表示中の出力は変更前の結果です。' : '';
+  courseSenpai?.update();
   const workRun = $('course-work-run');
   workRun.hidden = !canVersionDraft(question) || isExampleStep(question) || !!exerciseStudy(question) || runner.active || !!changed;
   if (!workRun.hidden) workRun.textContent = result || currentEntry().practiced ? 'この版で実行済み' : 'この版は未実行';
@@ -1838,6 +1836,9 @@ function courseSenpaiGuide() {
     return control('error', '止まった場所を「エラーを探す」で確かめよう。', 'find-errors', 'エラーを探す', 'hint');
   }
   if (example) {
+    if (!$('result-note').hidden) {
+      return control('example-changed', 'コードを変更したね。もう一度実行して、今の出力を確かめよう。', 'run', 'もう一度実行', 'hint');
+    }
     const check = available('py21-practice-next');
     if (check?.classList.contains('primary')) {
       return study(action('checked-' + check.textContent, '確認できたね。続きへ進もう。', check, check.textContent, 'resolved'), 'reviewed');
@@ -1867,8 +1868,12 @@ function courseSenpaiGuide() {
     return control('submit', '動作を確かめたら、設問の末尾から提出しよう。', 'formal-submit', '提出欄へ', 'resolved', true);
   }
   if (status === '提出済み') {
-    return study(action('submitted', 'この問題は提出済みです。左の一覧から次の問題を選ぼう。', null, '', 'resolved'),
-      'reviewed', { body: $('prompt'), sample: question.templateCode });
+    if (available('course-exercise-results-open')) {
+      return control('exercise-result', '提出済みです。得点と、どの条件を満たしたか確かめよう。次の問題は「問題一覧」から選べるよ。',
+        'course-exercise-results-open', '採点結果を見る', 'resolved');
+    }
+    const list = available('course-list-toggle') ?? available('course-list-title');
+    return action('submitted', '提出済みです。「問題一覧」から次の問題を選ぼう。', list, '問題一覧へ', 'resolved', list?.id === 'course-list-title');
   }
   if (unchecked?.getClientRects().length && !unchecked.disabled) {
     return study(action('exercise-check', 'コードを書いたら、動作確認の条件を一つずつ試そう。', unchecked, '動作確認へ', 'normal', true),
@@ -2657,7 +2662,7 @@ function suspendTrialWorkspace() {
   $('error-history-status').textContent = '';
   renderErrorSearchRecord();
   py21Quiz?.reset();
-  productionCourse?.activities.reset();
+  productionCourse?.activities.suspend();
   productionPanel?.reset();
   if (runner.active) runner.stop('試用アカウントの接続を確認するため停止しました。');
   for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
@@ -2669,6 +2674,7 @@ function useTrialStorage(scoped) {
   store = new DraftStore(scoped);
   confirmationStore = new ConfirmationStore(scoped, { includesVersion });
   trialStoragePrefix = scoped.prefix;
+  productionCourse?.activities.useWorkspace(trialStoragePrefix);
   catalog = null; selectedSet = null; question = null;
   entries.clear(); docs.clear(); outputs.clear(); selectedDraftVersions.clear(); practicePositions.clear(); questionGroupTitles.clear();
   practiceComparisonRows = '';
@@ -2734,7 +2740,7 @@ function courseExerciseSubmission(q) {
 }
 function courseExerciseEvaluation(q, rating) {
   if (q.kind === 'observation') return '評価対象外';
-  if (rating?.total > 0 && rating.earned != null) return '試用評価 ★' + rating.earned + '/' + rating.total;
+  if (rating?.total > 0 && rating.earned != null) return 'コード条件 ★' + rating.earned + '/' + rating.total;
   if (!cloudPanel?.connected && !rating?.total) return '評価未確認';
   const graded = rating?.total > 0 || cloudPanel?.client?.policy?.(q)?.checks.some(check => check.points > 0);
   return graded ? '' : '評価対象外';
@@ -2785,7 +2791,7 @@ async function init() {
   let productionOptions;
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
-      import('./production-test-ui.mjs?v=senpai-review1'),
+      import('./production-test-ui.mjs?v=astra-max-fixes1'),
       import('./production-test-connection.mjs?v=senpai-history-fixes2')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
@@ -2814,7 +2820,7 @@ async function init() {
     ]);
     py21 = rules;
     py21Course = course;
-    const { Py21QuizPanel } = await import('./py21-quiz.mjs?v=senpai-review1');
+    const { Py21QuizPanel } = await import('./py21-quiz.mjs?v=astra-max-fixes1');
     py21Quiz = new Py21QuizPanel({
       store: () => confirmationStore, openDialog,
       open: () => {
@@ -2848,7 +2854,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=senpai-history-fixes2')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=astra-max-fixes1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     renderCourseWork: () => {
       renderCourseQuestionWork();
@@ -2871,7 +2877,7 @@ async function init() {
     courseLesson: q => !!productionTest && !!lessonStep(q),
     flushErrorHistory: productionPanel ? async () => { await pendingRecords(); return productionPanel.flushErrors(); } : undefined,
     canConnect: () => !productionTestSchool || !!productionPublicCatalog,
-    workspaceHasUnsaved: () => !!(unpersistedDrafts.size || trialRecordFailures.size || confirmationStore.hasUnpersistedChanges() || confirmationPanel.unrecorded()),
+    workspaceHasUnsaved: () => !!(unpersistedDrafts.size || trialRecordFailures.size || confirmationStore.hasUnpersistedChanges() || confirmationPanel.unrecorded() || py21Quiz?.hasUnsaved() || productionPanel?.quiz.hasUnsaved()),
     onTrialReady: (session, { offline = false } = {}) => {
       trialSuspended = false;
       const recovery = $('course-reconnect-panel'), recovering = recovery.contains(document.activeElement);
@@ -2932,7 +2938,7 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=senpai-history-fixes2');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=astra-max-fixes1');
       courseSenpai = createCourseSenpai({
         ...helpOptions, closeMenus, guide: courseSenpaiGuide, currentRun: () => diagnosticRun()?.runId,
         refreshEditor: () => cm?.refresh(), unitTitle: productionTest.title,
@@ -2991,6 +2997,12 @@ async function init() {
   $('input-mode').textContent = interactive ? '空欄のまま実行すると、出力欄からその都度入力できます。まとめて渡す場合は1回分ずつ改行してください。' : 'このブラウザでは、値を1回分ずつ改行して指定してください。出力欄での逐次入力にはGoogle Chromeを使用できます。';
   $('run').addEventListener('click', () => runner.active ? runner.stop() : run());
   $('find-errors').addEventListener('click', findErrors);
+  $('course-exercise-results-open').addEventListener('click', event => {
+    event.stopPropagation();
+    closeMenus();
+    $('status-menu').open = true;
+    $('formal-score').focus();
+  });
   $('status-menu').addEventListener('toggle', event => {
     if (event.currentTarget.open) renderErrorSearchRecord();
   });
@@ -3137,15 +3149,16 @@ async function init() {
   addEventListener('beforeunload', e => {
     const demoPending = demoConfirmationStore?.pending.size ||
       (demoConfirmationStore?.lastError && (Object.keys(demoRead).length || demoConfirmationStore.snapshot().trials.length));
-    if (courseRetry?.unsaved() || productionCourse?.activities.hasUnsaved() || unpersistedDrafts.size || trialWrites.size || trialRecordFailures.size || confirmationStore.pending.size ||
+    if (courseRetry?.unsaved() || productionCourse?.activities.hasUnsaved() || py21Quiz?.hasUnsaved() || productionPanel?.quiz.hasUnsaved() || unpersistedDrafts.size || trialWrites.size || trialRecordFailures.size || confirmationStore.pending.size ||
         confirmationStore.hasUnpersistedChanges() || demoPending || confirmationPanel.unrecorded() || cloudPanel?.unsaved()) {
       e.preventDefault();
       e.returnValue = '';
     }
   });
-  addEventListener('pagehide', () => {
+  addEventListener('pagehide', event => {
     courseRetry?.close();
-    productionCourse?.activities.reset();
+    if (event.persisted) productionCourse?.activities.suspend();
+    else productionCourse?.activities.dispose();
     runner.dispose();
     advicePanel.dispose();
   });
@@ -3169,7 +3182,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry] = await Promise.all([
-        import('./production-course.mjs?v=20261224-course-header'), import('./course-retry.mjs?v=20261220-work-history-fixes')
+        import('./production-course.mjs?v=astra-max-fixes1'), import('./course-retry.mjs?v=20261220-work-history-fixes')
       ]);
       setupCourseRetry(retry);
       const { py21ValidationLessonSet } = productionTest.id === 'py21'

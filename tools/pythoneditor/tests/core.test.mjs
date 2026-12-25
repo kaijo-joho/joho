@@ -28,6 +28,16 @@ const entry={questionId:q.questionId,version:q.version,code:'first',stdin:'',upd
 a.write(entry);a.write(entry,'manual');
 assert.throws(()=>b.write({...entry,code:'competing'}),/競合/);
 const count=data.length;
+// 復元候補を眺めても、別のタブの下書きを更新したことにはしない。
+const restoreData = new Storage(), earlier = new DraftStore(restoreData), newer = new DraftStore(restoreData);
+earlier.write(entry);
+newer.read(q);
+newer.write({ ...entry, code: '別のタブの下書き' });
+assert.equal(earlier.candidates(q).find(candidate => candidate.kind === 'auto').entry.code, '別のタブの下書き');
+assert.throws(() => earlier.write({ ...entry, code: 'このタブで編集を続ける' }), /競合/);
+assert.equal(newer.read(q).code, '別のタブの下書き');
+assert.ok(earlier.candidates(q).some(candidate => candidate.kind === 'archive' && candidate.entry.code === 'このタブで編集を続ける'));
+
 assert.throws(()=>b.write({...entry,code:'still competing'}),/競合/);assert.equal(data.length,count,'conflict does not create a backup every keystroke');
 assert.equal(a.read(q).code,'first');assert.equal(a.candidates(q).find(c=>c.kind==='archive').entry.code,'competing');
 a.archive(entry,'取込み前');a.write({...entry,code:'new'});assert.equal(a.read(q,'manual').code,'first');

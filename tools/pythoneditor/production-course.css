@@ -757,7 +757,11 @@ body[data-production-course] .output-content:not(:has(
   #execution:not(:has(#code-cell .CodeMirror-focused)) #course-output-tools:not(:has(button:not([hidden]))) { display: none; }
 }
 #course-exercise-submit { justify-content: flex-end; align-items: center; gap: .5em .8em; }
-#course-exercise-submit-status { margin: 0; overflow-wrap: anywhere; }
+#course-current-unit { margin: 0; font-size: .9em; overflow-wrap: anywhere; }
+.course-exercise-submission-status { flex: 1 1 12em; }
+.course-exercise-submission-status > p { margin: 0; overflow-wrap: anywhere; }
+#course-exercise-score { font-weight: 650; }
+#course-exercise-star-note { font-size: .9em; }
 #course-exercise-submit > button { display: inline-flex; align-items: center; gap: .5em; }
 #course-exercise-submit > button > svg { flex-shrink: 0; }
 body[data-production-course] #submit-dialog[open] {

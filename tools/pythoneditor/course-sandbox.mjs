@@ -1,5 +1,8 @@
+import { allowTabFocusWithEscape } from './code-keyboard.mjs?v=astra-max-fixes1';
 import { PythonRunner } from './runner.mjs?v=20261220-stage2';
 import { LIMITS } from './core.mjs';
+
+let hintNumber = 0;
 
 // 復習・追加練習専用。通常の下書き・実行履歴・提出の処理は呼び出さない。
 export function createSandbox(container, { code, setupCode = '', onFinish, onChange, inline = false }) {
@@ -39,6 +42,15 @@ export function createSandbox(container, { code, setupCode = '', onFinish, onCha
     extraKeys: { 'Cmd-Enter': enter, 'Ctrl-Enter': enter, 'Shift-Enter': enter,
       Tab: cm => cm.somethingSelected() ? cm.indentSelection('add') : cm.replaceSelection('    ', 'end') }
   });
+  if (editor) {
+    allowTabFocusWithEscape(editor);
+    const hint = document.createElement('p');
+    hint.className = 'sandbox-keyboard-hint';
+    hint.id = 'sandbox-keyboard-hint-' + ++hintNumber;
+    hint.textContent = 'Tabで字下げ。EscのあとTabまたはShift+Tabでコード欄を出られます。';
+    root.querySelector('.sandbox-actions').after(hint);
+    editor.getInputField().setAttribute('aria-describedby', hint.id);
+  }
   const keyboard = editor?.getInputField() ?? field;
   keyboard.setAttribute('aria-label', field.getAttribute('aria-label'));
   keyboard.addEventListener('keydown', event => {

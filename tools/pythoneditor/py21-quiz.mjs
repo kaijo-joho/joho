@@ -200,6 +200,7 @@ function appendQuestions(block, section, { answers, change, review, explanations
     if (['NUMBER', 'FLOAT', 'TEXT'].includes(item.type)) {
       const label = element('label', undefined, 'py21-quiz-number');
       const input = element('input');
+      input.dataset.quizAnswer = item.id;
       input.type = 'text'; input.inputMode = item.type === 'TEXT' ? 'text' : 'decimal'; input.maxLength = item.type === 'TEXT' ? 250 : 80; input.autocomplete = 'off';
       input.value = (retry ? answers[item.id] : mark?.selected ?? answers?.[item.id]) ?? '';
       input.addEventListener('input', () => change(item.id, input.value));
@@ -211,6 +212,7 @@ function appendQuestions(block, section, { answers, change, review, explanations
       const label = element('label', undefined, 'py21-quiz-option');
       const radio = element('input');
       radio.type = 'radio';
+      radio.dataset.quizAnswer = item.id;
       radio.name = (retry ? 'retry-' : 'quiz-') + item.id;
       radio.value = String(index);
       radio.checked = mark && !retry ? mark.selected === index : answers?.[item.id] === index;
@@ -296,12 +298,56 @@ function quizReview(content, quiz, review, explanations) {
   return { dirty: () => Object.keys(answers).length > 0 };
 }
 
-export function storedQuizDraft(store, key) {
+function parseDraft(record) {
   try {
-    const value = JSON.parse(store.response(key)?.answer ?? 'null');
+    const value = JSON.parse(record?.answer ?? 'null');
     return requestId(value?.attempt?.requestId) && value.answers && !Array.isArray(value.answers) &&
       typeof value.answers === 'object' && typeof value.pending === 'boolean' ? value : null;
   } catch { return null; }
+}
+
+export function storedQuizDraft(store, key) {
+  return parseDraft(store.response(key));
+}
+
+function answerChanges(base, answers) {
+  return [...new Set([...Object.keys(base), ...Object.keys(answers)])]
+    .filter(id => base[id] !== answers[id]);
+}
+
+function sameDraft(a, b) {
+  if (!a || !b) return a === b;
+  return a.attempt.requestId === b.attempt.requestId && a.pending === b.pending &&
+    !answerChanges(a.answers, b.answers).length;
+}
+
+function applyAnswers(target, source, ids) {
+  const answers = { ...target };
+  for (const id of ids) {
+    if (Object.hasOwn(source, id)) answers[id] = source[id];
+    else delete answers[id];
+  }
+  return answers;
+}
+
+function attemptChanged(saved) {
+  return Object.assign(new Error('別のタブで受験が切り替わったか、提出の受付が始まりました。'), {
+    code: 'quiz_attempt_changed', saved
+  });
+}
+
+export function mergeQuizAnswers(base, draft, saved, resolution) {
+  const changes = answerChanges(base.answers, draft.answers);
+  if (!changes.length) return saved;
+  if (!saved || base.attempt.requestId !== saved.attempt.requestId || saved.pending) throw attemptChanged(saved);
+  const conflicts = changes.filter(id => saved.answers[id] !== base.answers[id] && saved.answers[id] !== draft.answers[id]);
+  if (conflicts.some(id => !resolution?.ids.includes(id) || resolution.saved.answers[id] !== saved.answers[id])) {
+    throw Object.assign(new Error('別のタブで同じ設問の回答が変更されました。残す回答を選んでください。'), {
+      code: 'quiz_answers_conflict', saved, ids: conflicts
+    });
+  }
+  const applied = resolution?.useSaved ? changes.filter(id => !conflicts.includes(id)) : changes;
+  return { ...saved, answers: applyAnswers(saved.answers, draft.answers, applied) };
 }
 
 export class Py21QuizPanel {
@@ -311,6 +357,8 @@ export class Py21QuizPanel {
     this.attemptHistory = attemptHistory;
     this.draftKey = DRAFT;
     this.active = false;
+    this.editsByStore = new WeakMap();
+    this.unsavedEdits = new Set();
     this.reset();
     this.opener?.addEventListener('click', () => this.show());
     $('py21-quiz-start').addEventListener('click', () => this.load({ start: true }));
@@ -331,20 +379,16 @@ export class Py21QuizPanel {
     });
     $('py21-quiz-form').addEventListener('submit', event => {
       event.preventDefault();
-      if (!this.draft || this.draft.pending || this.busy || this.finished) return;
-      const count = this.items.length - this.countAnswers();
-      const note = $('py21-quiz-submit-note');
-      note.dataset.tone = count ? 'warning' : 'info';
-      note.textContent = count
-        ? '未回答が' + count + '問あります。この回答で試用提出しますか？'
-        : 'この回答を試用提出し、採点しますか？';
-      $('py21-quiz-submit').focus({ preventScroll: true });
-      this.host.openDialog($('py21-quiz-submit-dialog'));
+      void this.confirmSubmission();
     });
     $('py21-quiz-submit-confirm').addEventListener('click', () => {
+      const confirmed = this.confirmedDraft;
+      this.confirmedDraft = null;
       $('py21-quiz-submit-dialog').close();
-      this.submit();
+      if (confirmed) this.submit(confirmed);
     });
+    $('py21-quiz-conflict-local').addEventListener('click', () => this.resolveConflict(false));
+    $('py21-quiz-conflict-saved').addEventListener('click', () => this.resolveConflict(true));
     $('py21-quiz-form').addEventListener('copy', event => {
       const selection = document.getSelection();
       if (!this.active || this.finished || !selection || selection.isCollapsed ||
@@ -358,7 +402,8 @@ export class Py21QuizPanel {
     this.close();
     this.client = null;
     this.available = false;
-    this.draft = null;
+    this.edit = { draft: null, base: null, writes: Promise.resolve(), conflict: null };
+    this.confirmedDraft = null;
     this.quiz = null;
     this.result = null;
     this.latest = null;
@@ -369,7 +414,6 @@ export class Py21QuizPanel {
     this.expired = false;
     this.unavailable = false;
     this.busy = false;
-    this.writes = Promise.resolve();
     this.sectionJumps = [];
     this.sectionPosition = null;
     if (this.opener) this.opener.hidden = true;
@@ -378,6 +422,8 @@ export class Py21QuizPanel {
     $('py21-quiz-jumps').replaceChildren();
     $('py21-quiz-jumps').hidden = true;
     $('py21-quiz-status').textContent = '';
+    $('py21-quiz-conflict').hidden = true;
+    $('py21-quiz-conflict-answers').replaceChildren();
     $('py21-quiz-results').replaceChildren();
     if (this.attemptHistory) {
       $('py21-quiz-history').open = false;
@@ -392,7 +438,14 @@ export class Py21QuizPanel {
     this.client = client;
     this.available = available;
     if (!available) return;
-    this.draft = storedQuizDraft(this.host.store(), this.draftKey);
+    const store = this.host.store();
+    if (!this.editsByStore.has(store)) this.editsByStore.set(store, new Map());
+    const edits = this.editsByStore.get(store);
+    if (!edits.has(draftKey)) {
+      const draft = storedQuizDraft(store, draftKey);
+      edits.set(draftKey, { draft, base: draft, writes: Promise.resolve(), conflict: null });
+    }
+    this.edit = edits.get(draftKey);
     if (this.opener) this.opener.hidden = false;
     if (!client) return;
     client.call('py21QuizStatus', { scopeId: client.session.scopeId }).then(value => {
@@ -402,6 +455,11 @@ export class Py21QuizPanel {
       this.host.changed();
     }).catch(() => {});
   }
+  get draft() { return this.edit.draft; }
+  set draft(value) { this.edit.draft = value; }
+  get writes() { return this.edit.writes; }
+  get conflict() { return this.edit.conflict; }
+  hasUnsaved() { return this.unsavedEdits.size > 0; }
   get items() { return this.quiz?.sections.flatMap(section => section.items) ?? []; }
   countAnswers(items = this.items) {
     const answers = this.draft?.answers ?? {};
@@ -444,7 +502,7 @@ export class Py21QuizPanel {
     const draft = this.draft;
     this.close();
     if (client && draft) this.writes.then(() => {
-      if (this.client === client) return this.host.saveCloud();
+      if (this.client === client && !this.conflict && !this.unsavedEdits.has(this.edit)) return this.host.saveCloud();
     }).catch(() => {});
   }
   async load({ start = false, restoreSection = false } = {}) {
@@ -455,23 +513,34 @@ export class Py21QuizPanel {
       this.render();
       return;
     }
-    const store = this.host.store();
-    const draft = this.draft ?? storedQuizDraft(store, this.draftKey);
-    const overview = this.attemptHistory && !start && !draft?.pending;
+    const store = this.host.store(), edit = this.edit;
     this.busy = true;
-    if (overview && this.finished) {
-      // 採点済み画面から戻ったときも、受験の入口を表示する。
-      this.quiz = this.result = this.draft = null;
-      this.finished = false;
-      this.renderFields();
-    }
     this.render();
     this.note('確認テストを読み込んでいます…');
     try {
+      if (start) await this.writes;
+      else if (!edit.conflict) await this.saveAnswers();
+      if (edit !== this.edit || client !== this.client) return;
+      const draft = edit.draft;
+      const overview = this.attemptHistory && !start && !draft?.pending;
+      if (overview && this.finished) {
+        // 採点済み画面から戻ったときも、受験の入口を表示する。
+        this.quiz = this.result = null;
+        this.finished = false;
+        this.renderFields();
+      }
       const value = await client.call('py21QuizOpen', { scopeId: client.session.scopeId,
         ...(overview ? { overview: true } : {}),
         ...(start ? { start: true } : draft ? { attempt: draft.attempt } : {}) });
       if (client !== this.client) return;
+      if (start) {
+        if (!requestId(value.attempt?.requestId)) throw new Error('受験番号を確認できません。');
+        await this.persist({ attempt: value.attempt, answers: {}, pending: false }, draft, store);
+      } else if (value.result && draft?.pending && draft.attempt.requestId === value.result.requestId) {
+        await this.persist({ ...draft, pending: false }, draft, store);
+        if (client === this.client) await this.host.saveCloud().catch(() => {});
+      }
+      if (edit !== this.edit || client !== this.client) return;
       this.quiz = value.quiz;
       this.latest = submitted(value.latest) ? value.latest : null;
       this.statusKnown = true;
@@ -479,31 +548,24 @@ export class Py21QuizPanel {
       this.finished = !!value.result;
       this.expired = value.expired;
       this.unavailable = false;
-      this.draft = start ? { attempt: value.attempt, answers: {}, pending: false } : value.completed ? null : draft;
-      if (this.result && this.draft?.attempt.requestId === this.result.requestId) {
-        this.draft = { ...this.draft, pending: false };
-      }
       if (this.attemptHistory) {
         this.historyEntries = (Array.isArray(value.history) ? value.history : [this.latest]).filter(submitted);
         this.renderHistory();
       }
       this.renderFields();
-      if (start || this.result && draft?.pending) {
-        await this.persist(this.draft, store);
-        if (this.result && client === this.client) await this.host.saveCloud().catch(() => {});
-      }
-      if (client !== this.client) return;
       const pending = !this.finished && this.draft?.pending;
       const tone = value.expired || pending ? 'warning' : this.finished ? 'success' : 'info';
-      this.note(value.expired ? '受験の有効期限が切れました。新しく受験できます。'
+      this.note(edit.conflict?.message ?? (value.expired ? '受験の有効期限が切れました。新しく受験できます。'
         : this.finished ? '採点結果を保存しました。'
           : pending ? '提出結果を照会できます。同じ回答での再送もできます。'
-            : value.attempt && !start ? '保存していた回答から再開しました。' : '', tone);
+            : value.attempt && !start ? '保存していた回答から再開しました。' : ''), edit.conflict ? 'warning' : tone);
     } catch (error) {
       if (client !== this.client) return;
       if (error.code === 'quiz_attempt_invalid') this.expired = true;
-      this.unavailable = true;
-      this.note(error.message || '問題の取得を確認できません。', this.expired ? 'warning' : 'error');
+      if (!this.showConflict(error)) {
+        this.unavailable = true;
+        this.note(error.message || '問題の取得を確認できません。', this.expired ? 'warning' : 'error');
+      }
     } finally {
       if (client === this.client) {
         this.busy = false;
@@ -526,72 +588,219 @@ export class Py21QuizPanel {
     status.dataset.tone = tone;
     status.textContent = message;
   }
-  persist(draft, store = this.host.store()) {
-    const record = { answer: JSON.stringify(draft) };
-    const key = this.draftKey;
-    const save = this.writes.catch(() => {}).then(async () => {
-      await store.setResponse(key, record);
-      if (store.lastError) throw store.lastError;
+  async persist(draft, expected, store = this.host.store()) {
+    const edit = this.edit;
+    const record = await store.updateResponse(this.draftKey, current => {
+      const saved = parseDraft(current);
+      if (expected?.pending && draft && !draft.pending && sameDraft(saved, draft)) return current;
+      if (!sameDraft(saved, expected) || current && !saved && current.answer !== 'null') throw attemptChanged(saved);
+      return { answer: JSON.stringify(draft) };
     });
-    this.writes = save;
-    return save;
+    edit.draft = edit.base = parseDraft(record);
+    this.unsavedEdits.delete(edit);
   }
-  change(id, index) {
-    if (!this.draft || this.draft.pending || this.finished || this.busy) return;
-    const answers = { ...this.draft.answers, [id]: index };
-    if (typeof index === 'string' && !index.trim()) delete answers[id];
-    this.draft = { ...this.draft, answers };
-    this.render();
-    this.host.changed();
-    const draft = this.draft;
-    this.persist(draft).then(() => {
-      if (draft === this.draft) this.note(this.host.renderWork ? '' : '回答をブラウザに保存しました。', 'success');
+  saveAnswers(resolution) {
+    const { edit, draftKey } = this;
+    const store = this.host.store();
+    edit.writes = edit.writes.catch(() => {}).then(async () => {
+      const requested = edit.draft;
+      const base = edit.base;
+      const record = await store.updateResponse(draftKey, current => {
+        const saved = parseDraft(current);
+        if (!requested || !base || !answerChanges(base.answers, requested.answers).length) return current;
+        const merged = mergeQuizAnswers(base, requested, saved, resolution);
+        return { answer: JSON.stringify(merged) };
+      });
+      const saved = parseDraft(record);
+      const changedAttempt = requested && saved?.attempt.requestId !== requested.attempt.requestId;
+      const startedReceipt = requested && !requested.pending && saved?.pending;
+      if (changedAttempt || startedReceipt) throw attemptChanged(saved);
+      // ロックを待つ間に入力した値を、新しく読み込んだ回答に重ねる。
+      const queued = requested && edit.draft ? answerChanges(requested.answers, edit.draft.answers) : [];
+      edit.base = saved;
+      edit.draft = queued.length && saved ? { ...saved, answers: applyAnswers(saved.answers, edit.draft.answers, queued) } : saved;
+      edit.conflict = null;
+      if (sameDraft(edit.draft, saved)) this.unsavedEdits.delete(edit);
+      if (edit !== this.edit || !this.active) return;
+      this.syncAnswerFields();
+      if (!this.busy) {
+        this.note(this.host.renderWork ? '' : '回答をブラウザに保存しました。', 'success');
+        this.render();
+        this.host.changed();
+      }
     }).catch(error => {
-      if (draft === this.draft) this.note(error.message, 'error');
+      if (error.code === 'quiz_attempt_changed' || error.code === 'quiz_answers_conflict') edit.conflict = error;
+      if (edit === this.edit && this.active && !this.showConflict(error) && !this.busy) this.note(error.message, 'error');
+      throw error;
     });
+    return edit.writes;
   }
-  async saveCloud() {
-    const client = this.client;
-    if (!this.draft || !client || this.busy) return;
+  syncAnswerFields() {
+    if (this.finished) return;
+    const answers = this.draft?.answers ?? {};
+    for (const input of $('py21-quiz-questions').querySelectorAll('[data-quiz-answer]')) {
+      const value = answers[input.dataset.quizAnswer];
+      if (input.type === 'radio') input.checked = String(value) === input.value;
+      else if (input.value !== (value ?? '')) input.value = value ?? '';
+    }
+  }
+  showConflict(error) {
+    if (!['quiz_attempt_changed', 'quiz_answers_conflict'].includes(error.code)) return false;
+    this.edit.conflict = error;
+    this.note(error.message, 'warning');
+    this.render();
+    return true;
+  }
+  renderConflict() {
+    const conflict = this.conflict;
+    $('py21-quiz-conflict').hidden = !conflict;
+    if (!conflict) return;
+    const { saved, ids } = conflict;
+    const list = $('py21-quiz-conflict-answers');
+    list.replaceChildren();
+    for (const section of this.quiz?.sections ?? []) {
+      for (const item of section.items.filter(item => ids?.includes(item.id))) {
+        const label = value => typeof value === 'number' ? item.choices[value] : value;
+        const local = label(this.draft?.answers[item.id]) ?? '未回答';
+        const other = label(saved.answers[item.id]) ?? '未回答';
+        list.append(element('li', '問' + section.number + '(' + item.number + ')　このタブ「' + local + '」　保存済み「' + other + '」'));
+      }
+    }
+    const local = $('py21-quiz-conflict-local'), other = $('py21-quiz-conflict-saved');
+    local.hidden = !ids;
+    other.textContent = ids ? '競合した設問は保存済みの回答を使う' : '控えを残して保存済みの受験を開く';
+    local.disabled = other.disabled = this.busy;
+  }
+  async resolveConflict(useSaved) {
+    const edit = this.edit, conflict = edit.conflict;
+    if (!conflict || this.busy) return;
     this.busy = true;
     this.render();
     try {
-      await this.persist(this.draft);
+      if (conflict.ids) {
+        await this.saveAnswers({ ...conflict, useSaved });
+      } else {
+        const store = this.host.store(), key = this.draftKey;
+        const record = await store.updateResponse(key, current => {
+          const saved = parseDraft(current);
+          if (!sameDraft(saved, conflict.saved)) throw attemptChanged(saved);
+          if (edit.draft && !sameDraft(edit.draft, saved)) {
+            const snapshot = store.snapshot();
+            snapshot.responses[key] = { answer: JSON.stringify(edit.draft) };
+            store.backup('別の受験を開く前の確認テストの回答', snapshot);
+          }
+          return current;
+        });
+        edit.base = edit.draft = parseDraft(record);
+        edit.conflict = null;
+        this.unsavedEdits.delete(edit);
+      }
+    } catch (error) {
+      if (edit === this.edit && !this.showConflict(error)) this.note(error.message, 'error');
+      return;
+    } finally {
+      if (edit === this.edit) { this.busy = false; this.render(); }
+    }
+    if (edit !== this.edit) return;
+    if (conflict.ids) {
+      this.note('回答をブラウザに保存しました。', 'success');
+      $('py21-quiz-count').focus({ preventScroll: true });
+    } else {
+      this.quiz = this.result = null;
+      this.finished = false;
+      this.renderFields();
+      await this.load();
+    }
+  }
+  change(id, index) {
+    if (!this.draft || this.draft.pending || this.finished || this.busy || this.conflict) return;
+    const answers = { ...this.draft.answers, [id]: index };
+    if (typeof index === 'string' && !index.trim()) delete answers[id];
+    this.draft = { ...this.draft, answers };
+    this.unsavedEdits.add(this.edit);
+    this.render();
+    this.host.changed();
+    this.saveAnswers().catch(() => {});
+  }
+  async confirmSubmission() {
+    const { edit, client } = this;
+    if (!client || !this.draft || this.draft.pending || this.busy || this.finished || this.conflict) return;
+    this.busy = true;
+    try {
+      await this.saveAnswers();
+      if (edit !== this.edit || client !== this.client || !this.active || !this.countAnswers()) return;
+      this.confirmedDraft = this.draft;
+      const count = this.items.length - this.countAnswers();
+      const note = $('py21-quiz-submit-note');
+      note.dataset.tone = count ? 'warning' : 'info';
+      note.textContent = count
+        ? '未回答が' + count + '問あります。この回答で試用提出しますか？'
+        : 'この回答を試用提出し、採点しますか？';
+      $('py21-quiz-submit').focus({ preventScroll: true });
+      this.host.openDialog($('py21-quiz-submit-dialog'));
+    } catch (error) {
+      if (edit === this.edit && !this.showConflict(error)) this.note(error.message, 'error');
+    } finally {
+      if (edit === this.edit) { this.busy = false; this.render(); }
+    }
+  }
+  async saveCloud() {
+    const client = this.client;
+    if (!this.draft || !client || this.busy || this.conflict) return;
+    this.busy = true;
+    this.render();
+    try {
+      await this.saveAnswers();
       if (client !== this.client) return;
       const state = await this.host.saveCloud();
       if (client === this.client) this.note(state.saved
         ? this.host.renderWork ? '' : '途中の回答をクラウドに保存しました。'
         : 'クラウドへの保存を確認できません。ブラウザに回答を保持しています。', state.saved ? 'success' : 'warning');
     } catch (error) {
-      if (client === this.client) this.note(error.message, 'error');
+      if (client === this.client && !this.showConflict(error)) this.note(error.message, 'error');
     } finally {
       if (client === this.client) { this.busy = false; this.render(); }
     }
   }
-  async submit() {
-    const client = this.client;
-    if (!client || !this.draft || this.busy || this.finished || this.expired || !Object.keys(this.draft.answers).length) return;
+  async submit(confirmed = this.draft) {
+    const { client, edit } = this;
+    if (!client || !confirmed || this.busy || this.finished || this.expired || this.conflict ||
+        !Object.keys(confirmed.answers).length) return;
     const store = this.host.store();
-    const previous = this.draft;
-    const frozen = this.draft = { ...previous, pending: true };
-    let mayHaveSent = previous.pending;
     this.busy = true;
     this.render();
+    let mayHaveSent = confirmed.pending;
     try {
       this.note('送信前に回答をブラウザへ保存しています…');
-      await this.persist(frozen, store);
-      if (this.client !== client) return;
+      await this.writes;
+      if (edit !== this.edit || this.client !== client) return;
+      const frozen = { ...confirmed, pending: true };
+      try {
+        await this.persist(frozen, confirmed, store);
+      } catch (error) {
+        if (error.code === 'quiz_attempt_changed' && error.saved && !error.saved.pending &&
+            error.saved.attempt.requestId === confirmed.attempt.requestId) {
+          // 確認ダイアログを開いた後の回答変更を取り込み、送信は再確認後に行う。
+          edit.base = edit.draft = error.saved;
+          if (edit === this.edit) {
+            this.syncAnswerFields();
+            this.note('回答が別のタブで更新されました。表示中の回答を見直してから提出してください。', 'warning');
+          }
+          return;
+        }
+        throw error;
+      }
+      if (edit !== this.edit || this.client !== client) return;
       this.note('回答を送信しています…');
       mayHaveSent = true;
       const result = await client.call('py21QuizSubmit', {
         scopeId: client.session.scopeId, attempt: frozen.attempt, answers: frozen.answers
       });
-      if (this.client !== client) return;
+      if (edit !== this.edit || this.client !== client) return;
       if (!submitted(result) || result.requestId !== frozen.attempt.requestId) throw new Error('この受験の採点結果を確認できません。');
       this.result = this.latest = result;
       this.statusKnown = true;
       this.finished = true;
-      this.draft = { ...frozen, pending: false };
       this.note('試用提出を受け付け、採点結果を保存しました。', 'success');
       if (this.attemptHistory) {
         const { requestId, version, receivedAt, score, maxScore } = result;
@@ -604,22 +813,17 @@ export class Py21QuizPanel {
       sizeRadioChoices($('py21-quiz-questions'));
       if (this.active) $('py21-quiz-results').focus();
       this.host.changed();
-      await this.persist(this.draft);
+      await this.persist({ ...frozen, pending: false }, frozen);
       if (this.client === client) await this.host.saveCloud().catch(() => {});
     } catch (error) {
-      if (this.client === client) {
-        if (!mayHaveSent) {
-          this.draft = previous;
-          // 保存処理がメモリ上に残した受付状態も、送信前の回答へ戻す。
-          await this.persist(previous, store).catch(() => {});
-          if (this.client === client) this.note('回答をブラウザへ保存できなかったため、送信していません。回答を残したまま、もう一度提出できます。', 'error');
-        } else {
-          if (error.code === 'quiz_attempt_expired') this.expired = true;
-          this.note(error.message || '採点結果を確認できません。', this.expired ? 'warning' : 'error');
-        }
+      if (edit === this.edit && client === this.client && !this.showConflict(error)) {
+        if (error.code === 'quiz_attempt_expired') this.expired = true;
+        this.note(!mayHaveSent
+          ? '回答をブラウザへ保存できなかったため、送信していません。回答を残したまま、もう一度提出できます。'
+          : error.message || '採点結果を確認できません。', this.expired ? 'warning' : 'error');
       }
     } finally {
-      if (this.client === client) { this.busy = false; this.render(); this.host.changed(); }
+      if (edit === this.edit && client === this.client) { this.busy = false; this.render(); this.host.changed(); }
     }
   }
   renderFields() {
@@ -753,23 +957,24 @@ export class Py21QuizPanel {
   }
   render() {
     this.host.renderWork?.();
+    this.renderConflict();
     const pending = !!this.draft?.pending;
     const taking = !!this.quiz && !!this.draft && !this.finished && !this.expired && !this.unavailable;
     $('py21-quiz-form').hidden = !taking && !this.finished;
-    for (const field of $('py21-quiz-questions').querySelectorAll('fieldset')) setQuestionLocked(field, !taking || this.busy || pending);
+    for (const field of $('py21-quiz-questions').querySelectorAll('fieldset')) setQuestionLocked(field, !taking || this.busy || pending || !!this.conflict);
     const begin = $('py21-quiz-start');
-    begin.hidden = !this.client || this.busy || taking || this.unavailable && !this.expired;
+    begin.hidden = !this.client || this.busy || !!this.conflict || taking || this.unavailable && !this.expired;
     begin.textContent = this.draft || this.finished || this.latest ? '新しく受験する' : '受験を開始する';
     $('py21-quiz-intro').hidden = begin.hidden || this.finished;
     const lookup = $('py21-quiz-lookup');
-    lookup.hidden = !this.client || this.busy || !(this.unavailable || pending && !this.finished);
+    lookup.hidden = !this.client || this.busy || !!this.conflict || !(this.unavailable || pending && !this.finished);
     lookup.textContent = pending ? '結果を照会' : '読み込み直す';
     $('py21-quiz-resend').hidden = !this.client || !taking || !pending;
-    $('py21-quiz-resend').disabled = this.busy;
+    $('py21-quiz-resend').disabled = this.busy || !!this.conflict;
     $('py21-quiz-save').hidden = !this.client || !taking || pending;
-    $('py21-quiz-save').disabled = this.busy;
+    $('py21-quiz-save').disabled = this.busy || !!this.conflict;
     $('py21-quiz-submit').hidden = !taking || pending;
-    $('py21-quiz-submit').disabled = !this.client || this.busy || !Object.keys(this.draft?.answers ?? {}).length;
+    $('py21-quiz-submit').disabled = !this.client || this.busy || !!this.conflict || !Object.keys(this.draft?.answers ?? {}).length;
     const jumps = $('py21-quiz-jumps');
     const progress = $('py21-quiz-progress');
     jumps.hidden = !this.active || (!taking && !this.finished) || !this.sectionJumps.length;

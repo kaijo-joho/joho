@@ -55,7 +55,7 @@ export class DraftStore {
     const items = [];
     for (const kind of ['auto', 'manual']) {
       try {
-        const value = this.read(entry, kind);
+        const value = this.readRecord(entry, kind)?.entry;
         if (value) items.push({ kind, entry: value, label: kind === 'auto' ? '自動保存' : '明示保存' });
       } catch (error) {
         if (!onError) throw error;

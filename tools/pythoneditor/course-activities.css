@@ -83,3 +83,11 @@ dialog.practice-dialog { width: min(760px,calc(100vw - 16px)); max-height: 92dvh
   dialog.practice-dialog { padding-inline: 12px; }
   .practice-heading h2 { font-size: 1.1em; }
 }
+
+.sandbox-keyboard-hint { margin: .4em 0; color: var(--muted); font-size: .85em; }
+.practice-restore {
+  margin-block-end: .8em;
+  border-inline-start: 3px solid var(--accent);
+  padding: .4em .8em;
+}
+.practice-restore p { margin-block: 0 .35em; }

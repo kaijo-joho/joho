@@ -12,7 +12,7 @@
   position: fixed;
   z-index: 9;
   inset-inline-end: max(12px, env(safe-area-inset-right));
-  inset-block-end: max(12px, env(safe-area-inset-bottom));
+  inset-block-end: calc(max(12px, env(safe-area-inset-bottom)) + var(--senpai-lift, 0px));
   display: flex;
   align-items: flex-end;
   gap: 8px;

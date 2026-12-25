@@ -12,13 +12,13 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Mono:ital,wght@0,100..700&amp;display=swap">
   <link rel="stylesheet" href="editor.css?v=senpai-history-fixes1">
   <link rel="stylesheet" href="py21.css?v=20261224-quiz-icons">
-  <link rel="stylesheet" href="production-course.css?v=20261224-course-header">
-  <link rel="stylesheet" href="course-activities.css?v=roboto-mono1">
+  <link rel="stylesheet" href="production-course.css?v=astra-max-fixes1">
+  <link rel="stylesheet" href="course-activities.css?v=astra-max-fixes1">
   <link rel="stylesheet" href="advice.css?v=20261217-error-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
   <link rel="stylesheet" href="../shared/help-panel.css">
   <link rel="stylesheet" href="../shared/help-panel-embed.css?v=help-desk-entry-20261210-r1" integrity="sha384-2nBn89/znRsXRIQ+Giax2MgiiXNo6MXmupcUtsLwuUCe/QnjYn9ktAMIKwwCRuUm" crossorigin="anonymous">
-  <link rel="stylesheet" href="course-senpai.css?v=senpai-history-fixes1">
+  <link rel="stylesheet" href="course-senpai.css?v=astra-max-fixes1">
   <link rel="stylesheet" href="../shared/help-chat.css?v=1">
   <link rel="stylesheet" href="../htmleditor/vendor/codemirror.min.css">
   <link rel="stylesheet" href="vendor/katex.min.css">
@@ -34,7 +34,7 @@
   <script defer src="vendor/auto-render.min.js"></script>
   <script defer src="../../js/display_settings.js?v=display-settings-20261026-r1" integrity="sha384-mjOLf/HR609aWS9h46tGYa59S393hVpH432c5YV8/BhhXQcm1ic9yMwLAmcsLuA/" crossorigin="anonymous"></script>
   <script defer src="../../js/display_settings_ui.js?v=display-settings-20261026-r1" integrity="sha384-029272WHNXJuqSrj5agqjjZseUCfJCU6a3fm4BZjN5XxnTN6yYLGL6c8oVNWZsOc" crossorigin="anonymous"></script>
-  <script type="module" src="editor.mjs?v=senpai-history-fixes2"></script>
+  <script type="module" src="editor.mjs?v=astra-max-fixes1"></script>
 </head>
 <body>
   <div id="editor-header">
@@ -98,7 +98,7 @@
       </section>
       <section class="formal-state" aria-label="採点と提出"><div class="cell-heading"><h3 id="formal-title">正式採点・提出</h3><span id="formal-status" role="status">接続前</span></div><p id="trial-mode-note" class="advice" hidden>対象者限定の試用です。試用評価は本番成績へ反映しません。</p><p id="formal-note">今年度は従来のColabで提出してください。</p>
         <div class="cloud-controls"><button id="formal-query" type="button" disabled>結果を照会</button><button id="formal-resume" type="button" disabled>採点・保存を再試行</button></div>
-        <p id="formal-score"></p><p id="formal-best"></p><p id="formal-time"></p><p id="formal-edited"></p><ul id="formal-checks"></ul><p id="formal-diagnostics"></p>
+        <p id="formal-score" tabindex="-1"></p><p id="formal-best"></p><p id="formal-time"></p><p id="formal-edited"></p><ul id="formal-checks"></ul><p id="formal-diagnostics"></p>
         <details id="formal-history-details" hidden><summary>再提出の履歴（最近20件）</summary><ol id="formal-history"></ol></details>
       </section>
       <section id="production-test-teacher" class="production-test-actions" aria-labelledby="production-test-teacher-title" hidden>
@@ -178,6 +178,7 @@
       <p id="question-nav-note" class="nav-note">進捗はこのブラウザでの作業状況です。</p>
     </nav>
     <main id="workspace">
+      <p id="course-current-unit" class="muted" aria-hidden="true" hidden></p>
       <p id="py21-practice-warning" class="notice" data-tone="warning" role="status" hidden></p>
       <section id="course-notice" class="cell" aria-labelledby="course-notice-title" hidden>
         <div class="cell-heading"><h2 id="course-notice-title" tabindex="-1"></h2></div>
@@ -233,6 +234,13 @@
           <ul id="py21-quiz-history-list"></ul>
         </details>
         <p id="py21-quiz-status" class="notice" role="status"></p>
+        <div id="py21-quiz-conflict" hidden>
+          <ul id="py21-quiz-conflict-answers"></ul>
+          <div class="py21-actions">
+            <button id="py21-quiz-conflict-local" type="button">競合した設問はこのタブの回答を使う</button>
+            <button id="py21-quiz-conflict-saved" type="button">保存済みの回答を使う</button>
+          </div>
+        </div>
         <p id="py21-quiz-intro" hidden>受験の有効時間は開始から2時間です。回答はこのブラウザに自動保存します。</p>
         <details class="py21-quiz-help">
           <summary>受験と再開のしかた</summary>
@@ -423,7 +431,12 @@
       </section>
       <div id="course-quiz-reviews" class="practice-suggestions" hidden></div>
       <div id="course-exercise-submit" class="py21-actions" hidden>
-        <p id="course-exercise-submit-status" class="status-text" role="status" tabindex="-1"></p>
+        <div class="course-exercise-submission-status">
+          <p id="course-exercise-submit-status" class="status-text" role="status" tabindex="-1"></p>
+          <p id="course-exercise-score" role="status" hidden></p>
+          <p id="course-exercise-star-note" class="muted" hidden>★はコード条件の達成数です。</p>
+        </div>
+        <button id="course-exercise-results-open" type="button" aria-controls="status-menu" hidden>採点結果を見る</button>
       </div>
       <div id="course-next-activity" hidden><button id="course-continue" type="button"></button></div>
     </main>

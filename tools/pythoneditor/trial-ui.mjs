@@ -307,6 +307,10 @@ export class TrialPanel {
     try { return this.client.pending(q) ? '受付確認中' : ''; }
     catch { return '送信控えを確認'; }
   }
+  courseResult(q) {
+    const receipt = this.connected && this.drafts?.connected && this.states.get(questionKey(q))?.receipt;
+    return receipt ? score(receipt.score) : '';
+  }
   courseSubmissionStatus(q) {
     if (this.connecting) return ['接続を確認中', 'info'];
     if (!this.connected || !this.drafts?.connected) return ['再接続が必要', 'warning'];

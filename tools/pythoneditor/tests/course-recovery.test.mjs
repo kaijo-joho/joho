@@ -1,27 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CourseChatArchive, conversationActivity, conversationWithinRetention, mergeConversation } from '../course-chat-archive.mjs';
-import { Py21QuizPanel } from '../py21-quiz.mjs';
+import { mergeQuizAnswers, Py21QuizPanel } from '../py21-quiz.mjs';
 
 function quizWithStorageFailure(pending) {
-  let saved, requests = 0, message;
+  const draft = { attempt: { requestId: 'a'.repeat(32) }, answers: { 'q-1-1': 1 }, pending };
+  let saved = draft, requests = 0, message;
   const store = {
-    lastError: null,
-    async setResponse(key, record) {
+    async updateResponse(key, update) {
       assert.equal(key, 'python-test-quiz-v1/py21');
-      saved = JSON.parse(record.answer);
-      this.lastError = saved.pending ? new Error('ブラウザ保存の失敗') : null;
+      const next = JSON.parse(update({ answer: JSON.stringify(saved) }).answer);
+      if (next.pending) throw new Error('ブラウザ保存の失敗');
+      saved = next;
+      return { answer: JSON.stringify(saved) };
     }
   };
-  const draft = { attempt: { requestId: 'a'.repeat(32) }, answers: { 'q-1-1': 1 }, pending };
   const panel = Object.assign(Object.create(Py21QuizPanel.prototype), {
-    draft,
+    edit: { draft, base: draft, writes: Promise.resolve(), conflict: null },
+    unsavedEdits: new Set(),
     draftKey: 'python-test-quiz-v1/py21',
     client: {
       session: { scopeId: 'fixture' },
       async call() { requests++; }
     },
-    writes: Promise.resolve(),
     host: { store: () => store, changed() {} },
     render() {},
     note(value) { message = value; }
@@ -45,6 +46,26 @@ test('結果未確認の試用提出は再送前の保存が失敗しても元�
   assert.deepEqual(panel.draft, draft);
   assert.equal(state().saved.pending, true);
   assert.equal(state().requests, 0);
+});
+
+test('同じ受験の別の設問は統合し、消した回答も反映する', () => {
+  const base = { attempt: { requestId: 'a'.repeat(32) }, answers: { q1: '1' }, pending: false };
+  const local = { ...base, answers: { q3: 0 } };
+  const saved = { ...base, answers: { q1: '1', q2: '2' } };
+  assert.deepEqual(mergeQuizAnswers(base, local, saved).answers, { q2: '2', q3: 0 });
+});
+
+test('同じ設問の競合を確認し、提示した値が変わった場合は上書きしない', () => {
+  const base = { attempt: { requestId: 'a'.repeat(32) }, answers: {}, pending: false };
+  const local = { ...base, answers: { q1: '1', q2: '2' } };
+  const saved = { ...base, answers: { q1: '3' } };
+  assert.throws(() => mergeQuizAnswers(base, local, saved), { code: 'quiz_answers_conflict', ids: ['q1'] });
+  assert.deepEqual(mergeQuizAnswers(base, local, saved, { ids: ['q1'], saved, useSaved: true }).answers, { q1: '3', q2: '2' });
+  assert.deepEqual(mergeQuizAnswers(base, local, saved, { ids: ['q1'], saved, useSaved: false }).answers, { q1: '1', q2: '2' });
+  const other = { ...base, answers: { q1: '4' } };
+  assert.throws(() => mergeQuizAnswers(base, local, other, { ids: ['q1'], saved, useSaved: false }), { code: 'quiz_answers_conflict' });
+  assert.throws(() => mergeQuizAnswers(base, local, { ...saved, pending: true }), { code: 'quiz_attempt_changed' });
+  assert.throws(() => mergeQuizAnswers(base, local, { ...saved, attempt: { requestId: 'b'.repeat(32) } }), { code: 'quiz_attempt_changed' });
 });
 
 test('相談履歴の接続が異常終了したら開き直し、古い切断通知は無視する', async () => {

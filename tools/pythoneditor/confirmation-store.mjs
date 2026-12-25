@@ -361,6 +361,35 @@ export class ConfirmationStore {
       return await this.commit({ ...this.journal, responses });
     } catch (error) { this.lastError = error; throw error; }
   }
+  updateResponse(questionKey, update) {
+    const name = key(questionKey);
+    return this.track((async () => {
+      if (!this.locks?.request) throw fail('storage_lock', 'ブラウザで安全に保存できません。回答はこの画面に残しています。');
+      return this.locks.request(this.storageKey, () => {
+        const stored = this.readStored().journal;
+        const current = this.reconcile(this.journal, stored);
+        const before = stored.responses[name] ?? null;
+        const next = update(clone(before));
+        const value = next === null ? null : response(next);
+        this.baseline = clone(stored);
+        if (JSON.stringify(value) === JSON.stringify(before)) {
+          this.journal = current;
+          return clone(value);
+        }
+        const responses = { ...current.responses };
+        if (value === null) delete responses[name];
+        else responses[name] = value;
+        try {
+          this.commitLocked(this.scopedJournal({ ...current, responses }));
+          if (this.lastError) throw this.lastError;
+        } catch (error) {
+          this.journal = current;
+          throw error;
+        }
+        return clone(this.journal.responses[name] ?? null);
+      });
+    })());
+  }
   async restore(raw, { merge = true } = {}) {
     try {
       if (merge !== true) throw fail('journal_restore', '既存の試行記録を破棄する取込みには対応していません。');

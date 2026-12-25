@@ -1,5 +1,5 @@
 import { exampleActivities } from './course-activities-data.mjs?v=20261222-practice-review';
-import { createSandbox } from './course-sandbox.mjs?v=20261222-practice-review';
+import { createSandbox } from './course-sandbox.mjs?v=astra-max-fixes1';
 import { matchesPracticeStep, practiceQuestions, practiceSteps } from './course-practice-checks.mjs?v=20261222-practice-reading';
 import { highlightPythonExample } from './python-syntax.mjs?v=20261218-lesson-code1';
 
@@ -184,6 +184,7 @@ function buildInlinePractice(item, completed) {
     el('p', item.task), ...(!steps.length && item.compare ? [el('p', item.compare)] : []), area, results, pastRuns, notes);
   return {
     root,
+    edited: () => sandbox.getCode() !== item.code || runs > 0 || !!memo.value.trim(),
     dirty: () => ((steps.length === 0 || passed.size < steps.length) && sandbox.getCode() !== item.code) || !!memo.value.trim(),
     refresh: sandbox.refresh,
     stop: sandbox.stop,
@@ -281,8 +282,8 @@ function buildReviewPractice(item, completed) {
 export class CourseActivities {
   constructor(course) {
     this.course = course;
-    this.finished = new Set();
-    this.inline = new Map();
+    this.workspaces = new Map();
+    this.useWorkspace(null);
     this.publicReading = new Map();
   }
 
@@ -309,31 +310,35 @@ export class CourseActivities {
   }
 
   hasUnsaved() {
-    return [...this.inline.values()].some(work => work.dirty?.()) || !!this.review?.work.dirty();
+    return [...this.workspaces.values()].some(({ inline }) => [...inline.values()].some(work => work.dirty?.())) ||
+      !!this.review?.work.dirty();
   }
 
-  reset() {
+  useWorkspace(scope) {
     this.leaveInline();
-    for (const work of this.inline.values()) work.dispose?.();
-    this.inline.clear();
+    if (!this.workspaces.has(scope)) this.workspaces.set(scope, { inline: new Map(), finished: new Set() });
+    this.scope = scope;
+    const { inline, finished } = this.workspaces.get(scope);
+    this.inline = inline;
+    this.finished = finished;
+  }
+
+  suspend() {
+    this.leaveInline();
     const review = this.review;
     this.review = null;
     review?.dialog.close();
-    this.finished.clear();
     const reviews = $('course-quiz-reviews');
     reviews.hidden = true;
     reviews.replaceChildren();
   }
 
-  forgetUnavailable() {
-    const available = new Set(this.items().map(item => item.id));
-    for (const [id, work] of this.inline) {
-      if (available.has(id)) continue;
-      if (this.current === work) this.leaveInline();
-      work.dispose?.();
-      this.inline.delete(id);
-      this.finished.delete(id);
+  dispose() {
+    this.suspend();
+    for (const { inline } of this.workspaces.values()) {
+      for (const work of inline.values()) work.dispose?.();
     }
+    this.workspaces.clear();
   }
 
   showInline(item) {
@@ -353,9 +358,32 @@ export class CourseActivities {
     }
     const work = this.current = this.inline.get(item.id);
     $('course-practice-title').textContent = item.title;
-    $('course-practice-content').replaceChildren(work.root);
+    const content = $('course-practice-content');
+    content.replaceChildren(work.root);
+    const previous = this.scope === null ? null : this.workspaces.get(null);
+    const saved = previous?.inline?.get(item.id);
+    if (saved?.edited?.()) {
+      const restore = button('接続前の作業を引き継ぐ', () => {
+        if (this.current !== work) return;
+        if (work.edited?.() && !confirm('このアカウントで開いている例題の作業を、接続前の作業に置き換えますか？')) return;
+        this.leaveInline();
+        work.dispose?.();
+        previous.inline.delete(item.id);
+        if (previous.finished.delete(item.id)) this.finished.add(item.id);
+        else this.finished.delete(item.id);
+        this.inline.set(item.id, saved);
+        this.showInline(item);
+        $('course-practice-title').focus();
+      });
+      const actions = el('div', '', 'practice-restore');
+      actions.append(el('p', 'このタブに学校アカウントへ接続する前の作業が残っています。'), restore);
+      content.prepend(actions);
+    }
     $('course-practice').hidden = false;
     work.refresh?.();
+    for (const action of $('question-list').querySelectorAll('[data-practice]')) {
+      if (action.dataset.practice === item.id) action.querySelector('.question-item-state').textContent = this.status(item);
+    }
   }
 
   leaveInline() {

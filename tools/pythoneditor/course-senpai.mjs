@@ -136,8 +136,8 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   function chooseCallout(expanded) {
     calloutChoice = expanded;
     try { sessionStorage.setItem(calloutKey, expanded ? 'open' : 'closed'); } catch {}
-    updateCallout(expanded);
-    (expanded ? collapseCallout : expandCallout).focus({ preventScroll: true });
+    updateCallout(expanded, expanded);
+    (calloutContent.hidden ? expandCallout : collapseCallout).focus({ preventScroll: true });
   }
   const collapseCallout = button('', () => chooseCallout(false));
   collapseCallout.className = 'senpai-callout-collapse';
@@ -412,26 +412,85 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     }, studyGuideInterval);
   }
 
-  function updateCallout(replay = false) {
-    const opened = !root.hidden && root.dataset.minimized !== 'true';
-    resident.hidden = !suggestion || opened;
-    const expanded = calloutChoice ?? autoCallout.matches;
-    callout.hidden = !suggestion || !root.hidden;
+  function revealCallout(expanded) {
     calloutContent.hidden = !expanded;
     expandCallout.hidden = expanded;
     expandCallout.setAttribute('aria-expanded', String(expanded));
     callout.toggleAttribute('data-compact-callout', !expanded);
-    if (!callout.hidden && expanded) seenSuggestion = suggestion.key;
-    const newGuide = !callout.hidden && !expanded && suggestion.key !== seenSuggestion;
+  }
+
+  const protectedControls = '#formal-submit, #course-exercise-results-open, #find-errors, #error-line-hint, #interactive-input, #run, #py21-quiz-submit, .practice-run, .course-sandbox form';
+  const protectedEditor = '#code-cell .CodeMirror, .practice-sandbox .CodeMirror, #output-cell';
+  let placementFrame, requestedExpansion = false;
+  function placeResident() {
+    if (resident.hidden || callout.hidden) return;
+    const focused = callout.contains(document.activeElement);
+    const wasExpanded = !calloutContent.hidden;
+    resident.style.removeProperty('--senpai-lift');
+    revealCallout(calloutChoice ?? autoCallout.matches);
+
+    const headerBottom = $('editor-header').getBoundingClientRect().bottom;
+    const viewportBottom = window.visualViewport ? visualViewport.offsetTop + visualViewport.height : innerHeight;
+    const rectangles = selector => [...document.querySelectorAll(selector)].map(control => control.getBoundingClientRect())
+      .filter(rect => rect.width && rect.height && rect.bottom > headerBottom && rect.top < viewportBottom);
+    const controls = rectangles(protectedControls);
+    const editing = [...controls, ...rectangles(protectedEditor)];
+    const overlaps = (rect, other, lift = 0) =>
+      rect.left < other.right && rect.right > other.left && rect.top - lift < other.bottom && rect.bottom - lift > other.top;
+    const findLift = (rect, areas) => {
+      const candidates = [0, ...areas.filter(area => rect.left < area.right && rect.right > area.left)
+        .map(area => rect.bottom - area.top + 6).filter(value => value > 0)];
+      return candidates.sort((a, b) => a - b)
+        .find(lift => rect.top - lift > headerBottom && !areas.some(area => overlaps(rect, area, lift)));
+    };
+
+    const normal = resident.getBoundingClientRect();
+    const blocked = editing.some(area => overlaps(normal, area));
+    let lift = 0;
+    if (!calloutContent.hidden && blocked) {
+      const safeLift = requestedExpansion ? findLift(normal, editing) : undefined;
+      if (safeLift === undefined) revealCallout(false);
+      else lift = safeLift;
+    }
+    const expanded = !calloutContent.hidden;
+    if (!expanded) {
+      newGuideMark.hidden = blocked || suggestion.key === seenSuggestion;
+      lift = findLift(resident.getBoundingClientRect(), controls) ?? 0;
+      // 小さい画面でも操作の上には重ねず、必要なときだけ案内を少し上へ逃がす。
+      if (!lift && controls.some(area => overlaps(resident.getBoundingClientRect(), area))) {
+        newGuideMark.hidden = true;
+        lift = findLift(resident.getBoundingClientRect(), controls) ?? 0;
+      }
+    }
+    if (lift) resident.style.setProperty('--senpai-lift', lift + 'px');
+    if (expanded) seenSuggestion = suggestion.key;
+    const newGuide = !expanded && suggestion.key !== seenSuggestion;
     callout.toggleAttribute('data-new-guide', newGuide);
-    newGuideMark.hidden = !newGuide;
     expandCallout.setAttribute('aria-label', newGuide ? 'パイソン先輩の新しい案内を表示' : 'パイソン先輩の案内を表示');
     setWorkTooltip(expandCallout, newGuide ? '新しい案内を表示' : '案内を表示');
+    if (focused && wasExpanded !== expanded) (expanded ? collapseCallout : expandCallout).focus({ preventScroll: true });
+    syncGuideRotation();
+  }
+
+  function schedulePlacement() {
+    if (placementFrame !== undefined) return;
+    placementFrame = requestAnimationFrame(() => {
+      placementFrame = undefined;
+      placeResident();
+    });
+  }
+
+  function updateCallout(replay = false, expandNow = false) {
+    if (expandNow || calloutChoice === false) requestedExpansion = expandNow;
+    const opened = !root.hidden && root.dataset.minimized !== 'true';
+    resident.hidden = !suggestion || opened;
+    callout.hidden = !suggestion || !root.hidden;
     const label = opened ? 'パイソン先輩の小窓へ' : 'パイソン先輩の小窓を開く';
     residentButton.setAttribute('aria-label', label);
     setWorkTooltip(residentButton, label);
     residentButton.setAttribute('aria-expanded', String(opened));
     renderGuideTip(replay);
+    placeResident();
     syncGuideRotation();
   }
 
@@ -982,7 +1041,13 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   observer.observe(root, { attributes: true, attributeFilter: ['hidden', 'data-minimized'] });
   window.addEventListener('resize', updatePlacement);
   window.visualViewport?.addEventListener('resize', updatePlacement);
-  autoCallout.addEventListener('change', updateCallout);
+  autoCallout.addEventListener('change', () => updateCallout());
+  window.addEventListener('scroll', schedulePlacement, { capture: true, passive: true });
+  window.addEventListener('resize', schedulePlacement);
+  window.visualViewport?.addEventListener('resize', schedulePlacement);
+  const clearance = new ResizeObserver(schedulePlacement);
+  clearance.observe(resident);
+  clearance.observe($('workspace'));
   const header = $('editor-header');
   if (header) new ResizeObserver(updatePlacement).observe(header);
 
@@ -1051,6 +1116,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
       const latest = guide();
       if (latest?.key !== suggestion?.key || latest?.text !== suggestion?.text || latest?.symbol !== suggestion?.symbol) {
         stopGuideRotation();
+        requestedExpansion = false;
         tipIndex = 0;
         // 自動で切り替える声かけは読み上げに割り込ませない。
         tipStatus.textContent = latest?.text ?? '';

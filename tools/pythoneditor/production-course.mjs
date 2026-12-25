@@ -1,5 +1,5 @@
 import { productionTestExerciseRevision, productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261222-practice-review';
-import { CourseActivities } from './course-activities.mjs?v=20261222-practice-review';
+import { CourseActivities } from './course-activities.mjs?v=astra-max-fixes1';
 import { questionKey } from './core.mjs';
 
 const $ = id => document.getElementById(id);
@@ -188,14 +188,21 @@ export class ProductionCourse {
     $('course-navigation').hidden = false;
     $('course-list-heading').hidden = false;
     const header = $('editor-header');
+    const unitTitle = $('course-unit-title'), currentUnit = $('course-current-unit');
+    currentUnit.textContent = unit.title;
+    const showCurrentUnit = () => { currentUnit.hidden = unitTitle.scrollWidth <= unitTitle.clientWidth + 1; };
     const headerSize = new ResizeObserver(() => {
+      showCurrentUnit();
       document.body.style.setProperty('--course-header-height', header.getBoundingClientRect().height + 'px');
       document.body.style.setProperty('--course-topbar-height', $('topbar').getBoundingClientRect().height + 'px');
       placeUnitMenu();
       this.renderTabOverflow();
       this.revealCurrentTab();
     });
+    headerSize.observe(unitTitle);
     headerSize.observe(header);
+    document.addEventListener('joho:display-settings-change', () => requestAnimationFrame(showCurrentUnit));
+    document.fonts?.ready.then(showCurrentUnit);
     headerSize.observe($('topbar'));
     headerSize.observe($('course-tab-strip'));
 
@@ -347,6 +354,7 @@ export class ProductionCourse {
       const text = scores.get(button.dataset.set) ?? '';
       if (badge.textContent === text) continue;
       badge.textContent = text;
+      badge.title = text && button.dataset.tab === 'exercises' ? 'コード条件の達成数 ' + text : '';
       badge.hidden = !text;
       updated = true;
     }
@@ -375,7 +383,6 @@ export class ProductionCourse {
   }
 
   resume() {
-    this.activities.forgetUnavailable();
     this.open(this.tab, this.pending);
   }
 
