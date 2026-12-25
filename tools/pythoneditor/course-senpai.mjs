@@ -343,14 +343,37 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     if (conversation === currentConversation) revealMessage(row);
   }
 
-  function showReplyChoices(row, choices, moveFocus = false) {
+  async function showReplyChoices(row, choices, moveFocus = false) {
     if (row.parentNode !== transcript) return;
-    row.after(choices);
-    if (conversationVisible() && !reducedMotion.matches) {
-      choices.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+    const items = [...choices.querySelectorAll('button, a[href]')].filter(item => !item.closest('[hidden]'));
+    const canAnimate = () => conversationVisible() && !document.hidden && !reducedMotion.matches;
+    const fadeIn = item => item.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+    const sequential = canAnimate() && items.length > 1;
+    if (sequential) {
+      choices.setAttribute('aria-busy', 'true');
+      for (const item of items) item.hidden = true;
     }
-    const first = choices.querySelector('button:not(:disabled), a[href], summary');
-    if (revealMessage(row, first ?? row) && first && moveFocus && document.activeElement === row) {
+    row.after(choices);
+
+    if (sequential) {
+      const delay = Math.min(135, 1500 / (items.length - 1));
+      for (const item of items) {
+        item.hidden = false;
+        // 次のやり取りに移ったら、以前の選択肢ではスクロールしない。
+        if (!canAnimate() || choices !== transcript.lastElementChild) continue;
+        fadeIn(item);
+        if (item === items.at(-1)) break;
+        revealMessage(row, item);
+        await new Promise(resolve => setTimeout(resolve, delay));
+      }
+      choices.removeAttribute('aria-busy');
+    } else if (canAnimate()) {
+      fadeIn(choices);
+    }
+
+    if (choices !== transcript.lastElementChild) return;
+    const first = choices.querySelector('button:not(:disabled):not([hidden]), a[href]:not([hidden]), summary');
+    if (revealMessage(row, choices) && first && moveFocus && document.activeElement === row) {
       first.focus({ preventScroll: true });
     }
   }

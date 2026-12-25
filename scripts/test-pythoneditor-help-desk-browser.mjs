@@ -52,6 +52,17 @@ try {
   const codeField = page.locator('#code-cell .CodeMirror');
   await codeField.waitFor();
   await codeField.evaluate((element, value) => element.CodeMirror.setValue(value), draft);
+  await panel.locator('.senpai-transcript').evaluate(transcript => {
+    const steps = transcript.choiceSteps = [];
+    const observer = new MutationObserver(() => {
+      const items = [...transcript.querySelectorAll('.help-chat-choices :is(button, a[href])')];
+      if (!items.length) return;
+      const shown = items.filter(item => !item.hidden).length;
+      if (shown !== steps.at(-1)) steps.push(shown);
+      if (shown === items.length) observer.disconnect();
+    });
+    observer.observe(transcript, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  });
   const opened = Date.now();
   await openHelp();
   const typing = desk.getByRole('status', { name: '入力中…' });
@@ -80,6 +91,21 @@ try {
   await page.locator('html[data-resolved-theme="dark"]').waitFor({ state: 'attached' });
   assert.equal(await search.evaluate(() => document.documentElement.style.getPropertyValue('--site-text-scale')), '1.2');
   console.log('PASS shared transcript, robot avatar, minimum typing time, dark theme and enlarged text');
+
+  const lastChoice = 'ヘルプを別タブで開く';
+  await chat.getByRole('link', { name: lastChoice, exact: true }).waitFor();
+  await page.waitForFunction(label => {
+    const content = document.querySelector('#operation-help .tool-help__content');
+    const link = [...content.querySelectorAll('.help-chat-choices a')].find(item => item.textContent === label);
+    const bounds = content.getBoundingClientRect();
+    const choice = link?.getBoundingClientRect();
+    return choice?.height > 0 && choice.top >= bounds.top && choice.bottom <= bounds.bottom + 1;
+  }, lastChoice);
+  const { counts, total } = await chat.evaluate(transcript => ({
+    counts: transcript.choiceSteps, total: transcript.querySelectorAll('.help-chat-choices :is(button, a[href])').length
+  }));
+  assert.ok(total > 1);
+  assert.deepEqual(counts, Array.from({ length: total }, (_, index) => index + 1));
 
   const firstChoice = chat.getByRole('button', { name: '確認テストの使い方を知りたい', exact: true });
   assert.equal(await firstChoice.evaluate(choice => choice.closest('.help-chat-choices') !== null &&
