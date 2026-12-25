@@ -1051,7 +1051,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   clearance.observe(resident);
   clearance.observe($('workspace'));
   const header = $('editor-header');
-  if (header) new ResizeObserver(updatePlacement).observe(header);
+  if (header) new ResizeObserver(() => requestAnimationFrame(updatePlacement)).observe(header);
 
   root.addEventListener('pointerdown', event => {
     if (event.button === 0 && roomToDock() && event.target.closest('.tool-help__move')) {

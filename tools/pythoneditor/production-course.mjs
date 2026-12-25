@@ -1,4 +1,4 @@
-import { productionTestExerciseRevision, productionTestLessonPage, productionTestLessonUnits, productionTestLocation,
+import { productionTestExerciseRevision, productionTestLessonPage, productionTestLocation,
   productionTestPage, productionTestTabs, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=unit-page-address1';
 import { CourseActivities } from './course-activities.mjs?v=astra-max-fixes1';
 import { questionKey } from './core.mjs';
@@ -51,12 +51,7 @@ function setupUnitMenu(unit, closeNarrowList) {
   $('course-unit-title').textContent = unit.title;
   trigger.setAttribute('aria-label', '単元を選ぶ（' + unit.title + '）');
   trigger.title = unit.title;
-  const links = [];
-  if (productionTestLessonPage(unit)) {
-    const unitPageLink = $('course-view-unit');
-    unitPageLink.hidden = false;
-    links.push(unitPageLink);
-  }
+  const links = [$('course-view-unit'), $('course-view-editor')];
   for (const [prefix, groupTitle] of unitGroups) {
     const group = document.createElement('section');
     const heading = document.createElement('h2'), list = document.createElement('ul');
@@ -171,7 +166,12 @@ export class ProductionCourse {
     this.tabs = this.makeTabs();
     this.closeStepTools = setupStepTools(host.hideTooltip);
     document.body.dataset.productionCourse = '';
-    document.querySelector('#topbar h1').textContent = 'Python講座';
+    const home = $('editor-home'), title = $('editor-title');
+    title.textContent = 'Python講座';
+    home.href = '../../py00.html';
+    home.setAttribute('aria-label', 'Python講座トップ');
+    home.dataset.tip = 'Python講座トップ';
+    home.append(title);
     document.title = unit.title + ' | Python講座（本番前検証）';
     if (this.legacyExercises) {
       const edition = $('course-exercise-edition');
@@ -280,19 +280,7 @@ export class ProductionCourse {
   }
 
   setupUnitPage() {
-    const title = $('course-unit-page-title');
-    title.textContent = this.unit.title;
-    const index = productionTestLessonUnits.indexOf(this.unit);
-    for (const [offset, id, label] of [
-      [-1, 'course-unit-previous', '前の単元'], [1, 'course-unit-next', '次の単元']
-    ]) {
-      const neighbor = productionTestLessonUnits[index + offset];
-      if (!neighbor) continue;
-      const link = $(id);
-      link.href = productionTestLessonPage(neighbor);
-      link.textContent = label + '　' + neighbor.title;
-      link.hidden = false;
-    }
+    const field = $('course-unit-field'), trigger = $('course-unit');
     this.setUnitPage(document.body.hasAttribute('data-course-unit-page'));
     this.updatePageLinks(restoreProductionTestLocation(location.href, history.state));
     for (const [id, showUnitPage] of [['course-view-unit', true], ['course-view-editor', false]]) {
@@ -301,11 +289,11 @@ export class ProductionCourse {
         event.preventDefault();
         event.stopPropagation();
         const url = new URL(event.currentTarget.href);
-        $('course-unit-field').open = false;
+        field.open = false;
         this.setUnitPage(showUnitPage);
         // 同じ単元の表示だけを切り替え、編集中のコードや開いている相談を引き継ぐ。
         this.showLocation(url);
-        (showUnitPage ? title : $('course-unit')).focus();
+        trigger.focus({ preventScroll: true });
       });
     }
   }
@@ -313,7 +301,8 @@ export class ProductionCourse {
   setUnitPage(visible) {
     this.unitPage = visible;
     document.body.toggleAttribute('data-course-unit-page', visible);
-    $('course-unit-masthead').hidden = !visible;
+    $('course-view-unit').hidden = visible;
+    $('course-view-editor').hidden = !visible;
     for (const link of $('course-unit-menu').querySelectorAll('[data-lesson-page]')) {
       link.href = visible ? link.dataset.lessonPage : link.dataset.editorPage;
     }

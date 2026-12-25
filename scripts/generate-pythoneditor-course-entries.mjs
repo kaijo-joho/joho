@@ -52,11 +52,7 @@ for (const unit of productionTestLessonUnits) {
   const replacements = [
     ['<html lang=', '<!-- generate-pythoneditor-course-entries.mjs で生成。編集元は index.html。 -->\n<html lang='],
     ['<title>Pythonエディタ｜海城情報科</title>', `<title>${title} | Python講座（本番前検証）</title>`],
-    ['<body>', '<body data-course-unit-page>'],
-    ['id="course-unit-masthead" hidden', 'id="course-unit-masthead"'],
-    ['id="course-unit-page-title" tabindex="-1"></h1>', `id="course-unit-page-title" tabindex="-1">${title}</h1>`],
-    ['id="course-view-editor" class="course-format-link" href="index.html"',
-      `id="course-view-editor" class="course-format-link" href="${productionTestPage(unit)}"`]
+    ['<body>', '<body data-course-unit-page>']
   ];
   const page = replacements.reduce((html, [text, value]) => replace(html, text, value), source);
   await output(productionTestLessonPage(unit), page);

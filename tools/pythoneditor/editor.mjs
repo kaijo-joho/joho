@@ -2937,7 +2937,7 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=astra-max-fixes2');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=unit-page-header1');
       courseSenpai = createCourseSenpai({
         ...helpOptions, closeMenus, guide: courseSenpaiGuide, currentRun: () => diagnosticRun()?.runId,
         refreshEditor: () => cm?.refresh(), unitTitle: productionTest.title,
@@ -3181,7 +3181,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry] = await Promise.all([
-        import('./production-course.mjs?v=unit-page-address1'), import('./course-retry.mjs?v=20261220-work-history-fixes')
+        import('./production-course.mjs?v=unit-page-header1'), import('./course-retry.mjs?v=20261220-work-history-fixes')
       ]);
       setupCourseRetry(retry);
       const { py21ValidationLessonSet } = productionTest.id === 'py21'

@@ -1,45 +1,19 @@
 #editor-header { display: contents; }
 
-#course-unit-masthead {
-  background: var(--panel);
-  border-block-end: 1px solid var(--line);
-}
-.course-unit-masthead-inner {
-  max-inline-size: 1500px;
-  margin-inline: auto;
-  padding: .7em clamp(12px, 3vw, 24px) 1em;
-}
-#course-unit-page-title {
-  margin: .15em 0 .4em;
-  padding-inline-start: .55em;
-  border-inline-start: .18em solid var(--accent);
-  font-size: clamp(1.4em, calc(1.05em + 1.2vw), 2.25em);
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-}
-.course-unit-page-actions, .course-unit-neighbors {
-  display: flex;
-  gap: .25em .8em;
-  flex-wrap: wrap;
-  align-items: center;
-}
-.course-unit-neighbors { flex: 1 1 15em; }
-.course-unit-overview-link, .course-unit-neighbors a, .course-format-link {
+.course-format-link {
   display: inline-flex;
   align-items: center;
   min-block-size: 44px;
   max-inline-size: 100%;
   color: var(--accent);
   overflow-wrap: anywhere;
-}
-.course-format-link {
   padding: .35em .8em;
   border: 1px solid var(--line);
   border-radius: 7px;
   text-decoration: none;
 }
 .course-format-link:is(:hover, :focus-visible) { background: var(--hover); }
-#course-unit-menu #course-view-unit {
+#course-unit-menu .course-format-link {
   margin-block-end: .3em;
   min-block-size: 44px;
   display: flex;
@@ -47,9 +21,7 @@
   border: 1px solid var(--line);
   color: var(--accent);
 }
-#course-unit-menu #course-view-unit[hidden],
-body[data-course-unit-page] #course-unit-menu #course-view-unit,
-body[data-course-unit-page] :is(#topbar > h1, #course-current-unit),
+#course-unit-menu .course-format-link[hidden],
 body[data-course-unit-page] #course-unit-menu :is(li, section):not(:has(a[data-lesson-page])) { display: none; }
 
 .course-layout-comparison {
@@ -91,7 +63,17 @@ body[data-production-course] .topbar {
   font-size: max(var(--ui-size), .875rem);
 }
 
-body[data-production-course] .topbar :is(h1, .brand-icon) { align-self: center; }
+body[data-production-course] .topbar .brand-icon {
+  flex: none;
+  justify-content: center;
+  gap: .4em;
+  min-inline-size: var(--course-icon-width);
+  min-block-size: var(--course-control-height);
+  border-radius: 7px;
+  color: var(--text);
+  text-decoration: none;
+}
+body[data-production-course] .topbar .brand-icon:hover { background: var(--hover); }
 body[data-production-course] .topbar h1 {
   position: static;
   flex: none;

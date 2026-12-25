@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Mono:ital,wght@0,100..700&amp;display=swap">
   <link rel="stylesheet" href="editor.css?v=senpai-history-fixes1">
   <link rel="stylesheet" href="py21.css?v=20261224-quiz-icons">
-  <link rel="stylesheet" href="production-course.css?v=unit-page-preview1">
+  <link rel="stylesheet" href="production-course.css?v=unit-page-header1">
   <link rel="stylesheet" href="course-activities.css?v=astra-max-fixes1">
   <link rel="stylesheet" href="advice.css?v=20261217-error-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
@@ -34,30 +34,18 @@
   <script defer src="vendor/auto-render.min.js"></script>
   <script defer src="../../js/display_settings.js?v=display-settings-20261026-r1" integrity="sha384-mjOLf/HR609aWS9h46tGYa59S393hVpH432c5YV8/BhhXQcm1ic9yMwLAmcsLuA/" crossorigin="anonymous"></script>
   <script defer src="../../js/display_settings_ui.js?v=display-settings-20261026-r1" integrity="sha384-029272WHNXJuqSrj5agqjjZseUCfJCU6a3fm4BZjN5XxnTN6yYLGL6c8oVNWZsOc" crossorigin="anonymous"></script>
-  <script type="module" src="editor.mjs?v=unit-page-address1"></script>
+  <script type="module" src="editor.mjs?v=unit-page-header1"></script>
 </head>
 <body>
-  <header id="course-unit-masthead" hidden>
-    <div class="course-unit-masthead-inner">
-      <a class="course-unit-overview-link" href="lesson-test.html">Python講座の目次</a>
-      <h1 id="course-unit-page-title" tabindex="-1"></h1>
-      <div class="course-unit-page-actions">
-        <nav class="course-unit-neighbors" aria-label="前後の単元">
-          <a id="course-unit-previous" hidden></a>
-          <a id="course-unit-next" hidden></a>
-        </nav>
-        <a id="course-view-editor" class="course-format-link" href="index.html">エディタ形式で開く</a>
-      </div>
-    </div>
-  </header>
   <div id="editor-header">
   <header class="topbar" id="topbar">
-    <a class="brand-icon" href="../index.html" aria-label="ウェブアプリ一覧"><img src="icon.svg" alt="" width="28" height="28"></a>
-    <h1>Pythonエディタ</h1><span class="beta">0.1.2 BETA</span>
+    <a id="editor-home" class="brand-icon" href="../index.html" aria-label="ウェブアプリ一覧"><img src="icon.svg" alt="" width="28" height="28"></a>
+    <h1 id="editor-title">Pythonエディタ</h1><span class="beta">0.1.2 BETA</span>
     <details id="course-unit-field" class="menu" hidden>
       <summary id="course-unit" aria-controls="course-unit-menu"><span id="course-unit-title"></span><span class="set-chevron" aria-hidden="true">⌄</span></summary>
       <nav id="course-unit-menu" class="menu-body" aria-label="単元一覧">
-        <a id="course-view-unit" href="lesson-test.html" hidden>単元別ページで開く</a>
+        <a id="course-view-unit" class="course-format-link" hidden>単元別ページで開く</a>
+        <a id="course-view-editor" class="course-format-link" hidden>エディタ形式で開く</a>
       </nav>
     </details>
     <details id="file-menu" class="menu"><summary aria-label="ファイル・保存と読み込み" title="ファイル・保存と読み込み"><svg class="tool-icon" data-joho-icon="file" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#file"/></svg><span class="wide"> ファイル ▾</span></summary>

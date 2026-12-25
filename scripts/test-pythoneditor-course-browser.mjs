@@ -99,7 +99,10 @@ const assertSinglePracticeSave = async () => {
 try {
   await page.goto(site.url + 'production-test-py21.html?set=demo-py21&question=demo-py21-if&version=demo-py21-v1');
   await current('demo-py21-if');
-  assert.equal(await page.locator('#topbar h1').textContent(), 'Python講座');
+  const home = page.getByRole('link', { name: 'Python講座トップ', exact: true });
+  assert.equal(await home.locator('h1').textContent(), 'Python講座');
+  assert.equal(await home.locator('img').count(), 1);
+  assert.equal(new URL(await home.getAttribute('href'), page.url()).pathname, '/py00.html');
   const toolbarIds = ['cloud-connect', 'course-progress-open', 'help-button', 'status-menu', 'settings-menu'];
   assert.deepEqual(await page.locator('#topbar').evaluate((bar, ids) => {
     return [...bar.querySelectorAll('[id]')].map(node => node.id).filter(id => ids.includes(id));
@@ -144,10 +147,16 @@ try {
   const stageBeforeSwitch = await page.locator('#question-id').textContent();
   await unitButton.press('Enter');
   await unitPageLink.press('Enter');
-  await page.getByRole('heading', { name: '2-1. 条件分岐（if文）', exact: true, level: 1 }).waitFor();
   assert.equal(page.url(), site.url + 'lesson-test-py21.html');
   assert.equal(await page.locator('#question-id').textContent(), stageBeforeSwitch);
-  await page.getByRole('link', { name: 'エディタ形式で開く', exact: true }).press('Enter');
+  assert.equal(await page.locator('#topbar').evaluate(node =>
+    document.body.firstElementChild === node.parentElement && node.getBoundingClientRect().top === 0), true);
+  assert.equal(await home.isVisible(), true);
+  assert.equal(await unitButton.evaluate(button => button === document.activeElement), true);
+  await unitButton.press('Enter');
+  assert.equal(await unitMenu.locator('a[href="lesson-test-py22.html"]').isVisible(), true);
+  const editorPageLink = unitMenu.getByRole('link', { name: 'エディタ形式で開く', exact: true });
+  await editorPageLink.press('Enter');
   assert.match(page.url(), /production-test-py21\.html/);
   assert.equal(new URL(page.url()).searchParams.get('question'), stageBeforeSwitch);
   assert.equal(await page.locator('#question-id').textContent(), stageBeforeSwitch);
