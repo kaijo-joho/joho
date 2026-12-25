@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="../shared/ui-kit.css">
   <link rel="stylesheet" href="../shared/help-panel.css">
   <link rel="stylesheet" href="../shared/help-panel-embed.css?v=help-desk-entry-20261210-r1" integrity="sha384-2nBn89/znRsXRIQ+Giax2MgiiXNo6MXmupcUtsLwuUCe/QnjYn9ktAMIKwwCRuUm" crossorigin="anonymous">
-  <link rel="stylesheet" href="course-senpai.css?v=senpai-keyboard-diagram1">
+  <link rel="stylesheet" href="course-senpai.css?v=senpai-keyboard-zoom1">
   <link rel="stylesheet" href="../shared/help-chat.css?v=1">
   <link rel="stylesheet" href="../htmleditor/vendor/codemirror.min.css">
   <link rel="stylesheet" href="vendor/katex.min.css">
@@ -31,7 +31,7 @@
   <script defer src="vendor/auto-render.min.js"></script>
   <script defer src="../../js/display_settings.js?v=display-settings-20261026-r1" integrity="sha384-mjOLf/HR609aWS9h46tGYa59S393hVpH432c5YV8/BhhXQcm1ic9yMwLAmcsLuA/" crossorigin="anonymous"></script>
   <script defer src="../../js/display_settings_ui.js?v=display-settings-20261026-r1" integrity="sha384-029272WHNXJuqSrj5agqjjZseUCfJCU6a3fm4BZjN5XxnTN6yYLGL6c8oVNWZsOc" crossorigin="anonymous"></script>
-  <script type="module" src="editor.mjs?v=senpai-keyboard-diagram1"></script>
+  <script type="module" src="editor.mjs?v=senpai-keyboard-zoom1"></script>
 </head>
 <body>
   <div id="editor-header">
@@ -426,6 +426,15 @@
     </main>
   </div>
   <input id="file-input" type="file" accept=".json,.py,text/plain,application/json" hidden>
+  <dialog id="senpai-keyboard-zoom" aria-labelledby="senpai-keyboard-zoom-title">
+    <header>
+      <h2 id="senpai-keyboard-zoom-title">キーボード図</h2>
+      <button type="button" data-close autofocus>閉じる</button>
+    </header>
+    <p class="senpai-key-combination"></p>
+    <div class="senpai-keyboard-zoom-viewport" role="region" aria-label="拡大したキーボード図" tabindex="0"></div>
+    <p class="senpai-keyboard-zoom-tip">横にスクロールしてキーの位置を確認できます。</p>
+  </dialog>
   <dialog id="error-hint-dialog" aria-labelledby="error-hint-title"><h2 id="error-hint-title">エラーのヒント</h2><pre id="error-hint-type"></pre><p id="error-hint-summary"></p><ol id="error-hint-steps"></ol><pre id="error-hint-example" hidden></pre><p id="error-hint-share" class="muted"></p><button id="error-hint-advice" type="button" aria-controls="advice-panel" aria-describedby="error-hint-share">このエラーを相談する</button><button class="with-icon" type="button" data-close autofocus title="閉じる"><svg class="tool-icon" data-joho-icon="close" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#close"/></svg>閉じる</button></dialog>
   <aside id="advice-panel" class="advice-panel" aria-labelledby="advice-title" hidden>
     <header><h2 id="advice-title" tabindex="-1">エラー相談室</h2><button id="advice-close" type="button" aria-label="エラー相談室を閉じる" title="エラー相談室を閉じる"><svg class="tool-icon" data-joho-icon="close" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="../shared/ui-icons.svg?v=20261113#close"/></svg></button></header>

@@ -1,4 +1,4 @@
-import { chatElement, chatLink } from './course-chat.mjs?v=2';
+import { chatButton, chatElement } from './course-chat.mjs?v=2';
 
 export const keyboardQuestion = '記号の入力方法を知りたい';
 export const keyboardGroups = [
@@ -34,7 +34,6 @@ export const keyboardSymbolNames = {
 
 const sourcePage = new URL('../../py03.html#headline_2', import.meta.url);
 const keyboardDiagramURL = new URL('./senpai/mba-jis-keyboard.svg?v=1', import.meta.url);
-const viewerHelp = 'https://support.apple.com/ja-jp/guide/mac-help/mchlp1015/mac';
 const keyLocations = {
   key_option: ['Option', '左下の command のすぐ左', 'option'],
   key_shift: ['Shift', 'Z のすぐ左にある上向き矢印のキー', 'shift'],
@@ -152,12 +151,35 @@ function highlightedDiagram(svg, keys) {
   return diagram;
 }
 
+function keyboardZoomButton(diagram, combo) {
+  const button = chatButton('拡大表示', () => {
+    const dialog = document.getElementById('senpai-keyboard-zoom');
+    const viewport = dialog.querySelector('.senpai-keyboard-zoom-viewport');
+    const enlarged = diagram.cloneNode(true);
+    viewport.replaceChildren(enlarged);
+    dialog.querySelector('.senpai-key-combination').replaceChildren(...combo.cloneNode(true).childNodes);
+    button.focus({ preventScroll: true });
+    dialog.showModal();
+
+    // 横にスクロールできる場合は、押すキーの周辺から表示する。
+    const target = enlarged.querySelector('[data-highlight="press"]').getBoundingClientRect();
+    const view = viewport.getBoundingClientRect();
+    viewport.scrollLeft += target.left - view.left + (target.width - viewport.clientWidth) / 2;
+  });
+  button.className = 'senpai-keyboard-zoom-button';
+  button.setAttribute('aria-label', 'キーボード図を拡大');
+  button.setAttribute('aria-haspopup', 'dialog');
+  button.setAttribute('aria-controls', 'senpai-keyboard-zoom');
+  button.prepend(diagram);
+  return button;
+}
+
 export async function renderKeyboardAnswer(body, label, { symbol, key }) {
   const [layout, svg] = await Promise.all([key ? null : loadKeyboardLayout(), loadKeyboardDiagram()]);
   const keyIds = key ? [key] : layout?.get(symbol);
   body.append(chatElement('h3', 'senpai-hint-title senpai-keyboard-title', label));
   if (!keyIds?.length) {
-    body.append(chatElement('p', '', '記号の入力方法を読み込めませんでした。教材のキーボード図か、Macのキーボードビューアで確認できます。'));
+    body.append(chatElement('p', '', '記号の入力方法を読み込めませんでした。もう一度記号を選んでください。'));
   } else {
     const keys = keyIds.map(id => keyLocations[id]);
     const combo = chatElement('p', 'senpai-key-combination');
@@ -170,7 +192,7 @@ export async function renderKeyboardAnswer(body, label, { symbol, key }) {
     }
     if (!key && !keyIds.includes('key_shift')) combo.append('（Shiftなし）');
     const diagram = highlightedDiagram(svg, keys);
-    if (diagram) body.prepend(diagram);
+    if (diagram) body.prepend(keyboardZoomButton(diagram, combo));
     else body.append(chatElement('p', '', 'キーボード図を読み込めませんでした。'));
     body.append(combo, chatElement('p', '', keys.map(([name, position]) => name + ' は' + position + 'です。').join('')));
     if (symbol === '\\') {
@@ -178,7 +200,4 @@ export async function renderKeyboardAnswer(body, label, { symbol, key }) {
         chatElement('pre', '', 'print("A\\nB")'));
     }
   }
-  const sources = chatElement('div', 'senpai-actions senpai-desk-links');
-  sources.append(chatLink('教材のキーボード図', sourcePage.href), chatLink('Macのキーボードビューア', viewerHelp));
-  body.append(sources);
 }

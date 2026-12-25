@@ -209,6 +209,45 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
 }
 .senpai-message:has(.senpai-keyboard-diagram) { flex: 1; }
 .senpai-window .senpai-keyboard-title { font-size: 1em; }
+.senpai-keyboard-zoom-button {
+  display: grid;
+  gap: .2em;
+  width: 100%;
+  padding: 0 .15em;
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent);
+  text-align: end;
+}
+#senpai-keyboard-zoom {
+  width: min(1080px, calc(100% - 24px));
+  max-width: none;
+  padding: 16px;
+}
+#senpai-keyboard-zoom > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .6em;
+  margin-bottom: .5em;
+}
+#senpai-keyboard-zoom :is(h2, button) { margin: 0; }
+#senpai-keyboard-zoom .senpai-key-combination { margin: 0 0 .5em; }
+.senpai-keyboard-zoom-viewport {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+.senpai-keyboard-zoom-viewport:focus-visible { outline-offset: -2px; }
+.senpai-keyboard-zoom-viewport .senpai-keyboard-diagram { min-width: 840px; }
+#senpai-keyboard-zoom .senpai-keyboard-zoom-tip {
+  display: none;
+  margin: .5em 0 0;
+  color: var(--muted);
+}
+@media (max-width: 897px) {
+  #senpai-keyboard-zoom .senpai-keyboard-zoom-tip { display: block; }
+}
 .senpai-keyboard-diagram {
   display: block;
   width: 100%;
