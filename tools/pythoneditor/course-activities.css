@@ -28,12 +28,12 @@ dialog.practice-dialog { width: min(760px,calc(100vw - 16px)); max-height: 92dvh
 .practice-log summary { cursor: pointer; padding: .7rem .25rem; min-height: 44px; white-space: pre-wrap; }
 .practice-sample, .practice-log pre, .course-sandbox .sandbox-output {
   display: block; background: var(--bg); padding: .8rem; border-radius: 7px; max-height: 18rem;
-  white-space: pre-wrap; overflow: auto; overflow-wrap: anywhere; font: 1em/1.65 ui-monospace,monospace;
+  white-space: pre-wrap; overflow: auto; overflow-wrap: anywhere; font: 1em/1.65 var(--font-code);
 }
 .course-sandbox { min-width: 0; margin-block: 1em; }
-.course-sandbox .CodeMirror { height: auto; font-size: 1em; border: 1px solid var(--line); }
+.course-sandbox .CodeMirror { height: auto; font-family: var(--font-code); font-size: 1em; border: 1px solid var(--line); }
 .course-sandbox .CodeMirror-scroll { max-height: min(42dvh, 390px); min-height: 90px; }
-.course-sandbox > textarea { min-height: 10rem; font-family: ui-monospace,monospace; }
+.course-sandbox > textarea { min-height: 10rem; font-family: var(--font-code); }
 .sandbox-actions { margin-block: .5rem; color: var(--muted); }
 .practice-steps {
   padding-inline-start: 1.8em;
@@ -56,7 +56,7 @@ dialog.practice-dialog { width: min(760px,calc(100vw - 16px)); max-height: 92dvh
 }
 .practice-output-question > button { margin-block-start: .7rem; }
 .practice-output-choice {
-  white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-code);
 }
 .practice-output-feedback:not(:empty) { margin-block: .45rem .15rem; }
 .practice-history > summary, .practice-notes > summary { cursor: pointer; }

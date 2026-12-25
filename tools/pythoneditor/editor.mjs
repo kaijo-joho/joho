@@ -2676,6 +2676,11 @@ async function init() {
   }, confirmationStore, $('confirmation-panel'));
   if (confirmationStore.lastError) showNotice(confirmationStore.lastError.message, true);
   cm = mountCodeMirror();
+  // Webフォントが届いたら、CodeMirrorが保持する文字幅と行の高さを測り直す。
+  document.fonts?.load('1em "Roboto Mono"').then(fonts => {
+    if (!fonts.length) return;
+    for (const wrapper of document.querySelectorAll('.CodeMirror')) wrapper.CodeMirror?.refresh();
+  }, () => {});
   $('code').addEventListener('input', dirty); $('stdin').addEventListener('input', dirty);
   $('code').addEventListener('keydown', event => {
     if (cm || event.currentTarget.readOnly || !literalQuoteKey(event)) return;
