@@ -4,7 +4,7 @@ import { courseHelpURL, createCourseHelpDesk, schoolConsultationsLink } from './
 import { chatAvatar as avatar, chatButton as button, chatElement as element, archiveChatMessage, chatLink, chatMessage, codeSnapshot, replyDelay, setChatFace as setFace, showArchivedChatMessage, typeChatReply } from './course-chat.mjs?v=4';
 import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=senpai-reply-motion1';
 import { keyboardQuestion } from './course-keyboard.mjs?v=6';
-import { studyGuideInterval } from './course-study-guidance.mjs?v=senpai-study-guide1';
+import { studyGuideInterval } from './course-study-guidance.mjs?v=senpai-study-guide2';
 import { setWorkTooltip } from './course-work-status.mjs?v=20261221-step-icons';
 const geometryKey = 'joho.pythoneditor.senpai-window.v1';
 const dockKey = 'joho.pythoneditor.senpai-dock.v1';

@@ -22,7 +22,7 @@ import { productionTestConfig } from './production-test-config.mjs?v=20261218-sc
 import { loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=20261220-stage2';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
-import { studyGuidance } from './course-study-guidance.mjs?v=senpai-study-guide1';
+import { studyGuidance } from './course-study-guidance.mjs?v=senpai-study-guide2';
 const $ = id => document.getElementById(id);
 // Only decoration is shared; the existing handlers retain their actions and labels.
 function addOperationIcon(button, id) {
@@ -1800,6 +1800,11 @@ function courseSenpaiGuide() {
     return study(control('example-' + index, text, 'course-code-link', 'コード欄へ'),
       index ? 'check' : 'example', { instruction: steps[index] ?? $('py21-practice-instruction').textContent });
   }
+  if (question.kind === 'observation') {
+    return study(control('observe', '表示されたコードを読み、指定の条件で実行結果を確かめよう。', 'run', '実行ボタンへ', 'normal', true),
+      'observe', { body: $('prompt') });
+  }
+  if (question.kind === 'confirmation') return action('confirm', '設問に沿って、指定の条件を確かめよう。');
   const unchecked = [...$('course-exercise-cases').children]
     .find(item => item.lastElementChild?.dataset.tone !== 'success')?.querySelector('button');
   const status = courseExerciseSubmission(question);
@@ -2859,7 +2864,7 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=senpai-study-guide1');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=senpai-study-guide2');
       courseSenpai = createCourseSenpai({
         ...helpOptions, closeMenus, guide: courseSenpaiGuide, currentRun: () => diagnosticRun()?.runId,
         refreshEditor: () => cm?.refresh(), unitTitle: productionTest.title,

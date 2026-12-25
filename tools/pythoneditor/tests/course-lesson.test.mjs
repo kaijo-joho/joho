@@ -76,4 +76,7 @@ test('見出しを先に使い、題材が取れない見出しでは教材本�
   const blank = studyGuidance(action, { phase: 'reading', title: '', material: '' });
   assert.equal(blank.text, action.text);
   assert.match(blank.alternatives[0], /上の行から順に/);
+  const observation = studyGuidance(action, { phase: 'observe', title: '探索回数', material: 'バイナリサーチ' });
+  assert.match(observation.text, /コードと指示を読み、実行結果/);
+  assert.match(observation.alternatives[0], /いま調べている範囲/);
 });
