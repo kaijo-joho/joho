@@ -130,7 +130,7 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
 .senpai-transcript { display: grid; gap: .5em; }
 .senpai-reply {
   display: grid;
-  grid-template-columns: auto minmax(0, max-content);
+  grid-template-columns: max-content minmax(0, max-content);
   grid-template-areas: ". name"
                        "face message";
   align-items: start;

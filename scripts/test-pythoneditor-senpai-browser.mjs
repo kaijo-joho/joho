@@ -66,7 +66,15 @@ try {
   assert.equal(await panel.isHidden(), true);
   assert.equal(await isFocused(collapseBubble), true);
   await avatar.click();
-  await hint.locator('[data-speaker="senpai"]').getByText('何を確認したいですか？', { exact: true }).waitFor();
+  const greeting = hint.locator('[data-speaker="senpai"]').getByText('何を確認したいですか？', { exact: true });
+  await greeting.waitFor();
+  const extraSpace = await greeting.evaluate(element => {
+    const row = element.closest('.senpai-reply');
+    const portrait = row.querySelector('.senpai-face').getBoundingClientRect();
+    const message = row.querySelector('.senpai-message').getBoundingClientRect();
+    return message.left - portrait.right - parseFloat(getComputedStyle(row).columnGap);
+  });
+  assert.ok(Math.abs(extraSpace) < 1, `吹き出しとアバターの間に余分な空きが ${extraSpace}px あります`);
   assert.equal(await avatar.getAttribute('aria-expanded'), 'true');
   assert.equal(await avatar.isHidden(), true);
   assert.equal(await callout.isHidden(), true);
