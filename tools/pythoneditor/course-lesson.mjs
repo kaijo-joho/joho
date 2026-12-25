@@ -1,6 +1,6 @@
 import { questionKey } from './core.mjs';
 import { lessonCode, renderLessonBlocks } from './py21-lesson.mjs?v=20261220-stage2';
-import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=course-difficulty-tips1';
+import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=course-array-demos1';
 
 const py22Examples = new Map([
   ['while文の例（ループ変数）', 'loop-counter'],
@@ -9,6 +9,14 @@ const py22Examples = new Map([
 ]);
 const practiceBlock = 'pre.python:not(.example, .error)';
 const outputBlock = 'pre.result, div.result';
+const arrayDemos = new Map([
+  ['py41', 'linear-search'],
+  ['py42', 'binary-search'],
+  ['py43', 'bubble-sort'],
+  ['py44', 'selection-sort'],
+  ['py45', 'insertion-sort'],
+  ['py46', 'quick-sort']
+]);
 
 function stepDifficulty(text) {
   if (text.includes('‡')) return 'extension';
@@ -70,11 +78,11 @@ export function matchesCourseExampleRun(step, code, result) {
     result.diagnostics?.message === expected.message;
 }
 
-function loadBubbleSortDemo(fallback) {
+function loadArrayDemo(type, fallback) {
   const host = document.createElement('div');
   host.append(fallback);
-  import('./course-bubble-sort.mjs?v=py43-index-markers1')
-    .then(({ createBubbleSortDemo }) => createBubbleSortDemo())
+  import('./course-bubble-sort.mjs?v=course-array-demos1')
+    .then(({ createCourseAlgorithmDemo }) => createCourseAlgorithmDemo(type))
     .then(demo => host.replaceChildren(demo))
     .catch(() => {
       const status = document.createElement('p');
@@ -158,7 +166,8 @@ export async function loadCourseLesson(unit) {
     step.difficulty = stepDifficulty(step.question.title) || step.difficulty;
     if (step.difficulty) step.question.title = step.question.title.replace(/[†‡]/g, '').trim();
   }
-  let bubbleSortDemo;
+  const arrayDemoId = arrayDemos.get(unit.id);
+  let arrayDemo;
   return {
     set: { setId, title: unit.title, questions },
     step: q => q ? steps.get(questionKey(q)) : undefined,
@@ -174,9 +183,12 @@ export async function loadCourseLesson(unit) {
         link.textContent = step.interactiveLinkText ?? '元の教材でデモを操作する';
         const paragraph = document.createElement('p');
         paragraph.append(link);
-        const showBars = unit.id === 'py43' && step.interactive.id === 'bubble-sort';
-        if (showBars) bubbleSortDemo ??= loadBubbleSortDemo(paragraph);
-        fragment.append(showBars ? bubbleSortDemo : paragraph);
+        if (arrayDemoId && step.interactive.id === arrayDemoId) {
+          arrayDemo ??= loadArrayDemo(arrayDemoId, paragraph);
+          fragment.append(arrayDemo);
+        } else {
+          fragment.append(paragraph);
+        }
       }
       return fragment;
     }
