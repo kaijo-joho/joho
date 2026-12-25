@@ -70,6 +70,21 @@ export function matchesCourseExampleRun(step, code, result) {
     result.diagnostics?.message === expected.message;
 }
 
+function loadBubbleSortDemo(fallback) {
+  const host = document.createElement('div');
+  host.append(fallback);
+  import('./course-bubble-sort.mjs?v=py43-bars1')
+    .then(({ createBubbleSortDemo }) => createBubbleSortDemo())
+    .then(demo => host.replaceChildren(demo))
+    .catch(() => {
+      const status = document.createElement('p');
+      status.setAttribute('role', 'status');
+      status.textContent = '棒のデモを読み込めませんでした。';
+      host.prepend(status);
+    });
+  return host;
+}
+
 export async function loadCourseLesson(unit) {
   const sourceURL = new URL('../../' + unit.lesson, import.meta.url);
   const response = await fetch(sourceURL, {
@@ -143,6 +158,7 @@ export async function loadCourseLesson(unit) {
     step.difficulty = stepDifficulty(step.question.title) || step.difficulty;
     if (step.difficulty) step.question.title = step.question.title.replace(/[†‡]/g, '').trim();
   }
+  let bubbleSortDemo;
   return {
     set: { setId, title: unit.title, questions },
     step: q => q ? steps.get(questionKey(q)) : undefined,
@@ -158,7 +174,9 @@ export async function loadCourseLesson(unit) {
         link.textContent = step.interactiveLinkText ?? '元の教材でデモを操作する';
         const paragraph = document.createElement('p');
         paragraph.append(link);
-        fragment.append(paragraph);
+        const showBars = unit.id === 'py43' && step.interactive.id === 'bubble-sort';
+        if (showBars) bubbleSortDemo ??= loadBubbleSortDemo(paragraph);
+        fragment.append(showBars ? bubbleSortDemo : paragraph);
       }
       return fragment;
     }

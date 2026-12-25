@@ -12,6 +12,8 @@ const publicCourseFiles = new Set([
   '/css/display-settings.css',
   '/js/display_settings.js',
   '/js/display_settings_ui.js',
+  '/js/algorithm_demo.js',
+  '/js/sort_flowchart_demo.js',
   '/help-desk/preview/core.mjs',
   '/help-desk/preview/handoff.mjs',
   '/help-desk/preview/python-course-guide.mjs'
