@@ -47,7 +47,7 @@ try {
   await page.goto(site.url + 'lesson-test.html');
   const index = page.locator('.course-layout-comparison');
   assert.deepEqual(await index.locator('section').evaluateAll(nodes => nodes.map(node => node.querySelectorAll('li').length)),
-    [3, 5, 4, 6, 3]);
+    [3, 5, 4, 7, 3]);
   assert.deepEqual(await index.getByRole('link').evaluateAll(links =>
     links.map(link => [link.textContent, link.getAttribute('href')])),
   productionTestUnits.map(unit => [unit.title, 'lesson-test-' + unit.id + '.html']));
@@ -66,7 +66,7 @@ try {
     assert.ok(counts[0] > 0 && counts[1] > 0);
     const titles = await page.locator('#question-list .question-item-title').allTextContents();
     assert.ok(titles.every(title => !/^[（(]\s*[0-9０-９]+\s*[）)]/.test(title)), unit.id);
-    assert.equal(await page.getByRole('tab').count(), 1 + Math.max(1, unit.exercises.length) + unit.quizzes.length);
+    assert.equal(await page.getByRole('tab').count(), (unit.id === 'py47' ? 1 : 1 + Math.max(1, unit.exercises.length)) + unit.quizzes.length);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     if (unit.id === 'py22' || unit.id === 'py21') {
       const practice = unit.id === 'py22' ? 'loop-counter' : 'if';
@@ -80,7 +80,7 @@ try {
     assert.deepEqual(await badges.evaluateAll(nodes => [
       nodes.filter(node => node.textContent === '応用').length,
       nodes.filter(node => node.textContent === '発展').length
-    ]), marked?.counts ?? [0, 0], unit.id);
+    ]), marked?.counts ?? [0, unit.id === 'py47' ? 34 : 0], unit.id);
     if (marked) {
       const id = 'demo-' + unit.id + '-step-' + marked.id;
       await openPractice(unit.id, id);

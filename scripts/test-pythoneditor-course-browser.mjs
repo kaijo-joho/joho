@@ -137,7 +137,7 @@ try {
   const unitPageLink = unitMenu.getByRole('link', { name: '単元別ページで開く', exact: true });
   assert.match(await unitPageLink.getAttribute('href'), /lesson-test-py21\.html/);
   assert.deepEqual(await unitMenu.locator('section').evaluateAll(sections => sections.map(section => section.querySelectorAll('a').length)),
-    [3, 5, 4, 6, 3]);
+    [3, 5, 4, 7, 3]);
   assert.equal(await unitMenu.locator('[aria-current="page"]').evaluate(link => link === document.activeElement), true);
   await page.keyboard.press('End');
   assert.equal(await unitMenu.getByRole('link').last().evaluate(link => link === document.activeElement), true);

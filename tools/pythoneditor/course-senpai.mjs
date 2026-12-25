@@ -441,8 +441,8 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     callout.toggleAttribute('data-compact-callout', !expanded);
   }
 
-  const protectedControls = '#formal-submit, #course-exercise-results-open, #find-errors, #error-line-hint, #interactive-input, #run, #py21-quiz-submit, .practice-run, .course-sandbox form';
-  const protectedEditor = '#code-cell .CodeMirror, .practice-sandbox .CodeMirror, #output-cell';
+  const protectedControls = '#formal-submit, #course-exercise-results-open, #find-errors, #error-line-hint, #interactive-input, #run, #py21-quiz-submit, .practice-run, .course-sandbox form, .p47-form, .p47-methods, .p47-mode, .p47-controls, .p47-chart button, .p47-message';
+  const protectedEditor = '#code-cell .CodeMirror, .practice-sandbox .CodeMirror, #output-cell, .p47-lab';
   let placementFrame, requestedExpansion = false;
   function placeResident() {
     if (resident.hidden || callout.hidden) return;

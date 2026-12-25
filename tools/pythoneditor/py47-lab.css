@@ -1,0 +1,211 @@
+/* 図の幅はナビや相談パネルの開閉後の教材欄に合わせる。 */
+.p47-lab {
+  container: py47 / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .9em;
+  margin-block: 1em;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.p47-lab :is(button, select) {
+  padding: .4em .8em;
+  max-width: 100%;
+  scroll-margin-block-start: calc(var(--course-header-height, 90px) + 12px);
+}
+.p47-lab :is(button[aria-pressed="true"], .p47-next) {
+  background: var(--accent);
+  color: var(--panel);
+  border-color: var(--accent);
+  font-weight: 650;
+}
+.p47-lab :is(button[aria-pressed="true"], .p47-next):hover:not(:disabled) {
+  background: var(--info-text);
+}
+.p47-mode, .p47-form, .p47-methods, .p47-choice, .p47-line, .p47-controls, .p47-row, .p47-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5em;
+}
+.p47-form { column-gap: 1em; }
+.p47-choice { font-weight: 600; }
+.p47-choice select { width: auto; font-weight: 400; }
+.p47-controls { justify-content: center; gap: .4em; }
+.p47-line { flex-wrap: nowrap; width: 100%; }
+.p47-line input {
+  flex: 1;
+  accent-color: var(--accent);
+  cursor: pointer;
+  padding: 0;
+  margin: 0;
+  min-height: 44px;
+}
+.p47-position { min-width: 6.5em; text-align: end; color: var(--muted); }
+.p47-hint { color: var(--muted); font-size: .92em; }
+.p47-layout { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: .8em; }
+.p47-screen, .p47-chart, .p47-preview, .p47-race {
+  min-width: 0;
+  padding: .8em;
+  background: var(--hover);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.p47-hint:last-child { margin-block: 0; }
+.p47-preview .p47-hint { margin-top: .65em; }
+.p47-message {
+  padding: .55em .75em;
+  min-height: 4.25em;
+  border-inline-start: 4px solid var(--info-line);
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--info-text);
+}
+.p47-metrics { gap: .32em 1em; }
+.p47-metric { white-space: nowrap; }
+.p47-answer, .p47-finished { color: var(--success-text); }
+.p47-finished { margin-inline-start: auto; }
+.p47-diagram { margin-block: .55em; }
+.p47-vars, .p47-origin { font-family: var(--font-code); overflow-wrap: anywhere; }
+.p47-vars { color: var(--info-text); min-height: 1.55em; text-align: center; }
+.p47-caption { display: block; font-size: .92em; color: var(--muted); }
+.p47-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  margin-block: .3em;
+  padding-top: .65em;
+  text-align: center;
+  font-family: var(--font-code);
+  font-size: clamp(12px, 4.4cqi, 1em);
+  line-height: 1.35;
+}
+.p47-pair {
+  position: absolute;
+  top: 0;
+  height: .65em;
+  border: 2px solid var(--warning-line);
+  border-bottom: 0;
+  border-radius: 4px 4px 0 0;
+}
+.p47-slot { min-width: 0; }
+.p47-stack {
+  height: 8.5em;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+}
+.p47-fill {
+  flex: none;
+  width: min(72%, 3em);
+  background: var(--info-line);
+  border-radius: 3px 3px 0 0;
+}
+.p47-value { margin-bottom: .1em; font-weight: 600; white-space: nowrap; }
+.p47-index { display: block; margin-top: .2em; color: var(--muted); font-size: .9em; }
+.p47-marker { display: block; min-height: 1.4em; font-size: .87em; font-weight: 700; color: var(--info-text); white-space: nowrap; }
+.p47-track:first-of-type:not(:has(.p47-marker)) { padding-bottom: 1.22em; }
+.p47-slot.is-out .p47-fill { opacity: .24; }
+.p47-slot.is-member .p47-stack, .p47-slot.is-left .p47-stack { background: var(--accent-soft); }
+.p47-slot.is-right .p47-stack { background: var(--success-bg); }
+.p47-slot.is-right .p47-fill { background: var(--success-line); }
+.p47-slot.is-active .p47-stack { background: var(--warning-bg); color: var(--warning-text); }
+.p47-slot.is-active .p47-fill { background: var(--warning-line); }
+.p47-slot.is-hole .p47-fill { background: transparent; border: 2px dashed var(--accent); }
+.p47-slot.is-found .p47-stack { color: var(--success-text); background: var(--success-bg); box-shadow: inset 0 0 0 2px var(--success-line); }
+.p47-slot.is-found .p47-fill { background: var(--success-line); }
+.p47-diagram:has(.p47-caption) .p47-stack { height: 6.1em; }
+.p47-diagram.is-count .p47-stack { height: 5.1em; }
+.p47-boxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr));
+  gap: .35em;
+  margin-block: .5em;
+}
+.p47-bucket {
+  padding: .45em .6em;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+}
+.p47-bucket b { display: block; color: var(--muted); font-size: .9em; }
+.p47-bucket.is-active { background: var(--warning-bg); border-color: var(--warning-line); }
+.p47-bucket.is-active b { color: var(--warning-text); }
+.p47-chart { text-align: center; }
+.p47-chart-view {
+  margin-top: .5em;
+  max-height: clamp(230px, 49dvh, 33em);
+  overflow: auto;
+  scrollbar-gutter: stable;
+  border-top: 1px solid var(--line);
+}
+.p47-full .p47-chart-view { max-height: none; scrollbar-gutter: auto; }
+.p47-chart-view svg { width: min(100%, 29em); display: block; margin-inline: auto; }
+.p47-chart-view strong { display: block; padding-top: .6em; border-top: 1px dashed var(--line); }
+.p47-chart-view text { font-size: 16px; fill: var(--text); text-anchor: middle; }
+.p47-node :is(rect, polygon) { stroke: var(--muted); stroke-width: 1.4; fill: var(--panel); }
+.p47-node.is-current :is(rect, polygon) { stroke: var(--accent); stroke-width: 3.5; fill: var(--accent-soft); }
+.p47-node.is-current text { fill: var(--info-text); font-weight: 700; }
+.p47-edge { color: var(--muted); }
+.p47-edge path { stroke: currentColor; stroke-width: 1.7; }
+.p47-edge polygon { fill: currentColor; }
+.p47-edge text { fill: currentColor; font-size: 14px; stroke: var(--hover); stroke-width: 4px; paint-order: stroke; }
+.p47-edge.is-route { color: var(--accent); font-weight: 700; }
+.p47-edge.is-route path { stroke-width: 3.5; }
+.p47-mode button { flex: 1; }
+.p47-methods label {
+  display: flex;
+  align-items: center;
+  gap: .35em;
+  min-height: 44px;
+  padding-inline: .65em;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  cursor: pointer;
+}
+.p47-methods input {
+  flex-shrink: 0;
+  width: 1.12em;
+  height: 1.12em;
+  padding: 0;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.p47-methods label:has(:checked) { color: var(--info-text); background: var(--accent-soft); border-color: var(--info-line); }
+.p47-charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: .65em; }
+.p47-row { column-gap: 1.3em; }
+.p47-row .p47-metrics { font-size: .93em; }
+.p47-race .p47-diagram { margin: 0; }
+.p47-race .p47-stack { height: 5.6em; }
+.p47-race .p47-track { font-size: clamp(12px, 3.3cqi, 1em); }
+.p47-race .p47-vars { font-size: .9em; }
+.p47-task { color: var(--info-text); }
+.p47-results { min-width: 0; overflow: auto; }
+#py21-lesson-material .p47-totals { display: table; font-size: .94em; }
+#py21-lesson-material .p47-totals caption { text-align: left; font-weight: 650; margin-bottom: .55em; }
+#py21-lesson-material .p47-totals :is(th, td) { text-align: end; padding: .45em; white-space: nowrap; }
+#py21-lesson-material .p47-totals th:first-child { text-align: start; background: var(--hover); }
+@container py47 (min-width: 735px) {
+  .p47-layout:has(.p47-chart) { grid-template-columns: minmax(320px, 44%) minmax(0, 1fr); }
+  .p47-layout:has(.p47-chart) .p47-screen { position: sticky; top: calc(var(--course-header-height, 90px) + 1em); }
+  .p47-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .p47-charts .p47-race:only-child { grid-column: 1 / -1; }
+}
+@container py47 (max-width: 734px) {
+  .p47-chart-view { max-height: 26dvh; }
+}
+@container py47 (max-width: 470px) {
+  .p47-screen, .p47-chart, .p47-preview, .p47-race { padding: .55em; }
+  .p47-lab button { padding-inline: .55em; }
+  .p47-track { padding-top: .45em; }
+  .p47-stack { height: 7em; }
+  .p47-controls { gap: .3em; }
+  .p47-controls button { flex: 1 1 auto; font-size: .92em; }
+  .p47-boxes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .p47-node :is(rect, polygon), .p47-edge { transition: fill .15s, stroke .15s, color .15s; }
+}

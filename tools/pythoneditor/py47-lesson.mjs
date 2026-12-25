@@ -1,0 +1,136 @@
+import { questionKey } from './core.mjs';
+import { builtins, examples } from './py47-content.mjs?v=py47-1';
+
+const paragraphs = (...lines) => lines.map(text => element('p', text));
+
+function element(tag, text = '') {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+
+function table(headings, rows) {
+  const grid = element('table');
+  const head = grid.createTHead().insertRow(), body = grid.createTBody();
+  for (const label of headings) {
+    const th = element('th', label);
+    th.scope = 'col';
+    head.append(th);
+  }
+  for (const cells of rows) {
+    const row = body.insertRow();
+    cells.forEach((cell, i) => {
+      const td = element(i ? 'td' : 'th', cell);
+      if (!i) td.scope = 'row';
+      row.append(td);
+    });
+  }
+  return grid;
+}
+
+function program(item) {
+  const code = element('pre'), output = element('pre');
+  code.className = 'python';
+  code.append(element('code', item.code));
+  output.className = 'result';
+  output.append(element('code', item.output));
+  return [element('p', item.before), code, output];
+}
+
+const searches = [
+  ['リニア', 'そのまま使える', '先頭から順に比べる', '並びが自由で、少数の値を探す'],
+  ['バイナリ', '昇順に整列', '中央を調べて候補をほぼ半分にする', '整列済みの配列を繰り返し調べる'],
+  ['ジャンプ', '昇順に整列', '区間の末尾を調べ、区間内は順に探す', '一定間隔の目印を利用できる'],
+  ['ハッシュ', '表に登録', '箱を計算して箱の中を探す', '同じデータを何度も検索する']
+];
+const sorts = [
+  ['バブル', '隣り合う値を交換', 'O(n²)', 'O(n²)'],
+  ['選択', '最小値の位置を探して交換', 'O(n²)', 'O(n²)'],
+  ['挿入', '整列済みの部分に挿入', 'O(n²)', 'O(n²)'],
+  ['クイック', '値を基準に分割', 'O(n log n)', 'O(n²)'],
+  ['シェル', '間隔を変えて挿入', '間隔による', '間隔による'],
+  ['マージ', '整列した左右を結合', 'O(n log n)', 'O(n log n)'],
+  ['カウント', '個数を数えて書き出す', 'O(n + k)', 'O(n + k)']
+];
+
+let labAssets;
+function interactive(kind, name) {
+  const host = element('div', '図を準備しています…');
+  labAssets ??= Promise.all([
+    import('./py47-lab.mjs?v=py47-1'),
+    new Promise((resolve, reject) => {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = new URL('./py47-lab.css?v=py47-1', import.meta.url).href;
+      link.onload = resolve;
+      link.onerror = reject;
+      document.head.append(link);
+    })
+  ]);
+  labAssets.then(([module]) => {
+    if (host.isConnected) host.replaceChildren(module.createLab(kind, name));
+  }).catch(() => {
+    host.textContent = '図を読み込めませんでした。通信を確認して、このステップを開き直してください。';
+    host.setAttribute('role', 'status');
+    labAssets = undefined;
+  });
+  return host;
+}
+
+export function createPy47Lesson(unit, renderBlocks) {
+  const setId = 'demo-py47', version = setId + '-v1';
+  const questions = [], groups = [], steps = new Map();
+  function add(id, title, blocks, { item, lab, name } = {}) {
+    const question = {
+      questionId: setId + '-' + id, version, title, kind: item ? 'code' : 'explanation',
+      templateCode: item?.code ?? '', setupCode: '',
+      prompt: item ? '入力済みの見本をそのまま実行して★を付けましょう。その後、' + item.change : ''
+    };
+    questions.push(question);
+    groups.at(-1).ids.push(question.questionId);
+    steps.set(questionKey(question), { question, difficulty: unit.difficulty, blocks, name, lab, prefilled: !!item,
+      modelCode: item?.code, expectedStdout: item?.output });
+  }
+
+  for (const [name, item] of Object.entries(examples)) {
+    groups.push({ title: '(' + (groups.length + 1) + ') ' + item.title, ids: [] });
+    const intro = paragraphs(item.intro, item.example);
+    if (name === 'jump') {
+      intro.unshift(element('p', 'この単元はすべて発展です。興味のある手法から選べます。第6節では、同じデータで既習の手法とも比べられます。下書きと★はこのブラウザに保存します。'));
+    }
+    add(name + '-intro', item.title + 'とは', intro, { lab: 'preview', name });
+    const list = element('ol');
+    for (const action of item.steps) list.append(element('li', action));
+    add(name + '-steps', '手順', [list]);
+    const flow = paragraphs('「次へ」で1つずつ進み、太い枠の処理と、次に進む矢印を追いましょう。判断のひし形では、どちらに進むかを先に考えてみてください。');
+    if (name === 'merge') flow.push(element('p', '左・右の整列では、同じ図の「要素が 2 個以上？」へ移ります。呼び出し元に戻ると、呼び出した処理の次から再開します。結合は下の図で追えます。'));
+    add(name + '-flow', 'フローチャート', flow, { lab: 'flow', name });
+    add(name + '-demo', 'デモンストレーション', paragraphs(item.demo), { lab: 'demo', name });
+    add(name + '-code', item.title + 'のプログラム', program(item), { item });
+    add(name + '-feature', '特徴と考察', paragraphs(item.feature, item.contrast, item.after));
+  }
+  groups.push({ title: '(6) アルゴリズムの比較', ids: [] });
+  add('searches', 'サーチの比較', [
+    element('p', '1回だけ調べる場合と、同じ名簿から何度も調べる場合で、先に準備に時間をかける価値はどう変わるでしょうか。'),
+    table(['手法', '準備', '探索の仕組み', '利用場面の例'], searches),
+    element('p', '同じ値が複数あるとき、通常の二分探索で最初に見つかった位置は、最も左の位置とは限りません。比較実験では、値が重複しない昇順の配列を使います。')
+  ]);
+  add('sorts', 'ソートの比較', [
+    element('p', '値の並び、値の範囲、追加で使える記憶領域に注目して比べます。n は要素数、k は 0 から最大値までの種類数です。'),
+    table(['手法', '着目する操作', '平均', '最悪'], sorts),
+    element('p', 'O は要素数が増えたときの処理時間の増え方の目安です。平均は異なる値の並び方が等確率の場合を考えています。バブルソートは途中で打ち切らない版です。'),
+    element('p', '計算量が同じでも、どのデータで何回比較し、何回書き込むかは違います。次の実験で、整列済みと逆順を比べましょう。')
+  ]);
+  add('experiment', '処理回数の比較実験', paragraphs('同じデータを使って比べます。先にどの方法が少ない回数で済むか予想し、条件を変えて確かめましょう。'), { lab: 'experiment' });
+  add('builtins', builtins.title, program(builtins), { item: builtins });
+  return {
+    set: { setId, title: unit.title, questions }, groups,
+    step: q => q && steps.get(questionKey(q)),
+    material(q) {
+      const step = steps.get(questionKey(q));
+      const fragment = renderBlocks(step.blocks, new URL(import.meta.url));
+      if (step.lab) fragment.append(interactive(step.lab, step.name));
+      return fragment;
+    }
+  };
+}

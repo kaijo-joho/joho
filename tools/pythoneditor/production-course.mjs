@@ -1,7 +1,7 @@
 import { productionTestExerciseRevision, productionTestLessonPage, productionTestLocation,
-  productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=all-unit-pages1';
+  productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=py47-1';
 import { CourseActivities } from './course-activities.mjs?v=astra-max-fixes1';
-import { createCourseStepBadge } from './course-lesson.mjs?v=course-array-demos4';
+import { createCourseStepBadge } from './course-lesson.mjs?v=py47-1';
 import { questionKey } from './core.mjs';
 
 const $ = id => document.getElementById(id);
@@ -337,7 +337,9 @@ export class ProductionCourse {
 
   makeTabs() {
     const exercises = this.unit.exercises.filter(id => !this.legacyExercises || !id.endsWith('c'));
-    const groups = { lesson: [], exercises, quiz: this.unit.quizzes };
+    const groups = this.unit.difficulty === 'extension' && !exercises.length && !this.unit.quizzes.length
+      ? { lesson: [] }
+      : { lesson: [], exercises, quiz: this.unit.quizzes };
     const tabs = Object.entries(groups).filter(([tab, ids]) => tab !== 'quiz' || ids.length).flatMap(([tab, sets]) => (sets.length ? sets : ['']).map((setId, index) => {
       const button = document.createElement('button');
       const variant = setId.match(/[abc]$/)?.[0].toUpperCase() ?? String(index + 1);

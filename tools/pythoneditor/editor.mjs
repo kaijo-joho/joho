@@ -19,9 +19,9 @@ import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAG
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
-  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=all-unit-pages1';
+  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=py47-1';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=course-array-demos4';
+import { createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=py47-1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
 import { studyGuidance } from './course-study-guidance.mjs?v=senpai-symbol-tips1';
@@ -495,9 +495,10 @@ function versionExampleChecks(q, earned) {
   return [{ ...earned[0], passed, attempted: passed || !!visibleRun(q) && !runner.active }];
 }
 function exampleChecks(q, code) {
-  if (!sourceLesson?.step(q)) return py21DemoChecks(lessonReference(q), demoProgress, code);
+  const step = sourceLesson?.step(q);
+  if (!step) return py21DemoChecks(lessonReference(q), demoProgress, code);
   return [{
-    label: '見本を入力して実行',
+    label: step.prefilled ? '入力済みの見本を実行' : '見本を入力して実行',
     passed: demoRead[exampleKey(q)]?.answer === 'passed',
     attempted: visibleRun(q)?.outcome === 'success'
   }];
@@ -836,7 +837,8 @@ function renderExampleChecks(next, isLast) {
   if (productionCourse) {
     const feedback = $('course-example-feedback');
     const diagnosis = diagnosticRun();
-    const review = diagnosis?.examplePassed === false && (diagnosis.outcome === 'success' || diagnosis.outcome === 'error');
+    const exploring = lessonStep(question)?.prefilled && (work ?? cases)[0]?.passed && diagnosis?.outcome === 'success';
+    const review = !exploring && diagnosis?.examplePassed === false && (diagnosis.outcome === 'success' || diagnosis.outcome === 'error');
     let message = '';
     if (review) {
       message = steps.length ? '設問の指示と、実行したコード・入力値・出力を見比べましょう。'
@@ -1870,6 +1872,9 @@ function courseSenpaiGuide() {
     const check = available('py21-practice-next');
     if (check?.classList.contains('primary')) {
       return study(action('checked-' + check.textContent, '確認できたね。続きへ進もう。', check, check.textContent, 'resolved'), 'reviewed');
+    }
+    if (lessonStep(question)?.prefilled && !result && !nextExample) {
+      return control('prefilled', '入力済みの見本を実行してから、値を変えて試してみよう。', 'course-code-link', 'コード欄へ');
     }
     if (nextExample && (!result || result.examplePassed !== false)) {
       return study(action('cleared', '確認できたね。次に進もう。', nextExample, nextExample.textContent, 'resolved'), 'reviewed');
@@ -2966,7 +2971,7 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=companion-profiles1');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=py47-1');
       courseSenpai = createCourseSenpai({
         ...helpOptions, closeMenus, guide: courseSenpaiGuide, currentRun: () => diagnosticRun()?.runId,
         refreshEditor: () => cm?.refresh(), unitTitle: productionTest.title,
@@ -3211,7 +3216,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry] = await Promise.all([
-        import('./production-course.mjs?v=course-array-demos4'), import('./course-retry.mjs?v=20261220-work-history-fixes')
+        import('./production-course.mjs?v=py47-1'), import('./course-retry.mjs?v=20261220-work-history-fixes')
       ]);
       setupCourseRetry(retry);
       const { py21ValidationLessonSet } = productionTest.id === 'py21'

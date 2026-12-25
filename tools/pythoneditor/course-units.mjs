@@ -18,6 +18,7 @@ const units = [
   ["py44","4-4. 選択ソート（単純選択法）",["py44a"],["py44"]],
   ["py45","4-5. 挿入ソート（単純挿入法）",["py45a","py45c"],["py45"]],
   ["py46","4-6. クイックソート",[],[]],
+  ["py47","4-7. その他のサーチとソート（発展）",[],[],"extension"],
   ["py51","5-1. グラフの表示",["py51a","py51c"],["py51"]],
   ["py52","5-2. 確定モデル",["py52a"],["py52"]],
   ["py53","5-3. 確率モデル",["py53a","py53c"],["py53"]]
@@ -31,6 +32,7 @@ export const productionTestUnitGroups = Object.freeze([
   ['py5', 'シミュレーション']
 ]);
 
-export const productionTestUnits = Object.freeze(units.map(([id, title, exercises, quizzes]) => Object.freeze({
-  id, title, lesson: id + '.html', exercises: Object.freeze(exercises), quizzes: Object.freeze(quizzes)
+export const productionTestUnits = Object.freeze(units.map(([id, title, exercises, quizzes, difficulty]) => Object.freeze({
+  id, title, difficulty, lesson: id === 'py47' ? null : id + '.html',
+  exercises: Object.freeze(exercises), quizzes: Object.freeze(quizzes)
 })));
