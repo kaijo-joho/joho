@@ -387,3 +387,10 @@ button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visi
 .lot-seed[hidden]{display:none}
 .lot-seed #lotSpots{flex:1 1 200px;min-width:0}
 .lot-next b{display:inline-block;max-width:100%}
+/* 抽選会だけを見せる表示（index.html?view=lottery。0.8） */
+#app[data-show="lottery"] :is(.brand,#fileMenu,.sep,#docTabs,.tabs-only,#btnNewTab,.narrow-only,#btnHelp,.phase-bar,#btnLotQuit,#saveStatus,.side,.entry .del){display:none!important}
+#app[data-show="lottery"] .tools > :not(#entryList):not(:has(#entryCount)){display:none!important}
+#app[data-show="lottery"] #entryCount ~ *{display:none!important}
+#app[data-show="lottery"] #sheet svg .leaf:not(.spot){cursor:default}
+#app[data-show="lottery"] .entry{grid-template-columns:26px 1fr 46px}
+#app[data-show="lottery"] :is(.entry .af,.chip:not(:first-child)){display:none!important}

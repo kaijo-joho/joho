@@ -5,12 +5,19 @@
 const T = window.Tournament;
 const $ = id => document.getElementById(id);
 const hasUI = typeof JohoUI !== 'undefined';
-const toast = (msg, ms) => { if (hasUI) JohoUI.toast(msg, ms); else console.log(msg); };
+// 抽選会だけを見せる表示（index.html?view=lottery）。デモのページ（koukouyakyuu-demo.html）が中に読み込んで使う。
+// ファイル・タブ・結果の段階などは出さず、この端末の保存（ふだんの表）には読み書きしない
+const LOTTERY = new URLSearchParams(location.search).get('view') === 'lottery';
+// この表示では「人」を「校」と言いかえる（高校の大会のデモのため）
+const say = !LOTTERY ? s => s : s => String(s).replace(/人（団体）/g, '校').replace(/(\d ?)人/g, '$1校').replace(/^(\s*)人は/, '$1校は')
+  .replace(/(引いた|引く|シードの|でない|上の|その|次の|残りの|ほかの)人/g, '$1学校').replace(/参加者|出場者/g, '出場校').replace(/全員/g, '全校');
+const toast = (msg, ms) => { if (hasUI) JohoUI.toast(say(msg), ms); else console.log(msg); };
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const KEY = {tabs: 'joho.tournament.tabs', saves: 'joho.tournament.saves', view: 'joho.tournament.view', lotZoom: 'joho.tournament.lotZoom',
   side: 'joho.tournament.side', sideW: 'joho.tournament.sideW', help: 'joho.tournament.help.v1', print: 'joho.tournament.print'};
-const lsGet = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
-const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+const memo = new Map();   // LOTTERY のときの、このページだけの覚え書き
+const lsGet = k => { if (LOTTERY) return memo.has(k) ? JSON.parse(memo.get(k)) : null; try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
+const lsSet = (k, v) => { if (LOTTERY){ memo.set(k, JSON.stringify(v)); return true; } try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 function el(tag, cls, attrs){ const n = document.createElement(tag); if (cls) n.className = cls; if (attrs) for (const k in attrs) n.setAttribute(k, attrs[k]); return n; }
 const ICON = {
@@ -162,7 +169,7 @@ function renderEntries(){
 // 参加者の一覧を描き直さずに、数・シードの印・組み合わせの説明だけを合わせる
 function syncEntryMeta(){
   const n = doc.entries.length, k = Math.min(doc.lot ? doc.lot.seeds : doc.draw.seeds, n);
-  $('entryCount').textContent = '参加者（' + n + (n >= T.MAX ? '・上限' : '') + '）';
+  $('entryCount').textContent = say('参加者（' + n + (n >= T.MAX ? '・上限' : '') + '）');
   document.querySelectorAll('#entryList .entry').forEach((row, i) => {
     const no = row.querySelector('.no'); no.classList.toggle('seed', i < k);
     no.title = i < k ? '第 ' + (i + 1) + ' シード' : '';
@@ -371,13 +378,14 @@ function syncLotForm(){
     (k && ot.length ? 'ほかに、表の上から ' + ot.join('・') + ' 番目の枠も 1 回戦がありません。' : '') +
     (un.length && ot.length ? '全員をそろえるには、シードの枠を 1 つずらしてみてください。' : '');
   $('lotBlank').hidden = !blank; $('lotBlank').textContent = '名前のない参加者が ' + blank + ' 人います。';
+  for (const id of ['lotSpotsNote', 'lotCount', 'lotByeNote', 'lotBlank']) $(id).textContent = say($(id).textContent);
 }
 function openLot(){
   if (doc.entries.length < 2){   // 先に出場者を登録してもらう
     $('btnBulk').onclick(); bulkNext = 'lot'; $('bulkLead').hidden = false;
     return;
   }
-  $('lotSeeds').max = doc.entries.length - 1; $('lotSeeds').value = 0; spotsTouched = false; $('lotWarn').hidden = !hasResults();
+  $('lotSeeds').max = doc.entries.length - 1; $('lotSeeds').value = LOTTERY ? (doc.lot || doc.draw).seeds : 0; spotsTouched = false; $('lotWarn').hidden = !hasResults();
   syncLotForm(); $('dlgLot').showModal(); $('lotOk').focus();
 }
 $('lotSeeds').addEventListener('input', () => { spotsTouched = false; syncLotForm(); });
@@ -475,7 +483,7 @@ function openSpotPop(spot){
   selLeaf = spot; if (g) g.classList.add('sel');
   const pop = $('leafPop'); pop.replaceChildren();
   pop.append(popHead('くじ ' + lotLbl(no) + ' 番', hideLeafPop));
-  const r = el('div', 'fp-row'), l = el('label'), s = el('select'); l.textContent = '引いた人'; s.id = 'spotWho'; l.htmlFor = 'spotWho';
+  const r = el('div', 'fp-row'), l = el('label'), s = el('select'); l.textContent = say('引いた人'); s.id = 'spotWho'; l.htmlFor = 'spotWho';
   const can = T.lotWaiting(doc).filter(e => T.lotRest(doc, e.id).includes(no));   // シードの枠はシードの人だけ、ほかの枠はほかの人だけ
   for (const e of can) s.append(new Option(nameOf(e.id) + (e.affil.trim() ? '（' + e.affil.trim() + '）' : ''), e.id));
   s.value = (can.includes(lotNext()) ? lotNext() : can[0]).id; r.append(l, s);
@@ -875,7 +883,7 @@ let selMatch = null, selLeaf = null;
 let drag = null;
 function setHint(t){
   $('hint').textContent = t !== undefined ? t : !doc.entries.length ? '' :
-    doc.lot ? '空いている番号を押して、引いた人を入れることもできます' : drawing() ? '名前をドラッグして入れ替える　名前をクリックしてシードを変える' : '勝った人の線を押す　つなぎ目で得点を入れる';
+    doc.lot ? say('空いている番号を押して、引いた人を入れることもできます') : LOTTERY ? '抽選が終わりました' : drawing() ? '名前をドラッグして入れ替える　名前をクリックしてシードを変える' : '勝った人の線を押す　つなぎ目で得点を入れる';
 }
 $('sheet').addEventListener('pointerdown', e => {
   if (e.button !== 0 || e.target.closest('button')) return;
@@ -883,7 +891,7 @@ $('sheet').addEventListener('pointerdown', e => {
   if (mh) return;   // 試合・線は click で
   const box = $('sheet');
   // tap：動かさずに離したら小窓を開く名前。leaf：つかんで動かす名前（① だけ。② では名前の上からでも表を動かす）
-  drag = {x: e.clientX, y: e.clientY, sl: box.scrollLeft, st: box.scrollTop, tap: leaf, leaf: drawing() && !doc.lot ? leaf : null, moved: false, id: e.pointerId, over: null};
+  drag = {x: e.clientX, y: e.clientY, sl: box.scrollLeft, st: box.scrollTop, tap: leaf, leaf: drawing() && !doc.lot && !LOTTERY ? leaf : null, moved: false, id: e.pointerId, over: null};
   box.setPointerCapture(e.pointerId);
   if (!leaf) box.classList.add('panning');
 });
@@ -1041,6 +1049,7 @@ function hideMatchPop(){
 }
 function openLeafPop(id){
   if (T.isLotSpot(id)) return openSpotPop(id);
+  if (LOTTERY && !doc.lot) return;   // 抽選が終わったあとは見るだけ
   const p = doc.slots.indexOf(id), e = doc.entries.find(x => x.id === id); if (p < 0 || !e) return;
   hideMatchPop();
   selLeaf = id;
@@ -1133,7 +1142,7 @@ $('entryList').addEventListener('focusout', () => { if (!selLeaf) document.query
 // ===================== 下：状態 =====================
 function renderInfo(){
   const c = $('chips'); c.replaceChildren();
-  const chip = (t, cls, title) => { const s = el('span', 'chip' + (cls ? ' ' + cls : '')); s.textContent = t; if (title) s.title = title; c.append(s); };
+  const chip = (t, cls, title) => { const s = el('span', 'chip' + (cls ? ' ' + cls : '')); s.textContent = say(t); if (title) s.title = say(title); c.append(s); };
   if (!doc.entries.length){ chip('参加者 0'); return; }
   chip('参加者 ' + st.n);
   chip('試合 ' + st.done + ' / ' + st.all.length, 'opt', '結果を入れた試合 / 全部の試合');
@@ -1463,7 +1472,7 @@ function syncAutoItem(){
 function confirmDialog(title, text, buttons){
   return new Promise(res => {
     const dlg = $('dlgConfirm'), back = document.activeElement;
-    $('cfTitle').textContent = title; $('cfText').textContent = text;
+    $('cfTitle').textContent = say(title); $('cfText').textContent = say(text);
     const row = $('cfRow'); row.replaceChildren();
     for (const [label, val, primary] of buttons){
       const b = el('button', 'sbtn' + (primary ? ' primary' : '')); b.textContent = label;
@@ -1597,12 +1606,13 @@ document.addEventListener('keydown', e => {
   const mod = isMac ? e.metaKey : e.ctrlKey;
   const k = e.key.toLowerCase();
   const inField = e.target.matches && e.target.matches('input, textarea, select');
+  if (LOTTERY && mod && (k === 's' || k === 'o')){ e.preventDefault(); return; }
   if (mod && k === 's'){ e.preventDefault(); saveMain(); return; }
   if (mod && k === 'o'){ e.preventDefault(); openFile(); return; }
   if (e.isComposing || document.querySelector('dialog[open]')) return;
   if (mod && k === 'z' && !inField){ e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
   if (mod && k === 'y' && !inField && !isMac){ e.preventDefault(); redo(); return; }
-  if (!inField && !mod && e.key === '?'){ e.preventDefault(); $('btnHelp').click(); return; }
+  if (!inField && !mod && e.key === '?' && !LOTTERY){ e.preventDefault(); $('btnHelp').click(); return; }
   if (e.key === 'Escape' && drag){ endDrag(null, true); return; }
   if (e.key === 'Escape' && !$('matchPop').hidden){ e.preventDefault(); hideMatchPop(); return; }
   if (e.key === 'Escape' && !$('leafPop').hidden){ e.preventDefault(); hideLeafPop(); return; }
@@ -1640,6 +1650,13 @@ try {
 } catch { document.querySelectorAll('#themeSeg, #sizeSeg').forEach(n => { n.previousElementSibling.hidden = true; n.hidden = true; }); }
 
 // 直前に開いていたタブ（自動保存）をそのまま表示する（共通仕様 4.2・4.5）。はじめての人にはサンプルを 1 つ出しておく
+if (LOTTERY){
+  $('app').dataset.show = 'lottery';
+  for (const box of [document.querySelector('.lot-bar'), $('dlgLot')]){
+    const w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT); while (w.nextNode()) w.currentNode.data = say(w.currentNode.data);
+    for (const n of box.querySelectorAll('[title], [aria-label]')) for (const a of ['title', 'aria-label']) if (n.hasAttribute(a)) n.setAttribute(a, say(n.getAttribute(a)));
+  }
+}
 const savedTabs = lsGet(KEY.tabs);
 if (savedTabs && Array.isArray(savedTabs.tabs)){
   for (const x of savedTabs.tabs.slice(0, 30)){
@@ -1653,9 +1670,14 @@ cur = savedTabs && isFinite(savedTabs.cur) && savedTabs.cur >= 0 && savedTabs.cu
 try { const w = +localStorage.getItem(KEY.sideW); if (w) setSideW(w); } catch {}
 let savedPane = ''; try { savedPane = localStorage.getItem(KEY.side) || ''; } catch {}
 showTab();
-if (['list', 'exp'].includes(savedPane) && !narrow()) openSide(savedPane);
+if (['list', 'exp'].includes(savedPane) && !narrow() && !LOTTERY) openSide(savedPane);
 onResize();
 if (!hasUI) setTimeout(() => alert('共通部品（../shared/ui-kit.js）を読み込めませんでした。ページを再読み込みしてください。'), 200);
+
+// 抽選会だけの表示を、外側のページから動かす入口。start：この表（抽選会の途中の文書）ではじめる、setup：シードの設定を開く
+if (LOTTERY) window.TournamentLottery = {T,
+  start(d){ if ($('dlgLot').open) $('dlgLot').close(); tabs[cur] = newTabObj(T.sanitize(d)); showTab(); openTools(false); $('lotNo').value = ''; $('lotNo').focus(); },
+  setup(){ stopSpin(); syncLot(); closePops(); openLot(); }};
 
 // 検証用（最後まで読み込めたことの印にもする）
 window.__tournament = {T, get doc(){ return doc; }, get st(){ return st; }, get tabs(){ return tabs; }, get cur(){ return cur; }, get zoom(){ return zoom; },

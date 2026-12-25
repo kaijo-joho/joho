@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>高校野球 組み合わせ抽選会のデモ</title>
+<!-- トーナメント表エディタ（index.html）の抽選会だけを、架空の 118 校で見せるページ。
+     中身は index.html?view=lottery をそのまま読み込む（画面と計算を二重に持たない）。この端末の保存には書きこまない -->
+<link rel="stylesheet" href="../shared/ui-kit.css">
+<link rel="stylesheet" href="tournament.css">
+<style>
+body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+.demo-bar{zoom:var(--ui-k, 1);flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:6px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.demo-bar h1{margin:0;font-size:15px}
+.demo-bar .fake{font-size:12px;border:1px solid var(--line);border-radius:12px;padding:1px 9px;color:var(--muted)}
+.demo-btns{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+#app-frame{flex:1;min-height:0;width:100%;border:0;display:block}
+#fail{margin:24px;line-height:1.8}
+@media (max-width:560px){ .demo-btns{margin-left:0} }
+@media (pointer:coarse){ .demo-btns .sbtn{min-height:44px} }
+</style>
+</head>
+<body>
+<header class="demo-bar">
+  <h1>抽選会のデモ</h1>
+  <span class="fake">学校名はすべて架空です</span>
+  <div class="demo-btns">
+    <button class="sbtn" id="btnStart" title="118 校・シード 8 校。シード校の抽選からはじめる" disabled>最初から</button>
+    <button class="sbtn" id="btnMiddle" title="シード校と、ほか 60 校の抽選が終わったところからはじめる" disabled>途中から（残り 50 校）</button>
+    <button class="sbtn" id="btnSetup" title="シードの数・位置の決め方・くじの番号の付け方を変えて、最初からはじめる" disabled>シードの設定…</button>
+  </div>
+</header>
+<p id="fail" role="alert" hidden>抽選会の画面を読み込めませんでした。ページを再読み込みしてください。</p>
+<iframe id="app-frame" src="index.html?view=lottery" title="抽選会の画面"></iframe>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id), frame = $('app-frame');
+// 架空の学校名：生き物の名前＋学校の種類。先頭の 8 校がシード
+const NAMES = ('ペンギン カワウソ フクロウ アルパカ キリン ラッコ ハリネズミ カピバラ ' +
+  'アザラシ アシカ イルカ シャチ クジラ ジュゴン マナティー オットセイ セイウチ コアラ カンガルー ワラビー ウォンバット カモノハシ ハリモグラ タスマニアデビル ' +
+  'ライオン トラ ヒョウ チーター ジャガー ピューマ ユキヒョウ オオヤマネコ サーバル カラカル ゾウ サイ カバ シマウマ オカピ ヌー ガゼル インパラ ラクダ リャマ ビクーニャ ' +
+  'パンダ レッサーパンダ ホッキョクグマ ヒグマ ツキノワグマ アライグマ アナグマ タヌキ キツネ フェネック オオカミ コヨーテ ジャッカル ハイエナ ミーアキャット マングース ' +
+  'イタチ オコジョ テン フェレット スカンク ビーバー リス モモンガ ムササビ シマリス ハムスター モルモット チンチラ プレーリードッグ ヤマアラシ ナマケモノ アルマジロ アリクイ バク ' +
+  'ゴリラ オランウータン チンパンジー テナガザル マンドリル ワオキツネザル メガネザル ニホンザル ' +
+  'タカ ワシ ハヤブサ トンビ ミミズク カワセミ キツツキ ツバメ スズメ メジロ ウグイス ヒバリ モズ ムクドリ カケス カササギ フラミンゴ ペリカン コウノトリ クジャク ダチョウ エミュー キウイ ' +
+  'ウミガメ リクガメ イグアナ カメレオン ヤモリ イモリ サンショウウオ').split(' ');
+const KIND = ['高校', '学園', '工業高校', '商業高校', '大附属高校', '高校', '学院', '総合高校'];
+const SEEDS = 8, DRAWN = 60;
+let L = null;   // 中の画面の入口（TournamentLottery）
+function make(drawn){
+  const T = L.T, d = T.blankDoc();
+  d.name = '抽選会のデモ';
+  d.entries = NAMES.map((b, i) => ({id: 'e' + (i + 1), name: b + KIND[(i * 3) % KIND.length], affil: ''}));
+  d.slots = T.place(d.entries, {mode: 'order'});
+  T.lotStart(d, {seeds: SEEDS, draw: true, sep: true});
+  // 途中からのときの番号は、毎回同じ（見せる手順を決めておけるように）
+  let s = 20261225; const rnd = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+  for (let i = 0; i < drawn; i++){ const e = T.lotWaiting(d)[0], a = T.lotRest(d, e.id); T.lotPut(d, e.id, a[Math.floor(rnd() * a.length)]); }
+  return d;
+}
+const go = drawn => { frame.contentWindow.focus(); L.start(make(drawn)); };
+$('btnStart').onclick = () => go(0);
+$('btnMiddle').onclick = () => go(SEEDS + DRAWN);
+$('btnSetup').onclick = () => { frame.contentWindow.focus(); L.setup(); };
+function ready(){
+  if (L) return;
+  L = frame.contentWindow.TournamentLottery || null;
+  $('fail').hidden = !!L; frame.hidden = !L;
+  if (!L) return;
+  for (const b of document.querySelectorAll('.demo-btns button')) b.disabled = false;
+  // 配色と文字サイズは、中の画面の設定に合わせる
+  const from = frame.contentDocument.documentElement, to = document.documentElement;
+  const sync = () => { for (const k of ['data-theme', 'data-resolved-theme', 'data-text-size', 'style']) if (from.hasAttribute(k)) to.setAttribute(k, from.getAttribute(k)); else to.removeAttribute(k); };
+  sync(); new MutationObserver(sync).observe(from, {attributes: true});
+  go(0);
+}
+frame.addEventListener('load', ready);
+if (frame.contentDocument && frame.contentDocument.readyState === 'complete' && frame.contentWindow.TournamentLottery) ready();
+})();
+</script>
+</body>
+</html>
