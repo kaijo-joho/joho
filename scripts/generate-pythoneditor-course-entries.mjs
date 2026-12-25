@@ -59,16 +59,8 @@ for (const unit of productionTestUnits) {
 }
 
 const groups = productionTestUnitGroups.map(([prefix, label]) => {
-  const options = productionTestUnits.filter(unit => unit.id.startsWith(prefix)).map(unit => {
-    const title = escape(unit.title);
-    return `        <li>
-          <h3>${title}</h3>
-          <div class="course-layout-options">
-            <a class="course-format-link" href="${productionTestLessonPage(unit)}" aria-label="${title}を単元別ページで開く">単元別ページ</a>
-            <a class="course-format-link" href="${productionTestPage(unit)}" aria-label="${title}をエディタ形式で開く">エディタ形式</a>
-          </div>
-        </li>`;
-  }).join('\n');
+  const options = productionTestUnits.filter(unit => unit.id.startsWith(prefix)).map(unit =>
+    `        <li><a href="${productionTestLessonPage(unit)}">${escape(unit.title)}</a></li>`).join('\n');
   return `    <section aria-labelledby="course-index-${prefix}">
       <h2 id="course-index-${prefix}">${escape(label)}</h2>
       <ul class="course-layout-units">
@@ -83,9 +75,9 @@ await output('lesson-test.html', `<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Python講座の目次 | 表示の比較</title>
+  <title>Python講座の目次</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  ${cssTag.join('\n  ')}
+  ${cssTag.join('\n  ').replace(/production-course\.css[^"]*/, 'production-course.css?v=course-toc-links1')}
   ${themeScript}
 </head>
 <body>

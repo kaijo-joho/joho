@@ -31,16 +31,23 @@
 .course-layout-comparison h1 { font-size: clamp(1.35em, calc(1em + 1vw), 1.85em); }
 .course-layout-comparison h2 { margin: 1.3em 0 .55em; font-size: 1.2em; }
 .course-layout-units { padding: 0; margin: 1em 0; list-style: none; }
-.course-layout-units > li {
-  margin-block: .8em;
-  padding: .85em 1em;
+.course-layout-units > li { margin-block: .45em; }
+.course-layout-units a {
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding: .6em .9em;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 8px;
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
 }
-.course-layout-units h3 { margin: 0 0 .55em; font-size: 1.15em; overflow-wrap: anywhere; }
-.course-layout-options { display: flex; flex-wrap: wrap; gap: .45em; }
-.course-layout-options .course-format-link:first-child { background: var(--accent-soft); border-color: var(--accent); }
+.course-layout-units a:is(:hover, :focus-visible) {
+  background: var(--accent-soft);
+  text-decoration: underline;
+}
 
 body[data-production-course] #editor-header {
   display: block;
