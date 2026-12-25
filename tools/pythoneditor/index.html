@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Mono:ital,wght@0,100..700&amp;display=swap">
-  <link rel="stylesheet" href="editor.css?v=roboto-mono1">
+  <link rel="stylesheet" href="editor.css?v=roboto-mono-inline1">
   <link rel="stylesheet" href="py21.css?v=20261224-quiz-icons">
   <link rel="stylesheet" href="production-course.css?v=20261224-course-header">
   <link rel="stylesheet" href="course-activities.css?v=roboto-mono1">
@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="../shared/ui-kit.css">
   <link rel="stylesheet" href="../shared/help-panel.css">
   <link rel="stylesheet" href="../shared/help-panel-embed.css?v=help-desk-entry-20261210-r1" integrity="sha384-2nBn89/znRsXRIQ+Giax2MgiiXNo6MXmupcUtsLwuUCe/QnjYn9ktAMIKwwCRuUm" crossorigin="anonymous">
-  <link rel="stylesheet" href="course-senpai.css?v=senpai-history-layout1">
+  <link rel="stylesheet" href="course-senpai.css?v=senpai-symbol-tips1">
   <link rel="stylesheet" href="../shared/help-chat.css?v=1">
   <link rel="stylesheet" href="../htmleditor/vendor/codemirror.min.css">
   <link rel="stylesheet" href="vendor/katex.min.css">
@@ -34,7 +34,7 @@
   <script defer src="vendor/auto-render.min.js"></script>
   <script defer src="../../js/display_settings.js?v=display-settings-20261026-r1" integrity="sha384-mjOLf/HR609aWS9h46tGYa59S393hVpH432c5YV8/BhhXQcm1ic9yMwLAmcsLuA/" crossorigin="anonymous"></script>
   <script defer src="../../js/display_settings_ui.js?v=display-settings-20261026-r1" integrity="sha384-029272WHNXJuqSrj5agqjjZseUCfJCU6a3fm4BZjN5XxnTN6yYLGL6c8oVNWZsOc" crossorigin="anonymous"></script>
-  <script type="module" src="editor.mjs?v=senpai-study-guide2"></script>
+  <script type="module" src="editor.mjs?v=senpai-symbol-tips1"></script>
 </head>
 <body>
   <div id="editor-header">
@@ -598,6 +598,7 @@
       <p>設問欄のブラウザとクラウドのアイコンで保存状態を確認できます。クラウドに保存した作業は、同じ学校アカウントで別の端末から開けます。演習の提出ボタンは小問末尾にあります。動作確認を終えたら、送信するコードを確認して提出します。受付状況は提出ボタンの横でも確認できます。</p>
       <p>解説の確認と例文練習の★は自分の進捗です。学校アカウントに接続して取り組むと、進捗をクラウドから復元できます。以前の保存ファイルの記録を学校用に取り込むときは、接続してから「ファイルから開く」を選びます。</p>
       <p>右上の「進捗一覧」アイコンから、例文の動作確認、演習の提出と★、確認テストの結果を確かめます。使い方や学校への相談は「ヘルプデスク」アイコンから開けます。小窓の大きさは枠をドラッグして変えられます。広い画面では、右に固定するアイコンで本文と並べて表示できます。</p>
+      <p>パイソン先輩の吹き出しは「→」で次の案内に進みます。「キーの位置を見る」が出たときは、そこで使う記号をJISキーボードの図で確認できます。</p>
       <p>演習問題タブの★はセット全体の合計です。採点後は確認テストタブで得点を確認できます。</p>
     </section>
     <section data-help-topic="run" data-help-title="実行する"><h3>実行する</h3><ol><li>問題を選び、コードを入力します。</li><li>出力セル左の▶または⌘Enterで実行します。</li><li>input()で止まったら出力欄へ入力し、Enterで続けます。</li></ol><details><summary>停止と再実行</summary><p>実行中は同じ位置の■で計算を終了します。コードは残ります。再実行は共通の準備コードと現在の問題を新しい変数で実行します。</p></details><details><summary>入力を待っているとき</summary><p>Google Chromeでは、出力欄から1回ずつ入力を続けられます。⏏は入力終了（EOF）を渡します。逐次入力が使えない環境や、同じ値で繰り返し確認する場合は、設定の「確認用の入力値」を使用できます。</p></details></section>

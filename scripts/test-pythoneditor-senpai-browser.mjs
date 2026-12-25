@@ -445,6 +445,7 @@ try {
   assert.equal(await bubble.isHidden(), true);
   assert.equal(await callout.getAttribute('data-new-guide'), '');
   await expandBubble.click();
+  assert.equal(await bubble.getByRole('button', { name: '次の案内を表示', exact: true }).isVisible(), true);
   const nextText = await id('py21-practice-next').textContent();
   await bubble.getByRole('button', { name: nextText, exact: true }).click();
   assert.match(await id('py21-practice-steps').locator('[aria-selected="true"]').getAttribute('aria-label'), /確認2/);

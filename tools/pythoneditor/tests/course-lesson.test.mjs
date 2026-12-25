@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { matchesCourseExample, matchesCourseExampleRun } from '../course-lesson.mjs';
 import { studyGuidance } from '../course-study-guidance.mjs';
+import { keyboardSymbolLabel, keyboardTipText, studyKeyboardSymbol } from '../course-keyboard.mjs';
 
 const modelCode = 'print({"幼児": 0}["大学生"])';
 const expectedException = { name: 'KeyError', message: "'大学生'" };
@@ -79,4 +80,18 @@ test('見出しを先に使い、題材が取れない見出しでは教材本�
   const observation = studyGuidance(action, { phase: 'observe', title: '探索回数', material: 'バイナリサーチ' });
   assert.match(observation.text, /コードと指示を読み、実行結果/);
   assert.match(observation.alternatives[0], /いま調べている範囲/);
+});
+
+test('教材の記号から入力案内を選び、名前とキーの組み合わせを既存のJIS配列から得る', () => {
+  assert.equal(studyKeyboardSymbol('print(1 < 2)'), '<');
+  assert.equal(studyKeyboardSymbol('n = random.randint(0, 9)\nif n > 5:'), '>');
+  assert.equal(studyKeyboardSymbol('123 + 456'), '+');
+  assert.equal(studyKeyboardSymbol('True'), undefined);
+  assert.equal(studyKeyboardSymbol('print("Hello!")'), '"');
+  assert.equal(studyKeyboardSymbol('print("A\\nB")'), '\\');
+  assert.equal(keyboardSymbolLabel('<'), '< 小なり');
+  const layout = new Map([['<', ['key_shift', 'key_comma']], [':', ['key_colon']]]);
+  assert.match(keyboardTipText('<', layout), /Shift を押しながら .*「,／ね」/);
+  assert.doesNotMatch(keyboardTipText(':', layout), /Shift/);
+  assert.match(keyboardTipText('>', null), /入力方法を確認/);
 });

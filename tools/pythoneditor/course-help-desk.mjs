@@ -3,7 +3,7 @@ import { choose, findArticles, startFlow, validateGuide } from '../../help-desk/
 import { deskCasesUrl, deskHandoffUrl } from '../../help-desk/preview/handoff.mjs';
 import { pythonCourseGuide as guide } from '../../help-desk/preview/python-course-guide.mjs?v=course-guide-7';
 import { chatButton, chatElement, chatLink, chatMessage, replyDelay } from './course-chat.mjs?v=4';
-import { keyboardGroups, keyboardKeys, keyboardQuestion, keyboardSymbolNames, prepareKeyboardGuide, renderKeyboardAnswer } from './course-keyboard.mjs?v=6';
+import { keyboardGroups, keyboardKeys, keyboardQuestion, keyboardSymbolLabel, prepareKeyboardGuide, renderKeyboardAnswer } from './course-keyboard.mjs?v=senpai-symbol-tips1';
 
 const appId = guide.app_id;
 const entries = validateGuide(guide);
@@ -93,7 +93,7 @@ export function createCourseHelpDesk({ append, remember, writeReply, showReplyCh
     body.append(chatElement('p', '', '図で確認する記号を一つ選んでください。'));
     menu(body, [
       ...symbols.map(symbol => {
-        const label = keyboardSymbolNames[symbol];
+        const label = keyboardSymbolLabel(symbol);
         return [label, next => keyboardAnswer(next, label, { symbol }), 'senpai'];
       }),
       ['ほかの記号を選ぶ', keyboardMenu, 'senpai']
@@ -236,6 +236,11 @@ export function createCourseHelpDesk({ append, remember, writeReply, showReplyCh
     },
     openKeyboard() {
       if (!busy) advance(keyboardQuestion, keyboardMenu, 'senpai');
+    },
+    openKeyboardSymbol(symbol) {
+      if (busy) return;
+      advance('「' + symbol + '」の入力方法を知りたい', body =>
+        keyboardAnswer(body, keyboardSymbolLabel(symbol), { symbol }), 'senpai');
     },
     resume() {
       speaker = 'desk';

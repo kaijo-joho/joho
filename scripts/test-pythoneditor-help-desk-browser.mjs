@@ -259,28 +259,34 @@ try {
   await learner.goto(site + '/tools/pythoneditor/production-test-py21.html?question=demo-py21-if');
   await learner.bringToFront();
   const tip = learner.locator('#senpai-callout-tip');
-  const waitForTip = phrase => learner.waitForFunction(value =>
-    document.querySelector('#senpai-callout-tip')?.textContent.includes(value), phrase);
+  const nextTip = learner.getByRole('button', { name: '次の案内を表示', exact: true });
+  const tipStatus = learner.locator('#senpai-callout-content [role="status"]');
+  const waitForTip = phrase => learner.waitForFunction(value => {
+    const tip = document.querySelector('#senpai-callout-tip');
+    return tip?.textContent.includes(value) && !tip.querySelector('[aria-busy="true"]');
+  }, phrase);
   const elapse = () => learner.clock.fastForward(studyGuideInterval + 250);
   await waitForTip('age = 16');
   const firstTip = await tip.textContent();
   await elapse();
+  await waitForTip('「<」は、JISキーボード');
+  assert.match(await tip.textContent(), /Shift を押しながら 「,／ね」キー/);
+  assert.equal(await tipStatus.textContent(), firstTip);
+  await elapse();
   await waitForTip('条件が成り立つ場合');
-  const secondTip = await tip.textContent();
-  assert.notEqual(secondTip, firstTip);
-  assert.equal(await learner.locator('#senpai-callout-content [role="status"]').textContent(), firstTip);
   await elapse();
   await waitForTip('結果になるか一度予想');
-  const thirdTip = await tip.textContent();
-  assert.notEqual(thirdTip, secondTip);
+  const fourthTip = await tip.textContent();
+  assert.notEqual(fourthTip, firstTip);
 
   await learner.getByRole('button', { name: 'パイソン先輩の案内を縮める', exact: true }).click();
   await elapse();
-  assert.equal(await tip.textContent(), thirdTip);
+  assert.equal(await tip.textContent(), fourthTip);
   await learner.getByRole('button', { name: 'パイソン先輩の案内を表示', exact: true }).press('Enter');
   await learner.mouse.move(2, 2);
+  await waitForTip(fourthTip);
   await elapse();
-  assert.equal(await tip.textContent(), thirdTip);
+  assert.equal(await tip.textContent(), fourthTip);
   await learner.locator('#question-title').focus();
   await elapse();
   await waitForTip('age = 16');
@@ -290,17 +296,69 @@ try {
   await learner.locator('#course-tabs').getByRole('tab', { name: /確認テスト/ }).first().click();
   await waitForTip('学校アカウント');
   const restrictedTip = await tip.textContent();
+  assert.equal(await nextTip.count(), 0);
   await elapse();
   assert.equal(await tip.textContent(), restrictedTip);
 
+  await learner.goto(site + '/tools/pythoneditor/production-test-py21.html?question=demo-py21-operators');
+  const tableCode = learner.locator('#py21-lesson-material table tt').first();
+  assert.match(await tableCode.evaluate(node => getComputedStyle(node).fontFamily), /Roboto Mono/);
+  await learner.goto(site + '/tools/pythoneditor/production-test-py21.html?question=demo-py21-lottery');
+  const inlineCode = learner.locator('#py21-lesson-material p :is(tt,code)').filter({ hasText: 'import random' }).first();
+  const sampleCode = learner.locator('#py21-lesson-material pre.python code').first();
+  assert.equal(await inlineCode.evaluate(node => getComputedStyle(node).fontFamily),
+    await sampleCode.evaluate(node => getComputedStyle(node).fontFamily));
+  assert.ok(await learner.evaluate(async () =>
+    (await document.fonts.load('16px "Roboto Mono"', 'import random')).some(face => face.status === 'loaded')));
+  await waitForTip('「くじびき」の見本');
+  await nextTip.press('Enter');
+  await waitForTip('「.／る」キー');
+  assert.match(await tip.textContent(), /「>」.*Shift を押しながら/);
+
+  await learner.goto(site + '/tools/pythoneditor/production-test-py21.html?question=demo-py21-less');
+  await waitForTip('「比較演算子1」の見本');
+  await learner.setViewportSize(narrowViewport);
+  assert.equal(await nextTip.textContent(), '→');
+  assert.ok((await nextTip.boundingBox()).width >= 44);
+  await nextTip.press('Enter');
+  const writingTip = tip.locator('[aria-busy="true"]');
+  await writingTip.waitFor();
+  const partialTip = await tip.textContent();
+  const fullTip = await tip.getAttribute('data-full-text');
+  const writingHeight = (await tip.boundingBox()).height;
+  assert.ok(partialTip && partialTip.length < fullTip.length && fullTip.startsWith(partialTip));
+  await waitForTip('「,／ね」キー');
+  assert.ok(Math.abs((await tip.boundingBox()).height - writingHeight) < 1);
+  assert.equal(await tipStatus.textContent(), await tip.textContent());
+  const keyGuide = learner.getByRole('button', { name: 'キーの位置を見る', exact: true });
+  await keyGuide.click();
+  const diagram = learner.locator('#operation-help .senpai-keyboard-diagram');
+  await diagram.locator('[data-key="comma"][data-highlight="press"]').waitFor();
+  await diagram.locator('[data-key="shift"][data-highlight="hold"]').waitFor();
+  assert.equal(await tip.isHidden(), true);
+  await learner.locator('#operation-help [data-help-close]').click();
+  await learner.waitForFunction(() => document.activeElement.textContent === 'キーの位置を見る');
+  await learner.emulateMedia({ reducedMotion: 'reduce' });
+  await nextTip.press('Enter');
+  assert.equal(await tip.textContent(), await tip.getAttribute('data-full-text'));
+  assert.equal(await writingTip.count(), 0);
+  await learner.emulateMedia({ reducedMotion: 'no-preference' });
+  await nextTip.press('Enter');
+  await nextTip.press('Enter');
+  await waitForTip('「比較演算子1」の見本');
+  await learner.clock.fastForward(1800);
+  await waitForTip('「比較演算子1」の見本');
+
   await learner.goto(site + '/tools/pythoneditor/production-test-py24.html');
   await waitForTip('「for文とは」の解説');
+  await elapse();
+  await waitForTip('「:」は、JISキーボード');
   await elapse();
   await waitForTip('最初に使う値');
   await learner.close();
   assert.deepEqual(posts, []);
   assert.deepEqual(errors, []);
-  console.log('PASS page-specific tips, timed changes, collapse/focus pause, section change, and quiz notice');
+  console.log('PASS inline fonts, timed and manual tips, typing and reduced motion, contextual JIS diagram, and quiz notice');
 } finally {
   await browser.close();
 }

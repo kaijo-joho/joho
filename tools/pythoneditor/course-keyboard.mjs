@@ -69,6 +69,27 @@ const supplement = [
   ['.', ['key_dot']], [';', ['key_semicolon']]
 ];
 const listedSymbols = new Set(keyboardGroups.flatMap(([, symbols]) => symbols));
+const symbolPriority = ['\\', '<', '>', '!', '%', '{', '}', '[', ']', ':', '"', "'", '#', '_', '+', '-', '*', '/', '=', '(', ')', ',', '.', ';'];
+
+export function studyKeyboardSymbol(code) {
+  // 文字列の中の句読点より、コードを書くときの区切りや演算子を優先する。
+  const stringsAndComments = /"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|#[^\n]*/g;
+  const syntax = code.replace(stringsAndComments, token => token.startsWith('#') ? '#' :
+    token[0] + (token.includes('\\') ? '\\' : '') + token[0]);
+  return symbolPriority.find(symbol => listedSymbols.has(symbol) && syntax.includes(symbol));
+}
+
+export function keyboardSymbolLabel(symbol) {
+  return keyboardSymbolNames[symbol] ?? keyboardGroups.find(([, symbols]) => symbols.length === 1 && symbols[0] === symbol)?.[0] ?? symbol;
+}
+
+export function keyboardTipText(symbol, layout) {
+  const keys = layout?.get(symbol)?.map(id => keyLocations[id][0]) ?? [];
+  const key = keys.pop();
+  if (!key) return 'ここで使う「' + symbol + '」の入力方法を確認しよう。';
+  const modifiers = keys.length ? keys.join(' と ') + ' を押しながら ' : '';
+  return '「' + symbol + '」は、JISキーボードの英数で ' + modifiers + '「' + key + '」キーを押そう。';
+}
 let keyboardLayout;
 let keyboardDiagram;
 

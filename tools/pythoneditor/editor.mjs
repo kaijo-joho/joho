@@ -22,7 +22,8 @@ import { productionTestConfig } from './production-test-config.mjs?v=20261218-sc
 import { loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=20261220-stage2';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
-import { studyGuidance } from './course-study-guidance.mjs?v=senpai-study-guide2';
+import { studyGuidance } from './course-study-guidance.mjs?v=senpai-symbol-tips1';
+import { studyKeyboardSymbol } from './course-keyboard.mjs?v=senpai-symbol-tips1';
 const $ = id => document.getElementById(id);
 // Only decoration is shared; the existing handlers retain their actions and labels.
 function addOperationIcon(button, id) {
@@ -1722,6 +1723,25 @@ function diagnosticRun() {
   return result.code === effectiveCode(question) && result.setupCode === (effectiveSetupCode(question) || '') &&
     result.stdin === currentEntry().stdin ? result : null;
 }
+function studyMaterialCode(body) {
+  if (!body || body.hidden) return '';
+  return [...body.querySelectorAll('code, tt, kbd')]
+    .filter(node => !node.closest('[hidden], .lesson-example-output, pre.result, pre.error, .katex'))
+    .slice(0, 40).map(node => node.textContent).join('\n');
+}
+
+let unitStudySymbol;
+function courseUnitStudySymbol() {
+  if (!sourceLesson && !demoMaterial) return '';
+  if (unitStudySymbol === undefined) {
+    const models = sourceLesson ? sourceLesson.set.questions.map(q => sourceLesson.step(q)?.modelCode) :
+      [...demoMaterial.values()].map(studyMaterialCode);
+    // 単元の先の例文で使う入力記号を一つ選ぶ。
+    unitStudySymbol = models.filter(Boolean).map(studyKeyboardSymbol).find(Boolean) ?? '';
+  }
+  return unitStudySymbol;
+}
+
 function courseSenpaiGuide() {
   const course = productionCourse;
   if (!course) return null;
@@ -1731,10 +1751,19 @@ function courseSenpaiGuide() {
   });
   const available = id => ($(id)?.getClientRects().length && !$(id).disabled ? $(id) : null);
   const control = (key, text, id, label, face, focusOnly) => action(key, text, available(id), label, face, focusOnly);
-  const study = (suggestion, phase, { title = $('question-title').textContent, body = $('py21-lesson-material'), instruction } = {}) =>
-    studyGuidance(suggestion, {
+  const study = (suggestion, phase, {
+    title = $('question-title').textContent, body = $('py21-lesson-material'), instruction, sample = ''
+  } = {}) => {
+    const guidance = studyGuidance(suggestion, {
       phase, title, instruction, material: body && !body.hidden ? body.textContent.slice(0, 1600) : ''
     });
+    if (phase !== 'compare') {
+      const values = [...(instruction ?? '').matchAll(/`([^`]+)`/g)].map(([, part]) => part);
+      const code = [studyMaterialCode(body), sample, ...values].join('\n');
+      guidance.symbol = studyKeyboardSymbol(code) || courseUnitStudySymbol();
+    }
+    return guidance;
+  };
   if (trialSuspended) return action('connection', '学校アカウントの接続状況を確かめよう。');
   if (course.view === 'notice') {
     if (available('course-connect')) return control('connect', '学校アカウントをつないで、配付された教材を開こう。', 'course-connect', '接続へ', 'normal', true);
@@ -1757,7 +1786,8 @@ function courseSenpaiGuide() {
     const studyPhase = content.querySelector('.practice-output-question') ? 'reading' : 'activity';
     return study(action('practice', '例題の指示を読んで、順に確かめよう。'), studyPhase, {
       title: $('course-practice-title').textContent,
-      body: content.querySelector('.practice-body > p:nth-child(2)')
+      body: content.querySelector('.practice-body > p:nth-child(2)'),
+      sample: course.activities.items().find(item => 'practice-' + item.id === course.activePractice)?.code
     });
   }
   if (!question || !course.canEdit) return null;
@@ -1786,10 +1816,10 @@ function courseSenpaiGuide() {
   if (example) {
     const check = available('py21-practice-next');
     if (check?.classList.contains('primary')) {
-      return action('checked-' + check.textContent, '確認できたね。続きへ進もう。', check, check.textContent, 'resolved');
+      return study(action('checked-' + check.textContent, '確認できたね。続きへ進もう。', check, check.textContent, 'resolved'), 'reviewed');
     }
     if (nextExample && (!result || result.examplePassed !== false)) {
-      return action('cleared', '確認できたね。次に進もう。', nextExample, nextExample.textContent, 'resolved');
+      return study(action('cleared', '確認できたね。次に進もう。', nextExample, nextExample.textContent, 'resolved'), 'reviewed');
     }
     if (result?.examplePassed === false) {
       return control('review', '今の出力と、見本や設問の指示を見比べよう。', 'find-errors', '出力を見直す', 'hint');
@@ -1802,7 +1832,7 @@ function courseSenpaiGuide() {
   }
   if (question.kind === 'observation') {
     return study(control('observe', '表示されたコードを読み、指定の条件で実行結果を確かめよう。', 'run', '実行ボタンへ', 'normal', true),
-      'observe', { body: $('prompt') });
+      'observe', { body: $('prompt'), sample: question.templateCode });
   }
   if (question.kind === 'confirmation') return action('confirm', '設問に沿って、指定の条件を確かめよう。');
   const unchecked = [...$('course-exercise-cases').children]
@@ -1812,13 +1842,16 @@ function courseSenpaiGuide() {
       (exerciseStudy(question) ? !unchecked : result?.outcome === 'success')) {
     return control('submit', '動作を確かめたら、設問の末尾から提出しよう。', 'formal-submit', '提出欄へ', 'resolved', true);
   }
-  if (status === '提出済み') return action('submitted', 'この問題は提出済みです。左の一覧から次の問題を選ぼう。', null, '', 'resolved');
+  if (status === '提出済み') {
+    return study(action('submitted', 'この問題は提出済みです。左の一覧から次の問題を選ぼう。', null, '', 'resolved'),
+      'reviewed', { body: $('prompt'), sample: question.templateCode });
+  }
   if (unchecked?.getClientRects().length && !unchecked.disabled) {
     return study(action('exercise-check', 'コードを書いたら、動作確認の条件を一つずつ試そう。', unchecked, '動作確認へ', 'normal', true),
-      'exerciseCheck', { body: $('prompt'), instruction: unchecked.textContent });
+      'exerciseCheck', { body: $('prompt'), sample: question.templateCode, instruction: unchecked.textContent });
   }
   return study(control('exercise', '問題文を読んで、コードを実行して確かめよう。', 'course-code-link', 'コード欄へ'),
-    'exercise', { body: $('prompt') });
+    'exercise', { body: $('prompt'), sample: question.templateCode });
 }
 function currentErrorLocations(result = diagnosticRun()) {
   return (result?.diagnostics?.locations || []).filter(item => Number.isInteger(item.line) && item.line > 0 &&
@@ -2864,7 +2897,7 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=senpai-study-guide2');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=senpai-symbol-tips1');
       courseSenpai = createCourseSenpai({
         ...helpOptions, closeMenus, guide: courseSenpaiGuide, currentRun: () => diagnosticRun()?.runId,
         refreshEditor: () => cm?.refresh(), unitTitle: productionTest.title,
