@@ -6,14 +6,14 @@
 <title>トーナメント表エディタ</title>
 <link rel="stylesheet" href="../shared/ui-kit.css">
 <link rel="stylesheet" href="../shared/help-panel.css">
-<link rel="stylesheet" href="tournament.css?v=0.14">
+<link rel="stylesheet" href="tournament.css?v=0.15">
 <link rel="icon" id="favicon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='13' fill='%2300548a'/%3E%3C/svg%3E">
 <style id="printStyle"></style>
 <script src="../shared/ui-kit.js"></script>
 <script src="../shared/help-panel.js"></script>
-<script src="tournament-core.js?v=0.14"></script>
-<script src="tournament-xlsx.js?v=0.14"></script>
-<script src="mode-koukouyakyuu.js?v=0.14"></script>
+<script src="tournament-core.js?v=0.15"></script>
+<script src="tournament-xlsx.js?v=0.15"></script>
+<script src="mode-koukouyakyuu.js?v=0.15"></script>
 </head>
 <body>
 <div id="app">
@@ -54,6 +54,7 @@
         </div>
         <div class="gl">表に出すもの</div>
         <label class="chk"><input type="checkbox" id="optNums"><span>番号<small>参加者の番号と試合番号</small></span></label>
+        <label class="chk"><input type="checkbox" id="optScores"><span>得点<small>勝ち上がる線の両わきに出す</small></span></label>
         <label class="chk"><input type="checkbox" id="optAffil"><span>所属<small>学校名・クラス・チーム名など</small></span></label>
         <label class="chk"><input type="checkbox" id="optRed"><span>勝ち上がりの線を赤くする<small>外すと、黒い太線にする（白黒の印刷向け）</small></span></label>
       </div>
@@ -357,19 +358,20 @@
     <h3>結果を入れる</h3>
     <p><b>③</b>で入れます。</p>
     <ol>
-      <li>右の<b>「試合の一覧」</b>でその試合を押すと、小窓が開きます。<b>［勝ち］</b>を押し、得点を書いて［閉じる］を押します。</li>
-      <li>表の<b>勝った人の線をクリック</b>しても、その人の勝ちになり、線が赤くなって次の試合へ進みます。もう一度クリックすると取り消します。</li>
-      <li>得点やメモを入れるときは、線の<b>つなぎ目（試合の番号のところ）</b>をクリックします。小窓の<b>［勝ち］</b>でも勝ちを選べます。Tab で試合を選んで Enter でも開きます。</li>
-      <li>得点やメモ（「不戦勝」「延長」など）も書けます。得点は表に小さく出ます。</li>
+      <li>右の<b>「試合の一覧」</b>でその試合を押すと、小窓が開きます。<b>［勝ち］</b>を押し、得点を書いて［閉じる］を押します。得点を書かなくても進めます。</li>
+      <li>表の<b>勝った人の線をクリック</b>しても、その人の勝ちになり、線が赤くなって次の試合へ進みます。得点の欄も開くので、続けて書けます。もう一度線をクリックすると取り消します。</li>
+      <li>得点やメモをあとから直すときは、表の<b>試合の番号</b>か得点をクリックします。小窓の<b>［勝ち］</b>でも勝ちを選べます。Tab で試合を選んで Enter でも開きます。</li>
+      <li>得点は、表の<b>二股の線が合流した先</b>の両わきに出ます（勝った側は太い字）。出したくないときは、上の「表の形」のメニューで「得点」を外します。得点だけでは勝ちは決まらないので、<b>［勝ち］</b>も押してください。</li>
+      <li>メモには「不戦勝」「延長」などを書けます。</li>
     </ol>
-    <details><summary>当日に欠席・棄権が出たとき</summary><p>組み合わせはそのままにして、相手の線を押して勝ちにします。つなぎ目をクリックして、メモに「棄権」などと書いておけます。</p></details>
+    <details><summary>当日に欠席・棄権が出たとき</summary><p>組み合わせはそのままにして、相手の線を押して勝ちにします。開いた小窓のメモに「棄権」などと書いておけます。</p></details>
     <details><summary>前の試合の結果を直したとき</summary><p>勝った人を変えると、その先の試合の組み合わせが変わります。合わなくなった先の試合の結果は自動で消え、知らせが出ます。元に戻す（⌘Z）で戻せます。</p></details>
     <details><summary>試合の一覧</summary><p>右の「試合の一覧」に、試合番号の順に並びます。押すとその試合の小窓が開きます。［表をコピー］で、結果を Excel やスプレッドシートに貼り付けられる形でコピーします。［CSV に保存］でファイルにもできます。</p></details>
   </section>
   <section data-help-topic="view" data-help-title="表の形・印刷">
     <h3>表の形・印刷・書き出し</h3>
     <ul>
-      <li>上の「表の形」のメニューで、<b>横向き</b>（左から右へ）・<b>左右から</b>（まん中で決勝）・<b>縦向き</b>（下から上へ。名前は縦書き）を選びます。番号・所属を出すか、勝ち上がりの線の色も選べます。</li>
+      <li>上の「表の形」のメニューで、<b>横向き</b>（左から右へ）・<b>左右から</b>（まん中で決勝）・<b>縦向き</b>（下から上へ。名前は縦書き）を選びます。番号・得点・所属を出すか、勝ち上がりの線の色も選べます。</li>
       <li>右の「書き出し・印刷」の<b>［印刷…］</b>で、表だけを用紙 1 枚に収めて印刷します。人数が多いときは A3 や「横」を選びます。</li>
       <li>同じパネルで、画像（PNG・SVG）にして保存・コピーできます。Word・PowerPoint に貼り付けられます。</li>
       <li>表の大きさは、下の右の − ＋ や「全体表示」、⌘（Ctrl）＋ホイール・ピンチで変えます。表の何もないところをドラッグすると動かせます。</li>
@@ -387,12 +389,12 @@
     <h3>このアプリについて</h3>
     <p><b>推奨環境</b>：macOS ＋ Google Chrome。</p>
     <p><b>ご利用にあたって</b>：作った内容は、このブラウザの中か、利用者が選んだファイルに保存し、外部へ送信しません。参加者の名前などの個人情報を入れるときは、パソコンの扱いに気をつけてください。著作権は海城中学高等学校に帰属します。改変・再配布はご遠慮ください。</p>
-    <p class="credit">トーナメント表エディタ　バージョン <span id="appVer">0.14</span> BETA（2026年12月）<br>海城中学高等学校 情報科<br>Copyright © 2026 Kaijo Junior and Senior High School. All Rights Reserved.</p>
+    <p class="credit">トーナメント表エディタ　バージョン <span id="appVer">0.15</span> BETA（2026年12月）<br>海城中学高等学校 情報科<br>Copyright © 2026 Kaijo Junior and Senior High School. All Rights Reserved.</p>
   </section>
 </aside>
 
 <div class="float-pop" id="matchPop" hidden role="dialog" aria-label="試合の結果を入れる"></div>
 <div class="float-pop" id="leafPop" hidden role="dialog" aria-label="参加者"></div>
-<script src="tournament.js?v=0.14"></script>
+<script src="tournament.js?v=0.15"></script>
 </body>
 </html>

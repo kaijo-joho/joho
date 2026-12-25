@@ -686,7 +686,7 @@ $('drawOk').onclick = () => {
 
 // ===================== 中央：トーナメント表を描く =====================
 const FONT = '-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif';
-const SZ = {name: 13, affil: 11, num: 9.5, score: 11, round: 11.5, title: 18, sub: 12.5, champ: 14};
+const SZ = {name: 13, affil: 11, num: 9.5, score: 12, round: 11.5, title: 18, sub: 12.5, champ: 14};
 const mctx = document.createElement('canvas').getContext('2d');
 const tw = (s, px, bold) => { mctx.font = (bold ? '700 ' : '') + px + 'px ' + FONT; return mctx.measureText(String(s)).width; };
 const f1 = v => Math.round(v * 10) / 10;
@@ -715,15 +715,18 @@ function buildSheet(o){
     txt.push('<rect x="' + f1(cx - w / 2) + '" y="' + f1(y - 7.5) + '" width="' + f1(w) + '" height="15" rx="7.5" fill="none" stroke="' + pal.mute + '" stroke-width=".9"/>');
     text(cx, y, s, {size: SZ.num, anchor: 'middle', fill: pal.mute});
   };
-  const hit = (m, x1, y1, x2, y2) => {
+  const hit = (m, pts) => {   // pts：当たりの形（多角形の角の並び）
     if (!screen || drawing()) return;   // 結果を入れるのは ③ だけ
-    const [ax, bx] = [Math.min(x1, x2), Math.max(x1, x2)], [ay, by] = [Math.min(y1, y2), Math.max(y1, y2)];
     const ready = m.a !== undefined && m.b !== undefined;
     const who = s => s ? nm(s) : 'まだ決まっていない';
     const lbl = (m.id === '3rd' ? '3位決定戦' : T.roundName(m.r, R)) + (m.no ? '・試合 ' + m.no : '') + '：' + who(m.a) + ' 対 ' + who(m.b) + (m.w ? '。勝ち：' + nm(m.w) : '');
-    bg.push('<rect class="mhit' + (m.id === selMatch ? ' sel' : '') + (ready ? '' : ' wait') + '" data-m="' + m.id + '" x="' + f1(ax) + '" y="' + f1(ay) + '" width="' + f1(bx - ax) + '" height="' + f1(by - ay) +
-      '" rx="5" tabindex="0" role="button" aria-label="' + esc(lbl) + '"/>');
+    bg.push('<path class="mhit' + (m.id === selMatch ? ' sel' : '') + (ready ? '' : ' wait') + '" data-m="' + m.id + '" d="M' + pts.map(p => f1(p[0]) + ' ' + f1(p[1])).join('L') +
+      'Z" tabindex="0" role="button" aria-label="' + esc(lbl) + '"/>');
   };
+  // 得点の字の大きさ：長いとき（「3(PK4)」など）は、となりに重ならないように小さくする
+  const scOf = m => { const r = (m.res && m.res.sc) || {}; return [m.a, m.b].map(p => v.scores && p && r[p] || ''); };
+  const scSize = t => Math.max(7.5, Math.min(SZ.score, SZ.score * 28 / Math.max(1, tw(t, SZ.score, true))));
+  const scText = (m, s, t, x, y, anchor) => { const p = s ? m.b : m.a; text(x, y, esc(t), {size: f1(scSize(t)), anchor, fill: m.w ? (m.w === p ? pal.win : pal.mute) : pal.ink, bold: m.w === p}); };
   // 線の当たり：試合 m の側 s（0＝a・1＝b）の線を押すと、その人の勝ちにする（もう一度で取り消す）
   const sideHit = (m, s, p1, p2) => {
     if (!screen || drawing() || !m || m.kind !== 'match' || m.a === undefined || m.b === undefined) return;
@@ -764,23 +767,23 @@ function buildSheet(o){
   // 試合の得点・番号・クリックの当たり
   const COL = 74, U = v.layout === 'v' ? 34 : 30, ROW = 58;
   const deco = (n, map) => {
-    const m = n.m, [jx, jy] = map.pt(n.b, n.d), sc = (m.res && m.res.sc) || {};
-    for (const s of [0, 1]){
-      const pid = s ? m.b : m.a, t = pid && sc[pid]; if (!t) continue;
-      const [kx, ky] = map.pt(n.kids[s].b, n.d), fill = m.w ? (m.w === pid ? pal.win : pal.mute) : pal.ink;
-      if (map.kind === 'v') text(kx + (s ? -4 : 4), ky + 11, esc(t), {size: SZ.score, anchor: s ? 'end' : 'start', fill, bold: m.w === pid});
-      else text(kx + (map.kind === 'h' ? -5 : 5), ky + (s ? -9 : 9), esc(t), {size: SZ.score, anchor: map.kind === 'h' ? 'end' : 'start', fill, bold: m.w === pid});
-    }
-    if (v.nums && m.no){
-      if (map.kind === 'v') numMark(jx + 5, jy - 11, m.no, 'start');
-      else numMark(jx + (map.kind === 'h' ? 5 : -5), jy - 10, m.no, map.kind === 'h' ? 'start' : 'end');
-    }
-    const [k0x, k0y] = map.pt(n.kids[0].b, n.d), [k1x, k1y] = map.pt(n.kids[1].b, n.d);
-    // 試合の当たりはつなぎ目（と番号）のまわりだけ。手前の線は「勝ち」の当たり（sideHit）
-    const nw = v.nums && m.no ? Math.max(15, tw(String(m.no), SZ.num) + 7) + 6 : 2;
-    if (map.kind === 'v') hit(m, k0x - 6, jy - (v.nums && m.no ? 20 : 7), k1x + 6, jy + 7);
-    else if (map.kind === 'h') hit(m, jx - 7, k0y - 7, jx + Math.max(7, nw), k1y + 7);
-    else hit(m, jx + 7, k0y - 7, jx - Math.max(7, nw), k1y + 7);
+    const m = n.m, [jx, jy] = map.pt(n.b, n.d), sc = scOf(m), no = v.nums && m.no;
+    const nw = no ? Math.max(15, tw(String(m.no), SZ.num) + 7) : 0, sw = Math.max(0, ...sc.map(t => t ? tw(t, scSize(t), true) : 0));
+    const vert = map.kind === 'v', dir = map.kind === 'm' ? -1 : 1;
+    // 番号は二股の線のあいだ（合流する手前）。得点は合流したあとの線の両わきで、上（左）の人は上（左）に
+    if (no){ if (vert) numMark(jx, jy + 12, m.no, 'middle'); else numMark(jx - dir * 5, jy, m.no, dir > 0 ? 'end' : 'start'); }
+    sc.forEach((t, s) => {
+      if (!t) return;
+      if (vert) scText(m, s, t, jx + (s ? 5 : -5), jy - 10, s ? 'start' : 'end');
+      else scText(m, s, t, jx + dir * 5, jy + (s ? 9.5 : -9.5), dir > 0 ? 'start' : 'end');
+    });
+    // 試合の当たりは、つなぎ目・番号・得点のところ。手前の線は「勝ち」の当たり（sideHit）
+    // p(u, w)：u は勝ち上がる向き、w はそれと直角の向きの、つなぎ目からの長さ
+    const p = (u, w) => vert ? [jx + w, jy - u] : [jx + dir * u, jy + w];
+    const k = Math.abs(map.pt(n.kids[1].b, n.d)[vert ? 0 : 1] - (vert ? jx : jy)) + 7, C = 7;
+    const L = Math.max(C, no ? (vert ? 22 : nw + 8) : 0), lw = Math.min(k, vert ? nw / 2 + 2 : 9);
+    const Rr = Math.max(C, sw ? (vert ? 18 : sw + 8) : 0), rw = Math.min(k, vert ? sw + 8 : 17);
+    hit(m, [p(-C, -k), p(C, -k), p(C, -rw), p(Rr, -rw), p(Rr, rw), p(C, rw), p(C, k), p(-C, k), p(-C, lw), p(-L, lw), p(-L, -lw), p(-C, -lw)]);
   };
 
   const pad = 16, title = doc.title.trim(), sub = T.subLine(doc);
@@ -866,14 +869,12 @@ function buildSheet(o){
     if (yB !== null) seg([cx, yB], [cx, yT], !!(fm.w && fm.w === fm.b));
     seg([cx, yT], [cx, stubY], !!st.champion);
     if (fm.kind === 'match'){
-      const sc = (fm.res && fm.res.sc) || {};
-      [[fm.a, yA, -1], [fm.b, yB, 1]].forEach(([pid, y, s]) => {
-        const t = pid && sc[pid]; if (!t) return;
-        text(cx + s * 6, y - 9, esc(t), {size: SZ.score, anchor: s < 0 ? 'end' : 'start', fill: fm.w ? (fm.w === pid ? pal.win : pal.mute) : pal.ink, bold: fm.w === pid});
-      });
+      const sc = scOf(fm);   // 決勝は左右から合流するので、得点はまん中の線の左と右
+      [yA, yB].forEach((y, s) => { if (sc[s]) scText(fm, s, sc[s], cx + (s ? 6 : -6), y - 10, s ? 'start' : 'end'); });
       if (v.nums && fm.no) numMark(cx, yM + 15, fm.no, 'middle');
       text(cx, yM + (v.nums ? 33 : 16), '決勝', {size: SZ.round, anchor: 'middle', fill: pal.mute});
-      hit(fm, cx - 17, yT - 8, cx + 17, yM + (v.nums ? 42 : 24));
+      const [hl, hr] = sc.map(t => Math.max(17, t ? tw(t, scSize(t), true) + 9 : 0)), hy = yT - (sc[0] || sc[1] ? 18 : 8), hb = yM + (v.nums ? 42 : 24);
+      hit(fm, [[cx - hl, hy], [cx + hr, hy], [cx + hr, hb], [cx - hl, hb]]);
     }
     text(cx, champLY, '優勝', {size: SZ.round, anchor: 'middle', fill: pal.mute});
     if (champText) text(cx, champY, champText, {size: SZ.champ, bold: true, anchor: 'middle', fill: pal.win});
@@ -904,12 +905,12 @@ function buildSheet(o){
       if (showNo) text(x, y + 10, String(n.no), {size: SZ.num + 1, anchor: 'middle', fill: pal.mute});
       const startY = yy;
       const tsp = [];
-      for (const c of vChars(nm(n.id))){ yy += c === ' ' || c === '　' ? lineH / 2 : lineH; if (c.trim()) tsp.push('<tspan x="' + f1(x) + '" y="' + f1(yy - lineH / 2) + '">' + esc(c) + '</tspan>'); }
+      for (const c of vChars(nm(n.id))){ yy += c === ' ' || c === '　' ? lineH / 2 : lineH; if (c.trim()) tsp.push('<tspan x="' + f1(x) + '" y="' + f1(yy - lineH / 2) + '" dy=".35em">' + esc(c) + '</tspan>'); }
       if (af(n.id)){
         yy += 5;
-        for (const c of vChars(af(n.id))){ yy += 12.5; if (c.trim()) tsp.push('<tspan x="' + f1(x) + '" y="' + f1(yy - 6) + '" font-size="' + SZ.affil + '" fill="' + pal.mute + '">' + esc(c) + '</tspan>'); }
+        for (const c of vChars(af(n.id))){ yy += 12.5; if (c.trim()) tsp.push('<tspan x="' + f1(x) + '" y="' + f1(yy - 6) + '" dy=".35em" font-size="' + SZ.affil + '" fill="' + pal.mute + '">' + esc(c) + '</tspan>'); }
       }
-      txt.push('<text dy=".35em" font-size="' + SZ.name + '" text-anchor="middle" fill="' + pal.ink + '">' + tsp.join('') + '</text>');
+      txt.push('<text font-size="' + SZ.name + '" text-anchor="middle" fill="' + pal.ink + '">' + tsp.join('') + '</text>');
       maxLen = Math.max(maxLen, yy - y);
       leafHit(n, x - U / 2 + 2, y - 4, x + U / 2 - 2, spot(n.id) ? y + maxLen : Math.max(yy + 4, startY + 30));
     };
@@ -1118,6 +1119,7 @@ function toggleWin(id, s){
   const where = m.no ? '（試合 ' + m.no + '）' : '';
   edit(() => { const r = ensureRes(id); r.w = was ? '' : pid; if (!r.w && !Object.keys(r.sc).length && !r.note) delete doc.results[id]; },
     {msg: was ? '「' + nameOf(pid) + '」の勝ちを取り消しました' + where : '「' + nameOf(pid) + '」の勝ち' + where});
+  if (!was) openMatchPop(id, null, true);   // 続けて得点を書けるように
 }
 $('sheet').addEventListener('keydown', e => {
   if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -1169,7 +1171,7 @@ const ensureRes = id => {
   if (m) r.p = [m.a, m.b];
   return r;
 };
-function openMatchPop(id, from){
+function openMatchPop(id, from, toScore){
   const m = st.byId.get(id); if (!m || m.kind !== 'match') return;
   if (drawing()) return toast('結果は、組み合わせを決めて「' + PHASE_NAME.result + '」に進むと入れられます');
   hideLeafPop();
@@ -1194,7 +1196,8 @@ function openMatchPop(id, from){
       sc.setAttribute('aria-label', nameOf(pid) + 'の得点');
       wb.onclick = () => { edit(() => { const r = ensureRes(id); r.w = r.w === pid ? '' : pid; }, {keep: 'pop'}); syncMatchPop(); };
       onText(sc, v => edit(() => { const r = ensureRes(id); const t = v.trim().slice(0, T.LIMIT.score); if (t) r.sc[pid] = t; else delete r.sc[pid]; }, {typing: 'sc:' + id + ':' + pid}));
-      sc.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing){ ev.preventDefault(); hideMatchPop(); } });
+      sc.addEventListener('input', syncMatchPop);
+      sc.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing){ ev.preventDefault(); const two = pop.querySelectorAll('.sc'); if (sc === two[0]) two[1].select(); else if (noWin()) pop.querySelector('.win-btn').focus(); else hideMatchPop(); } });
     } else {
       nmEl.textContent = '（まだ決まっていません）'; wb.disabled = true; sc.disabled = true;
     }
@@ -1208,6 +1211,7 @@ function openMatchPop(id, from){
   note.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing){ ev.preventDefault(); hideMatchPop(); } });
   nr.append(nl, note); pop.append(nr);
   if (!ready){ const p = el('p', 'fp-note'); p.textContent = say('前の試合の結果が入ると、対戦する 2 人が決まります。'); pop.append(p); }
+  const ask = el('p', 'fp-ask', {role: 'status'}); ask.id = 'popAsk'; ask.textContent = '勝ったほうの［勝ち］も押してください。'; ask.hidden = true; pop.append(ask);
   const foot = el('div', 'fp-foot');
   const clr = el('button', 'sbtn danger', {title: 'この試合の勝ち・得点・メモを消す'}); clr.textContent = '結果を消す'; clr.id = 'popClear';
   clr.onclick = () => { edit(() => { delete doc.results[id]; }); hideMatchPop(); };
@@ -1216,7 +1220,7 @@ function openMatchPop(id, from){
   placePop(pop, hitEl);
   syncMatchPop();
   syncListSel();
-  const first = pop.querySelector('.win-btn:not(:disabled)') || ok;
+  const first = (toScore && pop.querySelector('.sc:not(:disabled)')) || pop.querySelector('.win-btn:not(:disabled)') || ok;
   first.focus();
 }
 // 勝ちのボタンと「結果を消す」を、いまの結果に合わせる（打っている欄は描き直さない）
@@ -1225,7 +1229,10 @@ function syncMatchPop(){
   const r = doc.results[selMatch];
   pop.querySelectorAll('.win-btn[data-pid]').forEach(b => b.setAttribute('aria-pressed', String(!!(r && r.w === b.dataset.pid))));
   const c = $('popClear'); if (c) c.disabled = !r;
+  const k = $('popAsk'); if (k) k.hidden = !noWin();
 }
+// 得点だけ入っていて、勝ちがまだのとき（勝ちを選ばないと次の試合へ進まない）
+function noWin(id = selMatch){ const r = doc.results[id]; return !!(r && !r.w && Object.keys(r.sc).length); }
 let popReturn = null;
 function hideMatchPop(){
   const pop = $('matchPop'); if (pop.hidden) return;
@@ -1350,10 +1357,11 @@ function syncView(){
   const v = doc.view;
   $('viewName').textContent = LAYOUT_NAME[v.layout];
   document.querySelectorAll('#layoutSeg [data-layout]').forEach(b => { b.classList.toggle('on', b.dataset.layout === v.layout); b.setAttribute('aria-pressed', String(b.dataset.layout === v.layout)); });
-  $('optNums').checked = v.nums; $('optAffil').checked = v.affil; $('optRed').checked = v.red;
+  $('optNums').checked = v.nums; $('optScores').checked = v.scores; $('optAffil').checked = v.affil; $('optRed').checked = v.red;
 }
 $('layoutSeg').onclick = e => { const b = e.target.closest('[data-layout]'); if (b){ zoom.fit = true; edit(() => { doc.view.layout = b.dataset.layout; }); } };
 $('optNums').onchange = e => edit(() => { doc.view.nums = e.target.checked; });
+$('optScores').onchange = e => edit(() => { doc.view.scores = e.target.checked; });
 $('optAffil').onchange = e => edit(() => { doc.view.affil = e.target.checked; });
 $('optRed').onchange = e => edit(() => { doc.view.red = e.target.checked; });
 
@@ -1394,10 +1402,11 @@ function renderList(){
     for (const pid of [m.a, m.b]){
       const s = el('span', pid === undefined ? 'tbd' : m.w && m.w === pid ? 'w' : '');
       s.textContent = pid === undefined ? '（未定）' : nameOf(pid);
-      vs.append(s);
+      const p = el('span', 'ml-pt' + (m.w && m.w === pid ? ' w' : '')); p.textContent = (pid && sc[pid]) || '';
+      vs.append(s, p);
     }
     const right = el('span', 'ml-sc');
-    right.textContent = m.a && m.b && (sc[m.a] || sc[m.b]) ? (sc[m.a] || '–') + ' − ' + (sc[m.b] || '–') : m.w ? '' : m.a !== undefined && m.b !== undefined ? '未入力' : '';
+    right.textContent = m.w || m.a === undefined || m.b === undefined ? '' : noWin(m.id) ? '勝ちがまだ' : '未入力';
     if (m.res && m.res.note){ const n = el('div', 'ml-state'); n.textContent = m.res.note; right.append(n); }
     b.append(no, vs, right);
     b.title = matchTitle(m) + (drawing() ? '：結果は「' + PHASE_NAME.result + '」で入れる' : '：クリックで結果を入れる');

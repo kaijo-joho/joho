@@ -170,7 +170,9 @@ button.chip:hover{border-color:var(--accent)}
 .ml-item:hover{border-color:var(--accent);background:var(--hover)}
 .ml-item.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
 .ml-no{font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
-.ml-vs{display:flex;flex-direction:column;min-width:0}
+.ml-vs{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;min-width:0}
+.ml-pt{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.ml-vs .ml-pt.w::after{content:none}
 .ml-vs span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ml-vs .w{font-weight:700;color:var(--win)}
 .ml-vs .w::after{content:' ○';font-size:11px}
@@ -187,12 +189,15 @@ button.chip:hover{border-color:var(--accent)}
 .fp-x{border:0;background:none;cursor:pointer;color:var(--muted);width:28px;height:26px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;padding:0}
 .fp-x:hover{background:var(--hover)}
 .fp-x svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
-.fp-side{display:grid;grid-template-columns:auto 1fr 4.6em;gap:6px;align-items:center}
+.fp-ask{margin:0;padding:5px 8px;border-radius:7px;background:var(--accent-soft);font-weight:600}
+.fp-ask[hidden]{display:none}
+.fp-side{display:grid;grid-template-columns:auto 1fr 5.4em;gap:6px;align-items:center}
 .fp-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fp-name small{color:var(--muted)}
 .fp-name.tbd{color:var(--muted)}
 .float-pop input[type=text]{border:1px solid var(--line);border-radius:6px;padding:4px 6px;background:var(--panel);color:inherit;min-width:0;width:100%}
-.float-pop .sc{text-align:center}
+.float-pop input.sc{text-align:center;font-size:1.15em;font-weight:700;min-height:calc(34px*var(--ui-k, 1))}
+.float-pop input.sc::placeholder{font-weight:400;font-size:.85em}
 .win-btn{border:1px solid var(--line);background:var(--panel);color:inherit;border-radius:7px;padding:3px 9px;cursor:pointer;min-height:calc(28px*var(--ui-k, 1));white-space:nowrap}
 .win-btn:hover{border-color:var(--win)}
 .win-btn[aria-pressed="true"]{background:var(--win);border-color:var(--win);color:#fff;font-weight:700}

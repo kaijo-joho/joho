@@ -387,7 +387,7 @@ T.blankDoc = () => ({app: T.APP, version: T.VERSION, name: '無題', title: '', 
   lot: null,   // 抽選会の途中の様子（していなければ null）
   phase: 'setup',   // 段階：'setup' ① 大会と参加者・'draw' ② 組み合わせを決める・'result' ③ 結果を入れる
   draw: {mode: 'yet', seeds: 0, avoid: true},
-  view: {layout: 'h', nums: true, affil: true, red: true}});
+  view: {layout: 'h', nums: true, scores: true, affil: true, red: true}});
 // 組み合わせの作り方：yet はまだ決めていない（slots は仮のもので、表は見せない）。入力順・ランダム・直接編集・CSV・抽選会（表示のためだけ。並べ方は T.place が order と random を使い分ける）
 T.DRAW_MODES = ['yet', 'order', 'random', 'direct', 'csv', 'lot'];
 // 組み合わせをまだ決めていない状態にする（結果も消える）
@@ -421,7 +421,7 @@ T.sanitize = o => {
   if (sp.length && sp.length <= T.MAX && new Set(sp).size === sp.length && Number.isInteger(dr.size) && dr.size <= T.MAX && sp.every(x => Number.isInteger(x) && x >= 0 && x < dr.size)){ d.draw.spots = sp.slice(); d.draw.size = dr.size; }
   if (['lot', 'direct'].includes(d.draw.mode) && [1, 2, 3].includes(dr.enter)) d.draw.enter = dr.enter;
   const v = o.view && typeof o.view === 'object' ? o.view : {};
-  d.view = {layout: ['h', 'both', 'v'].includes(v.layout) ? v.layout : 'h', nums: v.nums !== false, affil: v.affil !== false, red: v.red !== false};
+  d.view = {layout: ['h', 'both', 'v'].includes(v.layout) ? v.layout : 'h', nums: v.nums !== false, scores: v.scores !== false, affil: v.affil !== false, red: v.red !== false};
   d.third = o.third === true;
   // 組み合わせ：大きさが 2 のべき乗で、参加者がちょうど 1 回ずつ入っていればそのまま使う
   const sl = Array.isArray(o.slots) ? o.slots : null;
