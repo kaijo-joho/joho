@@ -5,6 +5,7 @@ import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession,
 import { authErrors, retryErrors } from './tools-store.mjs?v=20261220-work-history-fixes';
 import { trialConfig } from './trial-config.mjs?v=20261017-school-trial1';
 import { validateAssessmentPolicy, evaluateAssessment, studyResults } from './local-assessment.mjs?v=20261221-exercise-c';
+import { productionTestExpiryMessage } from './production-test-connection.mjs?v=senpai-history-fixes2';
 import { setWorkTooltip } from './course-work-status.mjs?v=20261221-step-icons';
 import { py21TrialVersion } from './confirmation-store.mjs?v=20261215-py21-live1';
 import { PY21_ENGINE, evaluatePy21, py21Evidence } from './py21-assessment.mjs?v=20261215-py21-live1';
@@ -116,7 +117,8 @@ export class TrialPanel {
       if (this.client) this.host.suspendTrialWorkspace();
     } else if (error.code === 'disconnected') this.connected = false;
     const message = error.message || '試用の通信を確認できません。コードと送信控えは保持しています。';
-    if (connecting && this.stageUnit) this.connectionNotice(message, 'error');
+    if (this.stageUnit && error.code === 'binding_expired') this.connectionNotice(message, 'warning');
+    else if (connecting && this.stageUnit) this.connectionNotice(message, 'error');
     else this.host.notice(message, 'error', false);
     this.render();
   }
@@ -182,9 +184,11 @@ export class TrialPanel {
       if (this.stageUnit) {
         this.bridge.remember(session);
         this.connectionTimer = setTimeout(() => {
+          if (generation !== this.generation) return;
           this.bridge.forgetResume();
           this.pauseCloud();
-          this.drafts.fail(new CloudError('binding_expired', '接続から60分が経過しました。学校アカウントへ再接続してください。'));
+          this.drafts.fail(new CloudError('binding_expired', productionTestExpiryMessage));
+          this.connectionNotice(productionTestExpiryMessage, 'warning');
         }, this.bridge.expiresAt - Date.now());
       }
       this.host.onTrialReady(session);
@@ -553,7 +557,7 @@ export class TrialPanel {
       this.render();
       return;
     }
-    const resume = this.bridge.readResume();
+    const resume = this.bridge.readResume(() => this.connectionNotice(productionTestExpiryMessage, 'warning'));
     if (resume) await this.connect(resume);
   }
   unsaved() { return this.drafts?.unsaved() || false; }

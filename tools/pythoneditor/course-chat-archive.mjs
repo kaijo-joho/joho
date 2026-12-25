@@ -2,12 +2,43 @@ const databaseName = 'joho.pythoneditor.consultations.v1';
 const storeName = 'conversations';
 const tabKey = databaseName + '.tab';
 const tabOwnerKey = tabKey + '.owner';
+const heldLegacyKey = tabKey + '.legacy';
 const tabNameMarker = '\njoho-pythoneditor-consultation:';
 const week = 7 * 24 * 60 * 60 * 1000;
 const speakers = new Set(['senpai', 'desk', 'student']);
 const uuid = /^[0-9a-f-]{36}$/;
 const receiptPattern = /^[0-9]{13}-[0-9a-f]{32}$/;
 const ownerKey = /^(?:[0-9a-f]{32}\.[0-9a-f]{64})?$/;
+
+function tabRecords(storage, key = tabKey) {
+  const records = JSON.parse(storage.getItem(key) || '[]');
+  if (!Array.isArray(records)) throw new Error('このタブの相談履歴を読み取れません。');
+  return records;
+}
+
+function migrateLegacyTabHistory(storage) {
+  const raw = storage.getItem(tabKey);
+  if (!raw) return;
+  const navigation = performance.getEntriesByType('navigation')[0]?.type;
+  const opener = window.opener;
+  if (!opener && navigation !== 'back_forward') return;
+
+  // 旧形式にはタブIDがない。同じタブの続きと確認できる場合は、親タブと共通の会話だけを除く。
+  const continued = navigation === 'reload' || navigation === 'navigate' && window.history.length > 1;
+  let local = [], held = raw;
+  try {
+    if (opener) {
+      const parent = opener.sessionStorage;
+      const parentIds = new Set([...tabRecords(parent), ...tabRecords(parent, heldLegacyKey)].map(entry => entry?.id));
+      const distinct = tabRecords(storage).filter(entry => !parentIds.has(entry?.id));
+      if (continued) local = distinct;
+      held = !continued && distinct.length ? JSON.stringify(distinct) : '';
+    }
+  } catch { /* 親タブを確認できないときは、本文を表示せず元の記録を退避する。 */ }
+  if (held) storage.setItem(heldLegacyKey, held);
+  if (local.length) storage.setItem(tabKey, JSON.stringify(local));
+  else storage.removeItem(tabKey);
+}
 
 function claimTabHistory() {
   const storage = window.sessionStorage;
@@ -16,10 +47,11 @@ function claimTabHistory() {
   const storedOwner = storage.getItem(tabOwnerKey);
   if (uuid.test(nameOwner) && nameOwner === storedOwner) return storage;
 
-  // 同じオリジンへの再読み込みや単元移動では、タブの名前を引き継ぐ。
-  // openerのある新規タブにはsessionStorageが複製されるので、そのコピーを取り除く。
-  const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload';
-  if (storedOwner || window.opener && !reload) storage.removeItem(tabKey);
+  // タブID付きの記録は、同じ名前を引き継いだタブだけで開く。
+  if (storedOwner) {
+    storage.removeItem(tabKey);
+    storage.removeItem(heldLegacyKey);
+  } else migrateLegacyTabHistory(storage);
   const owner = crypto.randomUUID();
   const name = uuid.test(nameOwner) ? window.name.slice(0, marker) : window.name;
   window.name = name + tabNameMarker + owner;
@@ -50,10 +82,20 @@ function validKeyboardSelection(selection) {
   );
 }
 
+export function conversationWithinRetention(conversation, now = Date.now()) {
+  const startedAt = conversation?.startedAt;
+  return Number.isSafeInteger(startedAt) && startedAt > now - week && startedAt <= now + 60000;
+}
+
+export function conversationActivity(conversation) {
+  const { startedAt, lastActivityAt } = conversation;
+  return Number.isSafeInteger(lastActivityAt) && lastActivityAt >= startedAt ? lastActivityAt : startedAt;
+}
+
 function validConversation(conversation, owner, now) {
   const removed = conversation?.removedMessageIds;
   return conversation?.owner === owner && strings(conversation, 'id', 'unit', 'title', 'label') && uuid.test(conversation.id) &&
-    Number.isSafeInteger(conversation.startedAt) && conversation.startedAt > now - week && conversation.startedAt <= now + 60000 &&
+    conversationWithinRetention(conversation, now) &&
     (removed === undefined || Array.isArray(removed) && removed.every(id => typeof id === 'string' && uuid.test(id))) &&
     Array.isArray(conversation.messages) && (conversation.messages.length > 0 || removed?.length > 0) &&
     conversation.messages.every(message => message && uuid.test(message.id) && speakers.has(message.speaker) &&
@@ -74,6 +116,9 @@ export function mergeConversation(saved, opened) {
   }
   for (const id of removed) messages.delete(id);
   const merged = { ...opened, messages: [...messages.values()] };
+  if (Number.isSafeInteger(saved.lastActivityAt) || Number.isSafeInteger(opened.lastActivityAt)) {
+    merged.lastActivityAt = Math.max(conversationActivity(saved), conversationActivity(opened));
+  }
   if (removed.size) merged.removedMessageIds = [...removed];
   return merged;
 }
@@ -139,9 +184,7 @@ export class CourseChatArchive {
 
   tabConversations() {
     this.tabStorage ??= claimTabHistory();
-    const value = JSON.parse(this.tabStorage.getItem(tabKey) || '[]');
-    if (!Array.isArray(value)) throw new Error('このタブの相談履歴を読み取れません。');
-    return value.filter(entry => validConversation(entry, '', this.now()));
+    return tabRecords(this.tabStorage).filter(entry => validConversation(entry, '', this.now()));
   }
 
   async save(conversation) {
@@ -152,8 +195,10 @@ export class CourseChatArchive {
     if (owner) {
       await this.transact(store => {
         store.get([owner, snapshot.id]).onsuccess = ({ target }) => {
+          const now = this.now();
+          if (!conversationWithinRetention(snapshot, now)) return;
           const previous = target.result;
-          store.put(validConversation(previous, owner, this.now()) ? mergeConversation(previous, snapshot) : snapshot);
+          store.put(validConversation(previous, owner, now) ? mergeConversation(previous, snapshot) : snapshot);
         };
       });
     } else {
@@ -184,7 +229,8 @@ export class CourseChatArchive {
     }
     return {
       failed,
-      conversations: [...records.values()].filter(entry => entry.messages.length).sort((a, b) => b.startedAt - a.startedAt)
+      conversations: [...records.values()].filter(entry => entry.messages.length)
+        .sort((a, b) => conversationActivity(b) - conversationActivity(a) || b.startedAt - a.startedAt)
     };
   }
 
@@ -204,8 +250,9 @@ export class CourseChatArchive {
             return reply;
           });
           if (!replies.length) continue;
+          entry.lastActivityAt = Math.max(conversationActivity(entry), this.now());
           store.put(entry);
-          changes.push({ id: entry.id, replies });
+          changes.push({ id: entry.id, lastActivityAt: entry.lastActivityAt, replies });
         }
         done(changes);
       };

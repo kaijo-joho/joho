@@ -7,6 +7,7 @@ const storeKind = 'python-test-store';
 const channel = () => crypto.randomUUID().replaceAll('-', '') + crypto.randomUUID().replaceAll('-', '');
 const resumeKey = 'joho.pythoneditor.production-test.connection.v1';
 const connectionLifetime = 60 * 60 * 1000;
+export const productionTestExpiryMessage = '接続から60分が経過しました。学校アカウントへ再接続してください。';
 
 export function productionTestLoginLinks(config, origin) {
   return [bridgeURL(config, origin, channel(), { kind: distKind }),
@@ -26,16 +27,20 @@ export class ProductionTestBridge {
     // 配付先と保存先で本人確認が完了した接続の学年だけを参照する。
     return Date.now() < this.expiresAt ? this.authorization?.grade : undefined;
   }
-  readResume() {
+  readResume(onExpired) {
+    let expired = false;
     try {
       const value = JSON.parse(sessionStorage.getItem(resumeKey));
       const now = Date.now();
       if (typeof value?.actorKey === 'string' && /^[a-f0-9]{64}$/.test(value.actorKey) &&
           typeof value.scopeId === 'string' && /^[a-f0-9]{32}$/.test(value.scopeId) &&
-          Number.isSafeInteger(value.expiresAt) && now < value.expiresAt && value.expiresAt <= now + connectionLifetime)
-        return value;
+          Number.isSafeInteger(value.expiresAt) && value.expiresAt > 0 && value.expiresAt <= now + connectionLifetime) {
+        if (now < value.expiresAt) return value;
+        expired = true;
+      }
     } catch {}
     this.forgetResume();
+    if (expired) onExpired?.();
     return null;
   }
   remember(session) {
@@ -51,7 +56,7 @@ export class ProductionTestBridge {
   }
   checkExpiry() {
     if (Date.now() >= this.expiresAt)
-      throw new CloudError('binding_expired', '接続から60分が経過しました。学校アカウントへ再接続してください。');
+      throw new CloudError('binding_expired', productionTestExpiryMessage);
   }
   async connect({ resume } = {}) {
     this.dispose();

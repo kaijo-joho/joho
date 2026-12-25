@@ -2786,7 +2786,7 @@ async function init() {
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
       import('./production-test-ui.mjs?v=senpai-review1'),
-      import('./production-test-connection.mjs?v=20261222-py11-expressions')
+      import('./production-test-connection.mjs?v=senpai-history-fixes2')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
     bridge.legacyExercises = !!productionTestExerciseRevision(productionTest.id) && params.get('legacy') === '1';
@@ -2848,7 +2848,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=senpai-history-fixes1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=senpai-history-fixes2')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     renderCourseWork: () => {
       renderCourseQuestionWork();
@@ -2932,7 +2932,7 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=senpai-history-fixes1');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=senpai-history-fixes2');
       courseSenpai = createCourseSenpai({
         ...helpOptions, closeMenus, guide: courseSenpaiGuide, currentRun: () => diagnosticRun()?.runId,
         refreshEditor: () => cm?.refresh(), unitTitle: productionTest.title,

@@ -180,12 +180,18 @@ test('expired or malformed tab data does not enable automatic connection', async
   const initial = network('py21');
   initial.bridge.remember(await initial.bridge.connect());
   const key = [...data.keys()][0], resume = initial.bridge.readResume();
+  let expirations = 0;
+  const onExpired = () => expirations++;
   for (const value of ['{', JSON.stringify({ ...resume, expiresAt:Date.now() + hour + 1 })]) {
     data.set(key, value);
-    assert.equal(initial.bridge.readResume(), null);
+    assert.equal(initial.bridge.readResume(onExpired), null);
     assert.equal(data.size, 0);
   }
+  assert.equal(expirations, 0);
   setTime(resume.expiresAt);
   data.set(key, JSON.stringify(resume));
-  assert.equal(initial.bridge.readResume(), null);
+  assert.equal(initial.bridge.readResume(onExpired), null);
+  assert.equal(expirations, 1);
+  assert.equal(initial.bridge.readResume(onExpired), null);
+  assert.equal(expirations, 1);
 });

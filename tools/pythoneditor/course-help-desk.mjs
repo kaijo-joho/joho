@@ -15,7 +15,7 @@ export function schoolConsultationsLink() {
   return chatLink('先生への相談履歴を開く', deskCasesUrl());
 }
 
-export function createCourseHelpDesk({ append, remember, writeReply, showReplyChoices, present, isActive, activeConversation }) {
+export function createCourseHelpDesk({ append, remember, writeReply, showReplyChoices, removeChoices, present, isActive, activeConversation }) {
   const input = chatElement('input');
   input.type = 'search';
   input.placeholder = '例 保存したコードを開く';
@@ -197,7 +197,7 @@ export function createCourseHelpDesk({ append, remember, writeReply, showReplyCh
     const typing = helpChatTyping();
     body.append(typing);
     append(row, true);
-    previousChoices?.remove();
+    removeChoices(previousChoices);
     const start = generation;
     await replyDelay();
     await render(body);

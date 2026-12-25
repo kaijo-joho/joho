@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CourseChatArchive, mergeConversation } from '../course-chat-archive.mjs';
+import { CourseChatArchive, conversationActivity, conversationWithinRetention, mergeConversation } from '../course-chat-archive.mjs';
 import { Py21QuizPanel } from '../py21-quiz.mjs';
 
 function quizWithStorageFailure(pending) {
@@ -86,4 +86,70 @@ test('開き直した会話は別タブの発言を残し、受付待ち・削�
     removedMessageIds: [removed.id]
   });
   assert.deepEqual(mergeConversation(opened, saved), mergeConversation(saved, opened));
+});
+
+const tabKey = 'joho.pythoneditor.consultations.v1.tab';
+const week = 7 * 24 * 60 * 60 * 1000;
+
+function browserStorage(values = {}) {
+  const data = new Map(Object.entries(values));
+  return {
+    getItem: key => data.get(key) ?? null,
+    setItem: (key, value) => data.set(key, value),
+    removeItem: key => data.delete(key)
+  };
+}
+
+function tabFixture(t, { storage, opener, navigation = 'navigate', length = 2 }) {
+  const previousWindow = globalThis.window;
+  const previousPerformance = globalThis.performance;
+  globalThis.window = { name: '', sessionStorage: storage, opener, history: { length } };
+  globalThis.performance = { getEntriesByType: () => [{ type: navigation }] };
+  t.after(() => {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+    globalThis.performance = previousPerformance;
+  });
+}
+
+function guestConversation(title, startedAt) {
+  return {
+    id: crypto.randomUUID(), owner: '', startedAt, title, unit: 'py21', label: '使い方の相談',
+    messages: [{ id: crypto.randomUUID(), speaker: 'student', blocks: [{ kind: 'text', text: title }] }]
+  };
+}
+
+test('旧形式の会話は子タブ自身の分を引き継ぎ、親と共通の分を除く', async t => {
+  const now = Date.now(), copied = guestConversation('親タブ', now), own = guestConversation('子タブ', now);
+  const parent = browserStorage({ [tabKey]: JSON.stringify([copied]) });
+  const storage = browserStorage({ [tabKey]: JSON.stringify([copied, own]) });
+  tabFixture(t, { storage, opener: { sessionStorage: parent } });
+  const archive = new CourseChatArchive({ now: () => now });
+  assert.deepEqual((await archive.list('')).conversations, [own]);
+  assert.deepEqual(JSON.parse(parent.getItem(tabKey)), [copied]);
+  assert.deepEqual((await new CourseChatArchive({ now: () => now }).list('')).conversations, [own]);
+});
+
+test('旧形式で元のタブを確認できない履歴は表示せず、そのタブに退避する', async t => {
+  const now = Date.now(), saved = JSON.stringify([guestConversation('移行前の履歴', now)]);
+  const storage = browserStorage({ [tabKey]: saved });
+  tabFixture(t, { storage, length: 1, opener: { get sessionStorage() { throw new Error('別のオリジン'); } } });
+  const archive = new CourseChatArchive({ now: () => now });
+  assert.deepEqual((await archive.list('')).conversations, []);
+  assert.equal(storage.getItem(tabKey + '.legacy'), saved);
+});
+
+test('会話を最後のやり取りで並べ、保存期間は開始日時から数える', async t => {
+  const now = Date.now();
+  const oldFormat = guestConversation('旧形式の会話', now - 1000);
+  const updated = { ...guestConversation('追加で質問した会話', now - 2000), lastActivityAt: now };
+  const expired = { ...guestConversation('期限切れの会話', now - week), lastActivityAt: now };
+  const storage = browserStorage({ [tabKey]: JSON.stringify([oldFormat, updated, expired]) });
+  tabFixture(t, { storage, opener: null });
+  const archive = new CourseChatArchive({ now: () => now });
+  assert.equal(conversationActivity(oldFormat), oldFormat.startedAt);
+  assert.equal(conversationWithinRetention(expired, now), false);
+  assert.equal(conversationWithinRetention({ startedAt: now - week + 1 }, now), true);
+  assert.deepEqual((await archive.list('')).conversations, [updated, oldFormat]);
+  assert.equal(mergeConversation(updated, { ...updated, lastActivityAt: now - 500 }).lastActivityAt, now);
 });

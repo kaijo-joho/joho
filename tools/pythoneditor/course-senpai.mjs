@@ -1,8 +1,8 @@
 import { helpChatChoices, helpChatTyping } from '../shared/help-chat.mjs?v=1';
-import { CourseChatArchive, mergeConversation } from './course-chat-archive.mjs?v=senpai-history-fixes1';
-import { courseHelpURL, createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=senpai-history-fixes1';
+import { CourseChatArchive, conversationActivity, conversationWithinRetention, mergeConversation } from './course-chat-archive.mjs?v=senpai-history-fixes2';
+import { courseHelpURL, createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=senpai-history-fixes2';
 import { chatAvatar as avatar, chatButton as button, chatElement as element, archiveChatMessage, chatLink, chatMessage, codeSnapshot, replyDelay, setChatFace as setFace, showArchivedChatMessage, typeChatReply } from './course-chat.mjs?v=senpai-history-fixes1';
-import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=senpai-history-fixes1';
+import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=senpai-history-fixes2';
 import { keyboardQuestion, keyboardTipText, loadKeyboardLayout, restoreArchivedKeyboard } from './course-keyboard.mjs?v=senpai-history-fixes1';
 import { studyGuideInterval } from './course-study-guidance.mjs?v=senpai-symbol-tips1';
 import { setWorkTooltip } from './course-work-status.mjs?v=20261221-step-icons';
@@ -97,11 +97,11 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     writeReply, showReplyChoices, remember: rememberMessage, forgetMessage,
     activeConversation: () => currentConversation, restoreReplies: restoreArchivedReplies,
     present: form => { if (mode === 'ai') presentComposer(form); },
-    isActive: () => mode === 'ai' && conversationVisible(), canFocus: canFocusConversation, resume: openAdvice,
+    isActive: () => mode === 'ai' && conversationVisible(), canFocus: canFocusConversation, canStartTurn, resume: openAdvice,
     handoff, openHelp: openDeskInConversation, openHistory, openAuthorization: openAdviceAuthorization, problemTitle: privateAdviceProblemTitle
   });
   const legacyAdvice = $('legacy-error-advice-help');
-  legacyAdvice?.replaceWith(element('p', '', '「エラーを探す」で強調した行か行番号の⚠を押すと、パイソン先輩がヒントを出します。構文や字下げなどのヒントでは、下に出る質問を選んで詳しく聞けます。AI相談を利用できる実行エラーでは「それでもわからない」でAIに聞けます。通信が途切れたときも、一時的にヒントや使い方の案内を確認できます。小窓の「相談」の左にある ‹ を押すと、「会話履歴」から新しい会話を始めたり、以前の会話に戻ったりできます。学校アカウントに接続中は、このブラウザに7日間保存します。接続前の会話は、このタブで読み返せます。'));
+  legacyAdvice?.replaceWith(element('p', '', '「エラーを探す」で強調した行か行番号の⚠を押すと、パイソン先輩がヒントを出します。構文や字下げなどのヒントでは、下に出る質問を選んで詳しく聞けます。AI相談を利用できる実行エラーでは「それでもわからない」でAIに聞けます。通信が途切れたときも、一時的にヒントや使い方の案内を確認できます。小窓の「相談」の左にある ‹ を押すと、「会話履歴」から新しい会話を始めたり、以前の会話に戻ったりできます。「直近の会話に戻る」を押すと、最後にやり取りした会話が開きます。学校アカウントに接続中は、このブラウザに7日間保存します。接続前の会話は、このタブで読み返せます。'));
   root.querySelector('[data-help-topic="about"]').replaceChildren(
     element('h3', '', 'このアプリについて'),
     element('p', '', 'Python講座 0.1.2 BETA・本番前検証版。海城中学高等学校 情報科 © 2026。'),
@@ -203,6 +203,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   let guestTransfer;
   let checkingOwner = false, parkedConversation = null, pendingOpening = null;
   const loadedConversations = new Map();
+  const pendingArchiveSaves = new Set();
   const preferred = readDock();
   const roomToDock = () => innerWidth >= 1140;
   const availableWidth = () => Math.min(460, innerWidth - 750);
@@ -294,7 +295,11 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   const composer = element('div', 'senpai-composer');
   content.after(composer);
   const desk = createCourseHelpDesk({
-    append: appendMessage, remember: rememberMessage, writeReply, showReplyChoices, activeConversation: () => currentConversation,
+    append: appendMessage, remember: rememberMessage, writeReply, showReplyChoices, removeChoices,
+    activeConversation: () => {
+      renewExpiredConversation(beginConversation);
+      return currentConversation;
+    },
     present: form => { mode = 'desk'; presentComposer(form); },
     isActive: () => mode === 'desk' && conversationVisible()
   });
@@ -442,6 +447,11 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     return conversationVisible() && followLatest && root.contains(document.activeElement);
   }
 
+  function removeChoices(choices) {
+    if (choices?.contains(document.activeElement)) content.focus({ preventScroll: true });
+    choices?.remove();
+  }
+
   function presentComposer(form) {
     if (composer.firstElementChild !== form) composer.replaceChildren(...(form ? [form] : []));
   }
@@ -541,8 +551,24 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
       startedAt: Date.now(), unit: unitTitle, title, label, messages: [] });
   }
 
+  function renewExpiredConversation(start = welcome) {
+    if (!currentConversation || conversationWithinRetention(currentConversation)) return false;
+    const hadFocus = root.contains(document.activeElement);
+    start(currentConversation.title, currentConversation.label);
+    const notice = element('p', 'muted', '前の会話の保存期間が過ぎたため、新しい会話を始めました。');
+    notice.setAttribute('role', 'status');
+    transcript.firstElementChild.after(notice);
+    if (hadFocus) content.focus({ preventScroll: true });
+    return true;
+  }
+
+  function canStartTurn(conversation) {
+    return conversation === currentConversation && !renewExpiredConversation();
+  }
+
   async function saveArchive(conversation) {
-    if (conversation.owner === null || !hasQuestion(conversation)) return;
+    if (conversation.owner === null || conversation.owner !== getConversationOwner() ||
+        !hasQuestion(conversation) || !conversationWithinRetention(conversation)) return;
     try {
       await archive.save(conversation);
       if (getConversationOwner() === conversation.owner && !archive.unsaved(conversation.owner).length) {
@@ -566,6 +592,9 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     const message = archiveChatMessage(row);
     if (!message.blocks.length || conversation.removedMessageIds?.includes(message.id)) return;
     const index = conversation.messages.findIndex(item => item.id === message.id);
+    if (index < 0 || conversation.messages[index].receipt && !message.receipt) {
+      conversation.lastActivityAt = Math.max(conversationActivity(conversation), Date.now());
+    }
     if (index < 0) conversation.messages.push(message);
     else conversation.messages[index] = message;
     if (conversation === currentConversation && row.parentNode !== transcript) {
@@ -574,11 +603,13 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
       if (previous) previous.replaceWith(restored);
       else appendMessage(restored, false, conversation);
     }
-    if (conversation.owner === getConversationOwner()) saveArchive(conversation);
+    const confirmedOwner = getConversationOwner();
+    if (confirmedOwner !== null && conversation.owner === confirmedOwner) saveArchive(conversation);
+    else if (confirmedOwner === null && conversation.owner !== null) pendingArchiveSaves.add(conversation);
   }
 
   function canRemember(conversation) {
-    if (!conversation) return false;
+    if (!conversationWithinRetention(conversation)) return false;
     return conversation.owner === null ? conversation === currentConversation && checkingOwner : conversation.owner === owner;
   }
 
@@ -599,6 +630,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
       for (const change of changes) {
         const entry = loadedConversations.get(change.id);
         if (!entry) continue;
+        entry.lastActivityAt = Math.max(conversationActivity(entry), change.lastActivityAt);
         for (const reply of change.replies) {
           const index = entry.messages.findIndex(message => message.id === reply.id && message.receipt);
           if (index < 0) continue;
@@ -613,11 +645,16 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     }
   }
 
+  function canReopenCurrent(archiveOwner) {
+    return archiveOwner !== null && currentConversation?.owner === archiveOwner &&
+      conversationWithinRetention(currentConversation) && hasQuestion(currentConversation);
+  }
+
   async function showArchiveList() {
     const read = ++archiveRead;
     const archiveOwner = getConversationOwner();
     const summary = archiveOwner ? 'このブラウザの直近7日間の会話です。' : 'このタブを開いてからの会話です。';
-    returnButton.disabled = archiveOwner === null || !hasQuestion(currentConversation);
+    returnButton.disabled = !canReopenCurrent(archiveOwner);
     archiveList.replaceChildren();
     if (archiveOwner === null) {
       archiveStatus.textContent = accountStatus.textContent;
@@ -628,12 +665,13 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     if (read !== archiveRead || archiveOwner !== getConversationOwner() || root.dataset.topic !== 'ai-history' || root.hidden) return;
     archiveStatus.textContent = failed ? '保存した会話を読み込めませんでした。このタブの会話を表示します。' :
       (conversations.length ? summary : 'まだ会話の記録がありません。');
-    returnButton.disabled = !hasQuestion(currentConversation) && !conversations.length;
+    returnButton.disabled = !canReopenCurrent(archiveOwner) && !conversations.length;
     for (const item of conversations) {
       const entry = button('', () => openSavedConversation(item.id));
       if (item.id === currentConversation?.id) entry.setAttribute('aria-current', 'true');
-      const time = element('time', '', archiveDate.format(item.startedAt));
-      time.dateTime = new Date(item.startedAt).toISOString();
+      const activity = conversationActivity(item);
+      const time = element('time', '', archiveDate.format(activity));
+      time.dateTime = new Date(activity).toISOString();
       entry.append(element('strong', '', item.title), element('span', '', [item.unit, item.label].filter(Boolean).join('　')), time);
       const firstQuestion = item.messages.find(message => message.speaker === 'student')?.blocks.find(block => block.kind === 'text');
       if (firstQuestion?.text) entry.append(element('span', 'senpai-conversation-preview', firstQuestion.text));
@@ -644,16 +682,12 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   async function openSavedConversation(id) {
     const archiveOwner = getConversationOwner();
     if (archiveOwner === null) return;
-    if (id && id === currentConversation?.id) {
-      returnToConversation();
-      return;
-    }
     const read = ++archiveRead;
     const { conversations } = await archive.list(archiveOwner);
     if (read !== archiveRead || archiveOwner !== getConversationOwner() || root.dataset.topic !== 'ai-history' || root.hidden) return;
     const saved = id ? conversations.find(item => item.id === id) : conversations.find(hasQuestion) ?? conversations[0];
     if (!saved) {
-      if (!id && hasQuestion(currentConversation)) returnToConversation();
+      if ((!id || id === currentConversation?.id) && canReopenCurrent(archiveOwner)) returnToConversation();
       else showArchiveList();
       return;
     }
@@ -734,18 +768,20 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     const continuation = changed && !owner && next && guestTransfer?.conversation === currentConversation &&
       !root.hidden && root.dataset.topic === 'conversation' ? guestTransfer.snapshot : null;
     const pending = pendingOpening;
+    const parked = !changed && conversationWithinRetention(parkedConversation) ? parkedConversation : null;
     pendingOpening = null;
     checkingOwner = false;
     if (wasChecking && currentConversation?.owner === null) {
       clearConversationView();
-      if (!changed && parkedConversation) {
-        showConversation(parkedConversation);
+      if (hasQuestion(parked)) {
+        showConversation(parked);
         desk.resume();
       }
     }
     parkedConversation = null;
     if (changed) {
       owner = next;
+      pendingArchiveSaves.clear();
       loadedConversations.clear();
       clearArchiveView();
       clearConversationView();
@@ -757,8 +793,9 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
       accountCheck.hidden = true;
       showConversationContent(true);
       guestTransfer = null;
-      if (!changed && currentConversation?.messages.length) saveArchive(currentConversation);
     }
+    for (const item of pendingArchiveSaves) saveArchive(item);
+    pendingArchiveSaves.clear();
     if (hadFocus && !root.contains(document.activeElement) && !root.hidden) content.focus({ preventScroll: true });
     if (continuation) {
       offerConnectedAdvice(continuation);
@@ -766,7 +803,12 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
       showArchiveList();
     } else if (conversationPanelOpen() && (wasChecking || changed)) {
       if (pending && (!changed || pending.replayAcrossAccounts)) pending.start();
-      else if (!currentConversation) welcome();
+      else if (!currentConversation) {
+        if (parked?.label === '使い方の相談') {
+          beginConversation(parked.title, parked.label);
+          desk.open();
+        } else welcome();
+      }
     }
     return changed || wasChecking;
   }
@@ -858,7 +900,10 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
 
   function openSenpai() {
     if (!root.hidden && root.dataset.minimized === 'true') root.querySelector('[data-help-minimize]').click();
-    openLocalConversation(() => { if (!currentConversation) welcome(); }, residentButton);
+    openLocalConversation(() => {
+      if (!currentConversation) welcome();
+      else renewExpiredConversation();
+    }, residentButton);
   }
 
   function openHelp(source = opener) {
@@ -880,7 +925,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   }
 
   async function handoff(conversation) {
-    if (conversation !== currentConversation || !conversationVisible()) return;
+    if (!conversationVisible() || !canStartTurn(conversation)) return;
     const question = chatMessage('student', 'まだ解決できませんでした。');
     appendMessage(question.row);
     rememberMessage(question.row, conversation);
@@ -908,6 +953,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     if (!currentConversation) openHelp(origin);
     else {
       open('conversation');
+      if (currentConversation.owner === getConversationOwner() && renewExpiredConversation()) return;
       focusVisible(previous, content);
     }
   }
@@ -915,6 +961,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   function openAdvice(snapshot, options) {
     syncArchiveOwner();
     if (!currentConversation || checkingOwner || (!options?.fromConnection && currentRun() !== snapshot.runId)) return;
+    if (!canStartTurn(currentConversation)) return;
     if (!conversationVisible()) open('conversation');
     mode = 'ai';
     privateAdvice.open(snapshot, currentConversation, options);
@@ -1032,7 +1079,8 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     const options = element('div', 'choices');
     const group = helpChatChoices(options);
     options.append(...questions.map(item => button(item.question, async () => {
-      if (!group.isConnected || !conversationVisible() || currentDiagnosis !== diagnosis || !canRemember(conversation)) return;
+      if (!group.isConnected || !conversationVisible() || currentDiagnosis !== diagnosis ||
+          !canStartTurn(conversation) || !canRemember(conversation)) return;
       const question = chatMessage('student', item.question);
       appendMessage(question.row);
       rememberMessage(question.row, conversation);
@@ -1040,7 +1088,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
       const reply = chatMessage('senpai');
       reply.body.append(helpChatTyping());
       appendMessage(reply.row, true);
-      group.remove();
+      removeChoices(group);
       await replyDelay();
       if (!canRemember(conversation)) return;
       reply.body.replaceChildren(element('p', '', item.reply));

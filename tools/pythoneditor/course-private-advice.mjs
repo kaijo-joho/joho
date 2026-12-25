@@ -163,7 +163,7 @@ function answerView(reply, code) {
 
 export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount, onRpcError, history, currentRun, handoff, openHelp,
   openHistory, openAuthorization, problemTitle, pendingNotice, append, remember, forgetMessage, activeConversation,
-  restoreReplies, reveal, writeReply, showReplyChoices, present, isActive, canFocus, resume }) {
+  restoreReplies, reveal, writeReply, showReplyChoices, present, isActive, canFocus, canStartTurn, resume }) {
   const getClient = () => getConnection().client;
   let client = null, identity = '', unit = '', policy = null;
   let quota = null, quotaFlight = null, checking = false, quotaRead = 0, historyRead = 0, historyList = null;
@@ -590,7 +590,7 @@ export function createCoursePrivateAdvice({ getConnection, connectSchoolAccount,
     updateForm(draft);
 
     function submit(minimumTyping) {
-      if (!isActive() || draft.requestId || sendIssue(draft)) return;
+      if (!isActive() || draft.requestId || sendIssue(draft) || !canStartTurn(draft.conversation)) return;
       const focus = canFocus();
       if (expected?.update()) {
         feedback.textContent = '期待した出力を' + format(policy.freeTextCharacters) + '文字以内で確認してください。';
