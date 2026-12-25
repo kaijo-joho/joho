@@ -425,6 +425,8 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   await results.press('Escape');
   await page.waitForFunction(() => document.activeElement.matches('#help-button'));
+  // 出力欄と重なるときの自動縮小から、案内を手動で開き直せる。
+  if (await expandBubble.isVisible()) await expandBubble.press('Enter');
   await collapseBubble.press('Enter');
   assert.equal(await bubble.isHidden(), true);
   assert.equal(await expandBubble.isVisible(), true);
@@ -451,6 +453,8 @@ try {
   assert.match(await id('py21-practice-steps').locator('[aria-selected="true"]').getAttribute('aria-label'), /確認2/);
   const secondDraft = model.replace('16', '14');
   await setCode(secondDraft);
+  await guide('指定された値（age = 14）');
+  if (await expandBubble.isVisible()) await expandBubble.press('Enter');
   await bubble.waitFor();
   await collapseBubble.press('Escape');
   await page.reload();

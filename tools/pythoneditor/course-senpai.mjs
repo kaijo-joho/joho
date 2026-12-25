@@ -448,7 +448,8 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     const blocked = editing.some(area => overlaps(normal, area));
     let lift = 0;
     if (!calloutContent.hidden && blocked) {
-      const safeLift = requestedExpansion ? findLift(normal, editing) : undefined;
+      // 生徒が案内を開いたときは、ボタンや入力欄を避けて案内の場所を確保する。
+      const safeLift = requestedExpansion ? findLift(normal, editing) ?? findLift(normal, controls) : undefined;
       if (safeLift === undefined) revealCallout(false);
       else lift = safeLift;
     }
@@ -489,6 +490,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     residentButton.setAttribute('aria-label', label);
     setWorkTooltip(residentButton, label);
     residentButton.setAttribute('aria-expanded', String(opened));
+    if (expandNow) revealCallout(true);
     renderGuideTip(replay);
     placeResident();
     syncGuideRotation();
