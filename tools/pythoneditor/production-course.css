@@ -335,6 +335,38 @@ body[data-production-course] #question-list {
   overflow: auto;
 }
 body[data-production-course] #question-list .question-button { padding: .35em .55em; }
+.course-step-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: .45em;
+}
+.course-step-title-row .question-item-title { min-inline-size: 0; }
+.course-step-badge {
+  display: inline-block;
+  flex: none;
+  padding: .1em .5em;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--info-text);
+  font-size: .8em;
+  font-weight: 650;
+  line-height: 1.3;
+  vertical-align: .1em;
+  white-space: nowrap;
+}
+:root {
+  --course-extension-bg: #f3eafa;
+  --course-extension-text: #654285;
+}
+:root[data-resolved-theme="dark"] {
+  --course-extension-bg: #3c2e50;
+  --course-extension-text: #e5caff;
+}
+.course-step-badge[data-difficulty="extension"] {
+  background: var(--course-extension-bg);
+  color: var(--course-extension-text);
+}
 body[data-course-tab="lesson"] #question-list .question-item-title,
 .course-step-group-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 body[data-course-tab="lesson"] #question-list .question-button:focus-visible .question-item-title,

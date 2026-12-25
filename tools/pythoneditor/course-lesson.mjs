@@ -1,6 +1,6 @@
 import { questionKey } from './core.mjs';
 import { lessonCode, renderLessonBlocks } from './py21-lesson.mjs?v=20261220-stage2';
-import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=20261220-stage2';
+import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=lesson-level-badges1';
 
 const py22Examples = new Map([
   ['while文の例（ループ変数）', 'loop-counter'],
@@ -9,6 +9,21 @@ const py22Examples = new Map([
 ]);
 const practiceBlock = 'pre.python:not(.example, .error)';
 const outputBlock = 'pre.result, div.result';
+
+function stepDifficulty(text) {
+  if (text.includes('‡')) return 'extension';
+  if (text.includes('†')) return 'applied';
+  return '';
+}
+
+export function createCourseStepBadge(difficulty) {
+  if (!difficulty) return null;
+  const badge = document.createElement('span');
+  badge.className = 'course-step-badge';
+  badge.dataset.difficulty = difficulty;
+  badge.textContent = difficulty === 'applied' ? '応用' : '発展';
+  return badge;
+}
 
 function hashText(text) {
   let hash = 2166136261;
@@ -109,7 +124,8 @@ export async function loadCourseLesson(unit) {
         };
         const url = new URL(sourceURL);
         url.hash = interactive?.id || groupHeading?.id || groupHeading?.querySelector('[id]')?.id || '';
-        steps.set(questionKey(question), { question, modelCode, url, sample, interactive, blocks: part.blocks });
+        const difficulty = stepDifficulty(headingText + title);
+        steps.set(questionKey(question), { question, modelCode, url, sample, interactive, blocks: part.blocks, difficulty });
         group.ids.push(question.questionId);
         questions.push(question);
       }
@@ -118,6 +134,11 @@ export async function loadCourseLesson(unit) {
   }
   if (!questions.length) throw new Error('公開教材の構成を確認できませんでした。');
   reviseCourseLesson(unit.id, steps);
+  // 見出しの記号を使って決まった既存のIDは維持し、表示名だけを整える。
+  for (const step of steps.values()) {
+    step.difficulty = stepDifficulty(step.question.title) || step.difficulty;
+    if (step.difficulty) step.question.title = step.question.title.replace(/[†‡]/g, '').trim();
+  }
   return {
     set: { setId, title: unit.title, questions },
     step: q => q ? steps.get(questionKey(q)) : undefined,

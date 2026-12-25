@@ -21,7 +21,7 @@ import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
   productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=unit-page-address1';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=20261220-stage2';
+import { createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=lesson-level-badges1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
 import { studyGuidance } from './course-study-guidance.mjs?v=senpai-symbol-tips1';
@@ -1389,12 +1389,17 @@ function selectQuestion(q, updateURL = true) {
   busy = true; question = q;
   productionCourse?.questionOpened(selectedSet, q, updateURL);
   renderErrorSearchRecord();
-  const lesson = !!lessonStep(q);
+  const lesson = lessonStep(q);
   const explanation = q.kind === 'explanation';
   const practice = isExampleStep(q);
   const view = questionStructure(q, { groupTitle: questionGroupTitles.get(questionKey(q)) });
-  $('question-id').textContent = q.questionId; $('question-title').textContent = view.title;
-  $('version').textContent = q.version; $('version').hidden = lesson || py21Mode || !!productionCourse;
+  $('question-id').textContent = q.questionId;
+  const title = $('question-title'), titleText = $('question-title-text');
+  titleText.textContent = view.title;
+  title.replaceChildren(titleText);
+  const badge = createCourseStepBadge(lesson?.difficulty);
+  if (badge) title.append(' ', badge);
+  $('version').textContent = q.version; $('version').hidden = !!lesson || py21Mode || !!productionCourse;
   $('work-status').hidden = py21Mode && !lesson;
   const prompt = $('prompt'), instruction = $('py21-practice-instruction');
   prompt.hidden = explanation || practice;
@@ -1658,7 +1663,14 @@ function buildQuestionGroup(group, level = 3, collapsible = false) {
     const lesson = productionCourse?.lessonId === selectedSet.setId;
     if (lesson || q.activity) button.title = item.title;
     state.className='question-item-state';
-    labels.append(title,state);
+    const badge = lesson ? createCourseStepBadge(lessonStep(q)?.difficulty) : null;
+    if (badge) {
+      const titleRow = document.createElement('span');
+      titleRow.className = 'course-step-title-row';
+      titleRow.append(title, badge);
+      labels.append(titleRow);
+    } else labels.append(title);
+    labels.append(state);
     if (q.activity) {
       button.dataset.practice = q.activity.id;
       state.textContent = productionCourse.activities.status(q.activity);
@@ -1671,7 +1683,7 @@ function buildQuestionGroup(group, level = 3, collapsible = false) {
       marker.className='question-item-cloud';marker.hidden=true;
       rating.className='question-item-rating';
       hint.className='question-item-state question-item-formal';hint.hidden=true;
-      title.after(marker);
+      state.before(marker);
       if (productionCourse && !lesson) labels.append(hint, rating);
       else labels.append(rating, hint);
     }
@@ -1773,7 +1785,7 @@ function courseSenpaiGuide() {
   const available = id => ($(id)?.getClientRects().length && !$(id).disabled ? $(id) : null);
   const control = (key, text, id, label, face, focusOnly) => action(key, text, available(id), label, face, focusOnly);
   const study = (suggestion, phase, {
-    title = $('question-title').textContent, body = $('py21-lesson-material'), instruction, sample = ''
+    title = $('question-title-text').textContent, body = $('py21-lesson-material'), instruction, sample = ''
   } = {}) => {
     const guidance = studyGuidance(suggestion, {
       phase, title, instruction, material: body && !body.hidden ? body.textContent.slice(0, 1600) : ''
@@ -2061,7 +2073,7 @@ function adviceSnapshot() {
   if (trialSuspended || !question || question.kind === 'explanation' || !effectiveSource(question)) return null;
   const result = diagnosticRun();
   return { setId: question.setId, questionId: question.questionId, version: question.version,
-    title: $('question-title').textContent || question.title,
+    title: $('question-title-text').textContent || question.title,
     code: result?.code ?? effectiveCode(question), setupCode: result?.setupCode ?? (effectiveSetupCode(question) || ''),
     runId: result?.runId || '', errorText: result?.error || '' };
 }
@@ -3181,7 +3193,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry] = await Promise.all([
-        import('./production-course.mjs?v=unit-page-header1'), import('./course-retry.mjs?v=20261220-work-history-fixes')
+        import('./production-course.mjs?v=lesson-level-badges1'), import('./course-retry.mjs?v=20261220-work-history-fixes')
       ]);
       setupCourseRetry(retry);
       const { py21ValidationLessonSet } = productionTest.id === 'py21'
@@ -3210,6 +3222,7 @@ async function init() {
         leaveQuiz: () => productionPanel?.leaveQuiz(),
         leaveQuestion: leaveCourseQuestion,
         questionProgress: courseQuestionProgress,
+        lessonDifficulty: q => lessonStep(q)?.difficulty,
         exerciseRating: set => cloudPanel.connected && !trialSuspended ? setRating(set, ratingFor) : null,
         readingCheck: (item, index, confirmed = false) => {
           // 公開例題の確認状況は端末内に保持し、設問を変更した場合は例題の版を変える。

@@ -190,6 +190,9 @@ const reviseUnit = {
     }
   },
   py12(step) {
+    const introduction = step('be4cd6c8');
+    amendText(introduction, '†', '応用');
+    amendText(introduction, '‡', '発展');
     const errors = blockMatching(step('be4cd6c8'), 'ul')?.lastElementChild;
     errors?.replaceChildren('エラーが出たら、出力欄の下の「エラーを探す」を押し、行番号の横の警告マークからヒントを開きましょう。',
       element('p', '変数名のつづりや大文字・小文字、引用符の閉じ忘れを確認します。',
@@ -657,7 +660,7 @@ const reviseUnit = {
       inline('len(numbers)'), ' は全要素を数えます。');
     const shuffle = step('7ee31666');
     blockMatching(shuffle, 'p')?.replaceChildren(
-      'このステップの † は、あとで授業に出てくる応用項目の印です。', inline('random.shuffle(numbers)'),
+      '「応用」は、あとで授業に出てくる項目の印です。', inline('random.shuffle(numbers)'),
       ' はリスト自体の並びを変え、呼び出しの値は ', inline('None'), ' です。',
       '続く ', inline('print(numbers)'), ' で変更後のリストを表示します。何度か実行すると、順番が変わることがあります。',
       '元の要素とそれぞれの個数が保たれているか見比べましょう。');

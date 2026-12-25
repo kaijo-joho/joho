@@ -1,6 +1,7 @@
 import { productionTestExerciseRevision, productionTestLessonPage, productionTestLocation,
   productionTestPage, productionTestTabs, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=unit-page-address1';
 import { CourseActivities } from './course-activities.mjs?v=astra-max-fixes1';
+import { createCourseStepBadge } from './course-lesson.mjs?v=lesson-level-badges1';
 import { questionKey } from './core.mjs';
 
 const $ = id => document.getElementById(id);
@@ -754,7 +755,7 @@ export class ProductionCourse {
       }
       const list = document.createElement('ul');
       list.className = 'course-progress-list';
-      for (const { label, kind, status, current, open } of rows) {
+      for (const { label, kind, difficulty, status, current, open } of rows) {
         const item = document.createElement('li');
         const button = document.createElement('button');
         const name = document.createElement('span');
@@ -777,6 +778,8 @@ export class ProductionCourse {
           name.append(type, ' ');
         }
         name.append(label);
+        const badge = createCourseStepBadge(difficulty);
+        if (badge) name.append(' ', badge);
         detail.className = 'muted';
         detail.textContent = status;
         button.append(name, detail);
@@ -796,6 +799,7 @@ export class ProductionCourse {
         : tab === 'lesson' ? (q.kind === 'explanation' ? '解説' : '例文練習') : '';
       return {
         label: q.title, kind,
+        difficulty: tab === 'lesson' && this.host.lessonDifficulty(q),
         status: activity ? this.activities.status(activity).replace(/^例題・/, '') : this.host.questionProgress(q, tab),
         current: tab === this.tab && (activity ? activeQuestion?.dataset.practice === activity.id : activeQuestion?.dataset.key === questionKey(q)),
         open: () => this.open(tab, { set: set.setId, question: q.questionId, version: q.version })

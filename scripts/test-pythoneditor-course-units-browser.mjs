@@ -13,6 +13,12 @@ page.on('pageerror', error => errors.push(error.message));
 const codeEditor = page.locator('.CodeMirror');
 const material = page.locator('#py21-lesson-material');
 const earnedStar = page.locator('#course-example-check .py21-check-star[data-complete=true]');
+const markedSteps = {
+  py12: { counts: [13, 0], id: 'e603fd45', label: '応用' },
+  py13: { counts: [3, 10], id: '4d7bc64b', label: '発展' },
+  py24: { counts: [2, 0], id: '7d20dec9', label: '応用' },
+  py31: { counts: [1, 0], id: '7ee31666', label: '応用' }
+};
 async function openPractice(unit, id) {
   await page.goto(site.url + 'production-test-' + unit + '.html?question=' + id);
   await page.locator('#lesson-practice').waitFor();
@@ -41,6 +47,25 @@ try {
       await page.locator('#lesson-practice').waitFor();
       assert.equal(await page.locator('#question-id').textContent(), 'demo-' + unit.id + '-' + practice);
       await page.locator('#py21-lesson-material pre.python + .lesson-example-output').first().waitFor({ state: 'attached' });
+    }
+    const marked = markedSteps[unit.id];
+    const badges = page.locator('#question-list .course-step-badge');
+    assert.deepEqual(await badges.evaluateAll(nodes => [
+      nodes.filter(node => node.textContent === '応用').length,
+      nodes.filter(node => node.textContent === '発展').length
+    ]), marked?.counts ?? [0, 0], unit.id);
+    if (marked) {
+      const id = 'demo-' + unit.id + '-step-' + marked.id;
+      await openPractice(unit.id, id);
+      assert.equal(await page.locator('#question-title .course-step-badge').textContent(), marked.label);
+      assert.doesNotMatch(await page.locator('#question-title-text').textContent(), /[†‡]/);
+      assert.doesNotMatch(await material.textContent(), /[†‡]/);
+      const row = page.locator('#question-list button[data-question="' + id + '"]');
+      assert.equal(await row.locator('.course-step-badge').textContent(), marked.label);
+      await page.locator('#course-progress-open').click();
+      const current = page.locator('.course-progress-list button[aria-current="step"] .course-step-badge');
+      assert.equal(await current.textContent(), marked.label);
+      await page.keyboard.press('Escape');
     }
     console.log(unit.id, counts.join('/'));
   }
