@@ -43,7 +43,9 @@ const draft = '# テスト用の下書き\nprint(3)';
 const openHelp = () => page.getByRole('button', { name: 'ヘルプデスク', exact: true }).click();
 const article = '確認テストを始める・保存する・提出する';
 const search = panel.getByRole('searchbox', { name: '使い方を検索' });
-const history = panel.getByRole('button', { name: '会話一覧', exact: true });
+const history = panel.getByRole('button', { name: '会話履歴に戻る', exact: true });
+const newConversation = panel.getByRole('button', { name: '新しい会話', exact: true });
+const recentConversation = panel.getByRole('button', { name: '直近の会話に戻る', exact: true });
 
 try {
   await page.goto(site + '/tools/pythoneditor/production-test-py21.html?question=demo-py21-if');
@@ -139,12 +141,40 @@ try {
   await panel.locator('[data-help-minimize]').click();
   await steps.waitFor();
   await search.fill('保存');
-  await history.click();
-  await panel.getByRole('link', { name: '先生への相談履歴を開く' }).waitFor();
+  assert.ok(await history.evaluate(button => {
+    const title = button.nextElementSibling?.querySelector('.tool-help__heading-text');
+    const back = button.getBoundingClientRect();
+    const heading = title?.getBoundingClientRect();
+    return title?.textContent === '相談' && button.textContent === '‹' && back.width >= 44 &&
+      back.right <= heading.left + 1 && back.top <= heading.top && back.bottom >= heading.bottom;
+  }));
+  await history.press('Enter');
+  await panel.getByRole('heading', { name: '会話履歴', exact: true }).waitFor();
+  await panel.locator('.senpai-archive-list > button').first().waitFor();
+  assert.equal(await history.count(), 0);
   assert.equal(await search.isHidden(), true);
-  await panel.locator('.tool-help__content').press('Escape');
+  await panel.getByRole('link', { name: '先生への相談履歴を開く' }).waitFor();
+  assert.equal(await newConversation.locator('svg[data-joho-icon="new"]').count(), 1);
+  const layout = await panel.locator('#senpai-history').evaluate(section => {
+    const actions = section.querySelector('.senpai-conversation-actions');
+    const [start, recent] = [...actions.children].map(button => button.getBoundingClientRect());
+    const divider = section.querySelector('hr').getBoundingClientRect();
+    const list = section.querySelector('.senpai-archive-list').getBoundingClientRect();
+    return {
+      stacked: start.bottom < recent.top && recent.bottom < divider.top && divider.bottom < list.top,
+      prominent: start.height >= 52 && start.height > recent.height &&
+        Math.abs(start.width - actions.getBoundingClientRect().width) < 1,
+      visibleLine: divider.height >= 1
+    };
+  });
+  assert.deepEqual(layout, { stacked: true, prominent: true, visibleLine: true });
+  await recentConversation.press('Enter');
   assert.equal(await search.inputValue(), '保存');
+  await page.waitForFunction(() => document.activeElement.getAttribute('aria-label') === '使い方を検索');
+  await history.click();
+  await panel.locator('.tool-help__content').press('Escape');
   await steps.waitFor();
+  console.log('PASS history chevron, full-width new conversation and recent-conversation actions, divider and keyboard return');
 
   if (!startNarrow) await page.setViewportSize(narrowViewport);
   await page.waitForFunction(() => {
@@ -187,7 +217,7 @@ try {
   const savedConversation = panel.locator('.senpai-archive-list').getByRole('button', { name: /使い方の相談.*確認テスト/ });
   await history.click();
   assert.equal(await savedConversation.getAttribute('aria-current'), 'true');
-  await panel.getByRole('button', { name: '新しい会話', exact: true }).click();
+  await newConversation.click();
   await chat.getByText('何を確認したいですか？', { exact: true }).waitFor();
   assert.equal(await chat.getByText(article, { exact: true }).count(), 0);
   await history.click();
@@ -216,7 +246,7 @@ try {
   await otherTab.goto(url);
   await otherTab.locator('.senpai-resident > button').waitFor();
   await otherTab.locator('#topbar #help-button').click();
-  await otherTab.locator('#operation-help').getByRole('button', { name: '会話一覧', exact: true }).click();
+  await otherTab.locator('#operation-help').getByRole('button', { name: '会話履歴に戻る', exact: true }).click();
   await otherTab.getByText('まだ会話の記録がありません。').waitFor();
   await otherTab.close();
   assert.deepEqual(errors, []);

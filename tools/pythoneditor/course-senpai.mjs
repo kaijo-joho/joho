@@ -54,14 +54,17 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   unitTitle, getConversationOwner, privateAdviceConnection, connectSchoolAccount, privateAdviceFailure, privateAdviceProblemTitle, openAdviceAuthorization }) {
   const documentRoot = document.body;
   const conversation = topic('conversation', '会話');
-  const history = topic('ai-history', '会話一覧');
+  const history = topic('ai-history', '会話履歴');
   history.id = 'senpai-history';
   const archive = new CourseChatArchive();
   const archiveDate = new Intl.DateTimeFormat('ja-JP', { dateStyle: 'short', timeStyle: 'short' });
   const archiveList = element('div', 'senpai-archive-list');
   const newConversationButton = button('新しい会話', startNewConversation);
   newConversationButton.classList.add('primary');
-  const returnButton = button('会話に戻る', returnToConversation);
+  const addIcon = window.JohoIcons?.create('new') ?? element('span', '', '＋');
+  addIcon.setAttribute('aria-hidden', 'true');
+  newConversationButton.prepend(addIcon);
+  const returnButton = button('直近の会話に戻る', () => openSavedConversation());
   const conversationActions = element('div', 'senpai-conversation-actions');
   conversationActions.append(newConversationButton, returnButton);
   const archiveStatus = element('p', 'muted');
@@ -85,7 +88,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   accountCheck.hidden = true;
   accountCheck.append(accountStatus, reconnect);
   conversation.append(accountCheck, archiveWarning, pendingNotice, transcript);
-  history.append(conversationActions, archiveStatus, archiveList,
+  history.append(conversationActions, element('hr', 'senpai-history-divider'), archiveStatus, archiveList,
     element('h3', '', 'パイソン先輩とのAI相談'), adviceHistory, element('h3', '', '先生への相談'), schoolConsultationsLink());
   const privateAdvice = createCoursePrivateAdvice({
     getConnection: privateAdviceConnection, connectSchoolAccount: connectFromAdvice, onRpcError: privateAdviceFailure,
@@ -97,7 +100,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     handoff, openHelp: openDeskInConversation, openHistory, openAuthorization: openAdviceAuthorization, problemTitle: privateAdviceProblemTitle
   });
   const legacyAdvice = $('legacy-error-advice-help');
-  legacyAdvice?.replaceWith(element('p', '', '「エラーを探す」で強調した行か行番号の⚠を押すと、パイソン先輩がヒントを出します。構文や字下げなどのヒントでは、下に出る質問を選んで詳しく聞けます。AI相談を利用できる実行エラーでは「それでもわからない」でAIに聞けます。AIを使えないときや、AIの回答でも解決しないときは、同じ小窓で情報科ヘルプデスクへ進めます。小窓上部の「会話一覧」から、新しい会話を始めたり、以前の会話を開いたりできます。学校アカウントに接続中は、このブラウザに7日間保存します。未接続の会話はこのタブの履歴に残ります。'));
+  legacyAdvice?.replaceWith(element('p', '', '「エラーを探す」で強調した行か行番号の⚠を押すと、パイソン先輩がヒントを出します。構文や字下げなどのヒントでは、下に出る質問を選んで詳しく聞けます。AI相談を利用できる実行エラーでは「それでもわからない」でAIに聞けます。AIを使えないときや、AIの回答でも解決しないときは、同じ小窓で情報科ヘルプデスクへ進めます。小窓の「相談」の左にある ‹ を押すと、「会話履歴」から新しい会話を始めたり、以前の会話に戻ったりできます。学校アカウントに接続中は、このブラウザに7日間保存します。未接続の会話はこのタブの履歴に残ります。'));
   root.querySelector('[data-help-topic="about"]').replaceChildren(
     element('h3', '', 'このアプリについて'),
     element('p', '', 'Python講座 0.1.2 BETA・本番前検証版。海城中学高等学校 情報科 © 2026。'),
@@ -187,13 +190,14 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   divider.setAttribute('aria-label', '相談の小窓の幅を変更');
   divider.dataset.tip = '矢印キーまたはドラッグで幅を変更';
   divider.hidden = true;
-  const historyButton = button('', () => {
-    if (root.dataset.topic === 'ai-history') returnToConversation();
-    else openHistory();
-  });
-  historyButton.append(courseIcon('history'));
-  labelHelpIcon(historyButton, '会話一覧');
+  const historyButton = button('', openHistory);
+  historyButton.classList.add('senpai-history-back');
+  const backIcon = element('span', '', '‹');
+  backIcon.setAttribute('aria-hidden', 'true');
+  historyButton.append(backIcon);
+  labelHelpIcon(historyButton, '会話履歴に戻る');
   historyButton.setAttribute('aria-controls', history.id);
+  historyButton.hidden = true;
   const standaloneHelp = chatLink('', courseHelpURL);
   labelHelpIcon(standaloneHelp, 'ヘルプを別タブで開く');
   standaloneHelp.append(courseIcon('open-tab'));
@@ -223,12 +227,16 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
         saveDock();
         updatePlacement();
       });
-      controls.append(historyButton, standaloneHelp, about, reset, dockButton);
+      controls.append(standaloneHelp, about, reset, dockButton);
       return controls;
     }
   });
   root.append(divider);
   const heading = root.querySelector('.tool-help__heading-text');
+  const headingElement = heading.closest('h2');
+  const titleGroup = element('div', 'senpai-window-title');
+  headingElement.before(titleGroup);
+  titleGroup.append(historyButton, headingElement);
   const topicLabel = root.querySelector('.tool-help__topic-label');
   const content = root.querySelector('.tool-help__content');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -483,7 +491,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     const archiveOwner = getConversationOwner();
     const summary = archiveOwner ? 'このブラウザの直近7日間の会話です。' : 'このタブを開いてからの会話です。';
     newConversationButton.disabled = archiveOwner === null;
-    returnButton.hidden = !currentConversation;
+    returnButton.disabled = archiveOwner === null || !currentConversation;
     archiveList.replaceChildren();
     if (archiveOwner === null) {
       archiveStatus.textContent = accountStatus.textContent;
@@ -494,6 +502,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     if (read !== archiveRead || archiveOwner !== getConversationOwner() || root.dataset.topic !== 'ai-history' || root.hidden) return;
     archiveStatus.textContent = failed ? '保存した会話を読み込めませんでした。このタブの会話を表示します。' :
       (conversations.length ? summary : 'まだ会話の記録がありません。');
+    returnButton.disabled = !currentConversation && !conversations.length;
     for (const item of conversations) {
       const entry = button('', () => openSavedConversation(item.id));
       if (item.id === currentConversation?.id) entry.setAttribute('aria-current', 'true');
@@ -509,14 +518,14 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   async function openSavedConversation(id) {
     const archiveOwner = getConversationOwner();
     if (archiveOwner === null) return;
-    if (id === currentConversation?.id) {
+    if (currentConversation && (!id || id === currentConversation.id)) {
       returnToConversation();
       return;
     }
     const read = ++archiveRead;
     const { conversations } = await archive.list(archiveOwner);
     if (read !== archiveRead || archiveOwner !== getConversationOwner() || root.dataset.topic !== 'ai-history' || root.hidden) return;
-    const saved = conversations.find(item => item.id === id);
+    const saved = id ? conversations.find(item => item.id === id) : conversations[0];
     if (!saved) {
       showArchiveList();
       return;
@@ -547,6 +556,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
 
   function clearArchiveView() {
     archiveRead++;
+    returnButton.disabled = true;
     archiveList.replaceChildren();
     adviceHistory.replaceChildren();
   }
@@ -641,11 +651,11 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     scrollTarget = undefined;
     const chat = id === 'conversation';
     const readingHistory = id === 'ai-history';
-    heading.textContent = readingHistory ? '会話一覧' : chat ? '相談' : '学習のヘルプ';
-    heading.closest('h2').setAttribute('aria-label', chat ? 'Python講座の相談' : heading.textContent);
+    heading.textContent = readingHistory ? '会話履歴' : chat ? '相談' : '学習のヘルプ';
+    headingElement.setAttribute('aria-label', chat ? 'Python講座の相談' : heading.textContent);
     topicLabel.hidden = chat || readingHistory;
-    content.setAttribute('aria-label', readingHistory ? '会話一覧' : chat ? '相談の会話' : '選択した項目の説明');
-    historyButton.setAttribute('aria-pressed', String(readingHistory));
+    content.setAttribute('aria-label', readingHistory ? '会話履歴' : chat ? '相談の会話' : '選択した項目の説明');
+    historyButton.hidden = !chat;
     if (readingHistory) {
       showArchiveList();
       privateAdvice.showHistory();
@@ -715,6 +725,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   function openHistory() {
     syncArchiveOwner();
     open('ai-history');
+    content.scrollTop = 0;
   }
 
   function returnToConversation() {

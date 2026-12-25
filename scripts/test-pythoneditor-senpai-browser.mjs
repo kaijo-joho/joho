@@ -310,7 +310,7 @@ try {
   await review.click();
   await hint.getByRole('heading', { name: '出力の見直し', exact: true }).waitFor();
   assert.equal(await hint.locator('details pre').count(), 2);
-  const history = panel.getByRole('button', { name: '会話一覧', exact: true });
+  const history = panel.getByRole('button', { name: '会話履歴に戻る', exact: true });
   await history.click();
   const archiveList = panel.locator('.senpai-archive-list');
   await archiveList.getByRole('button', { name: /SyntaxError/ }).click();

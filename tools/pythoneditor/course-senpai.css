@@ -105,7 +105,7 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
 .senpai-window.tool-help--frame-resize[data-minimized="true"] { grid-template-rows: max-content; }
 .course-save-panel[popover] { inset: auto; margin: 0; color: var(--text); }
 .senpai-window .tool-help__header { flex-wrap: wrap; }
-.senpai-window .tool-help__heading { flex: 1 1 4.5em; }
+.senpai-window-title { display: flex; align-items: center; flex: 1 1 6em; min-width: 0; }
 .senpai-window .tool-help__header-controls { display: flex; align-items: center; max-width: 100%; margin-inline-start: auto; }
 .senpai-window-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 4px; }
 .senpai-window .senpai-window-tools button { font-size: .9em; overflow-wrap: anywhere; }
@@ -132,7 +132,7 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
   stroke-linejoin: round;
 }
 .senpai-window .senpai-desk-icon[aria-label="位置を戻す"] svg { width: 19px; height: 19px; }
-.senpai-window .senpai-desk-icon[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.senpai-window .senpai-history-back { flex: 0 0 44px; font-size: 1.7em; line-height: 1; }
 .senpai-window .tool-help__main:has(.tool-help__topic-label[hidden]) { grid-template-rows: minmax(0, 1fr); }
 .senpai-window[data-topic="conversation"] .tool-help__main { grid-template-rows: minmax(0, 1fr) auto; }
 .senpai-window .tool-help__content { padding: .45em .55em; }
@@ -353,8 +353,19 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.senpai-conversation-actions { display: flex; flex-wrap: wrap; gap: .45em; margin-block-end: .6em; }
-.senpai-window .senpai-conversation-actions > .primary { background: var(--accent); color: var(--panel); }
+.senpai-conversation-actions { display: grid; gap: .45em; }
+.senpai-window .senpai-conversation-actions > .primary {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .4em;
+  min-block-size: 52px;
+  background: var(--accent);
+  color: var(--panel);
+  font-size: 1.05em;
+  font-weight: 700;
+}
+.senpai-history-divider { margin-block: .75em; border: 0; border-block-start: 1px solid var(--line); }
 .senpai-conversation-start {
   display: flex;
   align-items: center;
