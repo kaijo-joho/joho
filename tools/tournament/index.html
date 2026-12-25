@@ -6,14 +6,14 @@
 <title>トーナメント表エディタ</title>
 <link rel="stylesheet" href="../shared/ui-kit.css">
 <link rel="stylesheet" href="../shared/help-panel.css">
-<link rel="stylesheet" href="tournament.css?v=0.13">
+<link rel="stylesheet" href="tournament.css?v=0.14">
 <link rel="icon" id="favicon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='13' fill='%2300548a'/%3E%3C/svg%3E">
 <style id="printStyle"></style>
 <script src="../shared/ui-kit.js"></script>
 <script src="../shared/help-panel.js"></script>
-<script src="tournament-core.js?v=0.13"></script>
-<script src="tournament-xlsx.js?v=0.13"></script>
-<script src="mode-koukouyakyuu.js?v=0.13"></script>
+<script src="tournament-core.js?v=0.14"></script>
+<script src="tournament-xlsx.js?v=0.14"></script>
+<script src="mode-koukouyakyuu.js?v=0.14"></script>
 </head>
 <body>
 <div id="app">
@@ -246,7 +246,8 @@
   <h2>参加者をまとめて入力</h2>
   <p class="dlg-note">1 行に 1 人（1 チーム）ずつ書きます。所属は「名前,所属」「名前（所属）」のように書くか、表計算ソフトの 2 列をそのまま貼り付けます。シードにする人は、強い順に上に書きます。</p>
   <textarea id="bulkText" rows="12" spellcheck="false" aria-label="参加者（1 行に 1 人）" placeholder="山田 太郎,1年A組&#10;佐藤 花子,1年B組&#10;鈴木 一郎（2年C組）"></textarea>
-  <p class="dlg-note" id="bulkInfo"></p>
+  <p class="dlg-note" id="bulkInfo" aria-live="polite"></p>
+  <div class="frow bulk-dummy"><span class="bd-lead">名前がまだのとき・試すとき</span>全部で <input type="number" id="dummyN" min="2" max="256" step="1" value="16" aria-label="ダミーを足したあとの人数"> 人になるまで <button type="button" class="sbtn" id="btnDummy" title="「ダミー01」のような名前を下に足す（書いてある名前は残す）">ダミーを入れる</button></div>
   <div class="row"><button class="sbtn" data-close>やめる</button><button class="sbtn primary" id="bulkOk">反映する</button></div>
 </dialog>
 <dialog id="dlgDirect">
@@ -344,6 +345,7 @@
       <li><b>シードを変える</b>：表の名前をクリックし、小窓の「シード」で番号を選ぶと、その位置へ移ります（そこにいた人と入れ替わります）。「（1 回戦なし）」の付いた番号は、2 回戦から出る位置です。その位置の人の名前の上へドラッグして入れ替えても同じです。</li>
     </ul>
     <details><summary>③ に進んだあとで組み合わせを変える</summary><p>画面の上の<b>2</b> を押すと、確認のあとに戻れます。戻っただけでは結果は消えません。変えると合わなくなる結果があるときは、変える前に「試合 1・5 の結果が消えます」のように確かめます。</p></details>
+    <details><summary>ダミーの名前で試す</summary><p>①の［まとめて入力…］で数を決めて<b>［ダミーを入れる］</b>を押すと、「ダミー01」のような名前がその数まで入ります。先に書いてある名前は残ります。数を変えずに書き直せば、くじで決まった番号などはそのまま、名前だけが変わります。</p></details>
     <details open><summary>表に直接書いて作る</summary><p>人数を決めると、その数だけ場所ができます。表の名前をクリックして書き、<kbd>Enter</kbd> で次の番号へ進みます。書いたあとは、ドラッグや小窓の「シード」「入れ替え」で動かせます。</p></details>
     <details open><summary>CSV を流し込む</summary><p>「番号,名前,所属」の CSV ファイルを選ぶか、Excel・スプレッドシートの表をコピーして貼り付けます。番号は、トーナメント表の上から数えた位置です。番号の列がなければ、行の順に上から入ります。1 回戦のない位置を自分で決めるときは、その相手の行の名前に「空き」と書いた行を入れて、全部で 4・8・16… 行にします。［ひな形の CSV を保存］で、同じ形のファイルを作れます。流し込むと、いまの参加者と組み合わせは置き換わります。</p></details>
     <details open><summary>抽選会で決める</summary><p>先に①で、出場者（団体）をくじを引く順に登録します。②で抽選会をはじめると、表は番号だけの空いた状態になります。</p><ul><li><b>会場でくじを引く</b>（基本）：出た番号を「引いた番号」に入れて Enter か［入れる］を押すと、その番号のところに名前が入ります。表の空いている番号を押して、引いた人を選ぶこともできます。</li><li><b>画面でくじを引く</b>（実物のくじがないとき）：「画面でくじを引く」を選ぶと［くじを引く］が出ます。押すと、残っている番号から同じ確率で 1 つ選びます。残りをまとめて引くこともできます。</li><li><b>シード</b>：だれがシードかは先に決めて、一覧の上に書いておきます。はじめるときに、シードどうしで先にくじを引くか、くじを引かずに決まった枠へ入れるかを選べます。</li><li><b>シードのくじの番号</b>：別に付ける（シードは S1・S2…、ほかは 1 から抜けなし）か、通し番号のままにする（シードの枠の番号だけ、ほかのくじから抜く）かを選べます。シードの枠も書きかえられます。出場者が 2・4・8・16… に足りないときは、シードの枠が 1 回戦なし（2 回戦から）になります。別に付けた番号は、抽選会が終わったあとも表に残ります（CSV に書き出す番号は、上から数えた番号です）。</li><li><b>シードが出る回戦</b>：「自動でそろえる」か「2 回戦から」などを選ぶと、シードが全員同じ回戦から出る形になります。たとえば 126 人・シード 8 人なら、1 回戦は 6 試合だけで、シードは 3 回戦からです。人数とシードの数で組めないものは選べません。1 回戦を置く枠も書きかえられます。</li><li>順番を変えるときは、左の一覧の［選ぶ］で次の人を選びます。</li><li><b>大きな表をスクリーンに映す</b>：「引いた人のまわりを拡大」を選んでおくと、番号が決まるたびに、その人のまわりが大きく映ります。右下の<b>［全体表示］</b>で表全体に戻り、次の番号が決まるとまた拡大します。全体がもともと大きく見える小さな表では、拡大しません。</li><li>まちがえたときは元に戻す（⌘Z）か、表の名前をクリックして［くじを取り消す］を押します。</li></ul><p>全員の位置が決まると抽選会は終わり、ふつうの組み合わせとして直せます。左の［番号をコピー］で、一覧の順に決まった番号を Excel などへ貼り付けられます。途中でも自動で保存されるので、ページを閉じても続きから始められます。</p></details>
@@ -385,12 +387,12 @@
     <h3>このアプリについて</h3>
     <p><b>推奨環境</b>：macOS ＋ Google Chrome。</p>
     <p><b>ご利用にあたって</b>：作った内容は、このブラウザの中か、利用者が選んだファイルに保存し、外部へ送信しません。参加者の名前などの個人情報を入れるときは、パソコンの扱いに気をつけてください。著作権は海城中学高等学校に帰属します。改変・再配布はご遠慮ください。</p>
-    <p class="credit">トーナメント表エディタ　バージョン <span id="appVer">0.13</span> BETA（2026年12月）<br>海城中学高等学校 情報科<br>Copyright © 2026 Kaijo Junior and Senior High School. All Rights Reserved.</p>
+    <p class="credit">トーナメント表エディタ　バージョン <span id="appVer">0.14</span> BETA（2026年12月）<br>海城中学高等学校 情報科<br>Copyright © 2026 Kaijo Junior and Senior High School. All Rights Reserved.</p>
   </section>
 </aside>
 
 <div class="float-pop" id="matchPop" hidden role="dialog" aria-label="試合の結果を入れる"></div>
 <div class="float-pop" id="leafPop" hidden role="dialog" aria-label="参加者"></div>
-<script src="tournament.js?v=0.13"></script>
+<script src="tournament.js?v=0.14"></script>
 </body>
 </html>

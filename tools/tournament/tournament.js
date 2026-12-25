@@ -306,6 +306,15 @@ function syncBulkInfo(){
 }
 $('btnBulk').onclick = () => { $('bulkText').value = T.bulkText(doc.entries); syncBulkInfo(); $('dlgBulk').showModal(); $('bulkText').focus(); };
 $('bulkText').addEventListener('input', syncBulkInfo);
+// ダミーの名前を、決めた数になるまで足す（反映するまでは、この欄の中だけ）
+$('btnDummy').onclick = () => {
+  const n = Math.floor(+$('dummyN').value) || 0, have = T.parseBulk($('bulkText').value).length, info = t => { $('bulkInfo').textContent = say(t); };
+  if (n < 2 || n > T.MAX){ info('ダミーの数は、2〜' + T.MAX + ' で決めてください'); return $('dummyN').select(); }
+  if (n <= have){ info('もう ' + have + ' 人分あります。足すときは、それより大きい数にしてください'); return $('dummyN').select(); }
+  $('bulkText').value = T.dummyBulk($('bulkText').value, n, MODE && MODE.dummy); syncBulkInfo();
+  info('ダミーを ' + (n - have) + ' 人分足して、全部で ' + n + ' 人にしました。［反映する］を押すと入ります'); $('bulkOk').focus();
+};
+$('dummyN').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing){ e.preventDefault(); $('btnDummy').click(); } });
 $('bulkOk').onclick = async () => {
   const lines = T.parseBulk($('bulkText').value);
   $('dlgBulk').close();

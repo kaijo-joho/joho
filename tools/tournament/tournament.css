@@ -456,3 +456,8 @@ button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visi
 #dlgLot #lotCupRow select,#dlgLot #lotSeeds{font-size:16px;min-height:40px}
 @media (max-width:520px){ .setup-two{grid-template-columns:1fr;gap:0} .start{padding:16px} }
 @media (max-width:900px){ #app:not(.tools-open) .tools{box-shadow:none} }   /* しまってある引き出しの影が、左のはしに見えないように */
+/* まとめて入力：ダミーの名前（0.14） */
+.bulk-dummy{margin:8px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:13px}
+.bulk-dummy input{width:5em;min-height:36px;font-size:15px}
+.bulk-dummy .sbtn{min-height:36px}
+.bulk-dummy .bd-lead{flex-basis:100%;font-weight:600}

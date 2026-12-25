@@ -481,6 +481,13 @@ T.parseBulk = text => {
 };
 T.bulkText = entries => entries.map(e => e.affil ? e.name + ',' + e.affil : e.name).join('\n');
 // まとめて入力した行を、いまの参加者と結び付ける（同じ名前 → 同じ人。残りは上から順に名前を直したものとみなす）
+// ダミーの名前を足して、全部で n 行にする。書いてある行はそのまま残す。form：名前の形（# が番号になる）
+T.dummyBulk = (text, n, form) => {
+  const rows = String(text).split(/\r?\n/).filter(l => l.trim()), have = new Set(T.parseBulk(rows.join('\n')).map(x => x.name)), w = Math.max(2, String(n).length);
+  let k = rows.length + 1;
+  while (rows.length < Math.min(n, T.MAX)){ const s = (form || 'ダミー#').replace('#', String(k++).padStart(w, '0')); if (!have.has(s)) rows.push(s); }
+  return rows.join('\n');
+};
 T.matchEntries = (old, lines) => {
   const pool = old.slice(), used = new Set();
   const out = lines.map(l => {
