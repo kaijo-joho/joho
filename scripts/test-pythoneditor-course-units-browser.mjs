@@ -39,6 +39,8 @@ try {
     assert.equal(await page.locator('#course-unit-menu a[aria-current="page"]').getAttribute('href'), 'production-test-' + unit.id + '.html');
     assert.equal(await page.locator('#course-unit-menu section a').count(), productionTestUnits.length);
     assert.ok(counts[0] > 0 && counts[1] > 0);
+    const titles = await page.locator('#question-list .question-item-title').allTextContents();
+    assert.ok(titles.every(title => !/^[（(]\s*[0-9０-９]+\s*[）)]/.test(title)), unit.id);
     assert.equal(await page.getByRole('tab').count(), 1 + Math.max(1, unit.exercises.length) + unit.quizzes.length);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     if (unit.id === 'py22' || unit.id === 'py21') {
@@ -66,6 +68,13 @@ try {
       const current = page.locator('.course-progress-list button[aria-current="step"] .course-step-badge');
       assert.equal(await current.textContent(), marked.label);
       await page.keyboard.press('Escape');
+    }
+    if (unit.id === 'py53') {
+      const id = 'demo-py53-step-bbcc25b6';
+      await openPractice(unit.id, id);
+      assert.equal(await page.locator('#question-title-text').textContent(), '天気のシミュレーション');
+      const section = page.locator('.course-step-group').filter({ has: page.locator('[data-question="' + id + '"]') });
+      assert.equal(await section.locator('.course-step-group-title').textContent(), '(2) 天気のシミュレーション');
     }
     console.log(unit.id, counts.join('/'));
   }

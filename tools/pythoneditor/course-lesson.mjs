@@ -89,7 +89,8 @@ export async function loadCourseLesson(unit) {
     const group = { title: groupHeading?.textContent.trim() || '実習の前に', ids: [] };
     const sectionNodes = [...article.childNodes].filter(node => node !== groupHeading && !node.contains(groupHeading));
     for (const { heading, blocks } of splitNodes(sectionNodes, 'h3')) {
-      const headingText = heading?.textContent.trim() || group.title;
+      const stepHeading = heading?.textContent.trim();
+      const headingText = stepHeading || group.title;
       const candidates = blocks.filter((node, index) => {
         if (node.nodeType !== 1 || !node.matches(practiceBlock)) return false;
         const code = lessonCode(node.querySelector('code'));
@@ -105,9 +106,8 @@ export async function loadCourseLesson(unit) {
 
         const sample = part.sample;
         const modelCode = sample ? lessonCode(sample.querySelector('code')) : '';
-        const title = (parts.length > 1
-          ? sample.dataset.title || headingText + ' ' + (index + 1)
-          : headingText).slice(0, 160);
+        const sampleTitle = parts.length > 1 ? sample.dataset.title : '';
+        const title = (sampleTitle || (parts.length > 1 ? headingText + ' ' + (index + 1) : headingText)).slice(0, 160);
         const oldId = unit.id === 'py22' && parts.length === 1 ? py22Examples.get(headingText) : undefined;
         const signature = hashText(JSON.stringify([group.title, headingText, title, index]));
         let id = oldId || 'step-' + signature;
@@ -115,10 +115,12 @@ export async function loadCourseLesson(unit) {
         usedIds.add(id);
         const usesPrintVariables = sample && (sample.dataset.title === '同じ行に複数の変数を表示' ||
           heading?.id === 'print_end' || heading?.id === 'print_sep');
+        // 節見出しを流用した場合だけ、保存に使うIDは維持して表示から節番号を外す。
+        const stepTitle = stepHeading || sampleTitle ? title : title.replace(/^[（(]\s*[0-9０-９]+\s*[）)]\s*/, '');
         const question = {
           questionId: setId + '-' + id,
           version: setId + '-v1',
-          title, kind: sample ? 'code' : 'explanation', templateCode: '',
+          title: stepTitle, kind: sample ? 'code' : 'explanation', templateCode: '',
           setupCode: usesPrintVariables ? printVariables : '',
           prompt: sample ? '見本を入力して実行し、出力を確かめましょう。' : ''
         };
