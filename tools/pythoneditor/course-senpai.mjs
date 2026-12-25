@@ -1,9 +1,9 @@
 import { helpChatChoices, helpChatTyping } from '../shared/help-chat.mjs?v=1';
 import { CourseChatArchive } from './course-chat-archive.mjs?v=2';
-import { createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=senpai-keyboard-zoom1';
+import { createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=senpai-keyboard-zoom2';
 import { chatAvatar as avatar, chatButton as button, chatElement as element, archiveChatMessage, chatMessage, codeSnapshot, replyDelay, setChatFace as setFace, showArchivedChatMessage } from './course-chat.mjs?v=2';
 import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=senpai-review1';
-import { keyboardQuestion } from './course-keyboard.mjs?v=3';
+import { keyboardQuestion } from './course-keyboard.mjs?v=4';
 import { setWorkTooltip } from './course-work-status.mjs?v=20261221-step-icons';
 const geometryKey = 'joho.pythoneditor.senpai-window.v1';
 const dockKey = 'joho.pythoneditor.senpai-dock.v1';

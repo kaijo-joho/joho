@@ -209,15 +209,20 @@ body:has(.senpai-resident:not([hidden])) #course-content { padding-bottom: 96px;
 }
 .senpai-message:has(.senpai-keyboard-diagram) { flex: 1; }
 .senpai-window .senpai-keyboard-title { font-size: 1em; }
-.senpai-keyboard-zoom-button {
-  display: grid;
-  gap: .2em;
+.senpai-window .senpai-keyboard-zoom-button {
+  display: block;
   width: 100%;
-  padding: 0 .15em;
-  border-color: transparent;
+  padding: 0;
+  border: 0;
   background: transparent;
-  color: var(--accent);
-  text-align: end;
+}
+.senpai-keyboard-zoom-button > svg.senpai-keyboard-diagram {
+  width: 100%;
+  height: auto;
+  stroke: none;
+  stroke-width: 1;
+  stroke-linecap: butt;
+  stroke-linejoin: miter;
 }
 #senpai-keyboard-zoom {
   width: min(1080px, calc(100% - 24px));

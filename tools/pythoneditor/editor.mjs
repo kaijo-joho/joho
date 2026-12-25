@@ -2825,7 +2825,7 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=senpai-keyboard-zoom1');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=senpai-keyboard-zoom2');
       courseSenpai = createCourseSenpai({
         ...helpOptions, closeMenus, guide: courseSenpaiGuide, currentRun: () => diagnosticRun()?.runId,
         refreshEditor: () => cm?.refresh(), unitTitle: productionTest.title,
@@ -2952,6 +2952,10 @@ async function init() {
     } catch (e) { showNotice(e.message, true); }
   });
   for (const button of document.querySelectorAll('[data-close]')) button.addEventListener('click', () => button.closest('dialog').close());
+  const keyboardZoom = $('senpai-keyboard-zoom');
+  keyboardZoom.addEventListener('click', event => {
+    if (keyboardZoom.open && !event.target.closest('.senpai-keyboard-zoom-viewport')) keyboardZoom.close();
+  });
   $('confirm-import').addEventListener('click', applyImport);
   $('import-connect').addEventListener('click', async () => {
     if ($('import-connect').hidden || $('cloud-connect').disabled) return;

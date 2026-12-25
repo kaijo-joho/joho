@@ -152,7 +152,7 @@ function highlightedDiagram(svg, keys) {
 }
 
 function keyboardZoomButton(diagram, combo) {
-  const button = chatButton('拡大表示', () => {
+  const button = chatButton('', () => {
     const dialog = document.getElementById('senpai-keyboard-zoom');
     const viewport = dialog.querySelector('.senpai-keyboard-zoom-viewport');
     const enlarged = diagram.cloneNode(true);
