@@ -21,7 +21,7 @@ import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
   productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=unit-page-address1';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=lesson-step-titles1';
+import { createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=course-difficulty-tips1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
 import { studyGuidance } from './course-study-guidance.mjs?v=senpai-symbol-tips1';
@@ -1398,7 +1398,10 @@ function selectQuestion(q, updateURL = true) {
   titleText.textContent = view.title;
   title.replaceChildren(titleText);
   const badge = createCourseStepBadge(lesson?.difficulty);
-  if (badge) title.append(' ', badge);
+  if (badge) {
+    badge.tabIndex = 0;
+    title.append(' ', badge);
+  }
   $('version').textContent = q.version; $('version').hidden = !!lesson || py21Mode || !!productionCourse;
   $('work-status').hidden = py21Mode && !lesson;
   const prompt = $('prompt'), instruction = $('py21-practice-instruction');
@@ -1661,15 +1664,19 @@ function buildQuestionGroup(group, level = 3, collapsible = false) {
     const labels=document.createElement('span'),title=document.createElement('span'),state=document.createElement('span');
     labels.className='question-labels';title.className='question-item-title';title.textContent=item.title;
     const lesson = productionCourse?.lessonId === selectedSet.setId;
-    if (lesson || q.activity) button.title = item.title;
     state.className='question-item-state';
     const badge = lesson ? createCourseStepBadge(lessonStep(q)?.difficulty) : null;
     if (badge) {
+      button.dataset.tip = badge.dataset.tip;
+      title.title = item.title;
       const titleRow = document.createElement('span');
       titleRow.className = 'course-step-title-row';
       titleRow.append(title, badge);
       labels.append(titleRow);
-    } else labels.append(title);
+    } else {
+      if (lesson || q.activity) button.title = item.title;
+      labels.append(title);
+    }
     labels.append(state);
     if (q.activity) {
       button.dataset.practice = q.activity.id;
@@ -3193,7 +3200,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry] = await Promise.all([
-        import('./production-course.mjs?v=lesson-step-titles1'), import('./course-retry.mjs?v=20261220-work-history-fixes')
+        import('./production-course.mjs?v=course-difficulty-tips1'), import('./course-retry.mjs?v=20261220-work-history-fixes')
       ]);
       setupCourseRetry(retry);
       const { py21ValidationLessonSet } = productionTest.id === 'py21'
@@ -3242,7 +3249,19 @@ async function init() {
           } catch { return undefined; }
         },
         notice: (message, tone) => showNotice(message, tone, false, { group: 'course-location' }),
-        openDialog
+        openDialog: (dialog, redirectsFocus) => {
+          if (tooltip && dialog.id === 'py21-progress-dialog') {
+            // モーダルの中でも表示できるよう、共通のツールチップを同じ階層に移す。
+            tooltip.hide();
+            dialog.append(tooltip.el);
+            dialog.addEventListener('close', () => {
+              if (dialog.open) return;
+              tooltip.hide();
+              document.body.append(tooltip.el);
+            }, { once: true });
+          }
+          openDialog(dialog, redirectsFocus);
+        }
       }, { legacyExercises: params.get('legacy') === '1' });
       const target = Object.fromEntries(Object.entries(requested).filter(([, value]) => validId(value)));
       pendingRequested = false;

@@ -1,7 +1,7 @@
 import { productionTestExerciseRevision, productionTestLessonPage, productionTestLocation,
   productionTestPage, productionTestTabs, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=unit-page-address1';
 import { CourseActivities } from './course-activities.mjs?v=astra-max-fixes1';
-import { createCourseStepBadge } from './course-lesson.mjs?v=lesson-step-titles1';
+import { createCourseStepBadge } from './course-lesson.mjs?v=course-difficulty-tips1';
 import { questionKey } from './core.mjs';
 
 const $ = id => document.getElementById(id);
@@ -779,7 +779,10 @@ export class ProductionCourse {
         }
         name.append(label);
         const badge = createCourseStepBadge(difficulty);
-        if (badge) name.append(' ', badge);
+        if (badge) {
+          button.dataset.tip = badge.dataset.tip;
+          name.append(' ', badge);
+        }
         detail.className = 'muted';
         detail.textContent = status;
         button.append(name, detail);

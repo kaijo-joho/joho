@@ -313,7 +313,8 @@ const reviseUnit = {
     ]) {
       const example = step(id);
       if (!example) continue;
-      example.question.title = 'type関数‡　' + title;
+      example.question.title = 'type関数　' + title;
+      example.difficulty = 'applied';
       blockMatching(example, 'pre.result')?.querySelector('code')?.replaceChildren(typeDisplay(type));
     }
     blockMatching(step('1aea858b'), 'p')?.append(' このエディタでは、最後に書いた式の値が出力欄に表示されます。',

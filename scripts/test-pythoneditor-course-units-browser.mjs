@@ -15,7 +15,7 @@ const material = page.locator('#py21-lesson-material');
 const earnedStar = page.locator('#course-example-check .py21-check-star[data-complete=true]');
 const markedSteps = {
   py12: { counts: [13, 0], id: 'e603fd45', label: '応用' },
-  py13: { counts: [3, 10], id: '4d7bc64b', label: '発展' },
+  py13: { counts: [9, 4], id: '4d7bc64b', label: '発展' },
   py24: { counts: [2, 0], id: '7d20dec9', label: '応用' },
   py31: { counts: [1, 0], id: '7ee31666', label: '応用' }
 };
@@ -85,6 +85,23 @@ try {
 
   await openPractice('py13', 'demo-py13-step-1aea858b');
   assert.equal(await material.locator('pre.result code').textContent(), "<class 'int'>");
+  const typeSteps = page.locator('#question-list button').filter({ hasText: 'type関数' });
+  assert.deepEqual(await typeSteps.locator('.course-step-badge').allTextContents(), Array(6).fill('応用'));
+  const typeBadge = page.locator('#question-title .course-step-badge');
+  const tooltip = page.locator('.joho-tip.show');
+  await typeBadge.hover();
+  assert.match(await tooltip.textContent(), /後の単元や演習/);
+  await page.keyboard.press('Escape');
+  assert.equal(await tooltip.count(), 0);
+  await typeBadge.focus();
+  assert.match(await tooltip.textContent(), /後の単元や演習/);
+  await page.locator('#course-progress-open').click();
+  const badgeInProgress = page.locator('.course-progress-list button[aria-current="step"] .course-step-badge');
+  await badgeInProgress.hover();
+  const progressTip = page.locator('#py21-progress-dialog > .joho-tip.show');
+  assert.match(await progressTip.textContent(), /後の単元や演習/);
+  await page.keyboard.press('Escape');
+  await page.locator('body > .joho-tip').waitFor({ state:'attached' });
   const nameCode = await openPractice('py13', 'demo-py13-step-92b9d48f');
   const transcripts = await material.locator('pre.result code').allTextContents();
   assert.deepEqual(transcripts.slice(1), [

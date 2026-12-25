@@ -1,6 +1,6 @@
 import { questionKey } from './core.mjs';
 import { lessonCode, renderLessonBlocks } from './py21-lesson.mjs?v=20261220-stage2';
-import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=lesson-level-badges1';
+import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=course-difficulty-tips1';
 
 const py22Examples = new Map([
   ['while文の例（ループ変数）', 'loop-counter'],
@@ -21,7 +21,9 @@ export function createCourseStepBadge(difficulty) {
   const badge = document.createElement('span');
   badge.className = 'course-step-badge';
   badge.dataset.difficulty = difficulty;
-  badge.textContent = difficulty === 'applied' ? '応用' : '発展';
+  const applied = difficulty === 'applied';
+  badge.textContent = applied ? '応用' : '発展';
+  badge.dataset.tip = applied ? '後の単元や演習で使う内容です。' : 'さらに学びたいときの補足です。';
   return badge;
 }
 
