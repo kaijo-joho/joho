@@ -4,6 +4,7 @@ import { courseHelpURL, createCourseHelpDesk, schoolConsultationsLink } from './
 import { chatAvatar as avatar, chatButton as button, chatElement as element, archiveChatMessage, chatLink, chatMessage, codeSnapshot, replyDelay, setChatFace as setFace, showArchivedChatMessage, typeChatReply } from './course-chat.mjs?v=4';
 import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=senpai-reply-motion1';
 import { keyboardQuestion } from './course-keyboard.mjs?v=6';
+import { studyGuideInterval } from './course-study-guidance.mjs?v=senpai-study-guide1';
 import { setWorkTooltip } from './course-work-status.mjs?v=20261221-step-icons';
 const geometryKey = 'joho.pythoneditor.senpai-window.v1';
 const dockKey = 'joho.pythoneditor.senpai-dock.v1';
@@ -117,9 +118,13 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   const calloutContent = element('div', 'senpai-callout-content');
   calloutContent.id = 'senpai-callout-content';
   const tip = element('p');
-  tip.setAttribute('role', 'status');
+  tip.id = 'senpai-callout-tip';
+  const tipStatus = element('span', 'sr-only');
+  tipStatus.setAttribute('role', 'status');
   const autoCallout = matchMedia('(min-width: 621px) and (min-height: 641px)');
-  let suggestion, seenSuggestion, calloutChoice;
+  const canHover = matchMedia('(hover: hover)');
+  let suggestion, seenSuggestion, calloutChoice, rotationTimer;
+  let tipIndex = 0;
   try {
     const choice = sessionStorage.getItem(calloutKey);
     if (choice === 'open' || choice === 'closed') calloutChoice = choice === 'open';
@@ -134,6 +139,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   collapseCallout.className = 'senpai-callout-collapse';
   collapseCallout.setAttribute('aria-label', 'パイソン先輩の案内を縮める');
   collapseCallout.dataset.tip = '案内を縮める';
+  collapseCallout.setAttribute('aria-describedby', tip.id);
   collapseCallout.append(window.JohoIcons ? JohoIcons.create('close') : '×');
   const expandCallout = button('・・・', () => chooseCallout(true));
   expandCallout.className = 'senpai-callout-expand';
@@ -157,7 +163,12 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     event.stopPropagation();
     chooseCallout(false);
   });
-  calloutContent.append(collapseCallout, tip, next);
+  callout.addEventListener('pointerenter', syncGuideRotation);
+  callout.addEventListener('pointerleave', syncGuideRotation);
+  callout.addEventListener('focusin', syncGuideRotation);
+  callout.addEventListener('focusout', () => queueMicrotask(syncGuideRotation));
+  document.addEventListener('visibilitychange', syncGuideRotation);
+  calloutContent.append(collapseCallout, tip, next, tipStatus);
   callout.append(calloutContent, expandCallout);
   resident.append(callout, residentButton);
   resident.hidden = true;
@@ -306,6 +317,36 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     updateCallout();
   }
 
+  function stopGuideRotation() {
+    clearTimeout(rotationTimer);
+    rotationTimer = undefined;
+  }
+
+  function canRotateGuide() {
+    return suggestion?.alternatives?.length > 0 && !document.hidden && !callout.hidden && !calloutContent.hidden &&
+      !callout.matches(':focus-within') && !(canHover.matches && callout.matches(':hover'));
+  }
+
+  function renderGuideText() {
+    const text = suggestion.alternatives?.[tipIndex - 1] ?? suggestion.text;
+    if (tip.textContent !== text) tip.textContent = text;
+  }
+
+  function syncGuideRotation() {
+    if (!canRotateGuide()) {
+      stopGuideRotation();
+      return;
+    }
+    if (rotationTimer !== undefined) return;
+    rotationTimer = setTimeout(() => {
+      rotationTimer = undefined;
+      if (!canRotateGuide()) return;
+      tipIndex = (tipIndex + 1) % (suggestion.alternatives.length + 1);
+      renderGuideText();
+      syncGuideRotation();
+    }, studyGuideInterval);
+  }
+
   function updateCallout() {
     const opened = !root.hidden && root.dataset.minimized !== 'true';
     resident.hidden = !suggestion || opened;
@@ -323,6 +364,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     residentButton.setAttribute('aria-label', label);
     setWorkTooltip(residentButton, label);
     residentButton.setAttribute('aria-expanded', String(opened));
+    syncGuideRotation();
   }
 
   function conversationVisible() {
@@ -828,9 +870,15 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
       const latest = guide();
+      if (latest?.key !== suggestion?.key || latest?.text !== suggestion?.text) {
+        stopGuideRotation();
+        tipIndex = 0;
+      }
       suggestion = latest;
       if (suggestion) {
-        if (tip.textContent !== suggestion.text) tip.textContent = suggestion.text;
+        renderGuideText();
+        // 自動で切り替える声かけは読み上げに割り込ませない。
+        if (tipStatus.textContent !== suggestion.text) tipStatus.textContent = suggestion.text;
         if (next.textContent !== (suggestion.action || '')) next.textContent = suggestion.action || '';
         next.hidden = !suggestion.target;
         setFace(portrait.querySelector('img'), suggestion.face || 'normal');

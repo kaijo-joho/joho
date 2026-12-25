@@ -53,7 +53,7 @@ try {
   const unit = 'production-test-py21.html?set=demo-py21&question=demo-py21-if&version=demo-py21-v1';
   await page.goto(base + unit);
   await avatar.waitFor();
-  await guide('見本');
+  await guide('age = 16');
   assert.equal(await avatar.getAttribute('aria-expanded'), 'false');
   assert.equal(await avatar.getAttribute('aria-controls'), 'operation-help');
   assert.equal(await collapseBubble.locator('[data-joho-icon="close"]').count(), 1);
@@ -453,7 +453,7 @@ try {
   await bubble.waitFor();
   await collapseBubble.press('Escape');
   await page.reload();
-  await guide('指定された値');
+  await guide('指定された値（age = 14）');
   assert.equal(await bubble.isHidden(), true);
   assert.equal(await expandBubble.isVisible(), true);
   assert.equal(await page.evaluate(() => document.querySelector('.CodeMirror').CodeMirror.getValue()), secondDraft);

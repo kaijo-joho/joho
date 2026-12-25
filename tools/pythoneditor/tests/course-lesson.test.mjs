@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { matchesCourseExample, matchesCourseExampleRun } from '../course-lesson.mjs';
+import { studyGuidance } from '../course-study-guidance.mjs';
 
 const modelCode = 'print({"幼児": 0}["大学生"])';
 const expectedException = { name: 'KeyError', message: "'大学生'" };
@@ -43,4 +44,36 @@ test('指定された標準出力がある練習では、同じ見本が結果�
   assert.equal(matchesCourseExampleRun(reviewed,reviewed.modelCode,{...success,programStdout:''}),false);
   assert.equal(matchesCourseExampleRun(reviewed,reviewed.modelCode,{...success,programStdout:'7 の探索回数は 1 回'}),false);
   assert.equal(matchesCourseExampleRun(reviewed,'print("別の入力")',{...success,programStdout:expectedStdout}),false);
+});
+
+test('常駐案内は表示中の確認の値を引用し、代入と入力を区別する', () => {
+  const action = { key: 'py21-check', text: '実行しよう。', target: { id: 'course-code-link' } };
+  const assignment = studyGuidance(action, {
+    phase: 'check', title: '年齢で処理を分ける', instruction: '`age = 14` に変えて実行しましょう。'
+  });
+  assert.match(assignment.text, /age = 14.*変えて/);
+  assert.equal(assignment.target, action.target);
+  const input = studyGuidance(action, {
+    phase: 'check', title: '正・負・ゼロの判定', instruction: 'もう一度実行し、`0` を入力しましょう。'
+  });
+  assert.match(input.text, /実行し.*0.*入力/);
+  assert.ok(input.alternatives.some(message => message.includes('コードはそのまま')));
+  const replaceLine = studyGuidance(action, {
+    phase: 'check', title: 'くじびき', instruction: '2行目を丸ごと `n = 5` に書き換えましょう。'
+  });
+  assert.match(replaceLine.text, /2行目を丸ごと n = 5/);
+});
+
+test('見出しを先に使い、題材が取れない見出しでは教材本文に合わせる', () => {
+  const action = { key: 'learning', text: '見本を見よう。' };
+  const graph = studyGuidance(action, { phase: 'example', title: '関数のグラフ', material: 'for i in range(5)' });
+  assert.match(graph.text, /「関数のグラフ」の見本/);
+  assert.match(graph.alternatives[0], /横軸と縦軸/);
+  const loop = studyGuidance(action, { phase: 'example', title: 'プログラム', material: 'for i in range(5)' });
+  assert.match(loop.alternatives[0], /繰り返し.*回数/);
+  const calculation = studyGuidance(action, { phase: 'read', title: '簡単な計算', material: 'print() で式の値を表示できます。' });
+  assert.match(calculation.alternatives[0], /演算が行われる順番/);
+  const blank = studyGuidance(action, { phase: 'reading', title: '', material: '' });
+  assert.equal(blank.text, action.text);
+  assert.match(blank.alternatives[0], /上の行から順に/);
 });

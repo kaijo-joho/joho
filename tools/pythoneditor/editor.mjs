@@ -22,6 +22,7 @@ import { productionTestConfig } from './production-test-config.mjs?v=20261218-sc
 import { loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=20261220-stage2';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
+import { studyGuidance } from './course-study-guidance.mjs?v=senpai-study-guide1';
 const $ = id => document.getElementById(id);
 // Only decoration is shared; the existing handlers retain their actions and labels.
 function addOperationIcon(button, id) {
@@ -894,6 +895,7 @@ function requestLessonMaterial() {
       demoMaterialPending = null;
       renderLessonMaterial();
       renderExplanationAction(adjacentQuestion(1));
+      courseSenpai?.update();
     });
 }
 function moveToStep(target) {
@@ -1729,6 +1731,10 @@ function courseSenpaiGuide() {
   });
   const available = id => ($(id)?.getClientRects().length && !$(id).disabled ? $(id) : null);
   const control = (key, text, id, label, face, focusOnly) => action(key, text, available(id), label, face, focusOnly);
+  const study = (suggestion, phase, { title = $('question-title').textContent, body = $('py21-lesson-material'), instruction } = {}) =>
+    studyGuidance(suggestion, {
+      phase, title, instruction, material: body && !body.hidden ? body.textContent.slice(0, 1600) : ''
+    });
   if (trialSuspended) return action('connection', '学校アカウントの接続状況を確かめよう。');
   if (course.view === 'notice') {
     if (available('course-connect')) return control('connect', '学校アカウントをつないで、配付された教材を開こう。', 'course-connect', '接続へ', 'normal', true);
@@ -1742,14 +1748,34 @@ function courseSenpaiGuide() {
     if (available('py21-quiz-count')) return control('quiz-progress', '回答の進み具合を確かめよう。', 'py21-quiz-count', '回答状況へ', 'normal', true);
     return action('quiz', '確認テストの画面で、受験状況を確かめよう。');
   }
-  if (course.view === 'practice') return action('practice', '例題の指示を読んで、順に確かめよう。');
+  if (course.view === 'practice') {
+    const content = $('course-practice-content');
+    const input = content.querySelector('.course-sandbox form:not([hidden]) input');
+    if (input) return action('practice-input', '出力欄に値を入力して、Enterで続きを実行しよう。', input, '入力欄へ', 'thinking', true);
+    if (content.querySelector('.practice-run[data-state="stop"]')) return action('practice-running', '実行中です。出力を待とう。', null, '', 'thinking');
+    if (content.querySelector('.sandbox-error')) return action('practice-error', '出力欄のエラーを読んで、直す場所を確かめよう。', null, '', 'hint');
+    const studyPhase = content.querySelector('.practice-output-question') ? 'reading' : 'activity';
+    return study(action('practice', '例題の指示を読んで、順に確かめよう。'), studyPhase, {
+      title: $('course-practice-title').textContent,
+      body: content.querySelector('.practice-body > p:nth-child(2)')
+    });
+  }
   if (!question || !course.canEdit) return null;
   if (question.kind === 'explanation') {
-    return control('read', '解説を読んだら、次へ進もう。', 'py21-mark-read', '確認ボタンへ', 'normal', true);
+    return study(control('read', '解説を読んだら、次へ進もう。', 'py21-mark-read', '確認ボタンへ', 'normal', true), 'read');
   }
   if (runner.active) {
     if (available('input-line')) return control('input', '出力欄に値を入力して、Enterで続きを実行しよう。', 'input-line', '入力欄へ', 'thinking', true);
     return action('running', '実行中です。出力を待とう。', null, '', 'thinking');
+  }
+  const example = isExampleStep(question);
+  const nextExample = example && ['py21-demo-next', 'course-continue'].map(available)
+    .find(button => button?.classList.contains('primary'));
+  if (example && practiceSummaryKey) {
+    if (!$('py21-practice-results').childElementCount) {
+      return action('comparison-empty', '各確認で実行すると、試した値と出力をここで比べられるよ。');
+    }
+    return study(action('comparison', '試した値と出力を見比べよう。', nextExample, nextExample?.textContent), 'compare');
   }
   const result = diagnosticRun();
   if (result?.error && result.examplePassed !== true) {
@@ -1757,21 +1783,22 @@ function courseSenpaiGuide() {
     if (available('error-line-hint')) return action('error-hint-ready', '出力欄の「ヒントを表示」を押して確かめよう。', null, '', 'hint');
     return control('error', '止まった場所を「エラーを探す」で確かめよう。', 'find-errors', 'エラーを探す', 'hint');
   }
-  if (isExampleStep(question)) {
+  if (example) {
     const check = available('py21-practice-next');
     if (check?.classList.contains('primary')) {
       return action('checked-' + check.textContent, '確認できたね。続きへ進もう。', check, check.textContent, 'resolved');
     }
-    const next = ['py21-demo-next', 'course-continue'].map(available).find(button => button?.classList.contains('primary'));
-    if (next && (!result || result.examplePassed !== false)) {
-      return action('cleared', '確認できたね。次に進もう。', next, next.textContent, 'resolved');
+    if (nextExample && (!result || result.examplePassed !== false)) {
+      return action('cleared', '確認できたね。次に進もう。', nextExample, nextExample.textContent, 'resolved');
     }
     if (result?.examplePassed === false) {
       return control('review', '今の出力と、見本や設問の指示を見比べよう。', 'find-errors', '出力を見直す', 'hint');
     }
-    if (practiceSummaryKey) return action('comparison', '試した値と出力を見比べよう。');
-    const index = guidedPracticeSteps(question).length ? practicePosition(question).index : 0;
-    return control('example-' + index, index ? '設問で指定された値に変えて、もう一度実行しよう。' : '見本を見ながら、コードを入力して実行しよう。', 'course-code-link', 'コード欄へ');
+    const steps = guidedPracticeSteps(question);
+    const index = steps.length ? practicePosition(question).index : 0;
+    const text = index ? '設問で指定された値に変えて、もう一度実行しよう。' : '見本を見ながら、コードを入力して実行しよう。';
+    return study(control('example-' + index, text, 'course-code-link', 'コード欄へ'),
+      index ? 'check' : 'example', { instruction: steps[index] ?? $('py21-practice-instruction').textContent });
   }
   const unchecked = [...$('course-exercise-cases').children]
     .find(item => item.lastElementChild?.dataset.tone !== 'success')?.querySelector('button');
@@ -1782,9 +1809,11 @@ function courseSenpaiGuide() {
   }
   if (status === '提出済み') return action('submitted', 'この問題は提出済みです。左の一覧から次の問題を選ぼう。', null, '', 'resolved');
   if (unchecked?.getClientRects().length && !unchecked.disabled) {
-    return action('exercise-check', 'コードを書いたら、動作確認の条件を一つずつ試そう。', unchecked, '動作確認へ', 'normal', true);
+    return study(action('exercise-check', 'コードを書いたら、動作確認の条件を一つずつ試そう。', unchecked, '動作確認へ', 'normal', true),
+      'exerciseCheck', { body: $('prompt'), instruction: unchecked.textContent });
   }
-  return control('exercise', '問題文を読んで、コードを実行して確かめよう。', 'course-code-link', 'コード欄へ');
+  return study(control('exercise', '問題文を読んで、コードを実行して確かめよう。', 'course-code-link', 'コード欄へ'),
+    'exercise', { body: $('prompt') });
 }
 function currentErrorLocations(result = diagnosticRun()) {
   return (result?.diagnostics?.locations || []).filter(item => Number.isInteger(item.line) && item.line > 0 &&
@@ -2830,7 +2859,7 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=senpai-history-layout1');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=senpai-study-guide1');
       courseSenpai = createCourseSenpai({
         ...helpOptions, closeMenus, guide: courseSenpaiGuide, currentRun: () => diagnosticRun()?.runId,
         refreshEditor: () => cm?.refresh(), unitTitle: productionTest.title,
@@ -2872,6 +2901,7 @@ async function init() {
       $('error-line-hint').setAttribute('aria-controls', help.root.id);
       const changes = new MutationObserver(() => courseSenpai.update());
       changes.observe(document.body, { attributes: true, attributeFilter: ['data-course-view', 'data-course-tab', 'data-trial-locked'] });
+      changes.observe($('course-practice-content'), { subtree: true, attributes: true, attributeFilter: ['data-state', 'hidden'] });
       for (const id of ['cloud-connect', 'course-connect', 'py21-quiz-start', 'py21-quiz-form', 'py21-quiz-lookup', 'interactive-input', 'formal-submit']) {
         changes.observe($(id), { attributes: true, attributeFilter: ['hidden', 'disabled'] });
       }

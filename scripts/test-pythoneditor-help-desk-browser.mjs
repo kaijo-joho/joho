@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { studyGuideInterval } from '../tools/pythoneditor/course-study-guidance.mjs';
 
 const { chromium, webkit } = createRequire(import.meta.url)('playwright');
 const engine = process.env.PYTHONEDITOR_ENGINE;
@@ -249,8 +250,57 @@ try {
   await otherTab.locator('#operation-help').getByRole('button', { name: '会話履歴に戻る', exact: true }).click();
   await otherTab.getByText('まだ会話の記録がありません。').waitFor();
   await otherTab.close();
-  assert.deepEqual(errors, []);
   console.log('PASS unsigned conversation history survives reload and stays in its original tab');
+
+  const learner = await context.newPage();
+  learner.on('pageerror', error => errors.push(error.message));
+  await learner.setViewportSize({ width: 1440, height: 900 });
+  await learner.clock.install();
+  await learner.goto(site + '/tools/pythoneditor/production-test-py21.html?question=demo-py21-if');
+  await learner.bringToFront();
+  const tip = learner.locator('#senpai-callout-tip');
+  const waitForTip = phrase => learner.waitForFunction(value =>
+    document.querySelector('#senpai-callout-tip')?.textContent.includes(value), phrase);
+  const elapse = () => learner.clock.fastForward(studyGuideInterval + 250);
+  await waitForTip('age = 16');
+  const firstTip = await tip.textContent();
+  await elapse();
+  await waitForTip('条件が成り立つ場合');
+  const secondTip = await tip.textContent();
+  assert.notEqual(secondTip, firstTip);
+  assert.equal(await learner.locator('#senpai-callout-content [role="status"]').textContent(), firstTip);
+  await elapse();
+  await waitForTip('結果になるか一度予想');
+  const thirdTip = await tip.textContent();
+  assert.notEqual(thirdTip, secondTip);
+
+  await learner.getByRole('button', { name: 'パイソン先輩の案内を縮める', exact: true }).click();
+  await elapse();
+  assert.equal(await tip.textContent(), thirdTip);
+  await learner.getByRole('button', { name: 'パイソン先輩の案内を表示', exact: true }).press('Enter');
+  await learner.mouse.move(2, 2);
+  await elapse();
+  assert.equal(await tip.textContent(), thirdTip);
+  await learner.locator('#question-title').focus();
+  await elapse();
+  await waitForTip('age = 16');
+
+  await learner.locator('#question-list').getByRole('button', { name: /条件分岐の流れ/ }).click();
+  await waitForTip('「条件分岐の流れ」の解説');
+  await learner.locator('#course-tabs').getByRole('tab', { name: /確認テスト/ }).first().click();
+  await waitForTip('学校アカウント');
+  const restrictedTip = await tip.textContent();
+  await elapse();
+  assert.equal(await tip.textContent(), restrictedTip);
+
+  await learner.goto(site + '/tools/pythoneditor/production-test-py24.html');
+  await waitForTip('「for文とは」の解説');
+  await elapse();
+  await waitForTip('最初に使う値');
+  await learner.close();
+  assert.deepEqual(posts, []);
+  assert.deepEqual(errors, []);
+  console.log('PASS page-specific tips, timed changes, collapse/focus pause, section change, and quiz notice');
 } finally {
   await browser.close();
 }
