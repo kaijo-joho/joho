@@ -8,12 +8,16 @@ const hasUI = typeof JohoUI !== 'undefined';
 // 抽選会だけを見せる表示（index.html?view=lottery）。デモのページ（koukouyakyuu-demo.html）が中に読み込んで使う。
 // ファイル・タブ・結果の段階などは出さず、この端末の保存（ふだんの表）には読み書きしない
 const LOTTERY = new URLSearchParams(location.search).get('view') === 'lottery';
-// この表示では「人」を「校」と言いかえる（高校の大会のデモのため）
-const say = !LOTTERY ? s => s : s => String(s).replace(/人（団体）/g, '校').replace(/(\d ?)人/g, '$1校').replace(/^(\s*)人は/, '$1校は')
-  .replace(/(引いた|引く|シードの|でない|上の|その|次の|残りの|ほかの)人/g, '$1学校').replace(/参加者|出場者/g, '出場校').replace(/全員/g, '全校');
+// モード（競技ごとの言葉と最初の値）。引数 ?mode=… があればそれ、なければこの端末の「設定」で選んだもの。中身は mode-….js に書く
+const MODE_KEY = 'joho.tournament.mode', MODES = window.TournamentModes || {};
+const modeArg = new URLSearchParams(location.search).get('mode');
+const modeId = (() => { let id = modeArg; if (id === null && !LOTTERY) try { id = localStorage.getItem(MODE_KEY); } catch {} return id && Object.hasOwn(MODES, id) ? id : ''; })();
+const MODE = modeId ? MODES[modeId] : null;
+// モードの言葉に言いかえる。「」の中（名前など、使う人が入れた言葉）はそのまま
+const say = !MODE || !MODE.words ? s => s : s => String(s).split(/(「[^」]*」)/).map((t, i) => i % 2 ? t : MODE.words.reduce((x, [a, b]) => x.replace(a, b), t)).join('');
 const toast = (msg, ms) => { if (hasUI) JohoUI.toast(say(msg), ms); else console.log(msg); };
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-const KEY = {tabs: 'joho.tournament.tabs', saves: 'joho.tournament.saves', view: 'joho.tournament.view', lotZoom: 'joho.tournament.lotZoom', lotScreen: 'joho.tournament.lotScreen',
+const KEY = {tabs: 'joho.tournament.tabs', saves: 'joho.tournament.saves', view: 'joho.tournament.view', lotZoom: 'joho.tournament.lotZoom', lotScreen: 'joho.tournament.lotScreen', cup: 'joho.tournament.cup',
   side: 'joho.tournament.side', sideW: 'joho.tournament.sideW', help: 'joho.tournament.help.v1', print: 'joho.tournament.print'};
 const memo = new Map();   // LOTTERY のときの、このページだけの覚え書き
 const lsGet = k => { if (LOTTERY) return memo.has(k) ? JSON.parse(memo.get(k)) : null; try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
@@ -23,6 +27,23 @@ function el(tag, cls, attrs){ const n = document.createElement(tag); if (cls) n.
 const ICON = {
   close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>',
   rename: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12 4 4L8 20l-5 1zM14 6l4 4"/></svg>'
+};
+
+
+// モードの言葉を、はじめから書いてある画面の文字に使う（使い方の説明はそのまま）
+if (MODE) for (const box of [$('app'), ...document.querySelectorAll('dialog')]){
+  const w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT); while (w.nextNode()) if (!w.currentNode.parentElement.closest('[data-help-topic]')) w.currentNode.data = say(w.currentNode.data);
+  for (const n of box.querySelectorAll('[title], [aria-label], [placeholder]')) for (const a of ['title', 'aria-label', 'placeholder']) if (n.hasAttribute(a) && !n.closest('[data-help-topic]')) n.setAttribute(a, say(n.getAttribute(a)));
+}
+// 「設定」→「使い方」。選ぶとこの端末で覚えて、開き直す（表は自動保存してあるので、そのまま続けられる）
+for (const id of Object.keys(MODES)) $('modeSel').append(new Option(MODES[id].name + 'モード', id));
+$('modeSel').value = modeId;
+$('modeArgNote').hidden = modeArg === null;
+$('modeSel').onchange = () => {
+  if (doc !== undefined && !LOTTERY) autoSave();
+  try { localStorage.setItem(MODE_KEY, $('modeSel').value); } catch { return toast('設定を保存できませんでした'); }
+  const u = new URL(location.href); u.searchParams.delete('mode');
+  if (u.href === location.href) location.reload(); else location.replace(u.href);
 };
 
 // ===================== 文書 =====================
@@ -112,7 +133,7 @@ function syncPhase(){
     if (b.dataset.phase === 'result') b.disabled = stop;
   });
   $('btnFix').disabled = stop;
-  $('phaseNote').textContent = !drawing() ? '組み合わせは確定しています' : few ? '参加者を 2 人以上入れると、結果へ進めます' : doc.lot ? '抽選会の途中です。全員の位置が決まると、結果へ進めます' : '名前の位置とシードを決めます';
+  $('phaseNote').textContent = say(!drawing() ? '組み合わせは確定しています' : few ? '参加者を 2 人以上入れると、結果へ進めます' : doc.lot ? '抽選会の途中です。全員の位置が決まると、結果へ進めます' : '名前の位置とシードを決めます');
 }
 $('phaseSeg').onclick = e => { const b = e.target.closest('[data-phase]'); if (b) setPhase(b.dataset.phase); };
 $('btnFix').onclick = () => setPhase('result');
@@ -138,7 +159,7 @@ function renderEntries(){
   if (document.activeElement !== $('inSub')) $('inSub').value = doc.sub;
   const box = $('entryList'); box.replaceChildren();
   if (!doc.entries.length){
-    const p = el('p', 'empty-note'); p.textContent = 'まだ参加者がいません。［＋ 参加者を追加］か［まとめて入力…］で入れます。';
+    const p = el('p', 'empty-note'); p.textContent = say('まだ参加者がいません。［＋ 参加者を追加］か［まとめて入力…］で入れます。');
     box.append(p);
   }
   doc.entries.forEach((e, i) => {
@@ -180,16 +201,18 @@ function syncEntryMeta(){
     const h = el('div', 'entry-group' + (seed ? ' seed' : '')); h.textContent = say(seed ? 'シード（' + k + ' 人）' : 'シード以外（' + (n - k) + ' 人）');
     row.before(h);
   });
-  const parts = [n ? n + ' 人・' + st.S + ' 枠' + (st.S > n ? '（1 回戦なし ' + (st.S - n) + ' 人）' : '') : 'まだ参加者がいません'];
+  const enter = (doc.lot || doc.draw).enter, g1 = st.rounds[0].filter(m => m.kind === 'match').length;   // 3 回戦からの形は枠が人数の 2 倍ほどになるので、枠の数でなく試合の数で書く
+  const parts = [!n ? 'まだ参加者がいません' : n + ' 人・' + (enter === 3 ? '1 回戦 ' + g1 + ' 試合' : st.S + ' 枠' + (n > 2 * g1 ? '（1 回戦なし ' + (n - 2 * g1) + ' 人）' : ''))];
   if (n) parts.push(doc.lot ? '抽選会の途中（残り ' + T.lotRest(doc).length + '）' : doc.draw.mode === 'random' ? 'ランダム' + (doc.draw.avoid ? '（同じ所属を離す）' : '') : {order: '入力順', direct: '直接編集', csv: 'CSV', lot: '抽選会'}[doc.draw.mode]);
-  if (k) parts.push('シード ' + k + ' 人');
+  if (k) parts.push('シード ' + k + ' 人' + (enter ? '（' + enter + ' 回戦から）' : ''));
   if (doc.third && !drawing()) parts.push('3位決定戦あり');
-  $('drawInfo').textContent = parts.join('・');
+  $('drawInfo').textContent = say(parts.join('・'));
+  $('btnNumbers').disabled = n < 2 || !!doc.lot;
   $('optThird').checked = doc.third;
   $('optThird').disabled = st.R < 2;
   const nt = $('drawNotice');
   nt.hidden = !st.oversize || !!doc.lot;
-  if (st.oversize) nt.innerHTML = '<b>枠が大きすぎます</b>：参加者が減ったので、試合のない回戦があります。［自動で並べる…］などで作り直すと詰まります。';
+  if (st.oversize) nt.innerHTML = say('<b>枠が大きすぎます</b>：参加者が減ったので、試合のない回戦があります。［自動で並べる…］などで作り直すと詰まります。');
   $('btnAddEntry').disabled = n >= T.MAX;
 }
 onText($('inTitle'), v => edit(() => { doc.title = v.slice(0, T.LIMIT.title); }, {typing: 'title', keep: 'entries'}));
@@ -207,7 +230,7 @@ async function setEntries(next, msg){
   }
   const was = doc.entries.length;
   return edit(() => {
-    doc.entries = next; doc.slots = T.place(next, doc.draw); doc.results = {}; delete doc.draw.spots; delete doc.draw.size;
+    doc.entries = next; doc.slots = T.place(next, doc.draw); doc.results = {}; delete doc.draw.spots; delete doc.draw.size; delete doc.draw.enter;
   }, {msg: [msg, was > 1 && '枠が足りなくなったので、' + T.pow2(next.length) + ' 枠で組み合わせを作り直しました'].filter(Boolean).join('。')});
 }
 async function addEntry(){
@@ -230,7 +253,7 @@ $('optThird').onchange = async e => { const on = e.target.checked; await drawEdi
 // まとめて入力
 function syncBulkInfo(){
   const list = T.parseBulk($('bulkText').value);
-  $('bulkInfo').textContent = list.length + ' 人' + (list.length ? '（' + T.pow2(list.length) + ' 枠）' : '') + (list.length >= T.MAX ? '。' + T.MAX + ' 人より後は入りません' : '');
+  $('bulkInfo').textContent = say(list.length + ' 人' + (list.length ? '（' + T.pow2(list.length) + ' 枠）' : '') + (list.length >= T.MAX ? '。' + T.MAX + ' 人より後は入りません' : ''));
 }
 let bulkNext = '';   // まとめて入力のあとに続ける作業（'lot'：抽選会）
 $('dlgBulk').addEventListener('close', () => { setTimeout(() => { bulkNext = ''; $('bulkLead').hidden = true; }); });
@@ -259,9 +282,9 @@ const isNamed = e => !!(e.name.trim() || e.affil.trim());
 const directN = () => { const v = Math.floor(+$('directN').value); return v >= 2 && v <= T.MAX ? v : 0; };
 function syncDirect(){
   const n = directN(), named = doc.entries.filter(isNamed).length;
-  $('directInfo').textContent = !n ? '2〜' + T.MAX + ' の数を入れます' : T.pow2(n) + ' 枠' + (T.pow2(n) > n ? '（1 回戦なし ' + (T.pow2(n) - n) + ' 人）' : '');
+  $('directInfo').textContent = say(!n ? '2〜' + T.MAX + ' の数を入れます' : T.pow2(n) + ' 枠' + (T.pow2(n) > n ? '（1 回戦なし ' + (T.pow2(n) - n) + ' 人）' : ''));
   $('directWarn').hidden = !n || named <= n;
-  $('directWarn').textContent = '名前の入っている参加者が、下から ' + (named - n) + ' 人外れます（元に戻すで戻せます）。';
+  $('directWarn').textContent = say('名前の入っている参加者が、下から ' + (named - n) + ' 人外れます（元に戻すで戻せます）。');
   $('directOk').disabled = !n;
 }
 function openDirect(){ $('directN').value = doc.entries.length >= 2 ? doc.entries.length : 8; syncDirect(); $('dlgDirect').showModal(); $('directN').select(); }
@@ -275,8 +298,8 @@ $('directOk').onclick = async () => {
   for (let i = next.length - 1; i >= 0 && next.length > n; i--) if (!isNamed(next[i])) next.splice(i, 1);   // 減らすときは、名前のない人から
   next.length = n;
   // 枠の大きさが同じなら、いまの位置を保つ。変わるとき・まだだれも書いていないときは、上から並べ直す
-  const keep = doc.entries.some(isNamed) && T.pow2(n) === doc.slots.length && T.fitSlots(doc.slots, next);
-  await drawEdit(d => { d.entries = next; d.slots = keep || T.place(next, {mode: 'order'}); d.draw = {mode: 'direct', seeds: keep ? Math.min(d.draw.seeds, n) : 0, avoid: d.draw.avoid}; });
+  const keep = doc.entries.some(isNamed) && (T.pow2(n) === doc.slots.length || doc.draw.enter === 3 && n <= doc.slots.length && n > doc.slots.length / 4) && T.fitSlots(doc.slots, next);
+  await drawEdit(d => { d.entries = next; d.slots = keep || T.place(next, {mode: 'order'}); const en = d.draw.enter; d.draw = {mode: 'direct', seeds: keep ? Math.min(d.draw.seeds, n) : 0, avoid: d.draw.avoid}; if (keep && en) d.draw.enter = en; });
   if (doc.entries.length !== n) return;   // 確認で「やめる」を選んだ
   openTools(false);
   const first = doc.slots.filter(Boolean).find(id => !isNamed(doc.entries.find(e => e.id === id)));
@@ -298,14 +321,14 @@ function syncCSV(){
   }
   const bad = !r.list.length || r.errors.length > 0;   // 間違いがあるうちは、並べ直した見本を出さない
   box.hidden = bad;
-  $('csvInfo').textContent = bad ? '' : n + ' 人・' + T.pow2(r.list.length) + ' 枠。' + (r.hasNo ? '「番号」の順に、表の上から入れます。' : '行の順に、表の上から入れます。');
+  $('csvInfo').textContent = bad ? '' : say(n + ' 人・' + T.pow2(r.list.length) + ' 枠。' + (r.hasNo ? '「番号」の順に、表の上から入れます。' : '行の順に、表の上から入れます。'));
   const er = $('csvErr'); er.hidden = !r.errors.length && !r.warns.length;
   er.textContent = r.errors.slice(0, 6).concat(r.errors.length > 6 ? ['ほか ' + (r.errors.length - 6) + ' 件'] : [], r.warns).join('\n');
   $('csvOk').disabled = bad;
 }
 function openCSV(){
   $('csvText').value = ''; $('csvFile').value = ''; $('csvWarn').hidden = !doc.entries.length;
-  $('csvWarn').textContent = 'いまの参加者と組み合わせ' + (hasResults() ? '、入れてある結果' : '') + 'は、流し込んだ内容に置き換わります（元に戻すで戻せます）。';
+  $('csvWarn').textContent = say('いまの参加者と組み合わせ' + (hasResults() ? '、入れてある結果' : '') + 'は、流し込んだ内容に置き換わります（元に戻すで戻せます）。');
   syncCSV(); $('dlgCSV').showModal(); $('btnCsvFile').focus();
 }
 // 文字コードは UTF-8 → だめなら Shift_JIS（日本語の Excel の「CSV」）。UTF-16 は先頭の印で見分ける
@@ -353,21 +376,78 @@ function fairPick(a){
   return a[u[0] % a.length];
 }
 const lotSeedN = () => Math.max(0, Math.min(doc.entries.length - 1, Math.floor(+$('lotSeeds').value) || 0));
-// 設定の画面。シードの枠は、手で書きかえるまでは標準の枠を入れておく
-let spotsTouched = false;
+// 設定の画面。シードの枠と 1 回戦の置き方は、手で書きかえるまでは標準のものを入れておく
+let spotsTouched = false, firstTouched = false;
 const lotOpt = name => $('dlgLot').querySelector('input[name=' + name + ']:checked').value;
+const setLotOpt = (name, v) => { $('dlgLot').querySelector('input[name=' + name + '][value="' + v + '"]').checked = true; };
+// モードに大会の設定があれば、それを最初の値にする
+const lotCup = () => (MODE && MODE.cups || []).find(c => c.key === $('lotCup').value) || {};
+function applyCup(){
+  const c = lotCup(); if (!c.key) return;
+  lsSet(KEY.cup, c.key);
+  $('lotSeeds').value = Math.min(c.seeds, doc.entries.length - 1);
+  setLotOpt('lotEnter', c.enter); setLotOpt('lotDraw', c.draw ? 'draw' : 'fixed'); setLotOpt('lotSep', c.sep ? 'sep' : 'serial');
+  spotsTouched = firstTouched = false;
+}
+if (MODE && MODE.cups){ for (const c of MODE.cups) $('lotCup').append(new Option(c.name, c.key)); $('lotCupRow').hidden = false; const s = lsGet(KEY.cup); if (MODE.cups.some(c => c.key === s)) $('lotCup').value = s; }
+$('lotCup').onchange = () => { applyCup(); syncLotForm(); };
 function readSpots(n, k){
   const a = ($('lotSpots').value.normalize('NFKC').match(/\d+/g) || []).map(Number);
   const out = a.filter(x => x < 1 || x > n), dup = a.filter((x, i) => a.indexOf(x) !== i);
   const err = a.length !== k ? 'シードの枠は ' + k + ' 個書きます（いま ' + a.length + ' 個）' : out.length ? '枠の番号は 1〜' + n + ' です（' + out.join('・') + '）' : dup.length ? '同じ枠があります（' + [...new Set(dup)].join('・') + '）' : '';
   return {spots: a, err};
 }
+// 選んでいる「シードが出る回戦」。自動なら、いまの数から決める（0：そろえない）
+function lotEnter(n, k){ const v = lotOpt('lotEnter'); return !k ? 0 : v === 'auto' ? T.enterAuto(n, k, lotCup().field) : +v; }
+// 1 回戦の置き方の欄を読む。3 回戦から：「29-30」のような試合の組、2 回戦から：1 回戦のない枠の番号
+function readFirst(n, r, spots){
+  const a = [];
+  for (const m of $('lotFirst').value.normalize('NFKC').matchAll(/(\d+)(?:\s*[-‐-―−ー~〜]\s*(\d+))?/g)){
+    if (r === 3 && m[2] && +m[2] !== +m[1] + 1) return {first: a, err: '試合は、となりどうしの枠で書きます（' + m[0] + '）'};
+    if (r === 2 && m[2]) return {first: a, err: '枠の番号を 1 つずつ書きます（' + m[0] + '）'};
+    a.push(+m[1]);
+  }
+  a.sort((x, y) => x - y);
+  return {first: a, err: T.enterCheck(n, {spots, enter: r, first: a})};
+}
+function planText(n, k, r){
+  const P = T.enterPlan(n, k, r);
+  if (r === 1) return '全員が 1 回戦から出ます。1 回戦は ' + P.games1 + ' 試合です。';
+  return '1 回戦は ' + P.games1 + ' 試合' + (r === 3 ? '、2 回戦は ' + P.games2 + ' 試合' : '') + 'です。シードの ' + k + ' 人は、' + r + ' 回戦（残り ' + P.M + ' 人）から出ます。' +
+    (P.free ? 'シードでない人のうち ' + P.free + ' 人も 1 回戦がなく、2 回戦から出ます。' : '');
+}
 function syncLotForm(){
   const n = doc.entries.length, k = lotSeedN(), blank = doc.entries.filter(e => !e.name.trim()).length, draw = lotOpt('lotDraw') === 'draw', sep = lotOpt('lotSep') === 'sep';
   $('lotSeedBox').hidden = !k;
-  if (!spotsTouched) $('lotSpots').value = T.lotRule(n, {seeds: k, draw}).spots.join(', ');
+  // シードが出る回戦：組めないものは押せなくして、理由を書く
+  if (k) for (const v of [1, 2, 3]){
+    const P = T.enterPlan(n, k, v), i = $('dlgLot').querySelector('input[name=lotEnter][value="' + v + '"]');
+    if (P.why && i.checked) setLotOpt('lotEnter', 'auto');
+    i.disabled = !!P.why; i.closest('label').classList.toggle('off', !!P.why);
+    $('lotEnterEx' + v).textContent = say(P.why || '1 回戦は ' + P.games1 + ' 試合');
+  }
+  const r = lotEnter(n, k), au = k ? T.enterAuto(n, k, lotCup().field) : 0, mirror = !!lotCup().mirror;
+  $('lotEnterExA').textContent = au ? 'いまの数では ' + au + ' 回戦から' : 'いまの数では、そろえられません';
+  if (!spotsTouched) $('lotSpots').value = T.lotRule(n, {seeds: k, draw, enter: r, mirror}).spots.join(', ');
   const q = k ? readSpots(n, k) : {spots: [], err: ''};
-  $('lotSpotsErr').hidden = !q.err; $('lotSpotsErr').textContent = q.err; $('lotOk').disabled = !!q.err;
+  // 1 回戦の置き方
+  let f = {first: [], err: ''};
+  const P = r > 1 ? T.enterPlan(n, k, r) : null, showFirst = !!P && !q.err && (r === 3 || P.free > 0);
+  if (P && !q.err){
+    const std = T.enterFirst(n, q.spots, r, mirror);
+    if (!firstTouched || !showFirst){
+      $('lotFirst').value = (std || []).map(x => r === 3 ? x + '-' + (x + 1) : x).join(', ');
+      if (!std) q.err = 'このシードの枠では、シードを全員 ' + r + ' 回戦からにできません。枠を 1 つずつずらしてみてください';
+      else f.first = std;
+    } else f = readFirst(n, r, q.spots);
+  }
+  $('lotFirstBox').hidden = !showFirst || !!q.err;
+  if (P){
+    $('lotFirstLbl').textContent = r === 3 ? '1 回戦を置く枠' : 'シードのほかに、1 回戦のない枠';
+    $('lotFirstNote').textContent = say(r === 3 ? '1 回戦の ' + P.games1 + ' 試合を「29-30」のように、上から数えた番号で書きます。' : P.free + ' 人分の枠を、上から数えた番号で書きます。');
+  }
+  $('lotSpotsErr').hidden = !q.err; $('lotSpotsErr').textContent = say(q.err);
+  $('lotFirstErr').hidden = !f.err; $('lotFirstErr').textContent = say(f.err); $('lotOk').disabled = !!(q.err || f.err);
   const s1 = [...q.spots].sort((x, y) => x - y), few = a => a.length > 4 ? a.slice(0, 3).join('・') + '…' + a[a.length - 1] : a.join('・');
   $('lotSepEx').textContent = 'シードは S1〜S' + k + '、ほかは 1〜' + (n - k) + '（抜けなし）';
   $('lotSerEx').textContent = q.err ? 'シードの番号は、ほかのくじから抜いておきます' : 'シードは ' + few(s1) + '、ほかは 1〜' + n + ' からそれを除いた番号';
@@ -376,10 +456,11 @@ function syncLotForm(){
     draw ? '先にシードの ' + k + ' 人どうしがくじを引き、続けて、残りの ' + (n - k) + ' 人が一覧の順に引きます。' : 'シードの ' + k + ' 人は決まった枠に先に入り、残りの ' + (n - k) + ' 人が一覧の順に引きます。');
   // 人数が 2・4・8… に足りない分は、1 回戦のない枠（2 回戦から）になる。だれの枠がそうなるかを見せる
   const lack = T.pow2(n) - n, by = T.lotByes(n, k && !q.err ? q.spots : []), nm = no => { const i = q.spots.indexOf(no); return draw && sep && i >= 0 ? 'S' + (i + 1) : no + ' 番'; };
-  $('lotByeNote').hidden = !lack || !!q.err;
+  $('lotByeNote').hidden = r ? !!(q.err || f.err) : !lack || !!q.err;
   const sd = q.spots.filter(x => by.includes(x)), ot = by.filter(x => !q.spots.includes(x)), un = q.spots.filter(x => !by.includes(x));
-  $('lotByeNote').textContent = T.pow2(n) + ' 枠に ' + lack + ' 人足りないので、' + lack + ' 人は 1 回戦がなく、2 回戦から出ます。' +
-    (!k ? 'ふつうはシードの人の枠にします。シードを ' + lack + ' 人にすると、ちょうど全員がシードになります。' :
+  if (r) $('lotByeNote').textContent = planText(n, k, r);
+  else $('lotByeNote').textContent = T.pow2(n) + ' 枠に ' + lack + ' 人足りないので、' + lack + ' 人は 1 回戦がなく、2 回戦から出ます。' +
+    (!k ? 'ふつうはシードの人の枠にします。シードを ' + lack + ' 人にすると、1 回戦のない枠が、ちょうどシードだけになります。' :
       !un.length ? 'シードの ' + k + ' 人は、全員 1 回戦がありません。' : !sd.length ? 'ただし、いまのシードの枠では、シードに 1 回戦があります。' : 'シードのうち 1 回戦がないのは ' + sd.map(nm).join('・') + ' です。') +
     (k && ot.length ? 'ほかに、表の上から ' + ot.join('・') + ' 番目の枠も 1 回戦がありません。' : '') +
     (un.length && ot.length ? '全員をそろえるには、シードの枠を 1 つずらしてみてください。' : '');
@@ -391,16 +472,20 @@ function openLot(){
     $('btnBulk').onclick(); bulkNext = 'lot'; $('bulkLead').hidden = false;
     return;
   }
-  $('lotSeeds').max = doc.entries.length - 1; $('lotSeeds').value = LOTTERY ? (doc.lot || doc.draw).seeds : 0; spotsTouched = false; $('lotWarn').hidden = !hasResults();
+  $('lotSeeds').max = doc.entries.length - 1; $('lotSeeds').value = LOTTERY ? (doc.lot || doc.draw).seeds : 0; spotsTouched = firstTouched = false; applyCup(); $('lotWarn').hidden = !hasResults();
   syncLotForm(); $('dlgLot').showModal(); $('lotOk').focus();
 }
-$('lotSeeds').addEventListener('input', () => { spotsTouched = false; syncLotForm(); });
+$('lotSeeds').addEventListener('input', () => { spotsTouched = firstTouched = false; syncLotForm(); });
 $('lotSpots').addEventListener('input', () => { spotsTouched = true; syncLotForm(); });
-$('btnSpotsStd').onclick = () => { spotsTouched = false; syncLotForm(); };
-$('dlgLot').addEventListener('change', e => { if (e.target.type === 'radio') syncLotForm(); });
+$('btnSpotsStd').onclick = () => { spotsTouched = firstTouched = false; syncLotForm(); };
+$('lotFirst').addEventListener('input', () => { firstTouched = true; syncLotForm(); });
+$('btnFirstStd').onclick = () => { firstTouched = false; syncLotForm(); };
+$('dlgLot').addEventListener('change', e => { if (e.target.type !== 'radio') return; if (e.target.name === 'lotEnter') spotsTouched = firstTouched = false; syncLotForm(); });
 $('lotOk').onclick = () => {
-  const k = lotSeedN(), q = readSpots(doc.entries.length, k); if (k && q.err) return syncLotForm();
+  const n = doc.entries.length, k = lotSeedN(); syncLotForm(); if ($('lotOk').disabled) return;
+  const q = readSpots(n, k), r = lotEnter(n, k);
   const rule = {seeds: k, draw: lotOpt('lotDraw') === 'draw', sep: lotOpt('lotSep') === 'sep', spots: q.spots};
+  if (r) Object.assign(rule, {enter: r, first: r > 1 ? readFirst(n, r, q.spots).first : []});
   $('dlgLot').close();
   lot.pick = ''; lot.last = null;
   zoom.fit = true;
@@ -466,7 +551,7 @@ $('lotForm').onsubmit = e => {
   const no = T.lotFind(doc, v, nx.id), L = doc.lot, n = doc.entries.length, seed = T.lotIsSeed(doc, nx.id);
   const range = L.sep ? (seed ? 'シードの番号は S1〜S' + L.seeds + ' です（S は書かなくてもかまいません）' : '1〜' + (n - L.seeds) + ' の番号を入れます') : '1〜' + n + ' の番号を入れます';
   if (!no){ toast(range); return $('lotNo').select(); }
-  const who = doc.slots[T.lotPos(n, L.spots)[no - 1]];
+  const who = doc.slots[T.lotPos(n, L.spots, L)[no - 1]];
   if (!T.isLotSpot(who)){ toast(lotLbl(no) + ' 番は「' + nameOf(who) + '」に決まっています'); return $('lotNo').select(); }
   if (!T.lotRest(doc, nx.id).includes(no)){ toast(no + ' 番は' + (seed ? 'シードの枠ではありません。シードの枠：' + T.lotRest(doc, nx.id).join('・') : 'シードの枠です。シードでない人は入れません'), 4500); return $('lotNo').select(); }
   $('lotNo').value = '';
@@ -802,13 +887,14 @@ function renderSheet(){
   syncZoom();
   setHint();
 }
-// ---- 引いた人のまわりを拡大（抽選会）：その人のいる 8 枠（3 回戦までに当たりうる相手）を、画面いっぱいに見せる ----
-const AREA = 8, AREA_MAX = 3.2;
+// ---- 引いた人のまわりを拡大（抽選会）：その人のいる 8 枠（3 回戦までに当たりうる相手。3 回戦からの形では 16 枠）を、画面いっぱいに見せる ----
+const AREA_MAX = 3.2;
+const areaR = () => (doc.lot || doc.draw).enter === 3 ? 4 : 3;   // 何回戦までに当たりうる相手を入れるか（シードが 3 回戦から出る形では、枠がまばらなので 4）
 let zoomAnim = 0;
 function stopZoomAnim(){ if (!zoomAnim) return false; cancelAnimationFrame(zoomAnim); zoomAnim = 0; return true; }
 // 拡大したときの倍率と、まん中にする点（表の座標）。全体表示とほとんど変わらない小さな表では null
 function areaView(p){
-  if (doc.slots.length <= AREA) return null;
+  const R = areaR(), AREA = 2 ** R; if (doc.slots.length <= AREA) return null;
   const from = Math.floor(p / AREA) * AREA, lay = doc.view.layout;
   let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
   for (const g of $('sheet').querySelectorAll('.leaf')){
@@ -817,10 +903,10 @@ function areaView(p){
     x1 = Math.min(x1, x); y1 = Math.min(y1, y); x2 = Math.max(x2, x + +r.getAttribute('width')); y2 = Math.max(y2, y + +r.getAttribute('height'));
   }
   if (x1 === Infinity) return null;
-  // 名前から先の、3 回戦までの線も入れる（線の向きは表の形で決まる）
-  if (lay === 'v') y1 -= 3 * 58 + 20;
-  else if (lay === 'both' && p >= doc.slots.length / 2) x1 -= 3 * 74 + 20;
-  else x2 += 3 * 74 + 20;
+  // 名前から先の、R 回戦までの線も入れる（線の向きは表の形で決まる）
+  if (lay === 'v') y1 -= R * 58 + 20;
+  else if (lay === 'both' && p >= doc.slots.length / 2) x1 -= R * 74 + 20;
+  else x2 += R * 74 + 20;
   const b = $('sheet').getBoundingClientRect();
   const z = Math.max(.15, Math.min(AREA_MAX, (b.width - 36) / (x2 - x1), (b.height - 36) / (y2 - y1)));
   return z < fitZoom() * 1.2 ? null : {z, x: (x1 + x2) / 2, y: (y1 + y2) / 2};
@@ -894,8 +980,8 @@ $('sheet').addEventListener('gesturechange', e => { e.preventDefault(); setZoom(
 let selMatch = null, selLeaf = null;
 let drag = null;
 function setHint(t){
-  $('hint').textContent = t !== undefined ? t : !doc.entries.length ? '' :
-    doc.lot ? say('空いている番号を押して、引いた人を入れることもできます') : LOTTERY ? '抽選が終わりました' : drawing() ? '名前をドラッグして入れ替える　名前をクリックしてシードを変える' : '勝った人の線を押す　つなぎ目で得点を入れる';
+  $('hint').textContent = say(t !== undefined ? t : !doc.entries.length ? '' :
+    doc.lot ? '空いている番号を押して、引いた人を入れることもできます' : LOTTERY ? '抽選が終わりました' : drawing() ? '名前をドラッグして入れ替える　名前をクリックしてシードを変える' : '勝った人の線を押す　つなぎ目で得点を入れる');
 }
 $('sheet').addEventListener('pointerdown', e => {
   if (e.button !== 0 || e.target.closest('button')) return;
@@ -981,7 +1067,7 @@ function placePop(pop, anchor){
   pop.style.top = Math.round(Math.max(8, Math.min(vh - ph - 8, y))) + 'px';
 }
 function popHead(title, onClose){
-  const h = el('div', 'fp-head'), t = el('div', 'fp-title'); t.textContent = title;
+  const h = el('div', 'fp-head'), t = el('div', 'fp-title'); t.textContent = say(title);
   const x = el('button', 'fp-x', {title: '閉じる (Esc)', 'aria-label': '閉じる'}); x.innerHTML = ICON.close; x.onclick = onClose;
   h.append(t, x); return h;
 }
@@ -1030,7 +1116,7 @@ function openMatchPop(id, from){
   onText(note, v => edit(() => { const r = ensureRes(id); r.note = v.slice(0, T.LIMIT.note); }, {typing: 'note:' + id}));
   note.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing){ ev.preventDefault(); hideMatchPop(); } });
   nr.append(nl, note); pop.append(nr);
-  if (!ready){ const p = el('p', 'fp-note'); p.textContent = '前の試合の結果が入ると、対戦する 2 人が決まります。'; pop.append(p); }
+  if (!ready){ const p = el('p', 'fp-note'); p.textContent = say('前の試合の結果が入ると、対戦する 2 人が決まります。'); pop.append(p); }
   const foot = el('div', 'fp-foot');
   const clr = el('button', 'sbtn danger', {title: 'この試合の勝ち・得点・メモを消す'}); clr.textContent = '結果を消す'; clr.id = 'popClear';
   clr.onclick = () => { edit(() => { delete doc.results[id]; }); hideMatchPop(); };
@@ -1112,7 +1198,8 @@ function openLeafPop(id){
     await swapSlots(p, q, '「' + nameOf(id) + '」を第' + j + 'シードにしました' + (who ? '（「' + nameOf(who) + '」と入れ替え）' : ''));
     openLeafPop(id); const d2 = $('leafSeed'); if (d2) d2.focus();
   };
-  dr.append(dl, ds); pop.append(dr);
+  // 出る回戦をそろえた抽選会のあとは、標準の並びと枠がちがうので「第◯シード」は出さない（入れ替えはできる）
+  if (!doc.draw.enter){ dr.append(dl, ds); pop.append(dr); }
   // 入れ替え（ドラッグの代わりにキーボードでもできるように）
   const sr = el('div', 'fp-row'), sl = el('label'); sl.textContent = '入れ替え';
   const sel = el('select', '', {'aria-label': '入れ替える相手'}); sel.id = 'leafSwap'; sl.htmlFor = 'leafSwap';
@@ -1124,7 +1211,7 @@ function openLeafPop(id){
   sr.append(sl, sel, sb); pop.append(sr);
   const hint = el('p', 'fp-note'); hint.textContent = 'Enter で次の番号の人へ進みます。表の名前を、ほかの名前の上へドラッグしても入れ替えられます（1 回戦のない人と入れ替えると、シードが入れ替わります）。'; pop.append(hint);
   const foot = el('div', 'fp-foot');
-  const del = el('button', 'sbtn danger', {title: 'この参加者をトーナメントから外す（その枠は空きになり、相手は 1 回戦がなくなる）'}); del.textContent = 'この参加者を外す';
+  const del = el('button', 'sbtn danger', {title: 'この参加者をトーナメントから外す（その枠は空きになり、相手は 1 回戦がなくなる）'}); del.textContent = say('この参加者を外す');
   del.onclick = () => removeEntry(id);
   const ok = el('button', 'sbtn primary'); ok.textContent = '閉じる'; ok.onclick = hideLeafPop;
   foot.append(del, ok); pop.append(foot);
@@ -1233,6 +1320,11 @@ function renderList(){
   }
 }
 function syncListSel(){ document.querySelectorAll('#matchList .ml-item').forEach(b => b.classList.toggle('sel', b.dataset.m === selMatch)); }
+// 一覧の順に、番号・名前・決まった枠の番号をコピーする（表計算の番号の列へ貼り付けられる）
+$('btnNumbers').onclick = async () => {
+  try { await navigator.clipboard.writeText(T.toTSV(T.numberRows(doc))); toast('一覧の順に「順番・名前・番号」をコピーしました（Excel・スプレッドシートに貼り付けられます）', 3500); }
+  catch { toast('コピーできませんでした。もう一度押してください', 4000); }
+};
 $('btnCopyTable').onclick = async () => {
   const tsv = T.toTSV(T.resultRows(doc, st));
   try { await navigator.clipboard.writeText(tsv); toast('試合の結果を表としてコピーしました（Excel・スプレッドシートに貼り付けられます）', 3500); }
@@ -1662,13 +1754,7 @@ try {
 } catch { document.querySelectorAll('#themeSeg, #sizeSeg').forEach(n => { n.previousElementSibling.hidden = true; n.hidden = true; }); }
 
 // 直前に開いていたタブ（自動保存）をそのまま表示する（共通仕様 4.2・4.5）。はじめての人にはサンプルを 1 つ出しておく
-if (LOTTERY){
-  $('app').dataset.show = 'lottery';
-  for (const box of [document.querySelector('.lot-bar'), $('dlgLot')]){
-    const w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT); while (w.nextNode()) w.currentNode.data = say(w.currentNode.data);
-    for (const n of box.querySelectorAll('[title], [aria-label]')) for (const a of ['title', 'aria-label']) if (n.hasAttribute(a)) n.setAttribute(a, say(n.getAttribute(a)));
-  }
-}
+if (LOTTERY) $('app').dataset.show = 'lottery';
 const savedTabs = lsGet(KEY.tabs);
 if (savedTabs && Array.isArray(savedTabs.tabs)){
   for (const x of savedTabs.tabs.slice(0, 30)){
@@ -1687,7 +1773,7 @@ onResize();
 if (!hasUI) setTimeout(() => alert('共通部品（../shared/ui-kit.js）を読み込めませんでした。ページを再読み込みしてください。'), 200);
 
 // 抽選会だけの表示を、外側のページから動かす入口。start：この表（抽選会の途中の文書）ではじめる、setup：シードの設定を開く
-if (LOTTERY) window.TournamentLottery = {T,
+if (LOTTERY) window.TournamentLottery = {T, mode: MODE,
   start(d){ if ($('dlgLot').open) $('dlgLot').close(); tabs[cur] = newTabObj(T.sanitize(d)); showTab(); openTools(false); $('lotNo').value = ''; $('lotNo').focus(); },
   setup(){ stopSpin(); syncLot(); closePops(); openLot(); }};
 

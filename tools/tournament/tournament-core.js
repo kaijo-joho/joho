@@ -14,9 +14,10 @@ T.pow2 = n => { let s = 2; while (s < n) s *= 2; return s; };
 T.rounds = size => Math.round(Math.log2(size));
 // 標準的なシードの並び（上から何番目の位置に第何シードが入るか）。8 なら [1,8,4,5,2,7,3,6]。
 // 第 1・第 2 シードは決勝まで、第 1〜4 シードは準決勝まで当たらない。
-T.seedOrder = size => {
+// mirror：強い方を山の外側へ寄せる並び。8 なら [1,8,5,4,3,6,7,2]（第 1 シードが一番上、第 2 シードが一番下）
+T.seedOrder = (size, mirror) => {
   let a = [1];
-  while (a.length < size){ const m = a.length * 2 + 1; a = a.flatMap(x => [x, m - x]); }
+  while (a.length < size){ const m = a.length * 2 + 1; a = a.flatMap((x, i) => mirror && i % 2 ? [m - x, x] : [x, m - x]); }
   return a;
 };
 // 回戦の名前：最後から 決勝・準決勝・準々決勝、それより前は「◯回戦」
@@ -89,13 +90,15 @@ T.fitSlots = (slots, entries) => {
 // ---------- 抽選会 ----------
 // 番号は、表の上から数えた参加者の番号（1〜人数）。人数が 2 のべき乗に足りない分は、シードの枠を 1 回戦なしにする（空きは番号に数えない）。
 // 途中の様子は doc.lot = {seeds：シードの人数（一覧の上から）, draw：シードどうしでもくじを引くか, sep：シードの枠の番号を別に付けるか,
-//   spots：シードの枠（上から数えた番号。並びは S1・S2…の順）, drawn：{参加者 ID: 番号}, prev：抽選会の前の組み合わせ}。
+//   spots：シードの枠（上から数えた番号。並びは S1・S2…の順）,
+//   enter：シードが全員そろって出る回戦（そろえないときは書かない）, first：そのときの 1 回戦の置き方（T.enterLayout を参照）, drawn：{参加者 ID: 番号}, prev：抽選会の前の組み合わせ}。
 // drawn と '#番号' は、いつも上から数えた番号。人に見せる番号（くじに書く番号）は T.lotLabel で直す。
 // まだ引かれていない番号の枠には '#番号' を入れておく（参加者 ID には # を使えないので、まぎれない）
 T.isLotSpot = id => typeof id === 'string' && id[0] === '#';
 // 番号 → 枠の位置（[0] が 1 番）
 // spots（シードの枠の番号）を渡すと、1 回戦のない枠をシードの枠に合わせる。渡さなければ標準の位置
-T.lotPos = (n, spots) => {
+T.lotPos = (n, spots, L) => {
+  if (L && L.enter >= 2) return enterPos(n, L);
   const std = []; T.seedOrder(T.pow2(n)).forEach((s, p) => { if (s <= n) std.push(p); });
   const S = T.pow2(n), b = S - n; if (!b || !spots || !spots.length) return std;
   // 1 回戦を上から「2 人の試合」か「1 人だけ（1 回戦なし）」に分ける。1 人だけがちょうど b 組になる分け方のうち、
@@ -113,9 +116,9 @@ T.lotPos = (n, spots) => {
   return out;
 };
 // 1 回戦のない（2 回戦から出る）枠の番号
-T.lotByes = (n, spots) => { const pos = T.lotPos(n, spots), on = new Set(pos); return pos.map((p, i) => on.has(p ^ 1) ? 0 : i + 1).filter(Boolean); };
-T.lotSlots = (n, drawn, spots) => {
-  const slots = new Array(T.pow2(n)).fill(null), pos = T.lotPos(n, spots);
+T.lotByes = (n, spots, L) => { const pos = T.lotPos(n, spots, L), on = new Set(pos); return pos.map((p, i) => on.has(p ^ 1) ? 0 : i + 1).filter(Boolean); };
+T.lotSlots = (n, drawn, spots, L) => {
+  const slots = new Array(L && L.enter === 3 ? T.enterPlan(n, spots.length, 3).S : T.pow2(n)).fill(null), pos = T.lotPos(n, spots, L);
   pos.forEach((p, i) => { slots[p] = '#' + (i + 1); });
   for (const id of Object.keys(drawn)) slots[pos[drawn[id] - 1]] = id;
   return slots;
@@ -126,21 +129,132 @@ T.seedSpots = (n, k) => {
   for (let j = 1; j <= Math.min(k, n); j++) out.push(pos.indexOf(order.indexOf(j)) + 1);
   return out;
 };
+
+// ---------- シードが出る回戦をそろえる ----------
+// n 人のうちシード k 人が、全員 r 回戦から出る形にできるか。M：シードが出るときに残っている人数、W：そのうちシードでない人の数。
+// 1 回戦から … 人数がちょうど 2 のべき乗。2 回戦から … 1 回戦のない枠がシードの人数以上ある。
+// 3 回戦から … シードでない人が 1・2 回戦で W 人にしぼられる（枠は 4M。M 個の「区画」に分け、シードは 1 人で 1 区画、ほかは 2〜4 人で 1 区画）
+// できるときは {r, M, W, S, games1, games2, free}（free：シードでないのに 1 回戦のない人数）、できないときは {r, why}
+T.enterPlan = (n, k, r) => {
+  const P = T.pow2(n), X = n - k, lack = P - n;
+  if (k < 1 || k >= n) return {r, why: 'シードがいません'};
+  if (r === 1) return lack ? {r, why: '人数が 2・4・8・16… のときだけ選べます'} : {r, M: n, W: X, S: P, games1: n / 2, games2: n / 4, free: 0};
+  if (r === 2){
+    if (!lack) return {r, why: '人数がちょうど ' + n + ' 人なので、1 回戦のない枠ができません'};
+    if (lack < k) return {r, why: '1 回戦のない枠が ' + lack + ' 人分しかなく、シードの人数に足りません'};
+    return {r, M: P / 2, W: P / 2 - k, S: P, games1: n - P / 2, games2: P / 4, free: lack - k};
+  }
+  for (let M = 2; M < n; M *= 2){
+    const W = M - k; if (W < 1 || X <= 2 * W || X > 4 * W) continue;
+    if (4 * M > T.MAX) return {r, why: '枠が ' + T.MAX + ' を超えます'};
+    return {r, M, W, S: 4 * M, games1: X - 2 * W, games2: W, free: 4 * W - X};
+  }
+  return {r, why: 'この人数とシードの数では、組めません'};
+};
+// 自動：なるべく早い回戦。field（シードが出るときに残っている人数）の希望があれば、それに合う回戦を先に選ぶ。どれもできなければ 0（そろえない）
+T.enterAuto = (n, k, field) => {
+  const ok = [1, 2, 3].map(r => T.enterPlan(n, k, r)).filter(x => !x.why), hit = field && ok.find(x => x.M === field);
+  return (hit || ok[0] || {r: 0}).r;
+};
+// 標準の置き方。spots：シードの枠（第 1 シードから順）、first：2 回戦からなら「シードのほかに 1 回戦のない枠」、3 回戦からなら「1 回戦の試合の、上の人の枠」
+T.enterLayout = (n, k, r, mirror) => {
+  const P = T.enterPlan(n, k, r), M = r === 1 ? n : P.M, order = T.seedOrder(M, mirror), at = [], first = [];
+  let no = 1;
+  if (r === 1) for (let q = 0; q < n; q++) at[order[q]] = q + 1;
+  else if (r === 2) order.forEach(x => { const bye = x <= k + P.free; at[x] = no; if (bye && x > k) first.push(no); no += bye ? 1 : 2; });
+  else {
+    // 1 回戦の試合を置く順：シードと当たる区画（下位のシードから。シードのとなりになる側）→ ほかの区画（下位から）→ 残りの半分
+    const where = new Map(order.map((x, q) => [x, q])), qs = [];
+    for (let j = k; j >= 1; j--){ const q = where.get(j) ^ 1; if (order[q] > k) qs.push(q); }
+    for (let j = M; j > k; j--) if (!qs.includes(where.get(j))) qs.push(where.get(j));
+    const near = q => q % 2 ? 0 : 1, games = new Set(qs.map(q => q * 2 + near(q)).concat(qs.map(q => q * 2 + 1 - near(q))).slice(0, P.games1));
+    order.forEach((x, q) => {
+      at[x] = no; if (x <= k){ no++; return; }
+      for (const h of [0, 1]){ if (games.has(q * 2 + h)){ first.push(no); no += 2; } else no++; }
+    });
+  }
+  return {spots: at.slice(1, k + 1), first};
+};
+// 枠の置き方が成り立つか。だめなときは理由（人に見せる文）、よければ ''
+T.enterCheck = (n, L) => {
+  const P = T.enterPlan(n, L.spots.length, L.enter), seed = new Set(L.spots), F = new Set(L.first), want = L.enter === 3 ? P.games1 : P.free;
+  if (P.why) return P.why;
+  if (L.enter === 1) return '';
+  const what = L.enter === 3 ? '1 回戦の試合' : 'シードのほかに 1 回戦のない枠';
+  if (L.first.length !== want) return what + 'は ' + want + ' 個書きます（いま ' + L.first.length + ' 個）';
+  for (const x of L.first){
+    if (!Number.isInteger(x) || x < 1 || x > n) return '枠の番号は 1〜' + n + ' です（' + x + '）';
+    if (seed.has(x) || L.enter === 3 && seed.has(x + 1)) return 'シードの枠と重なっています（' + x + '）';
+    if (L.enter === 3 && (F.has(x + 1) || x === n)) return '試合が重なっているか、枠からはみ出しています（' + x + '）';
+  }
+  if (F.size !== L.first.length) return '同じ枠があります';
+  // 2 回戦から：1 回戦のある枠は 2 つずつ組になる。3 回戦から：シードの手前までが、ちょうど区画の切れ目になる
+  let half = 0;
+  for (let i = 1; i <= n; i++){
+    if (L.enter === 2){ if (seed.has(i) || F.has(i)) continue; if (seed.has(i + 1) || F.has(i + 1) || i === n) return i + ' 番の相手がいません。枠を 1 つずらしてください'; i++; continue; }
+    if (seed.has(i)){ if (half) return 'シードの ' + i + ' 番の手前で組が半端になります。枠を 1 つずらしてください'; continue; }
+    if (F.has(i)) i++;
+    half ^= 1;
+  }
+  return '';
+};
+// シードの枠を書きかえたとき、それに合う first を探す（標準の置き方になるべく近いもの）。なければ null
+T.enterFirst = (n, spots, r, mirror) => {
+  const k = spots.length, P = T.enterPlan(n, k, r); if (P.why) return null;
+  if (r === 1) return [];
+  const std = T.enterLayout(n, k, r, mirror), same = std.spots.slice().sort((a, b) => a - b).join() === spots.slice().sort((a, b) => a - b).join();
+  if (same) return std.first;
+  if (r === 2){ const by = T.lotByes(n, spots); return spots.every(x => by.includes(x)) ? by.filter(x => !spots.includes(x)) : null; }
+  const seed = new Set(spots), G = P.games1, W = (G + 1) * 2, far = no => Math.min(...std.first.map(x => Math.abs(x - no)));
+  const cost = new Array((n + 1) * W).fill(Infinity), from = new Array((n + 1) * W).fill(0); cost[0] = 0;
+  const put = (i, g, h, c, t) => { const j = i * W + g * 2 + h; if (c < cost[j]){ cost[j] = c; from[j] = t; } };
+  for (let i = 0; i < n; i++) for (let g = 0; g <= G; g++) for (const h of [0, 1]){   // i 番まで決めた、試合 g 個、区画の半分まで来ているか h
+    const c = cost[i * W + g * 2 + h]; if (c === Infinity) continue;
+    if (seed.has(i + 1)){ if (!h) put(i + 1, g, 0, c, 1); continue; }
+    put(i + 1, g, 1 - h, c, 2);
+    if (g < G && i + 2 <= n && !seed.has(i + 2)) put(i + 2, g + 1, 1 - h, c + far(i + 1), 3);
+  }
+  if (cost[n * W + G * 2] === Infinity) return null;
+  const out = [];
+  for (let i = n, g = G, h = 0; i > 0;){ const t = from[i * W + g * 2 + h]; if (t === 1) i--; else { h = 1 - h; if (t === 2) i--; else { i -= 2; g--; out.unshift(i + 1); } } }
+  return out;
+};
+// 番号 → 枠の位置（2 回戦から・3 回戦からの形）
+function enterPos(n, L){
+  const seed = new Set(L.spots), F = new Set(L.first), out = [];
+  let u = 0;   // 2 回戦から：1 回戦の組の番号。3 回戦から：区画の半分の番号
+  for (let i = 1; i <= n; i++){
+    out.push(2 * u);
+    if (L.enter === 3 && seed.has(i)){ u += 2; continue; }
+    if (L.enter === 3 ? F.has(i) : !seed.has(i) && !F.has(i)){ out.push(2 * u + 1); i++; }
+    u++;
+  }
+  return out;
+}
 const okSpots = (a, n, k) => Array.isArray(a) && a.length === k && new Set(a).size === k && a.every(x => Number.isInteger(x) && x >= 1 && x <= n);
 // 抽選会の決め方をととのえる。o は人数だけでもよい（くじを引かずに標準の枠へ、通し番号）
 T.lotRule = (n, o) => {
   if (!o || typeof o !== 'object') o = {seeds: o};
   const seeds = Math.max(0, Math.min(n - 1, Math.floor(+o.seeds) || 0));   // 少なくとも 1 人は、シードでない人にする
   const draw = seeds > 0 && o.draw === true, sep = seeds > 0 && o.sep === true, std = T.seedSpots(n, seeds);
-  // シードどうしで引くときは、標準の枠を上から順に S1・S2… とする
-  return {seeds, draw, sep, spots: okSpots(o.spots, n, seeds) ? o.spots.slice() : draw ? std.sort((a, b) => a - b) : std};
+  // シードどうしで引くときは、標準の枠を上から順に S1・S2… とする（up）
+  const mine = okSpots(o.spots, n, seeds) ? o.spots.slice() : null, up = a => draw ? a.slice().sort((x, y) => x - y) : a;
+  // シードが出る回戦をそろえるとき（enter：1〜3 か 'auto'）。そろえられなければ、そろえない形にする
+  const r = o.enter === 'auto' ? T.enterAuto(n, seeds, o.field) : [1, 2, 3].includes(o.enter) && !T.enterPlan(n, seeds, o.enter).why ? o.enter : 0;
+  if (r){
+    const L = {seeds, draw, sep, spots: mine || up(T.enterLayout(n, seeds, r, o.mirror).spots), enter: r, first: []};
+    L.first = Array.isArray(o.first) ? o.first.slice() : T.enterFirst(n, L.spots, r, o.mirror) || [];
+    if (!T.enterCheck(n, L)) return L;
+    if (Array.isArray(o.first)){ L.first = T.enterFirst(n, L.spots, r, o.mirror) || []; if (!T.enterCheck(n, L)) return L; }
+  }
+  return {seeds, draw, sep, spots: mine || up(std)};
 };
 // 引かないシードの人は、はじめから番号が決まっている
 const lotFixed = (entries, L) => { const d = {}; if (!L.draw) L.spots.forEach((no, i) => { d[entries[i].id] = no; }); return d; };
 T.lotStart = (doc, o) => {
   const L = T.lotRule(doc.entries.length, o);
-  doc.lot = {seeds: L.seeds, draw: L.draw, sep: L.sep, spots: L.spots, drawn: lotFixed(doc.entries, L), prev: doc.slots.slice()};
-  doc.slots = T.lotSlots(doc.entries.length, doc.lot.drawn, L.spots);
+  doc.lot = Object.assign({}, L, {drawn: lotFixed(doc.entries, L), prev: doc.slots.slice()});
+  doc.slots = T.lotSlots(doc.entries.length, doc.lot.drawn, L.spots, L);
   doc.results = {};
 };
 T.lotIsSeed = (doc, id) => { const i = doc.entries.findIndex(e => e.id === id); return i >= 0 && i < doc.lot.seeds; };
@@ -172,8 +286,9 @@ T.lotPut = (doc, id, no) => {
   doc.slots[doc.slots.indexOf('#' + no)] = id; doc.lot.drawn[id] = no;
   if (!T.lotRest(doc).length){
     doc.draw = {mode: 'lot', seeds: doc.lot.seeds, avoid: doc.draw.avoid};
+    if (doc.lot.enter) doc.draw.enter = doc.lot.enter;
     // 別に付けた番号は、終わったあとも表に残す（配ったくじの番号と表の番号をそろえるため）
-    if (doc.lot.sep){ const pos = T.lotPos(doc.entries.length, doc.lot.spots); doc.draw.spots = doc.lot.spots.map(x => pos[x - 1]); doc.draw.size = doc.slots.length; }
+    if (doc.lot.sep){ const pos = T.lotPos(doc.entries.length, doc.lot.spots, doc.lot); doc.draw.spots = doc.lot.spots.map(x => pos[x - 1]); doc.draw.size = doc.slots.length; }
     doc.lot = null;
   }
   return true;
@@ -182,7 +297,7 @@ T.lotPut = (doc, id, no) => {
 T.lotBack = (doc, id) => {
   if (!doc.lot || !(id in doc.lot.drawn) || (!doc.lot.draw && T.lotIsSeed(doc, id))) return false;
   delete doc.lot.drawn[id];
-  doc.slots = T.lotSlots(doc.entries.length, doc.lot.drawn, doc.lot.spots);
+  doc.slots = T.lotSlots(doc.entries.length, doc.lot.drawn, doc.lot.spots, doc.lot);
   return true;
 };
 // 表に出す番号（枠ごと。だれも来ない枠は ''）
@@ -237,7 +352,7 @@ T.compute = doc => {
     champion: final.w || null,
     runnerUp: final.kind === 'match' && final.w ? final.l : null,
     thirdPlace: third ? (third.w || null) : null,
-    oversize: S > 2 && n <= S / 2};   // 枠が大きすぎる（参加者が減った）
+    oversize: S > 2 && n <= S / 2 && !(doc.draw && doc.draw.enter === 3)};   // 枠が大きすぎる（参加者が減った）
 };
 // 勝ち上がりが変わって合わなくなった結果を消す。消した試合の数を返す
 T.prune = doc => {
@@ -295,6 +410,7 @@ T.sanitize = o => {
   d.draw = {mode: T.DRAW_MODES.includes(dr.mode) ? dr.mode : 'order', seeds: Math.max(0, Math.min(T.MAX, Math.floor(+dr.seeds) || 0)), avoid: dr.avoid !== false};
   const sp = Array.isArray(dr.spots) && d.draw.mode === 'lot' ? dr.spots : [];
   if (sp.length && sp.length <= T.MAX && new Set(sp).size === sp.length && Number.isInteger(dr.size) && dr.size <= T.MAX && sp.every(x => Number.isInteger(x) && x >= 0 && x < dr.size)){ d.draw.spots = sp.slice(); d.draw.size = dr.size; }
+  if (['lot', 'direct'].includes(d.draw.mode) && [1, 2, 3].includes(dr.enter)) d.draw.enter = dr.enter;
   const v = o.view && typeof o.view === 'object' ? o.view : {};
   d.view = {layout: ['h', 'both', 'v'].includes(v.layout) ? v.layout : 'h', nums: v.nums !== false, affil: v.affil !== false, red: v.red !== false};
   d.third = o.third === true;
@@ -323,8 +439,8 @@ T.sanitize = o => {
       drawn[id] = no; taken.add(no);
     }
     const prev = Array.isArray(o.lot.prev) && okPrev(o.lot.prev, n) ? o.lot.prev.map(x => typeof x === 'string' ? x : null) : T.place(d.entries, {mode: 'order'});
-    d.slots = T.lotSlots(n, drawn, L.spots); d.results = {};
-    d.lot = {seeds: L.seeds, draw: L.draw, sep: L.sep, spots: L.spots, drawn, prev: T.fitSlots(prev, d.entries) || T.place(d.entries, {mode: 'order'})};
+    d.slots = T.lotSlots(n, drawn, L.spots, L); d.results = {};
+    d.lot = Object.assign({}, L, {drawn, prev: T.fitSlots(prev, d.entries) || T.place(d.entries, {mode: 'order'})});
     if (taken.size === n) d.lot = null;
     d.phase = 'draw';
     if (d.lot) return d;
@@ -448,6 +564,12 @@ T.bracketRows = doc => {
   const std = doc.slots.length === T.pow2(n) && T.lotPos(n).every(p => doc.slots[p]);
   const ids = std ? doc.slots.filter(Boolean) : doc.slots;
   return [['番号', '名前', '所属']].concat(ids.map((id, i) => { const e = by.get(id); return [String(i + 1), e ? e.name : id ? '' : '空き', e ? e.affil : '']; }));
+};
+
+// 参加者の一覧の順（くじを引く順）に、決まった番号をならべた表。見出しは付けない（表計算の番号の列へ、そのまま貼れるように）
+T.numberRows = doc => {
+  const nos = T.slotNos(doc), at = new Map(doc.slots.map((id, p) => [id, nos[p]]));
+  return doc.entries.map((e, i) => [String(i + 1), e.name, at.get(e.id) || '']);
 };
 
 // ---------- 結果の表（コピー・CSV） ----------
