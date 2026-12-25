@@ -10,6 +10,12 @@ export function productionTestUnit(id) {
 export function productionTestPage(unit) {
   return 'production-test-' + unit.id + '.html';
 }
+
+export const productionTestLessonUnits = Object.freeze(productionTestUnits.filter(unit => ['py21', 'py22'].includes(unit.id)));
+
+export function productionTestLessonPage(unit) {
+  return productionTestLessonUnits.some(item => item.id === unit.id) ? 'lesson-test-' + unit.id + '.html' : null;
+}
 const reviewedExerciseVersions = new Map([
   ['py11', '20261222-py11-expressions'],
   ['py21', '20261219-py21-reviewed1'],
@@ -42,7 +48,8 @@ export const productionTestTabs = Object.freeze(['lesson', 'exercises', 'quiz'])
 
 export function productionTestEditorURL(entryURL) {
   const entry = new URL(entryURL);
-  const unit = productionTestUnits.find(item => entry.pathname.endsWith('/' + productionTestPage(item)));
+  const filename = entry.pathname.split('/').at(-1);
+  const unit = productionTestUnits.find(item => filename === productionTestPage(item) || filename === productionTestLessonPage(item));
   if (!unit) throw new Error('検証する単元が登録されていません。');
   const editor = new URL('index.html', entry);
   editor.searchParams.set('mode', 'production-test');

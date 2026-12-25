@@ -18,7 +18,7 @@ import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no
 import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=astra-max-fixes1';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
-import { productionTestCatalog, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=20261222-practice-review';
+import { productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix, productionTestUnit } from './production-test.mjs?v=unit-page-preview1';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
 import { loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=20261220-stage2';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
@@ -53,7 +53,9 @@ let runGeneration=0;
 let catalogGeneration=0;
 let showDemoRatings=false;
 let exerciseCheckKey = '';
-const params = new URLSearchParams(location.search);
+const params = document.body.hasAttribute('data-course-unit-page')
+  ? productionTestEditorURL(location.href).searchParams
+  : new URLSearchParams(location.search);
 const productionTestMode = params.get('mode') === 'production-test';
 const productionTest = productionTestMode ? productionTestUnit(params.get('unit')) : undefined;
 const productionTestSchool = !!productionTest && productionTestConfig.enabled && (productionTestConfig.units?.includes(productionTest.id) ?? true);
@@ -3182,7 +3184,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry] = await Promise.all([
-        import('./production-course.mjs?v=astra-max-fixes1'), import('./course-retry.mjs?v=20261220-work-history-fixes')
+        import('./production-course.mjs?v=unit-page-preview1'), import('./course-retry.mjs?v=20261220-work-history-fixes')
       ]);
       setupCourseRetry(retry);
       const { py21ValidationLessonSet } = productionTest.id === 'py21'
@@ -3231,7 +3233,7 @@ async function init() {
         },
         notice: (message, tone) => showNotice(message, tone, false, { group: 'course-location' }),
         openDialog
-      });
+      }, { legacyExercises: params.get('legacy') === '1' });
       const target = Object.fromEntries(Object.entries(requested).filter(([, value]) => validId(value)));
       pendingRequested = false;
       productionCourse.start(target, params.get('tab'), productionTest.quizzes.find(id => id === params.get('quiz')));

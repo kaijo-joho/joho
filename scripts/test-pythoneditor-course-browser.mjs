@@ -130,7 +130,9 @@ try {
   assert.deepEqual(await courseTabs.allTextContents(), ['解説・例文練習', '演習問題A', '演習問題B', '演習問題C', '確認テスト']);
   await unitButton.press('ArrowDown');
   assert.equal(await unitMenu.isVisible(), true);
-  assert.equal(await unitMenu.getByRole('link').count(), productionTestUnits.length);
+  assert.equal(await unitMenu.locator('section').getByRole('link').count(), productionTestUnits.length);
+  const unitPageLink = unitMenu.getByRole('link', { name: '単元別ページで開く', exact: true });
+  assert.match(await unitPageLink.getAttribute('href'), /lesson-test-py21\.html/);
   assert.deepEqual(await unitMenu.locator('section').evaluateAll(sections => sections.map(section => section.querySelectorAll('a').length)),
     [3, 5, 4, 6, 3]);
   assert.equal(await unitMenu.locator('[aria-current="page"]').evaluate(link => link === document.activeElement), true);
@@ -139,6 +141,15 @@ try {
   await page.keyboard.press('Escape');
   assert.equal(await unitMenu.isHidden(), true);
   assert.equal(await unitButton.evaluate(button => button === document.activeElement), true);
+  const stageBeforeSwitch = await page.locator('#question-id').textContent();
+  await unitButton.press('Enter');
+  await unitPageLink.press('Enter');
+  await page.getByRole('heading', { name: '2-1. 条件分岐（if文）', exact: true, level: 1 }).waitFor();
+  assert.match(page.url(), /lesson-test-py21\.html/);
+  assert.equal(await page.locator('#question-id').textContent(), stageBeforeSwitch);
+  await page.getByRole('link', { name: 'エディタ形式で開く', exact: true }).press('Enter');
+  assert.match(page.url(), /production-test-py21\.html/);
+  assert.equal(await page.locator('#question-id').textContent(), stageBeforeSwitch);
   assert.equal(await page.locator('.course-step-group').count(), 4);
   assert.equal(await page.locator('.course-step-group[open]').count(), 1);
   const firstGroup = page.locator('.course-step-group').first();

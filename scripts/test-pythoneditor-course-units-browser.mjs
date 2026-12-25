@@ -31,7 +31,7 @@ try {
     ]);
     assert.equal(await page.locator('#course-unit-title').textContent(), unit.title);
     assert.equal(await page.locator('#course-unit-menu a[aria-current="page"]').getAttribute('href'), 'production-test-' + unit.id + '.html');
-    assert.equal(await page.locator('#course-unit-menu a').count(), productionTestUnits.length);
+    assert.equal(await page.locator('#course-unit-menu section a').count(), productionTestUnits.length);
     assert.ok(counts[0] > 0 && counts[1] > 0);
     assert.equal(await page.getByRole('tab').count(), 1 + Math.max(1, unit.exercises.length) + unit.quizzes.length);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));

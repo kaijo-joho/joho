@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ProductionTestBridge } from '../production-test-connection.mjs';
 import { TrialPanel } from '../trial-ui.mjs';
-import { productionTestEditorURL, productionTestUnit } from '../production-test.mjs';
+import { productionTestEditorURL, productionTestLessonPage, productionTestStoragePrefix, productionTestUnit } from '../production-test.mjs';
 
 const hour = 60 * 60 * 1000;
 const config = {
@@ -80,6 +80,22 @@ test('reviewed exercise editions reuse the authorized store route', async t => {
     assert.deepEqual(earlier.calls[0].input, {subject});
     assert.deepEqual(earlier.calls[1].input.body, {legacyExercises:true});
   }
+});
+
+test('比較用の単元ページはエディタ形式と同じ単元・教材版・保存キーを開く', () => {
+  const base = 'https://example.test/tools/pythoneditor/';
+  for (const [subject, search] of [
+    ['py21', '?tab=quiz&quiz=py21'],
+    ['py22', '?tab=exercises&set=py22b&question=py22b_1-04&version=colab-import-20261014-v1']
+  ]) {
+    const previewPage = productionTestLessonPage(productionTestUnit(subject));
+    const preview = productionTestEditorURL(base + previewPage + search + '&mode=teacher-preview&unit=py46');
+    const editor = productionTestEditorURL(base + 'production-test-' + subject + '.html' + search);
+    assert.equal(preview.href, editor.href);
+    assert.equal(productionTestStoragePrefix(productionTestUnit(preview.searchParams.get('unit'))), 'production-test.' + subject + '.');
+  }
+  assert.equal(productionTestLessonPage(productionTestUnit('py23')), null);
+  assert.throws(() => productionTestEditorURL(base + 'lesson-test-py23.html'), /単元が登録されていません/);
 });
 
 test('a new unit rechecks authorization and keeps the original one-hour expiry', async t => {

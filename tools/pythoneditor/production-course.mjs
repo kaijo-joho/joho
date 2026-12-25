@@ -1,4 +1,5 @@
-import { productionTestExerciseRevision, productionTestPage, productionTestTabs, productionTestUnits } from './production-test.mjs?v=20261222-practice-review';
+import { productionTestExerciseRevision, productionTestLessonPage, productionTestLessonUnits, productionTestPage,
+  productionTestTabs, productionTestUnits } from './production-test.mjs?v=unit-page-preview1';
 import { CourseActivities } from './course-activities.mjs?v=astra-max-fixes1';
 import { questionKey } from './core.mjs';
 
@@ -51,6 +52,11 @@ function setupUnitMenu(unit, closeNarrowList) {
   trigger.setAttribute('aria-label', '単元を選ぶ（' + unit.title + '）');
   trigger.title = unit.title;
   const links = [];
+  if (productionTestLessonPage(unit)) {
+    const unitPageLink = $('course-view-unit');
+    unitPageLink.hidden = false;
+    links.push(unitPageLink);
+  }
   for (const [prefix, groupTitle] of unitGroups) {
     const group = document.createElement('section');
     const heading = document.createElement('h2'), list = document.createElement('ul');
@@ -61,6 +67,11 @@ function setupUnitMenu(unit, closeNarrowList) {
       const row = document.createElement('li'), link = document.createElement('a');
       link.textContent = item.title;
       link.href = productionTestPage(item);
+      const previewPage = productionTestLessonPage(item);
+      if (previewPage) {
+        link.dataset.lessonPage = previewPage;
+        link.dataset.editorPage = productionTestPage(item);
+      }
       if (item.id === unit.id) link.setAttribute('aria-current', 'page');
       row.append(link);
       list.append(row);
@@ -105,9 +116,10 @@ function setupUnitMenu(unit, closeNarrowList) {
     if (!field.open && (key === 'Home' || key === 'End')) return;
     event.preventDefault();
     if (!field.open) trigger.click();
-    const index = links.indexOf(event.target);
-    const next = key === 'Home' ? links[0] : key === 'End' ? links.at(-1) : index < 0 ? current :
-      links[(index + (key === 'ArrowDown' ? 1 : -1) + links.length) % links.length];
+    const visible = links.filter(link => link.getClientRects().length);
+    const index = visible.indexOf(event.target);
+    const next = key === 'Home' ? visible[0] : key === 'End' ? visible.at(-1) : index < 0 ? current :
+      visible[(index + (key === 'ArrowDown' ? 1 : -1) + visible.length) % visible.length];
     next?.focus();
   });
   field.hidden = false;
@@ -146,12 +158,13 @@ function setupStepTools(hideTooltip) {
 }
 
 export class ProductionCourse {
-  constructor(unit, host) {
+  constructor(unit, host, { legacyExercises = false } = {}) {
     this.unit = unit;
     this.host = host;
     this.activities = new CourseActivities(this);
     this.lessonId = 'demo-' + unit.id;
-    this.legacyExercises = !!productionTestExerciseRevision(unit.id) && new URLSearchParams(location.search).get('legacy') === '1';
+    this.legacyExercises = !!productionTestExerciseRevision(unit.id) && legacyExercises;
+    this.lessonPage = productionTestLessonPage(unit);
     this.narrow = matchMedia('(max-width: 830px)');
     this.tab = 'lesson';
     this.view = 'notice';
@@ -185,6 +198,7 @@ export class ProductionCourse {
     settings.title = '表示設定';
 
     const placeUnitMenu = setupUnitMenu(unit, () => this.closeNarrowList());
+    if (this.lessonPage) this.setupUnitPage();
     $('course-navigation').hidden = false;
     $('course-list-heading').hidden = false;
     const header = $('editor-header');
@@ -263,6 +277,47 @@ export class ProductionCourse {
     $('course-legacy-colab').addEventListener('toggle', event => {
       if (event.currentTarget.open && this.canShowLegacyColab()) this.loadLegacyLinks();
     });
+  }
+
+  setupUnitPage() {
+    const title = $('course-unit-page-title');
+    title.textContent = this.unit.title;
+    const index = productionTestLessonUnits.indexOf(this.unit);
+    for (const [offset, id, label] of [
+      [-1, 'course-unit-previous', '前の単元'], [1, 'course-unit-next', '次の単元']
+    ]) {
+      const neighbor = productionTestLessonUnits[index + offset];
+      if (!neighbor) continue;
+      const link = $(id);
+      link.href = productionTestLessonPage(neighbor);
+      link.textContent = label + '　' + neighbor.title;
+      link.hidden = false;
+    }
+    this.setUnitPage(document.body.hasAttribute('data-course-unit-page'));
+    this.updatePageLinks(new URL(location.href));
+    for (const [id, showUnitPage] of [['course-view-unit', true], ['course-view-editor', false]]) {
+      $(id).addEventListener('click', event => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const url = new URL(event.currentTarget.href);
+        $('course-unit-field').open = false;
+        this.setUnitPage(showUnitPage);
+        // 同じ単元の表示だけを切り替え、編集中のコードや開いている相談を引き継ぐ。
+        history.replaceState(history.state, '', url);
+        this.updatePageLinks(url);
+        (showUnitPage ? title : $('course-unit')).focus();
+      });
+    }
+  }
+
+  setUnitPage(visible) {
+    this.unitPage = visible;
+    document.body.toggleAttribute('data-course-unit-page', visible);
+    $('course-unit-masthead').hidden = !visible;
+    for (const link of $('course-unit-menu').querySelectorAll('[data-lesson-page]')) {
+      link.href = visible ? link.dataset.lessonPage : link.dataset.editorPage;
+    }
   }
 
   get canEdit() { return this.view === 'question'; }
@@ -643,15 +698,31 @@ export class ProductionCourse {
   }
 
   updateURL(target) {
-    const url = new URL(productionTestPage(this.unit), location.href);
+    const page = this.unitPage ? this.lessonPage : productionTestPage(this.unit);
+    const url = new URL(page, location.href);
     if (this.tab !== 'lesson') url.searchParams.set('tab', this.tab);
     if (this.legacyExercises) url.searchParams.set('legacy', '1');
     for (const name of ['set', 'question', 'version', 'quiz']) if (target[name]) url.searchParams.set(name, target[name]);
     history.replaceState(history.state, '', url);
+    this.updatePageLinks(url);
+  }
+
+  updatePageLinks(url) {
+    if (this.lessonPage) {
+      for (const [id, page] of [['course-view-unit', this.lessonPage], ['course-view-editor', productionTestPage(this.unit)]]) {
+        const link = new URL(page, url);
+        for (const name of ['tab', 'legacy', 'set', 'question', 'version', 'quiz']) {
+          const value = url.searchParams.get(name);
+          if (value) link.searchParams.set(name, value);
+        }
+        $(id).href = link.href;
+      }
+    }
     if (this.legacyExercises) {
-      url.searchParams.delete('legacy');
-      url.searchParams.delete('version');
-      $('course-exercise-edition-link').href = url.href;
+      const current = new URL(url);
+      current.searchParams.delete('legacy');
+      current.searchParams.delete('version');
+      $('course-exercise-edition-link').href = current.href;
     }
   }
 

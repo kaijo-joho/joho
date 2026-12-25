@@ -1,5 +1,76 @@
 #editor-header { display: contents; }
 
+#course-unit-masthead {
+  background: var(--panel);
+  border-block-end: 1px solid var(--line);
+}
+.course-unit-masthead-inner {
+  max-inline-size: 1500px;
+  margin-inline: auto;
+  padding: .7em clamp(12px, 3vw, 24px) 1em;
+}
+#course-unit-page-title {
+  margin: .15em 0 .4em;
+  padding-inline-start: .55em;
+  border-inline-start: .18em solid var(--accent);
+  font-size: clamp(1.4em, calc(1.05em + 1.2vw), 2.25em);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.course-unit-page-actions, .course-unit-neighbors {
+  display: flex;
+  gap: .25em .8em;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.course-unit-neighbors { flex: 1 1 15em; }
+.course-unit-overview-link, .course-unit-neighbors a, .course-format-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+.course-format-link {
+  padding: .35em .8em;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  text-decoration: none;
+}
+.course-format-link:is(:hover, :focus-visible) { background: var(--hover); }
+#course-unit-menu #course-view-unit {
+  margin-block-end: .3em;
+  min-block-size: 44px;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  color: var(--accent);
+}
+#course-unit-menu #course-view-unit[hidden],
+body[data-course-unit-page] #course-unit-menu #course-view-unit,
+body[data-course-unit-page] :is(#topbar > h1, #course-current-unit),
+body[data-course-unit-page] #course-unit-menu :is(li, section):not(:has(a[data-lesson-page])) { display: none; }
+
+.course-layout-comparison {
+  max-inline-size: 50rem;
+  margin: clamp(16px, 5vw, 64px) auto;
+  padding-inline: clamp(12px, 4vw, 24px);
+}
+.course-layout-comparison h1 { font-size: clamp(1.35em, calc(1em + 1vw), 1.85em); }
+.course-layout-comparison p { color: var(--muted); }
+.course-layout-units { padding: 0; margin: 1em 0; list-style: none; }
+.course-layout-units > li {
+  margin-block: .8em;
+  padding: .85em 1em;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.course-layout-units h2 { margin: 0 0 .55em; font-size: 1.15em; overflow-wrap: anywhere; }
+.course-layout-options { display: flex; flex-wrap: wrap; gap: .45em; }
+.course-layout-options .course-format-link:first-child { background: var(--accent-soft); border-color: var(--accent); }
+
 body[data-production-course] #editor-header {
   display: block;
   position: sticky;
