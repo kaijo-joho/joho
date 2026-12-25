@@ -203,7 +203,7 @@ function syncEntryMeta(){
   });
   const enter = (doc.lot || doc.draw).enter, g1 = st.rounds[0].filter(m => m.kind === 'match').length;   // 3 回戦からの形は枠が人数の 2 倍ほどになるので、枠の数でなく試合の数で書く
   const parts = [!n ? 'まだ参加者がいません' : n + ' 人・' + (enter === 3 ? '1 回戦 ' + g1 + ' 試合' : st.S + ' 枠' + (n > 2 * g1 ? '（1 回戦なし ' + (n - 2 * g1) + ' 人）' : ''))];
-  if (n) parts.push(doc.lot ? '抽選会の途中（残り ' + T.lotRest(doc).length + '）' : doc.draw.mode === 'random' ? 'ランダム' + (doc.draw.avoid ? '（同じ所属を離す）' : '') : {order: '入力順', direct: '直接編集', csv: 'CSV', lot: '抽選会'}[doc.draw.mode]);
+  if (n) parts.push(doc.lot ? '抽選会の途中（残り ' + T.lotRest(doc).length + '）' : doc.draw.mode === 'random' ? 'ランダム' + (doc.draw.avoid ? '（同じ所属を離す）' : '') : {order: doc.entries.some(e => e.fix) ? '仮の並び（抽選会の前）' : '入力順', direct: '直接編集', csv: 'CSV', lot: '抽選会'}[doc.draw.mode]);
   if (k) parts.push('シード ' + k + ' 人' + (enter ? '（' + enter + ' 回戦から）' : ''));
   if (doc.third && !drawing()) parts.push('3位決定戦あり');
   $('drawInfo').textContent = say(parts.join('・'));
@@ -385,7 +385,8 @@ const lotCup = () => (MODE && MODE.cups || []).find(c => c.key === $('lotCup').v
 function applyCup(){
   const c = lotCup(); if (!c.key) return;
   lsSet(KEY.cup, c.key);
-  $('lotSeeds').value = Math.min(c.seeds, doc.entries.length - 1);
+  const kn = c.known && c.known[doc.entries.length];
+  $('lotSeeds').value = Math.min(kn ? kn.seeds : c.seeds, doc.entries.length - 1);
   setLotOpt('lotEnter', c.enter); setLotOpt('lotDraw', c.draw ? 'draw' : 'fixed'); setLotOpt('lotSep', c.sep ? 'sep' : 'serial');
   spotsTouched = firstTouched = false;
 }
@@ -1366,18 +1367,26 @@ $('xlFile').onchange = async e => {
 function xlRead(f, book, list){
   const r = T.readRoster(list.rows), sl = TournamentXlsx.slots(book, list, XL.tag), L = XL.label, probe = T.blankDoc();
   T.applyRoster(probe, r.use, sl.tags, XL.tagName);
-  const n = probe.entries.length, extra = n - r.use.length;
+  const n = probe.entries.length, extra = n - r.use.length, fits = !sl.sizes.length || sl.sizes.includes(n);
+  // この人数の置き方が分かっている大会があれば、それに合わせる
+  const cup = (MODE.cups || []).find(c => c.known && c.known[n]), kn = cup && cup.known[n];
+  const shape = kn && {seeds: kn.seeds, enter: kn.enter, spots: kn.spots.slice(0, kn.seeds), first: kn.first.concat(kn.spots.slice(kn.seeds)).sort((a, b) => a - b)};
   if (n < 2) return openXl('Excel から読む', '「' + list.sheet.name + '」のシートに、名前が 2 人以上見つかりませんでした。', [], '', null);
   if (n > T.MAX) return openXl('Excel から読む', n + ' 人あります。' + T.MAX + ' 人までです。', [], '', null);
   openXl('Excel から読む', '「' + list.sheet.name + '」のシートから、' + r.use.length + ' 人を読みこみます。', [
     extra && [XL.tagName + 'の枠（' + names([...sl.tags.values()], x => x) + '）が ' + extra + ' あります。その番号に先に入れて、合わせて ' + n + ' 人にします。'],
-    sl.sizes.length && !sl.sizes.includes(n) && ['Excel の表は ' + sl.sizes[0] + ' 枠ですが、読みこむのは ' + n + ' 人です。このまま抽選すると、表と合いません。名簿を確かめてください。', true],
+    !fits && ['Excel の表は ' + sl.sizes[0] + ' 枠ですが、読みこむのは ' + n + ' 人です。このまま抽選すると、表と合いません。名簿を確かめてください。', true],
     r.fixed.length && ['先に' + L + 'が決まっている：' + names(r.fixed, x => rowName(x) + x.place + ' 番') + (r.fixed.length > 5 ? '（全部で ' + r.fixed.length + '）' : '')],
     r.noName.length && ['「' + XL.name + '」がまだない行が ' + r.noName.length + ' 行あります。「' + XL.no + '」の区分（' + names(r.noName, x => x.tag) + '）を、名前の代わりに入れます。'],
     r.dup.length && ['同じ名前が 2 回あります：' + names(r.dup, rowName) + '（' + r.dup.length + ' 行）。上の行だけを使います。', true],
     r.blank.length && ['途中に、名前のない行があります（' + names(r.blank, x => x.row + ' 行目') + '）。とばします。', true],
     doc.entries.length && ['いまの参加者と組み合わせ' + (hasResults() ? '、入れてある結果' : '') + 'は、置き換わります（元に戻すで戻せます）。']
-  ], '読みこむ', () => { edit(() => T.applyRoster(doc, r.use, sl.tags, XL.tagName), {msg: n + ' 人を読みこみました'}); });
+  ], fits ? '読みこんで抽選会へ' : '読みこむ', () => {
+    edit(() => T.applyRoster(doc, r.use, sl.tags, XL.tagName, shape), {msg: n + ' 人を読みこみました'});
+    if (!fits) return;
+    if (cup) $('lotCup').value = cup.key;
+    openLot();   // 続けて抽選会の設定へ。［やめる］なら、仮の並びのまま
+  });
 }
 async function xlWrite(f, book, list){
   const m = T.matchRoster(doc, list.rows), L = XL.label, sl = TournamentXlsx.slots(book, list, XL.tag), no = T.placeNos(doc);
@@ -1388,6 +1397,7 @@ async function xlWrite(f, book, list){
   const cleared = m.miss.concat(m.dup).filter(r => r.place);
   const {blob, unseen} = await TournamentXlsx.fill(book, list, m.nums), name = f.name.replace(/\.xls[xm]$/i, '') + '_' + L + '入り' + (/\.xlsm$/i.test(f.name) ? '.xlsm' : '.xlsx');
   openXl('Excel に書きこむ', '「' + list.sheet.name + '」のシートに、' + m.count + ' 人の' + L + 'を書きこみます。もとのファイルは変えずに、「' + name + '」という名前で保存します。', [
+    doc.draw.mode === 'order' && ['まだ抽選会をしていません。一覧の順に並べただけの、仮の番号を書きこむことになります。', true],
     sl.sizes.length && !sl.sizes.includes(doc.entries.length) && ['Excel の表は ' + sl.sizes[0] + ' 枠ですが、この表は ' + doc.entries.length + ' 人です。番号の位置が合わないので、確かめてください。', true],
     clash.length && [XL.tagName + 'の枠に入る：' + names(clash, r => rowName(r) + m.nums.get(r.row) + ' 番') + '（' + clash.length + '）', true],
     m.extra.length && ['この表にあって、Excel にない（書きこめません）：' + names(m.extra, e => '「' + (e.name || '名前なし') + '」') + '（' + m.extra.length + '）', true],

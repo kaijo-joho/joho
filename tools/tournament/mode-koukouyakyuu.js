@@ -14,12 +14,12 @@
     tag: /^\d{1,2}[A-Z]$/, tagName: '予選の代表'},   // 表のシートで、番号のとなりに「1A」などと書いてある枠は、代表のために先に取っておく
   // 大会ごとの、抽選会の最初の値（はじめる前に画面で変えられる）
   // seeds：シードの数、enter：シードが出る回戦（0 そろえない・'auto' 自動・1〜3）、field：シードが出るときに残っている学校の数、
-  // known：学校の数ごとの、分かっている置き方（enter・spots：シードの枠・first）。シードがこれより少ないときは、spots の後ろから順に、1 回戦のないふつうの枠にする
+  // known：学校の数ごとの、分かっている置き方（seeds・enter・spots：シードの枠・first）。シードがこれより少ないときは、spots の後ろから順に、1 回戦のないふつうの枠にする
   // mirror：強い方を山の外側へ寄せる（第 1 シードが一番上の枠、第 2 シードが一番下の枠）、draw：シードどうしでくじを引くか、sep：シードのくじの番号を別に付けるか
   cups: [
     {key: 'summer', name: '夏の大会（東東京・西東京）', seeds: 8, enter: 'auto', field: 64, mirror: true, draw: true, sep: false},
     {key: 'spring', name: '春の本大会', seeds: 16, enter: 'auto', field: 64, mirror: true, draw: true, sep: false,
-      known: {111: {enter: 2, spots: [1, 111, 56, 55, 28, 84, 83, 27, 14, 98, 70, 42, 41, 69, 97, 13], first: [6]}}},   // 2026 年の表
+      known: {111: {seeds: 15, enter: 2, spots: [1, 111, 56, 55, 28, 84, 83, 27, 14, 98, 70, 42, 41, 69, 97, 13], first: [6]}}},   // 2026 年の表
     {key: 'autumn', name: '秋の本大会', seeds: 0, enter: 0, field: 64, mirror: true, draw: true, sep: false}
   ]
 };

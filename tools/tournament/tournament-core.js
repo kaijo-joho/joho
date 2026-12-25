@@ -591,11 +591,17 @@ T.readRoster = rows => {
   return {use, dup, blank, noName: use.filter(r => !r.name), fixed: use.filter(r => r.place)};
 };
 // tags：Map(番号 → 印)。まだ名前の決まっていない枠（予選の代表など）を、その番号の参加者として足す
-T.applyRoster = (doc, use, tags, tagName) => {
+// 抽選会の前の仮の並び：番号が決まっている参加者はその番号に、ほかの人は残りの番号に上から入れる。o（T.lotRule と同じ形）を渡すと、その 1 回戦の置き方にする
+T.applyRoster = (doc, use, tags, tagName, o) => {
   const used = new Set(), taken = new Set(use.map(r => r.place).filter(Boolean));
   use = use.concat([...tags || []].filter(([no, t]) => !taken.has(no) && !use.some(r => rowKey(r) === t)).sort((a, b) => a[0] - b[0]).map(([no, t]) => ({name: t, tag: tagName || '', place: no})));
   doc.entries = use.slice(0, T.MAX).map(r => Object.assign({id: T.newId(used), name: rowKey(r), affil: r.name ? str(r.tag, T.LIMIT.affil) : ''}, r.place && r.place <= T.MAX ? {fix: r.place} : {}));
-  doc.slots = T.place(doc.entries, {mode: 'order'}); doc.results = {}; doc.lot = null; doc.draw = {mode: 'order', seeds: 0, avoid: doc.draw.avoid};
+  const n = doc.entries.length, at = new Array(n).fill(null), L = o && T.lotRule(n, o);
+  const rest = doc.entries.filter(e => { if (!e.fix || e.fix > n || at[e.fix - 1]) return true; at[e.fix - 1] = e.id; return false; });
+  for (let i = 0; i < n; i++) if (!at[i]) at[i] = rest.shift().id;
+  doc.slots = T.place(doc.entries, {mode: 'order'}).fill(null);
+  T.lotPos(n, L && L.enter === 2 ? L.spots : null, L && L.enter === 2 ? L : null).forEach((p, i) => { doc.slots[p] = at[i]; });
+  doc.results = {}; doc.lot = null; doc.draw = {mode: 'order', seeds: 0, avoid: doc.draw.avoid};
 };
 // いまの組み合わせの番号を、名簿の行に合わせる。nums：行 → 番号（書かない行は null）
 T.matchRoster = (doc, rows) => {
