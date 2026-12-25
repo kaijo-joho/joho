@@ -18,6 +18,7 @@ const values = demo => demo.locator('.bubble-demo__plot li').evaluateAll(nodes =
 const marks = demo => demo.locator('[data-marker]:visible').evaluateAll(nodes =>
   Object.fromEntries(nodes.map(node => [node.dataset.marker, Number(node.style.gridColumnStart) - 1])));
 const stat = (demo, key) => demo.locator(`[data-stat="${key}"]`).textContent();
+const barHeight = bar => bar.locator('.bubble-demo__fill').evaluate(node => node.getBoundingClientRect().height);
 const next = demo => demo.locator('[data-next]');
 const back = demo => demo.getByRole('button', { name: '戻る', exact: true });
 const opened = [];
@@ -113,8 +114,12 @@ try {
   assert.equal(await stat(selection, 'swap'), '4');
 
   const insertion = await open('py45', '挿入ソート');
+  const gap = insertion.locator('.bubble-demo__bar--empty');
+  const threeHeight = await barHeight(insertion.locator('[data-value="3"]'));
+  const zeroHeight = await barHeight(insertion.locator('[data-value="0"]'));
   await next(insertion).press('Enter');
   assert.equal(await stat(insertion, 'held'), '3');
+  assert.equal(await barHeight(gap), threeHeight);
   assert.deepEqual(await values(insertion), [5, null, 0, 1, 4, 2]);
   await next(insertion).press('Enter');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -127,9 +132,17 @@ try {
   assert.match(movement, /^translateX\(-[1-9]/);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   assert.deepEqual(await values(insertion), [null, 5, 0, 1, 4, 2]);
+  assert.equal(await barHeight(gap), threeHeight);
   assert.equal(await stat(insertion, 'move'), '1');
   await back(insertion).press('Enter');
   assert.deepEqual(await values(insertion), [5, null, 0, 1, 4, 2]);
+  assert.equal(await barHeight(gap), threeHeight);
+  await next(insertion).press('Enter');
+  await next(insertion).press('Enter');
+  assert.equal(await gap.count(), 0);
+  await advanceTo(insertion, '.bubble-demo__bar--empty');
+  assert.equal(await stat(insertion, 'held'), '0');
+  assert.equal(await barHeight(gap), zeroHeight);
   await assertFinished(insertion, 'sorted');
   assert.deepEqual(await values(insertion), [0, 1, 2, 3, 4, 5]);
   assert.equal(await stat(insertion, 'held'), '—');
@@ -161,7 +174,9 @@ try {
     await demo.getByRole('button', { name: '新しい配列' }).click();
     const initial = await values(demo);
     assert.equal(initial.length, 12);
+    const pickedHeight = unit === 'py45' ? await barHeight(demo.locator('.bubble-demo__bar').nth(1)) : null;
     await next(demo).click();
+    if (unit === 'py45') assert.equal(await barHeight(demo.locator('.bubble-demo__bar--empty')), pickedHeight);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     assert.ok(await demo.getByRole('button').evaluateAll(nodes => nodes.every(node => node.offsetHeight >= 44)));
     assert.ok(await demo.locator('[data-marker]:visible').evaluateAll(nodes => nodes.every(node => {

@@ -38,7 +38,7 @@ function loadStyle() {
   stylesheet ??= new Promise((resolve, reject) => {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = new URL('course-bubble-sort.css?v=course-array-demos1', import.meta.url).href;
+    link.href = new URL('course-bubble-sort.css?v=course-array-demos3', import.meta.url).href;
     link.addEventListener('load', resolve, { once: true });
     link.addEventListener('error', reject, { once: true });
     document.head.append(link);
@@ -46,18 +46,18 @@ function loadStyle() {
   return stylesheet;
 }
 
-function makeBar(value, max) {
+function makeBar(value, max, empty = false) {
   const bar = document.createElement('li');
   bar.className = 'bubble-demo__bar';
+  bar.style.setProperty('--bar-height', `${value / max * 100}%`);
   const fill = document.createElement('span');
   fill.className = 'bubble-demo__fill';
   fill.setAttribute('aria-hidden', 'true');
 
-  if (value === null) {
+  if (empty) {
     bar.classList.add('bubble-demo__bar--empty');
   } else {
     bar.dataset.value = value;
-    bar.style.setProperty('--bar-height', `${value / max * 100}%`);
     const number = document.createElement('span');
     number.className = 'bubble-demo__value';
     number.textContent = value;
@@ -160,7 +160,7 @@ export async function createCourseAlgorithmDemo(type) {
     const max = Math.max(1, ...values);
     board.style.setProperty('--bar-count', values.length);
     bars = values.map(value => makeBar(value, max));
-    gaps = moving ? values.map(() => makeBar(null, max)) : [];
+    gaps = moving ? values.map(value => makeBar(value, max, true)) : [];
     indices = values.map((_, index) => {
       const label = document.createElement('span');
       label.className = 'bubble-demo__index';
@@ -216,7 +216,8 @@ export async function createCourseAlgorithmDemo(type) {
   function render(animate = false) {
     const frame = frames[position];
     const { active = [], marks = {}, range, found } = frame;
-    const ordered = frame.order.map((id, index) => id === null ? gaps[index] : bars[id]);
+    // 空き位置が左へ移っても、tmp に退避した棒と同じ高さの点線を使う。
+    const ordered = frame.order.map(id => id === null ? gaps[frame.held] : bars[id]);
     placeBars(ordered, animate);
 
     ordered.forEach((bar, index) => {

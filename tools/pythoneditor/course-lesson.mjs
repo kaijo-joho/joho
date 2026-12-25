@@ -81,7 +81,7 @@ export function matchesCourseExampleRun(step, code, result) {
 function loadArrayDemo(type, fallback, { arrayDemoGuide, arrayDemoFallbackGuide }) {
   const host = document.createElement('div');
   host.append(fallback);
-  import('./course-bubble-sort.mjs?v=course-array-demos2')
+  import('./course-bubble-sort.mjs?v=course-array-demos3')
     .then(({ createCourseAlgorithmDemo }) => createCourseAlgorithmDemo(type))
     .then(demo => {
       host.replaceChildren(demo);
