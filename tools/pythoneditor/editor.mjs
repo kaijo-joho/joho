@@ -2,7 +2,7 @@ import { allowTabFocusWithEscape } from './code-keyboard.mjs?v=astra-max-fixes1'
 import { LIMITS, APP, FORMAT, DRAFT_FILE_LIMITS, questionKey, validId, validateCatalog, validateDraft, stdinLines, readWorkVersion, newWorkVersion } from './core.mjs?v=20261220-work-history-fixes';
 import { demoCatalog } from './demo.mjs?v=20261218-lesson-code1';
 import { PY21_DEMO_SET, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks,
-  py21PracticeSteps, py21PracticeParent, py21PracticeRef, py21PracticeTrialIndex } from './demo-py21.mjs?v=20261223-practice-check-drafts';
+  py21PracticeSteps, py21PracticeParent, py21PracticeRef, py21PracticeTrialIndex } from './demo-py21.mjs?v=example-spacing1';
 import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261220-stage2';
 import { DraftStore, draftFileParts } from './storage.mjs?v=astra-max-fixes1';
 import { PythonRunner } from './runner.mjs?v=20261220-stage2';
@@ -21,7 +21,8 @@ import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
   productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=py47-1';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=py47-1';
+import { createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=example-spacing1';
+import { operatorSpacingTip } from './example-spacing.mjs';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
 import { studyGuidance } from './course-study-guidance.mjs?v=senpai-symbol-tips1';
@@ -845,6 +846,9 @@ function renderExampleChecks(next, isLast) {
         : '上の見本と見比べて、コードや出力の違いを確かめましょう。';
     } else if (singleCheck && cases[0].passed && work?.[0]?.passed === false) {
       message = '今回の作業版は未確認です。';
+    } else if (diagnosis?.examplePassed) {
+      const model = lessonStep(question)?.modelCode ?? courseExampleCode()?.querySelector('code')?.textContent;
+      message = operatorSpacingTip(diagnosis.code, model);
     }
     setStatusText(feedback, message, review ? 'warning' : 'info');
     feedback.hidden = !message;
@@ -3216,7 +3220,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry] = await Promise.all([
-        import('./production-course.mjs?v=py47-1'), import('./course-retry.mjs?v=20261220-work-history-fixes')
+        import('./production-course.mjs?v=example-spacing1'), import('./course-retry.mjs?v=20261220-work-history-fixes')
       ]);
       setupCourseRetry(retry);
       const { py21ValidationLessonSet } = productionTest.id === 'py21'

@@ -1,4 +1,5 @@
 import { questionKey } from './core.mjs';
+import { exampleLayout } from './example-spacing.mjs';
 import { lessonCode, renderLessonBlocks } from './py21-lesson.mjs?v=20261220-stage2';
 import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=course-array-demos2';
 
@@ -56,10 +57,7 @@ function readOnlyCode(block, code) {
 }
 
 function normalizeExample(code) {
-  // コメントは判定から外す。引用符内の # や字下げはそのまま扱う。
-  const stringsAndComments = /"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|#[^\n]*/g;
-  return code.replace(stringsAndComments, token => token.startsWith('#') ? '' : token)
-    .split(/\r?\n/).map(line => line.trimEnd()).filter(line => line.trim()).join('\n');
+  return exampleLayout(code, { ignoreComments: true }).key;
 }
 
 export function matchesCourseExample(step, code) {

@@ -114,6 +114,25 @@ try {
     assert.equal(await page.locator('#topbar').evaluate(bar => document.body.firstElementChild === bar.parentElement), true);
     console.log(unit.id, counts.join('/'), '両方の表示を確認');
   }
+  const addition = await openPractice('py11', 'demo-py11-step-4e55b703');
+  const feedback = page.locator('#course-example-feedback');
+  assert.equal(addition, '123 + 456');
+  await codeEditor.evaluate(node => node.CodeMirror.setValue('123+456'));
+  await page.locator('#run').click();
+  await earnedStar.waitFor({ timeout: 60000 });
+  assert.equal((await page.locator('#output').textContent()).trim(), '579');
+  assert.equal(await feedback.getAttribute('data-tone'), 'info');
+  assert.match(await feedback.innerText(), /1行目の「\+」の前後に半角スペース/);
+  await page.reload();
+  await earnedStar.waitFor();
+  assert.equal(await codeEditor.evaluate(node => node.CodeMirror.getValue()), '123+456');
+  await codeEditor.evaluate((node, model) => node.CodeMirror.setValue(model), addition);
+  await page.locator('#run').click();
+  await page.waitForFunction(() => document.querySelector('#output').textContent.trim() === '579' &&
+    document.querySelector('#run').dataset.state === 'run', null, { timeout: 60000 });
+  assert.ok(await feedback.isHidden());
+  console.log('PASS py11 演算子の空白なしで★と助言、再読込でコード復元、見本どおりなら助言なし');
+
   await openPractice('py11', 'demo-py11-step-57e939c3');
   const trace = await material.locator('pre.result code').last().textContent();
   assert.match(trace, /File "<コード>", line 1/);

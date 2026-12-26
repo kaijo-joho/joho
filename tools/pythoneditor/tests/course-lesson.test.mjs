@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { matchesCourseExample, matchesCourseExampleRun } from '../course-lesson.mjs';
+import { operatorSpacingTip } from '../example-spacing.mjs';
 import { studyGuidance } from '../course-study-guidance.mjs';
 import { keyboardSymbolLabel, keyboardTipText, studyKeyboardSymbol } from '../course-keyboard.mjs';
 
@@ -9,6 +10,41 @@ const expectedException = { name: 'KeyError', message: "'大学生'" };
 const step = { modelCode, expectedException };
 const success = { outcome: 'success' };
 const raised = { outcome: 'error', diagnostics: expectedException };
+
+test('演算子の左右どちらの半角空白を省いても合格し、見本で空ける箇所だけ助言する', () => {
+  for (const op of ['=', '+=', '-=', '*=', '/=', '//=', '%=', '**=', '+', '-', '*', '/', '//', '%', '**',
+    '==', '!=', '<', '<=', '>', '>=', '<<', '>>', '&', '|', '^']) {
+    const modelCode = 'a = 5\nb = 2\na ' + op + ' b';
+    for (const actual of [op, op + ' ', ' ' + op, ' ' + op + ' ']) {
+      const code = '# メモ\n\na = 5\nb = 2\na' + actual + 'b # ここを比較';
+      assert.ok(matchesCourseExampleRun({ modelCode }, code, success), code);
+      const tip = operatorSpacingTip(code, modelCode);
+      if (actual === ' ' + op + ' ') assert.equal(tip, '');
+      else assert.ok(tip.includes('5行目の「' + op + '」の前後に半角スペース'), tip);
+    }
+  }
+  const source = 'x = -1\nprint("a+b", x, end="") #a*b';
+  assert.equal(operatorSpacingTip(source, source), '');
+  assert.equal(operatorSpacingTip('x = -1\nprint("a+b", x, end="")', source), '');
+  assert.ok(matchesCourseExample({ modelCode: source }, source.replace(' = -', '=-')));
+  assert.ok(matchesCourseExample({ modelCode: 'x = 1', legacyModelCode: 'x = 2' }, 'x=2'));
+  assert.ok(matchesCourseExample({ modelCode: 'x = 1', previousModelCode: 'x = 3' }, 'x=3'));
+});
+
+test('演算子の変更・分割、字下げ、文字列の空白、確認条件の違いは見逃さない', () => {
+  for (const [modelCode, code] of [
+    ['123 + 456', '123-456'], ['123 + 456', '579'], ['1 + 2', '1\t+\t2'],
+    ['x ** 2', 'x * * 2'], ['x // 2', 'x / / 2'], ['x >= 2', 'x > = 2'],
+    ['if x > 0:\n    x += 1', 'if x>0:\n  x+=1'],
+    ['x = (1\n    + 2)', 'x=(1\n  +2)'], ['x = 1', 'x=1; print(x)'],
+    ['print("a + b")', 'print("a+b")'], ["print('# a = b')", "print('# a=b')"],
+    ['print("a\\" + b")', 'print("a\\"+b")'], ['s = """a\nb + c"""', 's="""a\nb+c"""'],
+    ['s = "x" + " y"', 's="x"+"y"'], ['print(1, 2)', 'print(1,2)']
+  ]) assert.equal(matchesCourseExample({ modelCode }, code), false, code);
+  const addition = { modelCode: '123 + 456', expectedStdout: '579' };
+  for (const run of [{ ...success, programStdout: '578' }, { ...success, truncated: true, programStdout: '579' },
+    { outcome: 'stopped' }, raised]) assert.equal(matchesCourseExampleRun(addition, '123+456', run), false);
+});
 
 test('指定した例外と見本コードがともに一致する場合だけ例外の練習に合格する', () => {
   assert.ok(matchesCourseExampleRun(step, modelCode, raised));

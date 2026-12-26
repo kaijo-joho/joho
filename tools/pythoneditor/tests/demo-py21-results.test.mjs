@@ -53,6 +53,24 @@ test('境界値は同じプログラムで比べ、確認済みの出力と★�
   assert.equal(changed[2].passed, false);
 });
 
+test('演算子の空白だけを直したチェックは同じ処理として★と出力をまとめる', () => {
+  const q = question('if');
+  const compact = ages(14).replace(' = ', '=').replace(' < ', '<');
+  const records = [run(q, ages(16), '15歳以上です\n', 1), run(q, compact, '15歳未満です\n', 2),
+    run(q, ages(15), '15歳以上です\n', 3)];
+  const progress = summarizePy21Demo(records, { includeRuns: true });
+  for (const code of [undefined, compact, ages(15)]) {
+    const checks = py21DemoChecks(q, progress, code);
+    assert.deepEqual(checks.map(item => item.passed), [true, true, true]);
+    assert.equal(checks[1].comparison.output, '15歳未満です\n');
+  }
+  assert.equal(records[1].code, compact);
+  for (const code of [compact.replace('14', '14; print(1)'), compact.replace('<', '<='),
+    compact.replace('15歳未満です', '15歳 未満です')]) {
+    assert.equal(py21DemoChecks(q, progress, code)[1].passed, false, code);
+  }
+});
+
 test('達成前も実際の出力を表示し、停止・出力上限の試行は混ざらない', () => {
   const q = question('multiple');
   const sample = 'num = 10\nprint(num % 3)\n';

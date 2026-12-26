@@ -1,4 +1,5 @@
 import { readWorkVersion } from './core.mjs?v=20261220-work-history-fixes';
+import { exampleLayout } from './example-spacing.mjs';
 
 export const PY21_DEMO_SET = 'demo-py21';
 export const PY21_DEMO_VERSION = 'demo-py21-v1';
@@ -225,9 +226,10 @@ function programVariant(code, rule) {
   // 指定した変数の値だけを除き、異なる処理の実行結果を合算しない。
   for (const [name, pattern] of rule.assignments) {
     values[name] = pattern.exec(code)?.[2];
-    variant = variant.replace(pattern, '$1<値>');
+    variant = variant.replace(pattern, '$1{値}');
   }
-  return { variant, values };
+  // 手順の途中で演算子の前後を整えても、同じ処理の試行としてまとめる。
+  return { variant: exampleLayout(variant).key, values };
 }
 
 const comparableOutput = value => value.normalize('NFKC').replace(/[\s,、。．]/gu, '');
