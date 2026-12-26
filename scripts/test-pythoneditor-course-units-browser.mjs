@@ -75,6 +75,25 @@ try {
       assert.equal(await page.locator('#question-id').textContent(), 'demo-' + unit.id + '-' + practice);
       await page.locator('#py21-lesson-material pre.python + .lesson-example-output').first().waitFor({ state: 'attached' });
     }
+    if (unit.id === 'py12') {
+      assert.equal(titles[0], '変数');
+      assert.equal(titles.filter(title => title === '変数の名前の付け方').length, 1);
+      assert.ok(!titles.includes('実習の前に'));
+      const previous = ['be4cd6c8', 'c27020a6', '0dcdec66', '7430b6a6'];
+      for (const suffix of previous) {
+        const oldId = 'demo-py12-step-' + suffix;
+        assert.equal(await stepButton(oldId).count(), 0);
+        await page.goto(site.url + 'lesson-test-py12.html?question=' + oldId);
+        const current = suffix === previous[0] ? '44e9820c' : 'b5ffb3a2';
+        await page.locator('#question-list button[data-question="demo-py12-step-' + current + '"][aria-current="true"]').waitFor({ state:'attached' });
+      }
+      assert.equal(await material.locator('table tr').count(), 4);
+      const keywords = material.locator('details').filter({hasText:'予約語の一覧'});
+      assert.ok(!await keywords.evaluate(el => el.open));
+      await keywords.locator('summary').click();
+      assert.match(await keywords.innerText(), /for, from, global/);
+      assert.match(await material.locator('pre.python code').first().textContent(), /print\(bmi\)/);
+    }
     const marked = markedSteps[unit.id];
     const badges = page.locator('#question-list .course-step-badge');
     assert.deepEqual(await badges.evaluateAll(nodes => [

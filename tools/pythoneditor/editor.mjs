@@ -17,10 +17,10 @@ import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no
 import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=astra-max-fixes1';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
-import { productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
-  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=py47-1';
+import { hasPreviousExerciseSet, productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
+  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=intro-1226';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=practice-input1';
+import { courseStepId, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=intro-1226';
 import { operatorSpacingTip } from './example-spacing.mjs?v=practice-input1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
@@ -520,9 +520,16 @@ function explanationRead(q) {
 function demoProgressLabels(set) {
   const practice = set.questions.filter(isExampleStep);
   const explanations = set.questions.filter(q => q.kind === 'explanation');
+  // 統合前の既読記録も保持し、教員集計と同じ単位で数える。
+  const prior = sourceLesson?.priorReadings ?? [];
+  const covered = prior.filter(q => {
+    const current = set.questions.find(step => step.questionId === courseStepId(q.questionId));
+    return current && (explanationRead(q) ||
+      (current.kind === 'explanation' ? explanationRead(current) : exampleCleared(current)));
+  });
   return {
     practice: `例文練習 ${practice.filter(exampleCleared).length} / ${practice.length} クリア`,
-    reading: `解説 ${explanations.filter(explanationRead).length} / ${explanations.length} 確認済み`
+    reading: `解説 ${explanations.filter(explanationRead).length + covered.length} / ${explanations.length + prior.length} 確認済み`
   };
 }
 function adjacentQuestion(offset) {
@@ -581,7 +588,7 @@ function renderExerciseChecks() {
   const stage = cloudPanel?.activeSession?.stage;
   const edition = $('course-exercise-edition');
   if (!productionCourse?.legacyExercises) {
-    edition.hidden = !stage?.exerciseArchive || !productionTest.exercises.includes(question.setId) || question.setId.endsWith('c');
+    edition.hidden = !stage?.exerciseArchive || !productionTest.exercises.includes(question.setId) || !hasPreviousExerciseSet(question.setId);
     if (!edition.hidden) {
       $('course-exercise-edition-link').textContent = '旧版の下書き・提出を開く';
       productionCourse?.updateExerciseEditionLink();
@@ -1821,6 +1828,10 @@ function courseSenpaiGuide() {
     const guidance = studyGuidance(suggestion, {
       phase, title, instruction, material: body && !body.hidden ? body.textContent.slice(0, 1600) : ''
     });
+    if (course.unit.id === 'py12' && ['read', 'example'].includes(phase)) {
+      guidance.alternatives.unshift('エラーが出たら「エラーを探す」を押して、強調された行か行番号の⚠からヒントを開こう。');
+      guidance.alternatives.push('変数名のつづりや大文字・小文字、引用符の閉じ忘れも確認しよう。');
+    }
     if (phase !== 'compare') {
       const values = [...(instruction ?? '').matchAll(/`([^`]+)`/g)].map(([, part]) => part);
       const code = [studyMaterialCode(body), sample, ...values].join('\n');
@@ -2549,6 +2560,7 @@ function prepareImport(rawEntries, source, confirmationJournal = null, legacySes
   if (productionTest && confirmationJournal) {
     // 例文の確認番号も、この単元で表示できる元の例文と一致する場合に取り込む。
     const known = new Map(catalog.sets.flatMap(set => set.questions.map(q => [questionKey(q), q])));
+    for (const prior of sourceLesson?.priorReadings ?? []) known.set(questionKey(prior), prior);
     const trials = confirmationJournal.trials.filter(trial => known.has(questionKey(trial.source)));
     const trialIds = new Set(trials.map(trial => trial.id));
     const exampleIds = new Set([...known.values()].filter(isExampleStep).map(q => q.questionId));
@@ -2816,7 +2828,7 @@ async function init() {
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
       import('./production-test-ui.mjs?v=exercise-sets1'),
-      import('./production-test-connection.mjs?v=senpai-history-fixes2')
+      import('./production-test-connection.mjs?v=intro-1226')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
     bridge.legacyExercises = !!productionTestExerciseRevision(productionTest.id) && params.get('legacy') === '1';
@@ -2844,7 +2856,7 @@ async function init() {
     ]);
     py21 = rules;
     py21Course = course;
-    const { Py21QuizPanel } = await import('./py21-quiz.mjs?v=astra-max-fixes1');
+    const { Py21QuizPanel } = await import('./py21-quiz.mjs?v=intro-1226');
     py21Quiz = new Py21QuizPanel({
       store: () => confirmationStore, openDialog,
       open: () => {
@@ -2878,7 +2890,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=exercise-sets2')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=intro-1226')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     renderCourseWork: () => {
       renderCourseQuestionWork();
@@ -3207,8 +3219,8 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry, assessment] = await Promise.all([
-        import('./production-course.mjs?v=exercise-sets1'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
-        import('./local-assessment.mjs?v=20261221-exercise-c')
+        import('./production-course.mjs?v=intro-1226'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
+        import('./local-assessment.mjs?v=intro-1226')
       ]);
       studyResults = assessment.studyResults;
       setupCourseRetry(retry);

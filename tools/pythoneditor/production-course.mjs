@@ -1,7 +1,7 @@
-import { productionTestExerciseRevision, productionTestLessonPage, productionTestLocation,
-  productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=py47-1';
+import { hasPreviousExerciseSet, productionTestExerciseRevision, productionTestLessonPage, productionTestLocation,
+  productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=intro-1226';
 import { CourseActivities } from './course-activities.mjs?v=practice-input1';
-import { createCourseStepBadge } from './course-lesson.mjs?v=practice-input1';
+import { courseStepId, createCourseStepBadge } from './course-lesson.mjs?v=intro-1226';
 import { questionKey } from './core.mjs';
 
 const $ = id => document.getElementById(id);
@@ -336,7 +336,7 @@ export class ProductionCourse {
   }
 
   makeTabs() {
-    const exercises = this.unit.exercises.filter(id => !this.legacyExercises || !id.endsWith('c'));
+    const exercises = this.unit.exercises.filter(id => !this.legacyExercises || hasPreviousExerciseSet(id));
     const groups = this.unit.difficulty === 'extension' && !exercises.length && !this.unit.quizzes.length
       ? { lesson: [] }
       : { lesson: [], exercises, quiz: this.unit.quizzes };
@@ -402,7 +402,7 @@ export class ProductionCourse {
   start(request, tab, quiz) {
     const linked = request.set || request.question || request.version;
     const linksToExercise = this.unit.exercises.includes(request.set) || request.set === 'practice-' + this.unit.id ||
-      (!request.set && request.question && !this.steps(this.lesson).some(q => q.questionId === request.question));
+      (!request.set && request.question && !this.steps(this.lesson).some(q => q.questionId === courseStepId(request.question)));
     const remembered = this.host.position('tab')?.tab;
     let initial = 'lesson';
     if (productionTestTabs.includes(tab)) initial = tab;
@@ -482,6 +482,7 @@ export class ProductionCourse {
   open(tab, target = {}) {
     this.closeNarrowList();
     if (!this.tabs.some(button => button.dataset.tab === tab)) tab = 'lesson';
+    if (tab === 'lesson' && target.question) target = { ...target, question: courseStepId(target.question) };
     if (tab === 'quiz') {
       const quizzes = this.host.quizzes();
       const saved = this.host.position('quiz')?.quiz;
@@ -506,7 +507,8 @@ export class ProductionCourse {
         const position = target.question || target.version ? target :
           this.host.position(set.setId) || (remembered?.set === set.setId ? remembered : {});
         const steps = this.steps(set);
-        const question = steps.find(q => matchesQuestion(q, position));
+        const resolved = tab === 'lesson' ? { ...position, question: courseStepId(position.question) } : position;
+        const question = steps.find(q => matchesQuestion(q, resolved));
         if (!question && (target.question || target.version)) this.host.notice('指定した問題・版を確認できません。このセットの先頭を表示します。', 'warning');
         this.host.openQuestion(set, question || set.questions[0] || steps[0]);
         return;

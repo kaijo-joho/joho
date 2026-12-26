@@ -33,6 +33,10 @@ const reviewedExerciseVersions = new Map([
   ['py53', '20261219-py53-reviewed1']
 ]);
 
+export function hasPreviousExerciseSet(setId) {
+  return setId === 'py11c' || !setId?.endsWith('c');
+}
+
 export function productionTestExerciseRevision(unitId) {
   return reviewedExerciseVersions.get(unitId);
 }
@@ -40,6 +44,7 @@ export function productionTestExerciseRevision(unitId) {
 // 公開レッスンだけの更新では、学校向けの演習版や保存キーを変更しない。
 export function productionTestEditorRevision(unitId) {
   if (unitId === 'py47') return 'py47-1';
+  if (unitId === 'py11' || unitId === 'py12') return 'intro-1226';
   return productionTestUnit(unitId) ? '20261222-practice-review' : undefined;
 }
 
@@ -91,8 +96,9 @@ export function productionTestEditorURL(entryURL) {
     const version = editor.searchParams.get('version');
     const importedExercise = ['py22', 'py23', 'py24', 'py25', 'py31', 'py32', 'py41', 'py42', 'py43', 'py44', 'py45', 'py51', 'py52', 'py53'].includes(unit.id) && unit.exercises.includes(setId) &&
       version === 'colab-import-20261014-v1';
-    const oldPy11 = unit.id === 'py11' && ['py11a','py11b'].includes(setId) && version === setId + '-20261222-v1';
-    if (!setId?.endsWith('c') &&
+    const oldPy11 = unit.id === 'py11' && (['py11a','py11b'].includes(setId) && version === setId + '-20261222-v1' ||
+      setId === 'py11c' && version === 'py11c-1-20261221-v1');
+    if (hasPreviousExerciseSet(setId) &&
         (entry.searchParams.get('legacy') === '1' || importedExercise || oldPy11)) editor.searchParams.set('legacy', '1');
   }
   return editor;

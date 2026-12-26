@@ -479,6 +479,17 @@ body[data-production-course] #problem-cell > .cell-heading {
   align-items: center;
 }
 body[data-production-course] #problem-cell .problem-meta { display: none; }
+#py21-lesson-material .course-variable-rules th {
+  width: 8.5em;
+  background: var(--bg);
+  vertical-align: top;
+}
+#py21-lesson-material .course-variable-rules td { overflow-wrap: anywhere; }
+.py21-quiz-text > p:last-child:not(:first-child) > em:only-child {
+  color: var(--muted);
+  font-size: .91em;
+  font-style: normal;
+}
 #py21-lesson-material {
   --lesson-code-inset: calc(var(--execution-gutter) + 8px);
   --lesson-line-gutter: linear-gradient(to right,

@@ -199,14 +199,6 @@ const reviseUnit = {
     }
   },
   py12(step) {
-    const introduction = step('be4cd6c8');
-    amendText(introduction, '†', '応用');
-    amendText(introduction, '‡', '発展');
-    const errors = blockMatching(step('be4cd6c8'), 'ul')?.lastElementChild;
-    errors?.replaceChildren('エラーが出たら、出力欄の下の「エラーを探す」を押し、行番号の横の警告マークからヒントを開きましょう。',
-      element('p', '変数名のつづりや大文字・小文字、引用符の閉じ忘れを確認します。',
-        inline('print = 5'), ' のように代入すると、その後の ', inline('print()'), ' で ',
-        inline('TypeError'), ' が出ます。変数名を変えて、もう一度実行しましょう。'));
     const assignment = step('586b82d8');
     blockMatching(assignment, 'p', node => /Google\s+Colaboratoryでは/.test(text(node)))
       ?.replaceChildren('この画面では最後の行に ', inline('a'), ' と書いても値が表示されます。',
@@ -223,29 +215,34 @@ const reviseUnit = {
       failure.blocks.unshift(warning);
     }
     const bmi = step('b5ffb3a2');
-    if (bmi) {
-      bmi.question.title = '変数を使った計算と単位換算';
-      const notes = bmi.blocks.filter(node => isElement(node) && node.matches('p'));
-      notes[1]?.replaceChildren('架空の身長169 cmと体重56 kgを使って、BMIを計算します。',
-        '身長を表す ', inline('height'), ' と体重を表す ', inline('weight'), ' に注目しましょう。');
-      notes[2]?.replaceChildren('身長を100で割って単位をcmからmに直します。体重（kg）を身長（m）の2乗で割った値がBMIです。');
-    }
-    blockMatching(step('c27020a6'), 'p')?.replaceChildren(
-      '変数名（識別子）は英字や日本語の文字、アンダースコア ', inline('_'), ' などで始められます。',
-      '数字は2文字目から使えます。', inline('dog01'), ' や ', inline('_count'), ' は使えますが、',
-      inline('1dog'), ' は使えません。', element('br'), '大文字と小文字は区別され、',
-      inline('age'), ' と ', inline('Age'), ' は別の名前です。');
-    blockMatching(step('0dcdec66'), 'p')?.replaceChildren(
-      'この授業では、英小文字・数字・アンダースコアを使って、値の意味が分かる名前を付けましょう。',
-      '複数の単語を ', inline('_'), ' でつなぐ書き方を ', inline('snake_case'), ' と呼びます。',
-      'たとえば、合計金額なら ', inline('total_price'), '、数学の得点なら ', inline('math_score'), ' と書きます。');
     const reserved = step('7430b6a6');
-    if (reserved) {
-      reserved.question.title = '予約語と組み込みの名前';
+    if (bmi?.sample && reserved) {
+      bmi.question.title = '変数の名前の付け方';
       amendText(reserved, 'finally, for, global', 'finally, for, from, global');
-      blockMatching(reserved, 'p', node => text(node).startsWith('また、アルファベット'))
-        ?.replaceChildren(inline('print'), ' や ', inline('str'), ' はPythonが用意している名前です。',
-          'これらに値を代入すると、同じ実行中に元の機能を呼び出せなくなることがあります。変数には別の名前を使いましょう。');
+      const keywords = blockMatching(reserved, 'p')?.querySelector('tt');
+      const row = (label, ...body) => {
+        const th = element('th', label);
+        th.scope = 'row';
+        return element('tr', th, element('td', ...body));
+      };
+      const rules = element('table', element('tbody',
+        row('使える文字', '英字や日本語の文字、', inline('_'), ' などで始めます。数字は2文字目から使えます。',
+          inline('dog01'), ' や ', inline('_count'), ' は使えますが、', inline('1dog'), ' は使えません。'),
+        row('大文字と小文字', inline('age'), ' と ', inline('Age'), ' は別の名前です。'),
+        row('予約語', inline('if'), ' や ', inline('for'), ' など、Pythonの文法で使う予約語は変数名にできません。'),
+        row('授業での書き方', '英小文字・数字・アンダースコアで意味の分かる名前を付けましょう。',
+          inline('total_price'), ' のように単語を ', inline('_'), ' でつなぐ書き方を ', inline('snake_case'), ' と呼びます。')
+      ));
+      rules.className = 'course-variable-rules';
+      const note = element('p', inline('print'), ' や ', inline('str'), ' は予約語ではありませんが、Pythonが用意している名前です。',
+        inline('print = 5'), ' と代入すると、その後の ', inline('print()'), ' で ', inline('TypeError'), ' が出ます。変数には別の名前を使いましょう。');
+      bmi.blocks.splice(0, bmi.blocks.indexOf(bmi.sample),
+        element('p', '変数には、何を表す値かが分かる名前を付けましょう。'), rules,
+        ...(keywords ? [element('details', element('summary', '予約語の一覧'), element('p', keywords.cloneNode(true)))] : []),
+        note, element('h4', '変数名から計算の意味を読み取る'),
+        element('p', '架空の身長169 cmと体重56 kgを使って、BMIを計算します。身長を表す ', inline('height'),
+          ' と体重を表す ', inline('weight'), ' を見つけましょう。身長を100で割ってcmからmに直し、体重（kg）を身長（m）の2乗で割ります。'));
+      bmi.question.prompt = '見本を入力して実行し、変数 `bmi` に計算結果が入ることを確かめましょう。';
     }
 
     const types = step('61ca0709');

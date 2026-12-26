@@ -3549,7 +3549,7 @@ function passedStudyCases(study, evidence) {
 }
 
 function validateAssessmentPolicy(raw) {
-  only(raw,['schema','engineVersion','rubricVersion','policyHash','questionId','version','kind','checks','ranges','study']);
+  only(raw,['schema','engineVersion','rubricVersion','policyHash','questionId','version','kind','checks','ranges','study','integerExpression']);
   need(raw.schema===1&&raw.engineVersion===LOCAL_ASSESSMENT_ENGINE&&raw.kind==='code'&&HASH.test(raw.policyHash),'判定版を確認してください。');
   safeId(raw.questionId);safeId(raw.version);safeId(raw.rubricVersion);
   need(Array.isArray(raw.checks)&&raw.checks.length>0&&raw.checks.length<=2000&&Array.isArray(raw.ranges)&&raw.ranges.length<=30,'評価項目を確認してください。');
@@ -3577,10 +3577,21 @@ function validateAssessmentPolicy(raw) {
   const study = raw.study === undefined ? undefined : validateStudy(raw.study, checks);
   const coversCases = !ranges.length && checks.every(check => check.kind === 'code') &&
     study?.credit.length === checks.length && study.credit.every(rule => rule.mode === 'all-results');
-  need((ranges.length ? used.size === checks.length : coversCases) &&
+  // 単一の数式だけで答える課題。演算子ごとに1項目、最後に実行結果を1項目とする。
+  const expression = raw.integerExpression;
+  if (expression !== undefined) {
+    only(expression, ['operand', 'operators', 'resultHash']);
+    need(!ranges.length && !study && typeof expression.operand === 'string' && /^[1-9][0-9]{0,14}$/.test(expression.operand) &&
+      Array.isArray(expression.operators) && expression.operators.length > 0 &&
+      new Set(expression.operators).size === expression.operators.length && expression.operators.every(op => ['//', '%', '*'].includes(op)) &&
+      HASH.test(expression.resultHash) && checks.length === expression.operators.length + 1 && checks.every(c => c.kind === 'code'),
+      '数式の判定条件を確認してください。');
+  }
+  need((ranges.length ? used.size === checks.length : coversCases || expression !== undefined) &&
     checks.reduce((sum,check)=>sum+check.points,0)<=100000,'評価項目の対応を確認してください。');
   const policy={schema:1,engineVersion:raw.engineVersion,rubricVersion:raw.rubricVersion,policyHash:raw.policyHash,questionId:raw.questionId,version:raw.version,kind:'code',checks,ranges};
   if (study) policy.study = study;
+  if (expression) policy.integerExpression = clone(expression);
   need(policyDigest(policy)===raw.policyHash,'判定設定のhashが一致しません。');return policy;
 }
 function allFeatures(conditions) { return conditions.flatMap(c=>c.steps.flatMap(s=>s.expressions.flatMap(e=>e.flatMap(a=>a.flatMap(o=>o.flatMap(f=>f)))))); }
@@ -3690,6 +3701,29 @@ function answerWork(source, rule) {
   return { attempted, complete, code: (complete ? lines : edited).join('\n') };
 }
 
+// 実行そのものはエディタが行う。ここでは整数の式と、同じコードの実行記録だけを照合する。
+function checkIntegerExpression(rule, code, run) {
+  const source = answerLines(code).join('\n').trim();
+  const tokens = source.match(/\d(?:_?\d)*|\/\/|\*\*|\S/g) ?? [];
+  let depth = 0, operand = true, valid = !!tokens.length;
+  const operations = new Set();
+  let includesValue = false;
+  for (const token of tokens) {
+    if (operand && token === '(') depth++;
+    else if (operand && /^\d/.test(token)) {
+      if (token.replace(/_/g, '') === rule.operand) includesValue = true;
+      operand = false;
+    } else if (!operand && token === ')' && depth > 0) depth--;
+    else if (!operand && ['//', '%', '*', '**'].includes(token)) {
+      operations.add(token);
+      operand = true;
+    } else { valid = false; break; }
+  }
+  const matched = valid && !depth && !operand && includesValue && run.outcome === 'success';
+  return [...rule.operators.map(op => matched && operations.has(op)),
+    matched && assessmentCodeHash((run.outputText ?? '').trim()) === rule.resultHash];
+}
+
 function evaluateAssessment(rawPolicy,input) {
   const policy=validateAssessmentPolicy(rawPolicy);need(plain(input)&&plain(input.run),'実行記録を確認してください。');
   const code=boundedText(input.code),codeHash=assessmentCodeHash(code),run=input.run;
@@ -3727,9 +3761,13 @@ function evaluateAssessment(rawPolicy,input) {
     const passed = answer.complete && range.work.requires.every(id => statuses.get(id).passed);
     statuses.set(range.lineId, { passed, eligible:true });
   }
-  const onlyStudy = !policy.ranges.length;
-  const emptyStudy = onlyStudy && (!answerLines(code).length || policy.study.starter === studyStarterHash(code));
-  if (emptyStudy || parts && !onlyStudy && work.size === policy.ranges.length &&
+  if (policy.integerExpression) {
+    const results = checkIntegerExpression(policy.integerExpression, code, completed);
+    policy.checks.forEach(({id}, index) => statuses.set(id, { passed:results[index], eligible:true }));
+    if (!answerLines(code).length) diagnostics.push('answer_empty');
+  }
+  const emptyStudy = !policy.ranges.length && policy.study && (!answerLines(code).length || policy.study.starter === studyStarterHash(code));
+  if (emptyStudy || parts && work.size > 0 && work.size === policy.ranges.length &&
       ![...work.values()].some(answer => answer.attempted)) {
     if (emptyStudy) for (const check of policy.checks) statuses.set(check.id, {passed:false,eligible:true});
     diagnostics.push('answer_empty');

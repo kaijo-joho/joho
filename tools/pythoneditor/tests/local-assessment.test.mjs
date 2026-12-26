@@ -491,3 +491,37 @@ test('独立した演習は指定入力の結果で3項目を評価し、元の�
   assert.ok(report([],starter+' # コメント').diagnostics.includes('answer_empty'));
   assert.equal(report([first,second],code+'\n').earned,0);
 });
+
+test('整数式は対象の数、各演算子と実際の出力を照合し、代入や出力の直書きを除外する', () => {
+  const policy = {
+    schema:1, engineVersion:LOCAL_ASSESSMENT_ENGINE, rubricVersion:'sample', version:'sample',
+    questionId:'expression', kind:'code', ranges:[],
+    checks:['quotient','remainder','value'].map(id => ({id,kind:'code',points:1})),
+    integerExpression:{operand:'135',operators:['//','%'],resultHash:assessmentCodeHash('3')}
+  };
+  policy.policyHash = assessmentCodeHash(assessmentCanonical(policy));
+  function grade(code, result='3', extra={}) {
+    const data = input(code, result);
+    Object.assign(data.run, {stdout:''}, extra);
+    const local = evaluateAssessment(policy, data);
+    assert.deepEqual(local, plain(ctx.PythonEditorLocalAssessment.evaluate(policy, data)));
+    assert.equal(local.total,3);
+    assert.equal(local.starTotal,3);
+    assert.equal(local.starEarned,local.earned);
+    return local;
+  }
+  for (const code of ['135 // 10 % 10','(1_35 % 100) // 10', '135%(10**2)//10 # note', '(135 %\n (10 * 10)) // 10']) {
+    assert.equal(grade(code).earned,3);
+  }
+  assert.equal(grade('135 // 10 % 10','4').earned,2);
+  assert.equal(grade('135 % 4 # // 10').earned,2);
+  for (const code of ['3', 'print(135 // 10 % 10)', '135 // 10\n135 % 4', 'x = 135 // 10 % 10', '135 / 10 % 10', '35 // 10 % 10', '"135//10%10"']) {
+    assert.equal(grade(code).earned,0);
+  }
+  for (const extra of [{codeHash:assessmentCodeHash('other')},{outcome:'error'},{truncated:true}]) {
+    assert.equal(grade('135//10%10','3',extra).earned,0);
+  }
+  assert.deepEqual(grade('# 135 // 10 % 10').diagnostics,['answer_empty']);
+  assert.throws(()=>validateAssessmentPolicy({...policy,study:{}}));
+  assert.throws(()=>validateAssessmentPolicy({...policy,integerExpression:{...policy.integerExpression,operators:['//','//']}}));
+});

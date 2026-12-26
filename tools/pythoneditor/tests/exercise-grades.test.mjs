@@ -96,3 +96,19 @@ test('an edited draft or input is not represented as the last graded version', a
   assert.equal(await matchesGrade(row,{code:'y',stdin:'a'}),false);
   assert.equal(await matchesGrade(row,{code:'x',stdin:'b'}),false);
 });
+
+test('単一式に移行したセットでは採点履歴の照会も版別に行う',async()=>{
+  for (const [legacy,expression] of [[false,true],[true,false],[false,false]]) {
+    const fake=client();
+    fake.session.stage={subject:'py11',legacyExercises:legacy};
+    const setId='py11c';
+    fake.session.catalog.sets=[{setId,questions:[{...q,setId}]}];
+    fake.policy=()=>expression?{...policy(),integerExpression:{}}:policy();
+    fake.call=async (name,body)=>{
+      assert.equal(name,'exerciseGrades');
+      assert.deepEqual(body,{scopeId:'test',setId,op:'list',...(legacy?{legacy:true}:expression?{expressionC:true}:{})});
+      return {scopeId:'test',actorKey:'one',setId,rows:[]};
+    };
+    await new ExerciseGrades(fake,()=>true).load(setId);
+  }
+});

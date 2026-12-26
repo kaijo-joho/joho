@@ -1,12 +1,12 @@
 import { questionKey } from './core.mjs';
-import { ExerciseSetPanel } from './exercise-set-ui.mjs?v=sets1';
+import { ExerciseSetPanel } from './exercise-set-ui.mjs?v=intro-1226';
 import { CloudError, GoogleBridge, bridgeURL, codeHash, submissionText, confirmationSubmission } from './cloud.mjs?v=20261215-py21-live1';
 import { ToolsDraftPanel, verifyDraftConnection } from './tools-store-ui.mjs?v=20261220-work-history-fixes';
-import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession, TRIAL_PROTOCOL, TRIAL_KIND } from './trial.mjs?v=20261224-private-advice';
+import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession, TRIAL_PROTOCOL, TRIAL_KIND } from './trial.mjs?v=intro-1226';
 import { authErrors, retryErrors } from './tools-store.mjs?v=20261220-work-history-fixes';
 import { trialConfig } from './trial-config.mjs?v=20261017-school-trial1';
-import { validateAssessmentPolicy, evaluateAssessment, studyResults } from './local-assessment.mjs?v=20261221-exercise-c';
-import { productionTestExpiryMessage } from './production-test-connection.mjs?v=senpai-history-fixes2';
+import { validateAssessmentPolicy, evaluateAssessment, studyResults } from './local-assessment.mjs?v=intro-1226';
+import { productionTestExpiryMessage } from './production-test-connection.mjs?v=intro-1226';
 import { setWorkTooltip } from './course-work-status.mjs?v=20261221-step-icons';
 import { py21TrialVersion } from './confirmation-store.mjs?v=20261215-py21-live1';
 import { PY21_ENGINE, evaluatePy21, py21Evidence } from './py21-assessment.mjs?v=20261215-py21-live1';

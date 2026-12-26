@@ -1,5 +1,5 @@
 import { questionKey } from './core.mjs';
-import { ExerciseGrades, gradedQuestions, matchesGrade } from './exercise-grades.mjs?v=sets1';
+import { ExerciseGrades, gradedQuestions, matchesGrade } from './exercise-grades.mjs?v=intro-1226';
 
 const $ = id => document.getElementById(id);
 const points = row => row.earned + ' / ' + row.total + '点';

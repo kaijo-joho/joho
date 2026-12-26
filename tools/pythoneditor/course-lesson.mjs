@@ -1,7 +1,7 @@
 import { questionKey } from './core.mjs';
 import { exampleLayout } from './example-spacing.mjs?v=practice-input1';
 import { lessonCode, renderLessonBlocks } from './py21-lesson.mjs?v=20261220-stage2';
-import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=practice-input1';
+import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=intro-1226';
 
 const py22Examples = new Map([
   ['while文の例（ループ変数）', 'loop-counter'],
@@ -18,6 +18,15 @@ const arrayDemos = new Map([
   ['py45', 'insertion-sort'],
   ['py46', 'quick-sort']
 ]);
+
+// 旧解説へのリンク・記録を、同じ内容を扱う新しいステップに対応させる。
+const integratedReadings = new Map([
+  ['demo-py12-step-be4cd6c8', 'demo-py12-step-44e9820c'],
+  ['demo-py12-step-c27020a6', 'demo-py12-step-b5ffb3a2'],
+  ['demo-py12-step-0dcdec66', 'demo-py12-step-b5ffb3a2'],
+  ['demo-py12-step-7430b6a6', 'demo-py12-step-b5ffb3a2']
+]);
+export const courseStepId = id => integratedReadings.get(id) ?? id;
 
 function stepDifficulty(text) {
   if (text.includes('‡')) return 'extension';
@@ -165,10 +174,12 @@ export async function loadCourseLesson(unit) {
         url.hash = interactive?.id || groupHeading?.id || groupHeading?.querySelector('[id]')?.id || '';
         const difficulty = stepDifficulty(headingText + title);
         steps.set(questionKey(question), { question, modelCode, url, sample, interactive, blocks: part.blocks, difficulty });
+        if (integratedReadings.has(question.questionId)) continue;
         group.ids.push(question.questionId);
         questions.push(question);
       }
     }
+    if (group.ids.includes('demo-py12-step-b5ffb3a2')) group.title = '(2) 変数の名前の付け方';
     if (group.ids.length) groups.push(group);
   }
   if (!questions.length) throw new Error('公開教材の構成を確認できませんでした。');
@@ -182,6 +193,7 @@ export async function loadCourseLesson(unit) {
   let arrayDemo;
   return {
     set: { setId, title: unit.title, questions },
+    priorReadings: [...steps.values()].map(step => step.question).filter(q => integratedReadings.has(q.questionId)),
     step: q => q ? steps.get(questionKey(q)) : undefined,
     groups,
     material: q => {

@@ -169,7 +169,7 @@ test('returning during a save rechecks the connection after that save finishes',
 
 test('introductory exercise A and B are requested by the updated catalog only', async () => {
   const requests = {
-    py11: {exerciseC:true,introExerciseAB:true,exerciseArchive:true},
+    py11: {exerciseC:true,introExerciseAB:true,exerciseArchive:true,expressionC:true},
     py12: {exerciseC:true,introExerciseAB:true},
     py13: {exerciseC:true,introExerciseAB:true},
     py21: {exerciseC:true}
@@ -187,17 +187,20 @@ test('introductory exercise A and B are requested by the updated catalog only', 
   assert.deepEqual(previous.calls[1].input.body, {exerciseC:true});
 });
 
-test('py11 links to the previous A or B edition use the archive route', async () => {
+test('py11 links to the previous A, B or C edition use the archive route', async () => {
   const entry = 'https://example.test/tools/pythoneditor/production-test-py11.html?tab=exercises&';
   assert.equal(productionTestEditorURL(entry + 'set=py11a&version=py11a-20261222-v1').searchParams.get('legacy'), '1');
   assert.equal(productionTestEditorURL(entry + 'set=py11b&version=py11b-20261222-v1').searchParams.get('legacy'), '1');
   assert.equal(productionTestEditorURL(entry + 'set=py11a&version=py11a-20261222-v2').searchParams.has('legacy'), false);
-  assert.equal(productionTestEditorURL(entry + 'set=py11c&legacy=1').searchParams.has('legacy'), false);
+  assert.equal(productionTestEditorURL(entry + 'set=py11c&legacy=1').searchParams.get('legacy'), '1');
+  assert.equal(productionTestEditorURL(entry + 'set=py11c&version=py11c-1-20261221-v1').searchParams.get('legacy'), '1');
+  assert.equal(productionTestEditorURL(entry + 'set=py11c&version=py11c-1-20261226-v2').searchParams.has('legacy'), false);
+  assert.equal(productionTestEditorURL(entry.replace('py11','py12') + 'set=py12c&legacy=1').searchParams.has('legacy'), false);
   const earlier = network('py11');
   earlier.bridge.unit = productionTestUnit('py11');
   earlier.bridge.legacyExercises = true;
   await earlier.bridge.connect();
-  assert.deepEqual(earlier.calls[1].input.body, {legacyExercises:true,exerciseArchive:true});
+  assert.deepEqual(earlier.calls[1].input.body, {legacyExercises:true,exerciseArchive:true,expressionC:true});
 });
 
 test('an automatic connection rejects a different account or scope before requesting the saved work', async t => {

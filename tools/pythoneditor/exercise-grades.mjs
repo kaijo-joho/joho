@@ -43,6 +43,10 @@ export class ExerciseGrades {
     this.check();
     const { scopeId, actorKey } = this.client.session;
     const edition = this.client.session.stage.legacyExercises ? {legacy:true} : {};
+    // 更新前から開いている画面の旧版Cと、新版Cの採点履歴を区別する。
+    if (setId === 'py11c' && !edition.legacy && this.client.policy(this.sets.get(setId).questions[0])?.integerExpression) {
+      edition.expressionC = true;
+    }
     const result = await this.client.call('exerciseGrades', {scopeId, setId, op, ...edition, ...fields});
     this.check();
     if (op !== 'submit' && (result?.scopeId !== scopeId || result.actorKey !== actorKey || result.setId !== setId)) throw invalid();

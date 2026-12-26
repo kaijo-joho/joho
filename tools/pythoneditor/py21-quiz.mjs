@@ -78,7 +78,9 @@ function appendSample(parent, source, output) {
   }
   if (output) {
     const result = element('pre');
-    result.append(element('code', output));
+    const code = element('code', output);
+    renderQuizBlanks(code);
+    result.append(code);
     sample.append(result);
     joinExampleOutput(program, result);
   }
