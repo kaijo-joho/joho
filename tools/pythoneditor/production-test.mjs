@@ -44,6 +44,7 @@ export function productionTestExerciseRevision(unitId) {
 // 公開レッスンだけの更新では、学校向けの演習版や保存キーを変更しない。
 export function productionTestEditorRevision(unitId) {
   if (unitId === 'py47') return 'py47-1';
+  if (['py13', 'py34', 'py46'].includes(unitId)) return 'inline-1226';
   if (unitId === 'py11' || unitId === 'py12') return 'intro-1226';
   return productionTestUnit(unitId) ? '20261222-practice-review' : undefined;
 }

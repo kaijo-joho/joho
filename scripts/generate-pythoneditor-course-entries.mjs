@@ -54,6 +54,12 @@ for (const unit of productionTestUnits) {
     ['<title>Pythonエディタ｜海城情報科</title>', `<title>${title} | Python講座（本番前検証）</title>`],
     ['<body>', '<body data-course-unit-page>']
   ];
+  // 先行して切り替える単元だけ、エディタ形式と同じ読込版を使う。
+  if (['py13', 'py34', 'py46'].includes(unit.id)) {
+    const script = source.match(/src="editor\.mjs\?v=[\w.-]+"/)?.[0];
+    if (!script) throw new Error('エディタの読込箇所が見つかりません。');
+    replacements.push([script, 'src="editor.mjs?v=' + productionTestEditorRevision(unit.id) + '"']);
+  }
   const page = replacements.reduce((html, [text, value]) => replace(html, text, value), source);
   await output(productionTestLessonPage(unit), page);
 }

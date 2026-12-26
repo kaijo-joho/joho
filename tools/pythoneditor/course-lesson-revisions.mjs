@@ -324,19 +324,24 @@ const reviseUnit = {
       blockMatching(example, 'pre.result')?.querySelector('code')?.replaceChildren(typeDisplay(type));
     }
     blockMatching(step('1aea858b'), 'p')?.append(' このエディタでは、最後に書いた式の値が出力欄に表示されます。',
-      inline(typeDisplay('int')), ' は、調べた値が整数型であることを表します。');
+      inline(typeDisplay('int')), ' は、調べた値が整数型であることを表します。',
+      '小数なら ', inline('type(1.66)'), ' の表示は ', inline(typeDisplay('float')), ' です。');
+
+    step('deedf8ae')?.blocks.unshift(element('p', inline('"18"'), ' も ', inline('"Hydrogen"'), ' も文字列です。',
+      '引用符の有無で、前の見本の ', inline('18'), ' とどう違うかを確かめましょう。'));
+    step('c42301cc')?.blocks.unshift(element('p', inline('a = 123'), ' の直後に ', inline('print(type(a))'),
+      ' を実行すると ', inline(typeDisplay('int')), ' と表示されます。', inline('str(a)'), ' で文字列に変換し、',
+      inline('a'), ' に入れ直した後の型を調べましょう。'));
 
     const input = step('92b9d48f');
+    const conversion = step('6b846db0');
+    let inputExamples = [];
     if (input) {
-      input.question.prompt = '最初の見本をコード欄に書いて実行し、出力欄で名前を入力してEnterを押しましょう。';
+      input.question.prompt = '見本をコード欄に書いて実行し、出力欄で名前を入力してEnterを押しましょう。';
       const paragraphs = input.blocks.filter(node => isElement(node) && node.matches('p'));
       paragraphs[0]?.replaceChildren(inline('input()'), ' は質問を表示して入力を待ちます。Enterを押すと、入力した文字列を返します。',
-        '出力例では「サトシ」と入力しました。質問のすぐ後に名前が表示されます。');
-      if (input.sample) input.blocks.splice(input.blocks.indexOf(input.sample), 0, element('h4', '★の対象　名前を入力する見本'));
+        '例では「サトシ」と入力しました。', inline('print("\\n")'), ' では文字列の改行と ', inline('print()'), ' の末尾の改行で空行が2行入ります。');
       const firstNote = paragraphs[1];
-      if (firstNote) input.blocks.splice(input.blocks.indexOf(firstNote), 0,
-        element('p', inline('print("\\n")'), ' では、文字列の改行と ', inline('print()'), ' の末尾の改行で空行が2行入ります。'),
-        element('h4', '参考　同じ入力で型を比べる'));
       firstNote?.replaceChildren('次の3例は、それぞれ ', inline('18'), ' と入力した場合です。',
         '数字を入力しても、', inline('input()'), ' が返すのは文字列です。');
       paragraphs[2]?.replaceChildren('整数として計算するときは ', inline('int()'), '、小数も扱うときは ', inline('float()'),
@@ -350,12 +355,12 @@ const reviseUnit = {
       ];
       const results = input.blocks.filter(node => isElement(node) && node.matches('pre.result'));
       outputs.forEach((value, i) => results[i]?.querySelector('code')?.replaceChildren(value));
+      if (conversion && firstNote) inputExamples = input.blocks.splice(input.blocks.indexOf(firstNote));
     }
 
     const io = blockMatching(step('e5bf5e80'), 'table');
     io?.rows[1]?.cells[3]?.replaceChildren(inline('Hello!'), ' を表示。戻り値は ', inline('None'));
     io?.rows[2]?.cells[3]?.replaceChildren('入力した文字列が ', inline('text'), ' に入る');
-    const conversion = step('6b846db0');
     amendText(conversion, '数値を整数値にする', '数値や整数を表す文字列を整数にする');
     amendText(conversion, '数値を浮動小数点数にする', '数値や数値を表す文字列を浮動小数点数にする');
     blockMatching(conversion, 'p.small-text')?.replaceChildren('※ 浮動小数点数を渡したときの ', inline('int()'),
@@ -371,6 +376,18 @@ const reviseUnit = {
     amendText(other, '変数の型を返す', '引数の型を返す');
     for (const result of blockMatching(other, 'table')?.querySelectorAll('td:last-child tt') ?? []) {
       if (['int', 'str', 'float'].includes(text(result))) result.textContent = typeDisplay(text(result));
+    }
+
+    if (conversion) {
+      conversion.question.title = '入出力と型変換';
+      conversion.blocks = [...step('7d25ea22').blocks, element('h4', '表示する・入力を受け取る'),
+        ...step('e5bf5e80').blocks, element('h4', '値の型を変換する'), ...conversion.blocks,
+        ...(inputExamples.length ? [element('h4', '同じ入力で型を比べる'), ...inputExamples] : [])];
+    }
+    if (other && format) {
+      other.question.title = '文字列と数値を扱う関数';
+      other.blocks = [element('h4', '文字列と書式'), ...format.blocks, element('h4', '型や数値を調べる'), ...other.blocks,
+        element('p', inline('abs()'), ' は絶対値を返します。次の例題で、値を返すことと画面に表示することを比べましょう。')];
     }
 
     const first = step('4d7bc64b'), second = step('117da66e');

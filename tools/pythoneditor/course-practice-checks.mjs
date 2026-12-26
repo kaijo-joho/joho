@@ -18,6 +18,7 @@ export function practiceSteps(item) {
   return steps.every(step => isText(step?.label) &&
     (step.statistic === undefined ? isText(step.output) : step.output === undefined && step.statistic === 'pi-estimates') &&
     (step.tail === undefined || step.tail === true && step.statistic === undefined) &&
+    (step.head === undefined || step.head === true && step.tail === undefined && step.statistic === undefined) &&
     (step.inputs === undefined || Array.isArray(step.inputs) && step.inputs.every(input => typeof input === 'string')) &&
     (step.codeLines === undefined || Array.isArray(step.codeLines) && step.codeLines.every(isText))) ? steps : [];
 }
@@ -63,6 +64,6 @@ export function matchesPracticeStep(step, result) {
   const actual = outputLines(result.programStdout);
   if (step.statistic === 'pi-estimates') return matchesPiEstimates(actual);
   const expected = outputLines(step.output);
-  const lines = step.tail ? actual.slice(-expected.length) : actual;
+  const lines = step.tail ? actual.slice(-expected.length) : step.head ? actual.slice(0, expected.length) : actual;
   return lines.length === expected.length && expected.every((text, index) => lines[index] === text);
 }

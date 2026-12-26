@@ -15,7 +15,7 @@ const material = page.locator('#py21-lesson-material');
 const earnedStar = page.locator('#course-example-check .py21-check-star[data-complete=true]');
 const markedSteps = {
   py12: { counts: [13, 0], id: 'e603fd45', label: '応用' },
-  py13: { counts: [9, 4], id: '4d7bc64b', label: '発展' },
+  py13: { counts: [6, 4], id: '4d7bc64b', label: '発展' },
   py24: { counts: [2, 0], id: '7d20dec9', label: '応用' },
   py31: { counts: [1, 0], id: '7ee31666', label: '応用' }
 };
@@ -208,7 +208,7 @@ try {
   await openPractice('py13', 'demo-py13-step-1aea858b');
   assert.equal(await material.locator('pre.result code').textContent(), "<class 'int'>");
   const typeSteps = page.locator('#question-list button').filter({ hasText: 'type関数' });
-  assert.deepEqual(await typeSteps.locator('.course-step-badge').allTextContents(), Array(6).fill('応用'));
+  assert.deepEqual(await typeSteps.locator('.course-step-badge').allTextContents(), Array(3).fill('応用'));
   const typeBadge = page.locator('#question-title .course-step-badge');
   const tooltip = page.locator('.joho-tip.show');
   await typeBadge.hover();
@@ -226,10 +226,42 @@ try {
   await page.locator('body > .joho-tip').waitFor({ state:'attached' });
   const nameCode = await openPractice('py13', 'demo-py13-step-92b9d48f');
   const transcripts = await material.locator('pre.result code').allTextContents();
-  assert.deepEqual(transcripts.slice(1), [
+  assert.equal(transcripts.length, 1);
+  assert.equal(await material.locator('pre.python').count(), 1);
+  assert.equal(await material.locator(':scope > .lesson-example:last-child').count(), 1);
+  await chooseStep('demo-py13-step-6b846db0');
+  assert.equal(await material.locator('table').count(), 2);
+  assert.deepEqual(await material.locator('pre.result code').allTextContents(), [
     "整数を入力してください: 18\n<class 'str'>", "整数を入力してください: 18\n<class 'int'>",
     "実数値を入力してください: 18\n<class 'float'>"
   ]);
+  await chooseStep('demo-py13-step-91bb05a0');
+  assert.equal(await material.locator('table').count(), 2);
+  assert.match(await material.innerText(), /abs\(/);
+  const order = await page.locator('#question-list button[data-question]').evaluateAll(nodes => nodes.map(b => b.dataset.question));
+  const reading = order.indexOf('practice-py13-1');
+  assert.ok(reading > 0);
+  assert.equal(order[reading - 1], 'demo-py13-step-91bb05a0');
+  assert.equal(order[reading + 1], 'demo-py13-step-4d7bc64b');
+  for (const [from, to] of [['7d25ea22', '6b846db0'], ['e5bf5e80', '6b846db0'], ['43e03884', '91bb05a0']]) {
+    await page.goto(site.url + 'lesson-test-py13.html?question=demo-py13-step-' + from);
+    await page.locator('#question-list button[data-question="demo-py13-step-' + to + '"][aria-current="true"]').waitFor({ state:'attached' });
+  }
+  const old = 'demo-py13-step-def03745';
+  const oldCode = await openPractice('py13', old);
+  assert.equal(await stepButton(old).count(), 0);
+  await codeEditor.evaluate((node, code) => node.CodeMirror.setValue(code), oldCode);
+  await page.locator('#run').click();
+  await earnedStar.waitFor();
+  await codeEditor.evaluate(node => node.CodeMirror.setValue('# 前の下書き'));
+  await page.locator('#py21-demo-next').click();
+  await page.locator('#course-progress-open').click();
+  const references = page.locator('.course-progress-list button').filter({ hasText: 'type関数　小数の型' });
+  assert.match(await references.textContent(), /★1\/1/);
+  await references.click();
+  await earnedStar.waitFor();
+  assert.equal(await codeEditor.evaluate(node => node.CodeMirror.getValue()), '# 前の下書き');
+  await chooseStep('demo-py13-step-92b9d48f');
   await codeEditor.evaluate((node, code) => node.CodeMirror.setValue(code), nameCode);
   await page.locator('#run').click();
   const field = page.locator('#input-line');

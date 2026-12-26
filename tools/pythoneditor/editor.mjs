@@ -18,9 +18,9 @@ import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAG
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { hasPreviousExerciseSet, productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
-  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=intro-1226';
+  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=inline-1226';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { courseStepId, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=intro-1226';
+import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=inline-1226';
 import { operatorSpacingTip } from './example-spacing.mjs?v=practice-input1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
@@ -469,7 +469,7 @@ function lessonStep(q) {
   return py21LessonStep(lessonReference(q)) || sourceLesson?.step(q);
 }
 function isOptionalLessonStep(q) {
-  return lessonStep(q)?.difficulty === 'extension';
+  return !!referenceParent(q?.questionId) || lessonStep(q)?.difficulty === 'extension';
 }
 function isExampleStep(q) {
   return isPy21DemoQuestion(lessonReference(q)) || sourceLesson?.step(q)?.question.kind === 'code';
@@ -518,7 +518,9 @@ function explanationRead(q) {
   return demoRead[questionKey(q)]?.answer === 'read';
 }
 function demoProgressLabels(set) {
-  const practice = set.questions.filter(isExampleStep);
+  const examples = set.questions.filter(isExampleStep);
+  const practice = examples.filter(q => !referenceParent(q.questionId));
+  const references = examples.filter(q => referenceParent(q.questionId));
   const explanations = set.questions.filter(q => q.kind === 'explanation');
   // 統合前の既読記録も保持し、教員集計と同じ単位で数える。
   const prior = sourceLesson?.priorReadings ?? [];
@@ -528,20 +530,23 @@ function demoProgressLabels(set) {
       (current.kind === 'explanation' ? explanationRead(current) : exampleCleared(current)));
   });
   return {
-    practice: `例文練習 ${practice.filter(exampleCleared).length} / ${practice.length} クリア`,
+    practice: `例文練習 ${practice.filter(exampleCleared).length} / ${practice.length} クリア` +
+      (references.length ? `　以前の例文 ★${references.filter(exampleCleared).length}/${references.length}` : ''),
     reading: `解説 ${explanations.filter(explanationRead).length + covered.length} / ${explanations.length + prior.length} 確認済み`
   };
 }
 function adjacentQuestion(offset) {
   const steps = productionCourse ? productionCourse.steps(selectedSet) : selectedSet?.questions;
   const active = productionCourse?.activePractice;
+  const parent = !active && referenceParent(question?.questionId);
+  if (parent) return offset > 0 ? steps?.find(q => q.questionId === parent) : undefined;
   const index = (active ? steps?.findIndex(step => step.questionId === active) : steps?.indexOf(question)) ?? -1;
   return index >= 0 ? steps[index + offset] : undefined;
 }
 function renderPracticeReminder() {
   const questions = selectedSet.questions;
   const index = questions.indexOf(question);
-  const earlierPractice = index > 0 && lessonStep(question)
+  const earlierPractice = index > 0 && !referenceParent(question.questionId) && lessonStep(question)
     ? questions.slice(0, index).find(q => isExampleStep(q) && !isOptionalLessonStep(q) && !exampleCleared(q))
     : undefined;
   const reminder = $('py21-practice-warning');
@@ -843,7 +848,8 @@ function renderExampleChecks(next, isLast) {
   const nextButton = $('py21-demo-next');
   nextButton.hidden = isLast;
   nextButton.disabled = !next;
-  nextButton.textContent = isOptionalLessonStep(question) && passed < cases.length
+  nextButton.textContent = referenceParent(question.questionId) ? '関連する例文へ戻る'
+    : isOptionalLessonStep(question) && passed < cases.length
     ? 'スキップして次へ' : '次のステップへ';
   if (productionCourse) {
     const feedback = $('course-example-feedback');
@@ -962,7 +968,11 @@ async function markExplanationRead() {
   markingRead = true;
   renderExplanationAction(adjacentQuestion(1));
   try {
-    if (!explanationRead(step)) await journal.setResponse(questionKey(step), { answer: 'read' });
+    // 1-3 の解説は、統合前の項目単位で集計する保存先にも既読を残す。
+    const included = sourceLesson?.priorReadings?.filter(q => courseStepId(q.questionId) === step.questionId) ?? [];
+    for (const part of [...included, step]) {
+      if (journal.response(questionKey(part))?.answer !== 'read') await journal.setResponse(questionKey(part), { answer: 'read' });
+    }
     if (journal.lastError) showNotice(journal.lastError.message, true);
     if (question === step && (!productionCourse || productionCourse.canEdit)) moveToStep(adjacentQuestion(1));
   } catch (error) { showNotice(error.message, true); }
@@ -3219,7 +3229,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry, assessment] = await Promise.all([
-        import('./production-course.mjs?v=intro-1226'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
+        import('./production-course.mjs?v=inline-1226'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
         import('./local-assessment.mjs?v=intro-1226')
       ]);
       studyResults = assessment.studyResults;
@@ -3253,11 +3263,12 @@ async function init() {
         lessonDifficulty: q => lessonStep(q)?.difficulty,
         exerciseRating: set => cloudPanel.connected && !trialSuspended ? setRating(set, ratingFor) : null,
         readingCheck: (item, index, confirmed = false) => {
-          // 公開例題の確認状況は端末内に保持し、設問を変更した場合は例題の版を変える。
+          // 公開例題の保存先は維持する。配付された例題の確認印は接続中の本人の領域だけに残す。
           const key = 'course.example.' + item.id + '.' + (item.version ?? '1') + '.' + index;
           try {
-            if (confirmed) publicStore?.last(true, key);
-            return publicStore?.last(undefined, key) === true;
+            const storage = item.access === 'lesson' ? store : publicStore;
+            if (confirmed) storage?.last(true, key);
+            return storage?.last(undefined, key) === true;
           } catch { return false; }
         },
         position: (slot, value) => {

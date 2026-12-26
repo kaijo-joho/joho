@@ -1,7 +1,7 @@
 import { questionKey } from './core.mjs';
 import { exampleLayout } from './example-spacing.mjs?v=practice-input1';
 import { lessonCode, renderLessonBlocks } from './py21-lesson.mjs?v=20261220-stage2';
-import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=intro-1226';
+import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=inline-1226';
 
 const py22Examples = new Map([
   ['while文の例（ループ変数）', 'loop-counter'],
@@ -24,9 +24,20 @@ const integratedReadings = new Map([
   ['demo-py12-step-be4cd6c8', 'demo-py12-step-44e9820c'],
   ['demo-py12-step-c27020a6', 'demo-py12-step-b5ffb3a2'],
   ['demo-py12-step-0dcdec66', 'demo-py12-step-b5ffb3a2'],
-  ['demo-py12-step-7430b6a6', 'demo-py12-step-b5ffb3a2']
+  ['demo-py12-step-7430b6a6', 'demo-py12-step-b5ffb3a2'],
+  ['demo-py13-step-7d25ea22', 'demo-py13-step-6b846db0'],
+  ['demo-py13-step-e5bf5e80', 'demo-py13-step-6b846db0'],
+  ['demo-py13-step-43e03884', 'demo-py13-step-91bb05a0']
 ]);
 export const courseStepId = id => integratedReadings.get(id) ?? id;
+
+// 以前の例文は別の答案。保存・復元・★のキーを統合せず、通常の順路からだけ外す。
+const referenceExamples = new Map([
+  ['demo-py13-step-def03745', 'demo-py13-step-1aea858b'],
+  ['demo-py13-step-1af2d450', 'demo-py13-step-deedf8ae'],
+  ['demo-py13-step-1ae18b2f', 'demo-py13-step-c42301cc']
+]);
+export const referenceParent = id => referenceExamples.get(id);
 
 function stepDifficulty(text) {
   if (text.includes('‡')) return 'extension';
@@ -175,7 +186,7 @@ export async function loadCourseLesson(unit) {
         const difficulty = stepDifficulty(headingText + title);
         steps.set(questionKey(question), { question, modelCode, url, sample, interactive, blocks: part.blocks, difficulty });
         if (integratedReadings.has(question.questionId)) continue;
-        group.ids.push(question.questionId);
+        if (!referenceParent(question.questionId)) group.ids.push(question.questionId);
         questions.push(question);
       }
     }
@@ -186,7 +197,12 @@ export async function loadCourseLesson(unit) {
   reviseCourseLesson(unit.id, steps);
   // 見出しの記号を使って決まった既存のIDは維持し、表示名だけを整える。
   for (const step of steps.values()) {
-    step.difficulty = stepDifficulty(step.question.title) || step.difficulty;
+    if (referenceParent(step.question.questionId)) {
+      step.difficulty = '';
+      const note = document.createElement('p');
+      note.textContent = '以前の例文練習です。ここでの練習は任意です。';
+      step.blocks.unshift(note);
+    } else step.difficulty = stepDifficulty(step.question.title) || step.difficulty;
     if (step.difficulty) step.question.title = step.question.title.replace(/[†‡]/g, '').trim();
   }
   const arrayDemoId = arrayDemos.get(unit.id);

@@ -1,7 +1,7 @@
 import { hasPreviousExerciseSet, productionTestExerciseRevision, productionTestLessonPage, productionTestLocation,
-  productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=intro-1226';
-import { CourseActivities } from './course-activities.mjs?v=practice-input1';
-import { courseStepId, createCourseStepBadge } from './course-lesson.mjs?v=intro-1226';
+  productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=inline-1226';
+import { CourseActivities, lessonReviewParent } from './course-activities.mjs?v=inline-1226';
+import { courseStepId, referenceParent, createCourseStepBadge } from './course-lesson.mjs?v=inline-1226';
 import { questionKey } from './core.mjs';
 
 const $ = id => document.getElementById(id);
@@ -323,15 +323,16 @@ export class ProductionCourse {
     if (!lesson && set.setId !== this.practiceExerciseSet?.setId) return [];
     return this.activities.items().filter(item => item.kind === (lesson ? 'example' : 'exercise')).map(activity => ({
       questionId: 'practice-' + activity.id, title: activity.title, activity,
-      after: lesson ? (set.questions[activity.step - 1] ?? set.questions.at(-1))?.questionId : undefined
+      after: lesson ? activity.afterId ?? (set.questions[activity.step - 1] ?? set.questions.at(-1))?.questionId : undefined
     }));
   }
 
-  steps(set) {
+  steps(set, { includeReferences = false } = {}) {
     if (!set) return [];
     const extras = this.extraSteps(set);
     return set.setId === this.lessonId
-      ? set.questions.flatMap(question => [question, ...extras.filter(step => step.after === question.questionId)])
+      ? set.questions.filter(q => includeReferences || !referenceParent(q.questionId))
+        .flatMap(question => [question, ...extras.filter(step => step.after === question.questionId)])
       : [...set.questions, ...extras];
   }
 
@@ -402,7 +403,8 @@ export class ProductionCourse {
   start(request, tab, quiz) {
     const linked = request.set || request.question || request.version;
     const linksToExercise = this.unit.exercises.includes(request.set) || request.set === 'practice-' + this.unit.id ||
-      (!request.set && request.question && !this.steps(this.lesson).some(q => q.questionId === courseStepId(request.question)));
+      (!request.set && request.question && !lessonReviewParent(this.unit.id, request.question) &&
+        !this.steps(this.lesson, { includeReferences: true }).some(q => q.questionId === courseStepId(request.question)));
     const remembered = this.host.position('tab')?.tab;
     let initial = 'lesson';
     if (productionTestTabs.includes(tab)) initial = tab;
@@ -506,9 +508,16 @@ export class ProductionCourse {
       if (set) {
         const position = target.question || target.version ? target :
           this.host.position(set.setId) || (remembered?.set === set.setId ? remembered : {});
-        const steps = this.steps(set);
+        const steps = this.steps(set, { includeReferences: true });
         const resolved = tab === 'lesson' ? { ...position, question: courseStepId(position.question) } : position;
         const question = steps.find(q => matchesQuestion(q, resolved));
+        // 配付前の直リンクは公開の直前ステップで待つ。別のステップを開いた場合は予約を取り消す。
+        const parent = tab === 'lesson' && !question && lessonReviewParent(this.unit.id, resolved.question);
+        if (parent && this.host.needsConnection()) {
+          this.host.openQuestion(set, set.questions.find(q => q.questionId === parent) ?? set.questions[0]);
+          this.pending = resolved;
+          return;
+        }
         if (!question && (target.question || target.version)) this.host.notice('指定した問題・版を確認できません。このセットの先頭を表示します。', 'warning');
         this.host.openQuestion(set, question || set.questions[0] || steps[0]);
         return;
@@ -580,6 +589,13 @@ export class ProductionCourse {
     const nextExercise = this.tab === 'exercises' && nextSet;
     const continueButton = $('course-continue');
     continueButton.classList.remove('primary');
+    if (step.activity?.afterId && !last) {
+      const next = steps[steps.findIndex(q => q.questionId === step.questionId) + 1];
+      $('course-next-activity').hidden = false;
+      continueButton.textContent = '次のステップへ';
+      continueButton.onclick = () => this.open('lesson', { set: set.setId, question: next.questionId });
+      return;
+    }
     $('course-next-activity').hidden = !last || !(nextExercise || nextTab);
     if (nextExercise || nextTab) {
       continueButton.textContent = (nextExercise ? exerciseTitle(nextSet.setId) : labels[nextTab]) + 'へ';
@@ -796,19 +812,25 @@ export class ProductionCourse {
       }
       root.append(heading, list);
     };
-    const items = (set, tab) => this.steps(set).map(q => {
+    const items = (set, tab, steps = this.steps(set)) => steps.map(q => {
       const activity = q.activity;
       const kind = activity ? (Array.isArray(activity.questions) ? '読む例題' : '実行する例題')
         : tab === 'lesson' ? (q.kind === 'explanation' ? '解説' : '例文練習') : '';
       return {
         label: q.title, kind,
-        difficulty: tab === 'lesson' && this.host.lessonDifficulty(q),
+        difficulty: tab === 'lesson' && !referenceParent(q.questionId) && this.host.lessonDifficulty(q),
         status: activity ? this.activities.status(activity).replace(/^例題・/, '') : this.host.questionProgress(q, tab),
-        current: tab === this.tab && (activity ? activeQuestion?.dataset.practice === activity.id : activeQuestion?.dataset.key === questionKey(q)),
+        current: tab === this.tab && (activity ? activeQuestion?.dataset.practice === activity.id
+          : referenceParent(q.questionId) ? this.canEdit && $('question-id').textContent === q.questionId
+          : activeQuestion?.dataset.key === questionKey(q)),
         open: () => this.open(tab, { set: set.setId, question: q.questionId, version: q.version })
       };
     });
-    if (this.lesson) section(labels.lesson, items(this.lesson, 'lesson'), '例文練習');
+    if (this.lesson) {
+      section(labels.lesson, items(this.lesson, 'lesson'), '例文練習');
+      const references = this.lesson.questions.filter(q => referenceParent(q.questionId));
+      if (references.length) section('以前の例文練習（任意）', items(this.lesson, 'lesson', references));
+    }
     const unavailable = this.host.needsConnection() ? '要接続' : this.host.schoolPending() ? '配付準備中' : '配付なし';
     if (this.exerciseLists.length) {
       for (const [index, set] of this.exerciseLists.entries()) {

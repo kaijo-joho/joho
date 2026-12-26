@@ -1,6 +1,6 @@
-import { exampleActivities } from './course-activities-data.mjs?v=practice-input1';
+import { exampleActivities } from './course-activities-data.mjs?v=inline-1226';
 import { createSandbox } from './course-sandbox.mjs?v=practice-input1';
-import { matchesPracticeStep, practiceQuestions, practiceSteps } from './course-practice-checks.mjs?v=20261222-practice-reading';
+import { matchesPracticeStep, practiceQuestions, practiceSteps } from './course-practice-checks.mjs?v=inline-1226';
 import { highlightPythonExample } from './python-syntax.mjs?v=20261218-lesson-code1';
 
 const $ = id => document.getElementById(id);
@@ -17,6 +17,37 @@ function button(label, click) {
   return action;
 }
 
+const reviewPlacement = new Map([
+  ['py34-3', 'demo-py34-step-03996988'],
+  ['py46-3', 'demo-py46-step-4b157297']
+]);
+export function lessonReviewParent(unitId, questionId) {
+  const id = unitId + '-3';
+  if (questionId === 'practice-' + id) return reviewPlacement.get(id);
+}
+
+// 教材・選択肢・判定の根拠は本人に配付されたものだけを使う。
+function lessonReview(item) {
+  const { id, code, question, choices, answer, why } = item;
+  if (!Number.isInteger(answer) || typeof choices[answer] !== 'string' || !code.trim() || !why) return;
+  const example = { ...item, kind: 'example', optional: true, afterId: reviewPlacement.get(id) };
+  if (id === 'py46-3') {
+    const questions = [{ prompt: question, choices, answer: choices[answer], explanation: why }];
+    if (practiceQuestions({ questions }).length) {
+      return { ...example, questions };
+    }
+  }
+  if (id === 'py34-3') {
+    const [get, set, retained] = choices[answer].split('・').map(part => part.trim());
+    const fallback = code.match(/\.get\([^,\n]+,\s*(-?\d+)\s*\)/)?.[1];
+    if (!fallback || !retained || !get || !set) return;
+    const step = { label: '用意されたコードを実行し、戻り値とキーの有無を比較する',
+      codeLines: code.split('\n').filter(line => line.trim()),
+      output: [fallback, get, fallback, set, retained].join('\n'), head: true };
+    return { ...example, steps: [step] };
+  }
+}
+
 export function unitPractice(unit, authorized, quizzes) {
   const items = [...(exampleActivities[unit.id] ?? [])];
   for (const x of authorized ?? []) {
@@ -25,10 +56,19 @@ export function unitPractice(unit, authorized, quizzes) {
     const valid = x.kind === 'exercise' && x.questions !== undefined
       ? practiceQuestions(x).length > 0 : Array.isArray(x.choices);
     if (!valid) continue;
+    if (x.kind === 'review' && x.id === 'py13-3') continue;
+    if (x.kind === 'review' && reviewPlacement.has(x.id)) {
+      if (x.access !== 'lesson' || unit.quizzes.length) continue;
+      const review = lessonReview(x);
+      if (review && !items.some(item => item.id === x.id)) items.push(review);
+      continue;
+    }
     const locked = x.kind === 'review' && unit.quizzes.length > 0 && !quizzes.some(q => q.score);
     items.push({ ...x, locked });
   }
-  return items.sort((a, b) => Number(a.optional) - Number(b.optional) || a.step - b.step);
+  // 同じ位置に並ぶ例題では、最初の分割を読んでから比較回数を調べる。
+  return items.sort((a, b) => Number(b.id === 'py46-3') - Number(a.id === 'py46-3') ||
+    Number(a.optional) - Number(b.optional) || (a.step ?? 0) - (b.step ?? 0));
 }
 
 function appendTrial(history, result, number) {
@@ -127,6 +167,25 @@ function buildReadingPractice(item, completed, confirmed = new Set(), saveCheck)
   return { root };
 }
 
+function showKeyComparison(results, result, item) {
+  const [getValue, afterGet, setValue, afterSet] = result.programStdout.trim().split(/\r?\n/);
+  const comparison = el('div', '', 'prompt');
+  const table = el('table');
+  for (const [i, row] of [['操作', '戻り値', '直後の in の結果'],
+    ['get', getValue, afterGet], ['setdefault', setValue, afterSet]].entries()) {
+    const tr = table.insertRow();
+    row.forEach((value, j) => {
+      const cell = el(!i || !j ? 'th' : 'td', value);
+      if (!i || !j) cell.scope = i ? 'row' : 'col';
+      tr.append(cell);
+    });
+  }
+  const explanation = el('details');
+  explanation.append(el('summary', '解説を見る'), el('p', item.why));
+  comparison.append(el('h4', '確認したときの実行結果'), table, el('h4', 'さらに試す（任意）'), el('p', item.compare), explanation);
+  results.append(comparison);
+}
+
 function buildInlinePractice(item, completed) {
   const root = el('div', '', 'practice-body');
   const steps = practiceSteps(item);
@@ -173,7 +232,8 @@ function buildInlinePractice(item, completed) {
       state.textContent = '✓ 確認済み';
       state.dataset.tone = 'success';
       if (passed.size === steps.length) {
-        notes.hidden = false;
+        if (item.id === 'py34-3') showKeyComparison(results, result, item);
+        else notes.hidden = false;
         completed();
       }
     }
@@ -299,14 +359,15 @@ export class CourseActivities {
 
   readingChecks(item) {
     if (item.kind !== 'example' || !Array.isArray(item.questions)) return undefined;
-    if (!this.publicReading.has(item.id)) {
+    const records = item.access === 'lesson' ? this.workspaces.get(this.scope).reading : this.publicReading;
+    if (!records.has(item.id)) {
       const checked = new Set();
       for (const [index] of practiceQuestions(item).entries()) {
         if (this.course.host.readingCheck(item, index)) checked.add(index);
       }
-      this.publicReading.set(item.id, checked);
+      records.set(item.id, checked);
     }
-    return this.publicReading.get(item.id);
+    return records.get(item.id);
   }
 
   hasUnsaved() {
@@ -316,7 +377,7 @@ export class CourseActivities {
 
   useWorkspace(scope) {
     this.leaveInline();
-    if (!this.workspaces.has(scope)) this.workspaces.set(scope, { inline: new Map(), finished: new Set() });
+    if (!this.workspaces.has(scope)) this.workspaces.set(scope, { inline: new Map(), finished: new Set(), reading: new Map() });
     this.scope = scope;
     const { inline, finished } = this.workspaces.get(scope);
     this.inline = inline;

@@ -37,7 +37,7 @@ export const exampleActivities = {
   ],
   "py13": [
     {
-      "step": 2,
+      "afterId": "demo-py13-step-91bb05a0",
       "task": "関数が画面に表示する値と、呼び出し元に返す値を見分けましょう。",
       "code": "a = abs(-7)\nb = print(7)\nprint(\"a\", a)\nprint(\"b\", b)",
       "id": "py13-1",
