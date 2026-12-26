@@ -212,11 +212,20 @@ export class ProductionTestPanel {
     button.disabled = true;
     status.textContent = '確定済みの受付を集計しています…';
     try {
-      const result = await client.call('teacherCollect', {});
-      if (this.client === client)
-        status.textContent = `${result.copied}件を追加し、${result.best}件の最高点を集計しました。` +
-          (result.remaining ? ` 残り${result.remaining}件はもう一度集計してください。` : '') +
-          (result.pending ? ` 受付確認中${result.pending}件。` : '');
+      let result, copied = 0, remaining = Infinity;
+      do {
+        result = await client.call('teacherCollect', {});
+        if (this.client !== client) return;
+        copied += result.copied;
+        status.textContent = '集計中　' + copied + '件を追加しました。';
+        if (result.deferred || result.remaining >= remaining) break;
+        remaining = result.remaining;
+      } while (remaining > 0);
+      status.textContent = `${copied}件を追加し、${result.best}件の最高点を集計しました。` +
+        (result.remaining ? ` 残り${result.remaining}件はもう一度集計してください。` : '') +
+        (result.pending ? ` 受付確認中${result.pending}件。` : '') +
+        (result.deferred ? ` 答案の取得を保留した${result.deferred}件は再集計してください。` : '') +
+        ' セット提出の答案と履歴は集計シートの「演習最高点答案」「演習全採点履歴」で確認できます。';
     } catch (error) {
       if (this.client === client) status.textContent = error.message;
     } finally {

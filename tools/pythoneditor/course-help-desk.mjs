@@ -1,10 +1,31 @@
 import { helpChatChoices, helpChatComposer, helpChatTyping } from '../shared/help-chat.mjs?v=1';
 import { choose, findArticles, startFlow, validateGuide } from '../../help-desk/preview/core.mjs';
 import { deskCasesUrl, deskHandoffUrl } from '../../help-desk/preview/handoff.mjs';
-import { pythonCourseGuide as guide } from '../../help-desk/preview/python-course-guide.mjs?v=course-guide-7';
+import { pythonCourseGuide } from '../../help-desk/preview/python-course-guide.mjs?v=course-guide-7';
 import { chatButton, chatElement, chatLink, chatMessage, replyDelay } from './course-chat.mjs?v=senpai-history-fixes1';
 import { keyboardGroups, keyboardKeys, keyboardQuestion, keyboardSymbolLabel, prepareKeyboardGuide, renderKeyboardAnswer } from './course-keyboard.mjs?v=senpai-history-fixes1';
 
+// この検証画面の提出単位に合わせる。共通ヘルプの配付データは変更しない。
+const guide = structuredClone(pythonCourseGuide);
+Object.assign(guide.operations['op-trial-submit'], {
+  title: '演習をまとめて提出する',
+  conditions: '学校アカウントに接続し、演習問題を開いてください。',
+  steps: ['実行結果を確かめ、各設問の下で［採点する］を押します。',
+    '問題一覧か最後の設問の［まとめて提出］を押します。',
+    '対象の設問と履歴を確認し、［この内容でまとめて提出］を押します。'],
+  expected: '設問ごとの最高点の答案と、不正解を含む採点履歴が先生に届きます。',
+  caution: '変更後はもう一度採点してください。未採点の内容は下書きに残ります。'
+});
+Object.assign(guide.operations['op-trial-result'], {
+  conditions: '演習問題のセットを提出したとき、または通信が途切れたとき。',
+  steps: ['同じ学校アカウントで演習問題のセットを開きます。',
+    '問題一覧で各設問の状態を確認します。提出済みの答案の評価は［提出結果を見る］で確認できます。',
+    '受付が未確認だったときは［まとめて提出］を開きます。提出が必要な採点記録だけが対象になります。']
+});
+guide.nodes['tr-submit'].symptom = '採点するボタンや、まとめて提出する方法、提出結果の見方が分からない。';
+for (const node of Object.values(guide.nodes)) for (const choice of node.choices ?? []) {
+  if (choice.ref === 'op-trial-submit') choice.label = '演習をまとめて提出したい';
+}
 const appId = guide.app_id;
 const entries = validateGuide(guide);
 const operations = Object.entries(guide.operations).filter(([, item]) => item.in_app_help);
@@ -15,7 +36,7 @@ export function schoolConsultationsLink() {
   return chatLink('先生への相談履歴を開く', deskCasesUrl());
 }
 
-export function createCourseHelpDesk({ append, remember, writeReply, showReplyChoices, removeChoices, present, isActive, activeConversation }) {
+export function createCourseHelpDesk({ append, remember, writeReply, showReplyChoices, removeChoices, present, isActive, activeConversation, exerciseMode = () => false }) {
   const input = chatElement('input');
   input.type = 'search';
   input.placeholder = '例 保存したコードを開く';
@@ -128,7 +149,7 @@ export function createCourseHelpDesk({ append, remember, writeReply, showReplyCh
   }
 
   function respond(body, state) {
-    if (state.guidance) body.append(chatElement('p', '', state.guidance));
+    if (state.guidance && !(exerciseMode() && state.guideId === 'op-find-error')) body.append(chatElement('p', '', state.guidance));
     if (state.phase === 'question') return question(body, state);
     if (state.guideId) return operation(body, state.guideId);
     if (state.phase === 'handoff') return teacher(body);
@@ -136,6 +157,11 @@ export function createCourseHelpDesk({ append, remember, writeReply, showReplyCh
   }
 
   function operation(body, id) {
+    if (exerciseMode() && id === 'op-find-error') {
+      body.append(chatElement('p', '', '演習では記号の入力方法や操作の不具合について案内します。'));
+      menu(body, [[keyboardQuestion, keyboardMenu, 'senpai'], ['ほかの案内を見る', entry], ['先生に相談したい', teacher]]);
+      return;
+    }
     if (!operationIds.has(id)) return entry(body);
     const item = guide.operations[id];
     body.append(chatElement('h3', 'senpai-hint-title', item.title));
@@ -243,7 +269,7 @@ export function createCourseHelpDesk({ append, remember, writeReply, showReplyCh
       if (!busy) advance('先生への相談方法', teacher);
     },
     openCodeGuide() {
-      if (!busy) advance('コードのヒント', body => operation(body, 'op-find-error'), 'senpai');
+      if (!busy && !exerciseMode()) advance('コードのヒント', body => operation(body, 'op-find-error'), 'senpai');
     },
     openKeyboard() {
       if (!busy) advance(keyboardQuestion, keyboardMenu, 'senpai');

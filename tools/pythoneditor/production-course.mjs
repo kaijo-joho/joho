@@ -376,7 +376,7 @@ export class ProductionCourse {
   renderTabScores() {
     const exerciseScores = new Map(this.exercises.map(set => {
       const rating = this.host.exerciseRating(set);
-      return [set.setId, rating?.total > 0 && !rating.example ? '★' + rating.earned + '/' + rating.total : ''];
+      return [set.setId, rating?.total > 0 && !rating.example ? (rating.earned ? '★' : '☆') + rating.earned + '/' + rating.total : ''];
     }));
     if (this.view === 'quiz') this.activities.renderReviews(this.tab, this.view);
     const quizScores = new Map(this.host.quizzes().map(({ id, score }) =>
@@ -773,7 +773,16 @@ export class ProductionCourse {
           name.append(' ', badge);
         }
         detail.className = 'muted';
-        detail.textContent = status;
+        for (const part of status.split(/([★☆]+)/)) {
+          if (!/^[★☆]+$/.test(part)) { detail.append(part); continue; }
+          for (const mark of part) {
+            const star = document.createElement('span');
+            star.className = 'py21-check-star';
+            star.dataset.complete = String(mark === '★');
+            star.textContent = mark;
+            detail.append(star);
+          }
+        }
         button.append(name, detail);
         button.addEventListener('click', () => {
           moved = true;

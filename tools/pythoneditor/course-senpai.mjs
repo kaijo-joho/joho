@@ -1,6 +1,6 @@
 import { helpChatChoices, helpChatTyping } from '../shared/help-chat.mjs?v=1';
 import { CourseChatArchive, conversationActivity, conversationWithinRetention, mergeConversation } from './course-chat-archive.mjs?v=senpai-history-fixes2';
-import { courseHelpURL, createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=companion-profiles1';
+import { courseHelpURL, createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=exercise-sets1';
 import { chatAvatar as avatar, chatButton as button, chatElement as element, archiveChatMessage, chatLink, chatMessage, codeSnapshot, replyDelay, setChatFace as setFace, showArchivedChatMessage, typeChatReply } from './course-chat.mjs?v=senpai-history-fixes1';
 import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=senpai-history-fixes2';
 import { keyboardQuestion, keyboardTipText, loadKeyboardLayout, restoreArchivedKeyboard } from './course-keyboard.mjs?v=senpai-history-fixes1';
@@ -51,7 +51,7 @@ function readDock() {
   } catch { return { docked: false, width: defaultDockWidth }; }
 }
 
-export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEditor, currentRun, guide,
+export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEditor, currentRun, guide, exerciseMode = () => false,
   unitTitle, getConversationOwner, privateAdviceConnection, connectSchoolAccount, privateAdviceFailure, privateAdviceProblemTitle, openAdviceAuthorization }) {
   const documentRoot = document.body;
   const conversation = topic('conversation', '会話');
@@ -106,6 +106,8 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     handoff, openHelp: openDeskInConversation, openHistory, openAuthorization: openAdviceAuthorization, problemTitle: privateAdviceProblemTitle
   });
   const legacyAdvice = $('legacy-error-advice-help');
+  root.querySelector('[data-help-topic="errors"] h3')?.after(element('p', '',
+    '以下のヒントやコード相談は例文練習で利用できます。演習問題では、記号の入力方法をパイソン先輩に、操作の不具合をヘルプデスクに相談できます。'));
   legacyAdvice?.replaceWith(element('p', '', '「エラーを探す」で強調した行か行番号の⚠を押すと、パイソン先輩がヒントを出します。構文や字下げなどのヒントでは、下に出る質問を選んで詳しく聞けます。AI相談を利用できる実行エラーでは「それでもわからない」でAIに聞けます。通信が途切れたときも、一時的にヒントや使い方の案内を確認できます。小窓の「相談」の左にある ‹ を押すと、「会話履歴」から新しい会話を始めたり、以前の会話に戻ったりできます。「直近の会話に戻る」を押すと、最後にやり取りした会話が開きます。学校アカウントに接続中は、このブラウザに7日間保存します。接続前の会話は、このタブで読み返せます。'),
     element('p', '', '会話の中でパイソン先輩や情報科ヘルプデスクのアイコンか名前を押すと、プロフィールが開きます。左上の ‹ を押すと、入力途中の文を残したまま元の会話に戻れます。'));
   root.querySelector('[data-help-topic="about"]').replaceChildren(
@@ -303,6 +305,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   const composer = element('div', 'senpai-composer');
   content.after(composer);
   const desk = createCourseHelpDesk({
+    exerciseMode,
     append: appendMessage, remember: rememberMessage, writeReply, showReplyChoices, removeChoices,
     activeConversation: () => {
       renewExpiredConversation(beginConversation);
@@ -441,7 +444,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     callout.toggleAttribute('data-compact-callout', !expanded);
   }
 
-  const protectedControls = '#formal-submit, #course-exercise-results-open, #find-errors, #error-line-hint, #interactive-input, #run, #py21-quiz-submit, .practice-run, .course-sandbox form, .p47-form, .p47-methods, .p47-mode, .p47-controls, .p47-chart button, .p47-message';
+  const protectedControls = '#formal-submit, #exercise-set-end, #exercise-set-open, #course-exercise-results-open, #find-errors, #error-line-hint, #interactive-input, #run, #py21-quiz-submit, .practice-run, .course-sandbox form, .p47-form, .p47-methods, .p47-mode, .p47-controls, .p47-chart button, .p47-message';
   const protectedEditor = '#code-cell .CodeMirror, .practice-sandbox .CodeMirror, #output-cell, .p47-lab';
   let placementFrame, requestedExpansion = false;
   function placeResident() {
@@ -1069,7 +1072,8 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     const notice = element('p', 'senpai-profile-notice muted');
     notice.setAttribute('role', 'status');
     const actions = element('div', 'senpai-profile-actions');
-    actions.append(...character.actions.map(([label, choose]) => button(label, () => {
+    const permitted = character.actions.filter(([,choose]) => !exerciseMode() || choose !== desk.openCodeGuide);
+    actions.append(...permitted.map(([label, choose]) => button(label, () => {
       if (desk.answering) {
         notice.textContent = '返事が届いてから、もう一度選んでください。';
         return;
@@ -1078,7 +1082,8 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
       if (conversationVisible()) choose();
     })));
     profile.replaceChildren(avatar(character.face), name, element('p', 'senpai-profile-message', character.message),
-      element('p', 'senpai-profile-description', character.description), actions, notice);
+      element('p', 'senpai-profile-description', exerciseMode() && speaker === 'senpai'
+        ? '演習ではキーボードの記号の場所を案内します。' : character.description), actions, notice);
     open('profile');
     if (root.dataset.topic !== 'profile') return;
     content.scrollTop = 0;
@@ -1103,6 +1108,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   }
 
   function openAdvice(snapshot, options) {
+    if (exerciseMode()) return;
     syncArchiveOwner();
     if (!currentConversation || checkingOwner || (!options?.fromConnection && currentRun() !== snapshot.runId)) return;
     if (!canStartTurn(currentConversation)) return;
@@ -1190,8 +1196,15 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     saveDock();
   });
 
-  let frame;
+  let frame, limited = false;
   function update() {
+    if (limited !== exerciseMode()) {
+      limited = exerciseMode();
+      if (limited && (currentDiagnosis || mode === 'ai' || root.dataset.topic === 'profile')) {
+        clearConversationView();
+        if (!root.hidden) openSenpai();
+      }
+    }
     const ownerChanged = syncArchiveOwner();
     const changed = privateAdvice.refresh();
     privateAdvice.update();

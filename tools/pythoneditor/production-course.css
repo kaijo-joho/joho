@@ -851,18 +851,33 @@ body[data-production-course] .output-content:not(:has(
 #course-current-unit { margin: 0; font-size: .9em; overflow-wrap: anywhere; }
 .course-exercise-submission-status { flex: 1 1 12em; }
 .course-exercise-submission-status > p { margin: 0; overflow-wrap: anywhere; }
-#course-exercise-score { font-weight: 650; }
+#exercise-grade-result { font-weight: 650; }
+#exercise-grade-stars { letter-spacing: .1em; }
+#exercise-grade-detail summary { cursor: pointer; padding-block: .6em; min-block-size: 44px; }
+#exercise-grade-detail ul { margin: 0; padding-inline-start: 1.3em; }
+#exercise-set-open, #exercise-set-end { min-block-size: 44px; margin-block-start: .7em; overflow-wrap: anywhere; }
+#exercise-set-end { max-inline-size: 100%; }
+#exercise-set-feedback { margin-block: .4em; }
+#exercise-set-items { list-style: none; margin-block: 1em; padding: 0; }
+#exercise-set-items li { display: grid; gap: .2em; padding-block: .6em; border-block-start: 1px solid var(--line); overflow-wrap: anywhere; }
+#exercise-set-items li span { font-size: .93em; color: var(--muted); }
+#exercise-set-total { font-weight: 650; }
+#exercise-set-warning:empty { display: none; }
+body:not([data-course-tab="exercises"]) :is(#exercise-set-open,#exercise-set-end,#exercise-set-feedback),
+body:not([data-course-view="question"]) #exercise-set-open,
+body[data-production-course] #formal-submit:not([aria-haspopup]) svg { display: none; }
+#course-exercise-submit > #formal-submit .wide { display: inline; }
 #course-exercise-star-note { font-size: .9em; }
 #course-exercise-submit > button { display: inline-flex; align-items: center; gap: .5em; }
 #course-exercise-submit > button > svg { flex-shrink: 0; }
-body[data-production-course] #submit-dialog[open] {
+body[data-production-course] :is(#submit-dialog,#exercise-set-dialog)[open] {
   display: flex;
   flex-direction: column;
   inline-size: min(42rem, calc(100% - 24px));
   max-block-size: calc(100dvh - 24px);
   overflow: hidden;
 }
-body[data-production-course] #submit-content {
+body[data-production-course] :is(#submit-content,.exercise-set-content) {
   min-block-size: 0;
   overflow: auto;
   overscroll-behavior: contain;

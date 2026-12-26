@@ -1334,13 +1334,9 @@ function renderCourseQuestionWork() {
   renderCourseSave(q, ref, browser, cloud);
   const checksComplete = exerciseCheckKey === key && $('course-exercise-check-count').dataset.tone === 'success';
   const [label = '', tone = ''] = submission ?? [];
-  const score = cloudPanel?.courseResult?.(q);
   setStatusText($('course-exercise-submit-status'), checksComplete && label === '未提出' ? '動作確認済み・未提出' : label, tone);
-  const scoreNode = $('course-exercise-score');
-  const scoreLabel = score ? '最新の得点 ' + score : '';
-  if (scoreNode.textContent !== scoreLabel) scoreNode.textContent = scoreLabel;
-  scoreNode.hidden = $('course-exercise-results-open').hidden = !score;
-  $('course-exercise-star-note').hidden = !cloudPanel?.client?.policy?.(q)?.checks.some(check => check.points > 0);
+  $('course-exercise-results-open').hidden = !cloudPanel?.courseResult?.(q);
+  $('course-exercise-star-note').hidden = !cloudPanel?.client?.policy?.(q)?.checks.some(check => check.kind === 'code');
   if (historyView && sameHistory(historyView) && !historyView.opening) historyChoices(historyView);
 }
 function updateProgress() {
@@ -1535,7 +1531,11 @@ function updateNavigationRatings() {
     const courseExercise = !!productionCourse && !lesson;
     const rating=ratingFor(q);
     const ratingNode = button.querySelector('.question-item-rating');
-    if (courseExercise && !(rating?.total > 0 && rating.earned != null)) {
+    if (courseExercise && rating?.total > 0) {
+      const count = rating.earned ?? 0;
+      ratingNode.replaceChildren(...Array.from({length:rating.total}, (_,i) => checkStar(i < count)));
+      ratingNode.setAttribute('aria-label','コード条件を' + rating.total + '個中' + count + '個達成');
+    } else if (courseExercise) {
       ratingNode.textContent = courseExerciseEvaluation(q, rating);
       ratingNode.classList.remove('rating-example');
       ratingNode.removeAttribute('aria-label');
@@ -1776,7 +1776,11 @@ function clearErrorMarkers() {
   diagnosticHint = null;
   $('error-line-hint').hidden = true;
 }
+function exerciseMode() {
+  return productionCourse?.tab === 'exercises' || !!(productionTestSchool && cloudPanel?.hasSchoolQuestion?.(question));
+}
 function diagnosticRun() {
+  if (exerciseMode()) return null;
   if (!question || question.kind === 'explanation' || trialSuspended || runner.active || !effectiveSource(question)) return null;
   const result = visibleRun(question);
   if (!result || (!result.error && result.outcome !== 'success')) return null;
@@ -1837,6 +1841,9 @@ function courseSenpaiGuide() {
     if (available('py21-quiz-count')) return control('quiz-progress', '回答の進み具合を確かめよう。', 'py21-quiz-count', '回答状況へ', 'normal', true);
     return action('quiz', '確認テストの画面で、受験状況を確かめよう。');
   }
+  if (course.tab === 'exercises') {
+    return action('exercise-tools','記号の入力方法を調べられます。操作で困ったらヘルプデスクを開こう。');
+  }
   if (course.view === 'practice') {
     const content = $('course-practice-content');
     const input = content.querySelector('.course-sandbox form:not([hidden]) input');
@@ -1896,32 +1903,7 @@ function courseSenpaiGuide() {
     return study(control('example-' + index, text, 'course-code-link', 'コード欄へ'),
       index ? 'check' : 'example', { instruction: steps[index] ?? $('py21-practice-instruction').textContent });
   }
-  if (question.kind === 'observation') {
-    return study(control('observe', '表示されたコードを読み、指定の条件で実行結果を確かめよう。', 'run', '実行ボタンへ', 'normal', true),
-      'observe', { body: $('prompt'), sample: question.templateCode });
-  }
-  if (question.kind === 'confirmation') return action('confirm', '設問に沿って、指定の条件を確かめよう。');
-  const unchecked = [...$('course-exercise-cases').children]
-    .find(item => item.lastElementChild?.dataset.tone !== 'success')?.querySelector('button');
-  const status = courseExerciseSubmission(question);
-  if (available('formal-submit') && ['未提出', '提出後に変更あり'].includes(status) &&
-      (exerciseStudy(question) ? !unchecked : result?.outcome === 'success')) {
-    return control('submit', '動作を確かめたら、設問の末尾から提出しよう。', 'formal-submit', '提出欄へ', 'resolved', true);
-  }
-  if (status === '提出済み') {
-    if (available('course-exercise-results-open')) {
-      return control('exercise-result', '提出済みです。得点と、どの条件を満たしたか確かめよう。次の問題は「問題一覧」から選べるよ。',
-        'course-exercise-results-open', '採点結果を見る', 'resolved');
-    }
-    const list = available('course-list-toggle') ?? available('course-list-title');
-    return action('submitted', '提出済みです。「問題一覧」から次の問題を選ぼう。', list, '問題一覧へ', 'resolved', list?.id === 'course-list-title');
-  }
-  if (unchecked?.getClientRects().length && !unchecked.disabled) {
-    return study(action('exercise-check', 'コードを書いたら、動作確認の条件を一つずつ試そう。', unchecked, '動作確認へ', 'normal', true),
-      'exerciseCheck', { body: $('prompt'), sample: question.templateCode, instruction: unchecked.textContent });
-  }
-  return study(control('exercise', '問題文を読んで、コードを実行して確かめよう。', 'course-code-link', 'コード欄へ'),
-    'exercise', { body: $('prompt'), sample: question.templateCode });
+  return null;
 }
 function currentErrorLocations(result = diagnosticRun()) {
   return (result?.diagnostics?.locations || []).filter(item => Number.isInteger(item.line) && item.line > 0 &&
@@ -2781,7 +2763,7 @@ function courseExerciseSubmission(q) {
 }
 function courseExerciseEvaluation(q, rating) {
   if (q.kind === 'observation') return '評価対象外';
-  if (rating?.total > 0 && rating.earned != null) return 'コード条件 ★' + rating.earned + '/' + rating.total;
+  if (rating?.total > 0) return 'コード条件 ' + '★'.repeat(rating.earned ?? 0) + '☆'.repeat(rating.total - (rating.earned ?? 0));
   if (!cloudPanel?.connected && !rating?.total) return '評価未確認';
   const graded = rating?.total > 0 || cloudPanel?.client?.policy?.(q)?.checks.some(check => check.points > 0);
   return graded ? '' : '評価対象外';
@@ -2833,7 +2815,7 @@ async function init() {
   let productionOptions;
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
-      import('./production-test-ui.mjs?v=astra-max-fixes1'),
+      import('./production-test-ui.mjs?v=exercise-sets1'),
       import('./production-test-connection.mjs?v=senpai-history-fixes2')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
@@ -2896,7 +2878,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=astra-max-fixes1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=exercise-sets1')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     renderCourseWork: () => {
       renderCourseQuestionWork();
@@ -2980,9 +2962,9 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=py47-1');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=exercise-sets1');
       courseSenpai = createCourseSenpai({
-        ...helpOptions, closeMenus, guide: courseSenpaiGuide, currentRun: () => diagnosticRun()?.runId,
+        ...helpOptions, closeMenus, guide: courseSenpaiGuide, exerciseMode, currentRun: () => diagnosticRun()?.runId,
         refreshEditor: () => cm?.refresh(), unitTitle: productionTest.title,
         getConversationOwner: () => {
           if (!productionTestSchool) return '';
@@ -2993,7 +2975,7 @@ async function init() {
           return session ? session.scopeId + '.' + session.actorKey : '';
         },
         privateAdviceConnection: () => {
-          if (!productionTestSchool) return { state: 'unavailable' };
+          if (!productionTestSchool || exerciseMode()) return { state: 'unavailable' };
           if (cloudPanel?.connecting) return { state: 'checking' };
           if (trialSuspended || !cloudPanel?.connected || !cloudPanel.drafts?.connected) {
             return {
@@ -3225,7 +3207,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry, assessment] = await Promise.all([
-        import('./production-course.mjs?v=practice-input1'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
+        import('./production-course.mjs?v=exercise-sets1'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
         import('./local-assessment.mjs?v=20261221-exercise-c')
       ]);
       studyResults = assessment.studyResults;
