@@ -396,6 +396,7 @@ export class TrialPanel {
     $('formal-query').disabled = this.working || !enabled; $('formal-resume').disabled = this.working || !enabled;
     const state = connected && q ? this.states.get(questionKey(q)) : null, receipt = state?.receipt; let pending;
     try { pending = enabled && this.client.pending(q); } catch (error) { $('formal-status').textContent = error.message; return; }
+    if (this.stageUnit) $('formal-resume').hidden = !pending;
     if (this.stageUnit && canSubmit) {
       const label = pending ? '旧版の提出を再送' : '採点する';
       if (pending) {
@@ -411,7 +412,7 @@ export class TrialPanel {
     }
     $('formal-status').textContent = pending ? '試用提出の完了未確認' : receipt ? '試用提出済み' : enabled ? '試用・未提出' : connected ? '試用・取組評価は未設定' : '試用・接続前';
     $('formal-note').textContent = `${this.connected && q?.kind === 'confirmation' && !policy ? 'この確認問題は配点が未設定です。試行・回答のクラウド保存と復元は確認できます。' : ''}公開された取組条件を端末で判定し、受付結果を試用保存します。正答の証明や本番成績には使いません。`;
-    $('formal-score').textContent = receipt && !this.stageUnit ? `最新の試用評価 ${score(receipt.score)}` : '';
+    $('formal-score').textContent = receipt ? this.stageUnit ? q.title + 'の提出結果' : `最新の試用評価 ${score(receipt.score)}` : '';
     $('formal-best').textContent = state ? `試用の最高点 ${score(state.bestScore)}` : '';
     $('formal-time').textContent = receipt ? `サーバー受付 ${date(receipt.receivedAt)} ／ ${receipt.dueAt ? '締切 ' + date(receipt.dueAt) : '締切なし（検証）'}` : '';
     $('formal-edited').textContent = receipt && this.compareCode(q, receipt)
