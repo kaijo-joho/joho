@@ -490,6 +490,52 @@ body[data-production-course] #problem-cell .problem-meta { display: none; }
   font-size: .91em;
   font-style: normal;
 }
+#py21-lesson-material .lesson-inline-code {
+  font-weight: 600;
+  color: var(--accent);
+}
+#py21-lesson-material p .lesson-inline-code {
+  padding: .04em .24em;
+  border-radius: .25em;
+  background: var(--accent-soft);
+  color: var(--text);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.practice-output-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7em), 1fr));
+  flex: 1;
+  min-width: 0;
+  gap: .45em;
+  font-family: var(--font-code);
+}
+.practice-output-grid > span { display: grid; gap: .12em; }
+.practice-output-grid .muted { font-size: .86em; }
+.practice-check-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .2em;
+  margin-block-start: .7em;
+  border-block-end: 1px solid var(--line);
+}
+.practice-check-tabs button[data-complete] { min-inline-size: max(44px, 3.6em); }
+.practice-check-tabs button[data-complete="true"]:not([aria-selected="true"]) { color: var(--success-text); }
+.practice-check-panel .practice-instruction {
+  margin-block-start: .9em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.practice-check-panel .practice-instruction code {
+  padding: .04em .24em;
+  background: var(--accent-soft);
+  border-radius: .25em;
+  white-space: pre-wrap;
+}
+.practice-check-panel td code { white-space: pre-wrap; }
+.practice-check-panel .status-text:not(:empty) { margin-block: .65em; }
+.practice-check-panel .prompt table { margin-block: .75em; }
+.practice-check-panel .prompt th { text-align: start; }
 #py21-lesson-material {
   --lesson-code-inset: calc(var(--execution-gutter) + 8px);
   --lesson-line-gutter: linear-gradient(to right,
@@ -626,7 +672,7 @@ body[data-production-course] #py21-practice-editor:has(> #lesson-practice:not([h
 }
 #course-example-check { line-height: var(--prompt-line-height, 1.85); }
 #course-example-feedback { margin-block: .3em 0; }
-#py21-practice-steps button {
+:is(#py21-practice-steps, .practice-check-tabs) button {
   display: inline-flex;
   align-items: center;
   gap: .35em;
@@ -640,13 +686,13 @@ body[data-production-course] #py21-practice-editor:has(> #lesson-practice:not([h
   border-radius: 0;
   outline-offset: -3px;
 }
-#py21-practice-steps button[aria-selected="true"] {
+:is(#py21-practice-steps, .practice-check-tabs) button[aria-selected="true"] {
   color: var(--accent);
   border-block-end-color: var(--accent);
   font-weight: 700;
 }
 @media (max-width: 620px) {
-  #py21-practice-steps button {
+  :is(#py21-practice-steps, .practice-check-tabs) button {
     gap: .2em;
     padding-inline: .2em;
   }

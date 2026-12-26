@@ -1,9 +1,10 @@
+import { allowCheckPreview, bindCheckKeys } from './course-practice-checks.mjs?v=checks-1226';
 import { allowTabFocusWithEscape, preventCodePaste } from './code-keyboard.mjs?v=practice-input1';
 import { LIMITS, APP, FORMAT, DRAFT_FILE_LIMITS, questionKey, validId, validateCatalog, validateDraft, stdinLines, readWorkVersion, newWorkVersion } from './core.mjs?v=20261220-work-history-fixes';
 import { demoCatalog } from './demo.mjs?v=20261218-lesson-code1';
 import { PY21_DEMO_SET, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks,
   py21PracticeSteps, py21PracticeParent, py21PracticeRef, py21PracticeTrialIndex } from './demo-py21.mjs?v=example-spacing1';
-import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261220-stage2';
+import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=checks-1226';
 import { DraftStore, draftFileParts } from './storage.mjs?v=astra-max-fixes1';
 import { PythonRunner } from './runner.mjs?v=20261220-stage2';
 import { classifyPythonError, errorFollowUps, errorHints } from './diagnostics.mjs?v=senpai-follow-up1';
@@ -18,7 +19,7 @@ import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAG
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { hasPreviousExerciseSet, productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
-  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=inline-1226';
+  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=checks-1226';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
 import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=inline-1226';
 import { operatorSpacingTip } from './example-spacing.mjs?v=practice-input1';
@@ -660,7 +661,7 @@ function practiceNext(q, checks, position) {
   const attempted = checks[position.index]?.attempted ||
     !!result?.code.trim() && ['success', 'error'].includes(result.outcome);
   return { next, complete, allowed: !runner.active &&
-    (complete || attempted || next <= position.reached) };
+    (allowCheckPreview || complete || attempted || next <= position.reached) };
 }
 function renderGuidedPractice(steps, checks, work) {
   const q = question, { index, reached } = practicePosition(q, work, steps);
@@ -698,7 +699,7 @@ function renderGuidedPractice(steps, checks, work) {
     const passed = checks[number]?.passed, star = button.lastElementChild;
     star.dataset.complete = String(!!passed);
     star.textContent = passed ? '★' : '☆';
-    button.disabled = runner.active || number > reached && (number !== next.next || !next.allowed);
+    button.disabled = runner.active || !allowCheckPreview && number > reached && (number !== next.next || !next.allowed);
     button.setAttribute('aria-label', '確認' + (number + 1) + '　' + (passed ? '確認済み' : '未確認'));
   }
   summaryTab.disabled = runner.active;
@@ -749,7 +750,7 @@ function selectPracticeCheck(index, focusInstruction = true) {
   const work = workQuestion(q), position = practicePosition(q, work, steps);
   if (!Number.isInteger(index) || index < 0 || index >= steps.length) return;
   const checks = versionExampleChecks(q, exampleChecks(q));
-  if (index > position.reached && !(index === position.index + 1 && practiceNext(q, checks, position).allowed)) return;
+  if (!allowCheckPreview && index > position.reached && !(index === position.index + 1 && practiceNext(q, checks, position).allowed)) return;
   if (index === position.index && !practiceSummaryKey) return;
   closeCourseSave();
   practiceSummaryKey = '';
@@ -3156,20 +3157,7 @@ async function init() {
     if (button?.id === 'py21-practice-summary-tab') showPracticeSummary();
     else if (button) selectPracticeCheck(Number(button.dataset.check), false);
   });
-  practiceTabs.addEventListener('keydown', event => {
-    const tabs = [...practiceTabs.querySelectorAll('button:not(:disabled)')];
-    const current = tabs.indexOf(event.target), last = tabs.length - 1;
-    const next = { ArrowLeft: current === 0 ? last : current - 1, ArrowRight: current === last ? 0 : current + 1,
-      Home: 0, End: last }[event.key];
-    if (current < 0 || !Number.isInteger(next)) return;
-    event.preventDefault();
-    for (const tab of tabs) tab.tabIndex = tab === tabs[next] ? 0 : -1;
-    tabs[next].focus();
-  });
-  practiceTabs.addEventListener('focusout', event => {
-    if (practiceTabs.contains(event.relatedTarget)) return;
-    for (const tab of practiceTabs.children) tab.tabIndex = tab.getAttribute('aria-selected') === 'true' ? 0 : -1;
-  });
+  bindCheckKeys(practiceTabs);
   $('py21-practice-next').addEventListener('click', () => {
     const steps = guidedPracticeSteps(question);
     if (!steps.length) return;
@@ -3229,13 +3217,13 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry, assessment] = await Promise.all([
-        import('./production-course.mjs?v=inline-1226'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
+        import('./production-course.mjs?v=checks-1226'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
         import('./local-assessment.mjs?v=intro-1226')
       ]);
       studyResults = assessment.studyResults;
       setupCourseRetry(retry);
       const { py21ValidationLessonSet } = productionTest.id === 'py21'
-        ? await import('./py21-lesson.mjs?v=20261220-stage2') : {};
+        ? await import('./py21-lesson.mjs?v=checks-1226') : {};
       if (!py21ValidationLessonSet) sourceLesson = await loadCourseLesson(productionTest);
       const publicCatalog = productionTestCatalog(productionTest, py21ValidationLessonSet ?? sourceLesson.set);
       if (initialGeneration !== catalogGeneration) return;

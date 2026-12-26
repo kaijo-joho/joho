@@ -196,9 +196,9 @@ function reviewedExplanation(fragment, id) {
     node.textContent = text;
     return node;
   };
-  const revise = (prefix, text) => {
+  const revise = (prefix, ...parts) => {
     const node = [...fragment.querySelectorAll('p')].find(p => p.textContent.trim().startsWith(prefix));
-    if (node) node.textContent = text;
+    node?.replaceChildren(...parts);
   };
   if (['syntax', 'forms', 'elif-form', 'nested-form'].includes(id)) {
     for (const block of fragment.querySelectorAll('pre.python.example')) {
@@ -206,8 +206,16 @@ function reviewedExplanation(fragment, id) {
     }
   }
   if (id === 'operators') {
-    revise('比較式をprint関数', '次のステップで比較式の結果を print() で表示します。');
-    revise('比較式は条件が', '比較式の結果は True または False です。どちらも bool 型の値です。');
+    const code = text => {
+      const node = document.createElement('code');
+      node.textContent = text;
+      return node;
+    };
+    revise('if文の条件', code('if'), ' の条件には、次のような比較式を使えます。',
+      code('>'), ' や ', code('<'), ' は大小を比べる比較演算子です。値が等しいかを調べるときは ',
+      code('=='), '、変数に値を代入するときは ', code('='), ' を使います。');
+    revise('比較式をprint関数', '次のステップで比較式の結果を ', code('print()'), ' で表示します。');
+    revise('比較式は条件が', '比較式の結果は ', code('True'), ' または ', code('False'), ' です。どちらも ', code('bool'), ' 型の値です。');
   }
   if (id === 'forms')
     fragment.append(paragraph('else がない場合に条件が偽なら、if の中を飛ばし、字下げが戻った次の行へ進みます。'));
@@ -255,9 +263,15 @@ function materialForStep(blocks, step, heading, validation) {
     colab.append(summary, image.previousElementSibling, image);
     const guide = document.createElement('p');
     guide.textContent = 'Pythonエディタでは、Tabで半角スペース4個分のインデントを入力できます。';
-    fragment.append(guide, colab);
+    fragment.append(guide);
+    if (!validation) fragment.append(colab);
   }
-  if (validation) reviewedExplanation(fragment, step.id);
+  if (validation) {
+    reviewedExplanation(fragment, step.id);
+    for (const node of fragment.querySelectorAll('p :is(tt, code), li :is(tt, code), th tt, td tt')) {
+      if (!node.closest('pre')) node.classList.add('lesson-inline-code');
+    }
+  }
   return fragment;
 }
 

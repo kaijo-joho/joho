@@ -4,7 +4,7 @@ import { unitPractice } from '../course-activities.mjs';
 import { ProductionCourse, isLegacyColabGrade, legacyLinks } from '../production-course.mjs';
 import { exampleActivities } from '../course-activities-data.mjs';
 import { productionTestUnits } from '../production-test.mjs';
-import { matchesPracticeStep, practiceQuestions, practiceSteps } from '../course-practice-checks.mjs';
+import { allowCheckPreview, matchesPracticeStep, practiceQuestions, practiceSteps } from '../course-practice-checks.mjs';
 
 test('旧版は公開中の同一単元の配付先だけを使う', () => {
   const nb = {id:'py21nb', fileName:'sample.ipynb', release:true,
@@ -94,10 +94,43 @@ test('条件に合う出力と入力でだけ手順を確認し、途中停止�
     {...then,outcome:'error'}, {...then,outcome:'stopped'}, {...then,truncated:true}]) {
     assert.equal(matchesPracticeStep(changed, wrong), false);
   }
-  const [plain] = practiceSteps(exampleActivities.py21[0]);
+  const plain = {inputs:['blue'], output:'[blue]\nはい'};
   assert.equal(matchesPracticeStep(plain, run('[blue]\nはい\n',{inputs:[{value:'blue'}]})), true);
   assert.equal(matchesPracticeStep(plain, run('[blue]\nはい\n',{inputs:[{value:'blue '}]})), false);
   assert.equal(matchesPracticeStep(plain, run('[blue]\nはい\n',{inputs:[{value:'blue',eof:true}]})), false);
+});
+
+test('2-1の文字列比較は、各チェックの値・条件・出力を区別し、実行前はスキップしない', () => {
+  assert.equal(allowCheckPreview, false);
+  const example = exampleActivities.py21.find(x => x.id === 'py21-1');
+  assert.doesNotMatch(example.code, /input\(/);
+  const steps = practiceSteps(example);
+  assert.equal(steps.length, 6);
+  const words = ['blue','Blue','blue ','','blue','Blue'];
+  const expected = ['はい','いいえ','いいえ','いいえ','いいえ','はい'];
+  steps.forEach((test, i) => {
+    const op = i < 4 ? '==' : '!=';
+    const source = example.code.replace('word = "blue"', "word='" + words[i] + "' # 代入").replace(' == ', op);
+    const result = run('[' + words[i] + ']\n' + expected[i] + '\n', {code:source});
+    assert.deepEqual(steps.filter(s => matchesPracticeStep(s, result)), [test]);
+    assert.equal(matchesPracticeStep(test, {...result, code: source.replace(op, i < 4 ? '!=' : '==')}), false);
+    assert.equal(matchesPracticeStep(test, {...result, inputs:[{value:words[i]}]}), false);
+    assert.equal(matchesPracticeStep(test, {...result, programStdout:result.programStdout + '追加'}), false);
+    assert.equal(matchesPracticeStep(test, {...result, code: 'print("表示だけ")'}), false);
+  });
+  const extra = run('[blue  ]\nいいえ\n',{code:example.code.replace('blue','blue  ')});
+  assert.equal(matchesPracticeStep(steps[2], extra), false);
+});
+
+test('2-1の年齢は確認済みの保存単位と選択肢を保ち、4つの年齢に対応する', () => {
+  const example = exampleActivities.py21.find(x => x.id === 'py21-4');
+  assert.equal(example.version ?? '1', '1');
+  const [bounds, strict] = practiceQuestions(example);
+  const ages = [12,13,19,20];
+  assert.deepEqual(bounds.columns, ages.map(age => 'age = ' + age));
+  assert.ok(bounds.choices.every(choice => choice.split('、').length === ages.length));
+  assert.equal(bounds.answer, ages.map(age => age >= 13 && age < 20 ? 'True' : 'False').join('、'));
+  assert.equal(strict.answer, 'False');
 });
 
 test('同じ出力でも方法が指定された手順は対応するコードを確かめる', () => {

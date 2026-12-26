@@ -1,3 +1,23 @@
+// 公開ページでは固定。URLやブラウザの保存内容からは変更しない。
+export const allowCheckPreview = false;
+
+export function bindCheckKeys(practiceTabs) {
+  practiceTabs.addEventListener('keydown', event => {
+    const tabs = [...practiceTabs.querySelectorAll('button:not(:disabled)')];
+    const current = tabs.indexOf(event.target), last = tabs.length - 1;
+    const next = { ArrowLeft: current === 0 ? last : current - 1, ArrowRight: current === last ? 0 : current + 1,
+      Home: 0, End: last }[event.key];
+    if (current < 0 || !Number.isInteger(next)) return;
+    event.preventDefault();
+    for (const tab of tabs) tab.tabIndex = tab === tabs[next] ? 0 : -1;
+    tabs[next].focus();
+  });
+  practiceTabs.addEventListener('focusout', event => {
+    if (practiceTabs.contains(event.relatedTarget)) return;
+    for (const tab of practiceTabs.children) tab.tabIndex = tab.getAttribute('aria-selected') === 'true' ? 0 : -1;
+  });
+}
+
 const isText = value => typeof value === 'string' && value.length > 0;
 
 function validOutputQuestion(question) {
@@ -55,11 +75,21 @@ function matchesPiEstimates(rows) {
   });
 }
 
+// 「文字列の一致」では引用符の中の半角スペースも検証の対象。
+function matchesWordComparison(step, result) {
+  const rows = result.code.split(/\r?\n/).map(row => row.trim()).filter(row => row && !row.startsWith('#'));
+  const value = /^word\s*=\s*(["'])([^"']*)\1\s*(?:#.*)?$/.exec(rows[0]);
+  const comparison = /^if\s+word\s*(==|!=)\s*(["'])blue\2\s*:\s*(?:#.*)?$/.exec(rows[2]);
+  return value?.[2] === step.word && comparison?.[1] === step.operator &&
+    result.programStdout.replace(/\r\n/g, '\n').trimEnd() === step.output;
+}
+
 export function matchesPracticeStep(step, result) {
   if (result.outcome !== 'success' || result.truncated) return false;
   const inputs = step.inputs ?? [];
   if (inputs.length !== result.inputs.length ||
       !inputs.every((value, index) => !result.inputs[index].eof && result.inputs[index].value === value)) return false;
+  if (step.word !== undefined) return matchesWordComparison(step, result);
   if (step.codeLines && !matchesCode(result.code, step.codeLines)) return false;
   const actual = outputLines(result.programStdout);
   if (step.statistic === 'pi-estimates') return matchesPiEstimates(actual);

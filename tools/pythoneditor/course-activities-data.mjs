@@ -72,18 +72,9 @@ export const exampleActivities = {
   "py21": [
     {
       "step": 7,
-      "task": "教材用の合言葉は半角小文字の blue です。入力した文字を角括弧で囲んで表示します。",
-      "code": "word = input(\"合言葉 \")\nprint(\"[\" + word + \"]\")\nif word == \"blue\":\n    print(\"はい\")\nelse:\n    print(\"いいえ\")",
-      "predict": "blue、Blue、末尾に空白のある blue、空入力でどうなる？",
-      "compare": "4通りを試してから == を != に替え、blue と Blue で比べましょう。",
-      "question": "元の条件で「はい」になるものは？",
-      "choices": [
-        "blue と Blue",
-        "blue だけ",
-        "最初の3つ"
-      ],
-      "answer": 1,
-      "why": "大文字と小文字、余分な空白も区別します。!= に替えると真と偽が反対になります。",
+      "task": "合言葉は半角小文字の blue です。変数 word の値を変え、角括弧の中の文字列と判定結果を比べましょう。",
+      "code": "word = \"blue\"\nprint(\"[\" + word + \"]\")\nif word == \"blue\":\n    print(\"はい\")\nelse:\n    print(\"いいえ\")",
+      "why": "== は文字列が同じとき、!= は違うときに真になります。大文字と小文字や、末尾の半角スペースも区別します。",
       "id": "py21-1",
       "kind": "example",
       "title": "文字列の一致を試す",
@@ -91,46 +82,40 @@ export const exampleActivities = {
       "optional": false,
       "steps": [
         {
-          "label": "「blue」で実行する。",
+          "label": "1行目は word = \"blue\" のまま実行し、角括弧の中と判定結果を確かめましょう。",
           "output": "[blue]\nはい",
-          "inputs": [
-            "blue"
-          ]
+          "word": "blue",
+          "operator": "=="
         },
         {
-          "label": "先頭が大文字の「Blue」で実行する。",
+          "label": "先頭だけ大文字にして、word = \"Blue\" で実行しましょう。",
           "output": "[Blue]\nいいえ",
-          "inputs": [
-            "Blue"
-          ]
+          "word": "Blue",
+          "operator": "=="
         },
         {
-          "label": "「blue」の末尾に半角スペースで実行する。",
+          "label": "すべて小文字に戻し、e の後ろに半角スペースを1つ入れた word = \"blue \" で実行しましょう。",
           "output": "[blue ]\nいいえ",
-          "inputs": [
-            "blue "
-          ]
+          "word": "blue ",
+          "operator": "=="
         },
         {
-          "label": "文字を入れずに Enterで実行する。",
+          "label": "引用符の間を空にして、word = \"\" で実行しましょう。",
           "output": "[]\nいいえ",
-          "inputs": [
-            ""
-          ]
+          "word": "",
+          "operator": "=="
         },
         {
-          "label": "== を != に替え、「blue」で実行する。",
+          "label": "word = \"blue\" に戻し、3行目の == を != に変えて実行しましょう。①と比べてください。",
           "output": "[blue]\nいいえ",
-          "inputs": [
-            "blue"
-          ]
+          "word": "blue",
+          "operator": "!="
         },
         {
-          "label": "!= のまま、先頭が大文字の「Blue」で実行する。",
+          "label": "!= のまま、word = \"Blue\" に変えて実行しましょう。②と比べてください。",
           "output": "[Blue]\nはい",
-          "inputs": [
-            "Blue"
-          ]
+          "word": "Blue",
+          "operator": "!="
         }
       ]
     },
@@ -145,7 +130,8 @@ export const exampleActivities = {
       "optional": true,
       "questions": [
         {
-          "prompt": "age に 12、13、19、20 をそれぞれ代入したときに表示される値を、順に選んでください。",
+          "prompt": "条件式は変えずに age の値を変えます。年齢と出力の組み合わせがすべて正しいものを選んでください。",
+          "columns": ["age = 12", "age = 13", "age = 19", "age = 20"],
           "choices": [
             "False、False、True、True",
             "False、True、True、False",
@@ -155,7 +141,7 @@ export const exampleActivities = {
           "explanation": "13と19は両方の条件を満たします。12は下限の条件、20は上限の条件で False になります。"
         },
         {
-          "prompt": "age は13のままで、>= だけを > に替えた場合は何が表示されますか？",
+          "prompt": "age = 13 のとき、>= だけを > に替えると何が表示されますか？",
           "choices": [
             "False",
             "True"

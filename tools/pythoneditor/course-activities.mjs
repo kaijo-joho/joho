@@ -1,6 +1,6 @@
-import { exampleActivities } from './course-activities-data.mjs?v=inline-1226';
-import { createSandbox } from './course-sandbox.mjs?v=practice-input1';
-import { matchesPracticeStep, practiceQuestions, practiceSteps } from './course-practice-checks.mjs?v=inline-1226';
+import { exampleActivities } from './course-activities-data.mjs?v=checks-1226';
+import { createSandbox } from './course-sandbox.mjs?v=checks-1226';
+import { allowCheckPreview, bindCheckKeys, matchesPracticeStep, practiceQuestions, practiceSteps } from './course-practice-checks.mjs?v=checks-1226';
 import { highlightPythonExample } from './python-syntax.mjs?v=20261218-lesson-code1';
 
 const $ = id => document.getElementById(id);
@@ -97,7 +97,17 @@ function buildOutputQuestion(question, id, index, confirmed, onCorrect) {
     radio.name = 'practice-output-' + id + '-' + index;
     radio.value = choice;
     const label = el('label');
-    label.append(radio, el('span', choice, 'practice-output-choice'));
+    const values = choice.split('、');
+    if (question.columns?.length === values.length) {
+      radio.setAttribute('aria-label', question.columns.map((name, i) => name + ' のとき ' + values[i]).join('、'));
+      const grid = el('span', '', 'practice-output-grid');
+      question.columns.forEach((name, column) => {
+        const cell = el('span');
+        cell.append(el('span', name, 'muted'), el('strong', values[column]));
+        grid.append(cell);
+      });
+      label.append(radio, grid);
+    } else label.append(radio, el('span', choice, 'practice-output-choice'));
     field.append(label);
   }
   function showCorrect(selected) {
@@ -186,9 +196,132 @@ function showKeyComparison(results, result, item) {
   results.append(comparison);
 }
 
+// 通常の例文練習と同じ順序で進める。例題では★を増やさず確認印を使う。
+function buildWordChecks(item, steps, completed, pastRuns, history, notes, memo) {
+  const root = el('div', '', 'practice-body');
+  const group = el('div', '', 'practice-check-tabs');
+  group.setAttribute('role', 'tablist');
+  group.setAttribute('aria-label', '文字列の一致の確認');
+  const panel = el('div', '', 'practice-check-panel');
+  panel.id = 'practice-panel-' + item.id;
+  panel.setAttribute('role', 'tabpanel');
+  const instruction = el('p', '', 'practice-instruction');
+  instruction.tabIndex = -1;
+  const area = el('div');
+  const status = el('p', '', 'status-text');
+  status.setAttribute('role', 'status');
+  const next = button('', () => select(index + 1, true));
+  const summary = el('div', '', 'prompt');
+  const number = i => String.fromCodePoint(0x2460 + i);
+  const checked = new Map(), drafts = new Map();
+  let index = 0, runs = 0, running = false;
+  const tabs = [...steps, null].map((step, i) => {
+    const tab = button(step ? number(i) : 'まとめ', () => select(i));
+    tab.id = panel.id + '-' + i;
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-controls', panel.id);
+    group.append(tab);
+    return tab;
+  });
+  bindCheckKeys(group);
+  const sandbox = createSandbox(area, {
+    code: item.code, inline: true,
+    onRunning(active) { running = active; renderTabs(); },
+    onFinish(result) {
+      if (result.outcome !== 'success' || result.truncated) return;
+      appendTrial(history, result, ++runs);
+      pastRuns.hidden = false;
+      if (result.code !== sandbox.getCode()) return;
+      if (matchesPracticeStep(steps[index], result)) {
+        checked.set(index, result.programStdout.trimEnd());
+        status.textContent = '✓ 確認済み';
+        status.dataset.tone = 'success';
+        if (checked.size === steps.length) completed();
+      } else {
+        status.textContent = 'まだ確認条件を満たしていません。word の文字と、3行目の比較演算子を確かめましょう。';
+        status.dataset.tone = 'warning';
+      }
+      renderTabs();
+    }
+  });
+  function renderTabs() {
+    tabs.forEach((tab, i) => {
+      const done = checked.has(i);
+      tab.disabled = running || (!allowCheckPreview && i > 0 && !checked.has(i - 1));
+      tab.setAttribute('aria-selected', String(i === index));
+      tab.tabIndex = i === index ? 0 : -1;
+      if (i === steps.length) return;
+      tab.dataset.complete = String(done);
+      tab.textContent = number(i) + (done ? ' ✓' : '');
+      tab.setAttribute('aria-label', '確認' + (i + 1) + (done ? ' 確認済み' : ' 未確認'));
+    });
+    next.disabled = !tabs[index + 1] || tabs[index + 1].disabled;
+    next.textContent = index + 1 < steps.length ? number(index + 1) + 'の確認へ' : 'まとめへ';
+    next.classList.toggle('primary', checked.has(index));
+  }
+  function select(i, focus = false) {
+    if (running || !tabs[i] || tabs[i].disabled) return;
+    if (index < steps.length) drafts.set(index, sandbox.getCode());
+    index = i;
+    render();
+    if (focus) instruction.focus();
+  }
+  function render() {
+    const step = steps[index];
+    panel.setAttribute('aria-labelledby', tabs[index].id);
+    renderTabs();
+    area.hidden = status.hidden = next.hidden = !step;
+    summary.hidden = !!step;
+    notes.hidden = !!step || checked.size !== steps.length;
+    if (step) {
+      sandbox.switchCheck(index, drafts.get(index - 1) ?? item.code);
+      instruction.replaceChildren(number(index) + ' ');
+      for (const part of step.label.split(/(word = "[^"]*"|==|!=)/))
+        instruction.append(/^(word = |==|!=)/.test(part) ? el('code', part) : part);
+      status.textContent = checked.has(index) ? '✓ 確認済み' : '';
+      status.dataset.tone = 'success';
+    } else {
+      instruction.textContent = '確認した文字列と出力を見比べましょう。';
+      const table = el('table');
+      const head = table.insertRow();
+      for (const label of ['確認', '条件式', '実際の出力']) head.append(el('th', label));
+      steps.forEach((entry, i) => {
+        const row = table.insertRow();
+        row.append(el('th', number(i)));
+        row.insertCell().append(el('code', 'word ' + entry.operator + ' "blue"'));
+        row.insertCell().append(el('code', checked.get(i) ?? '未確認'));
+      });
+      summary.replaceChildren(table);
+    }
+  }
+  panel.append(instruction, area, status, next, summary);
+  root.append(el('p', practiceNote(item, '作業はページを開いている間だけ保持します。'), 'muted'),
+    el('p', item.task), group, panel, notes, pastRuns);
+  render();
+  const edited = () => sandbox.getCode() !== item.code || [...drafts.values()].some(code => code !== item.code);
+  return { root, edited: () => edited() || runs > 0 || !!memo.value.trim(),
+    dirty: () => (checked.size < steps.length && edited()) || !!memo.value.trim(),
+    refresh: sandbox.refresh, stop: sandbox.stop, dispose: sandbox.dispose };
+}
+
 function buildInlinePractice(item, completed) {
   const root = el('div', '', 'practice-body');
   const steps = practiceSteps(item);
+  const pastRuns = el('details', '', 'practice-history');
+  const history = el('div', '', 'practice-log');
+  pastRuns.append(el('summary', '実行履歴'), history);
+  pastRuns.hidden = true;
+  const notes = el('details', '', 'practice-notes');
+  const reflection = el('label', '振り返りメモ（任意）');
+  const memo = el('textarea');
+  memo.rows = 2;
+  reflection.append(memo);
+  notes.append(el('summary', '解説・振り返り'), el('p', item.why), reflection);
+  notes.hidden = true;
+
+  if (item.id === 'py21-1' && steps.length)
+    return buildWordChecks(item, steps, completed, pastRuns, history, notes, memo);
+
   const checks = el('ol', '', 'practice-steps');
   const states = steps.map(step => {
     const row = el('li');
@@ -203,18 +336,6 @@ function buildInlinePractice(item, completed) {
   results.append(el('h3', '手順と確認状況'), progress, checks);
   if (!steps.length) progress.textContent = '確認条件を取得できませんでした。ページを読み込み直してください。';
   else progress.textContent = '確認済み 0 / ' + steps.length;
-
-  const pastRuns = el('details', '', 'practice-history');
-  const history = el('div', '', 'practice-log');
-  pastRuns.append(el('summary', '実行履歴'), history);
-  pastRuns.hidden = true;
-  const notes = el('details', '', 'practice-notes');
-  const reflection = el('label', '振り返りメモ（任意）');
-  const memo = el('textarea');
-  memo.rows = 2;
-  reflection.append(memo);
-  notes.append(el('summary', '解説・振り返り'), el('p', item.why), reflection);
-  notes.hidden = true;
 
   const area = el('div');
   const passed = new Set();

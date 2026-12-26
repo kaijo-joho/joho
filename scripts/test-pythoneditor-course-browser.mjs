@@ -813,6 +813,77 @@ try {
   await assertPracticeToolbar();
   assert.deepEqual(errors, []);
   console.log('PASS browser and cloud menus open independently, fit at narrow widths, and return focus');
+
+  // 1つだけを開いて解く。表示だけで確認済みにならず、末尾の半角空白も判別する。
+  const go21 = async id => {
+    await page.goto(site.url + 'lesson-test-py21.html?tab=lesson&question=' + id);
+    if (id.startsWith('practice-')) await practice.waitFor();
+    else await page.locator('#py21-lesson-material > *').first().waitFor({ state:'attached' });
+  };
+  await go21('demo-py21-syntax');
+  const body21 = page.locator('#py21-lesson-material');
+  assert.doesNotMatch(await body21.innerText(), /Colab/);
+  assert.match(await body21.innerText(), /Tabで半角スペース4個分/);
+  await go21('demo-py21-operators');
+  assert.ok((await body21.locator('p .lesson-inline-code').allTextContents()).includes('=='));
+  assert.ok(await body21.locator('p .lesson-inline-code').first().evaluate(e =>
+    Number(getComputedStyle(e).fontWeight) >= 600 && getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)'));
+  await go21('practice-py21-4');
+  const bounds21 = practice.locator('.practice-output-question').first();
+  assert.equal(await bounds21.locator('.practice-output-grid').count(), 3);
+  assert.deepEqual(await bounds21.locator('.practice-output-grid').first().locator('.muted').allTextContents(),
+    ['age = 12', 'age = 13', 'age = 19', 'age = 20']);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+  await bounds21.getByRole('radio', {name:'age = 12 のとき False、age = 13 のとき True、age = 19 のとき True、age = 20 のとき False'}).check();
+  assert.equal(await bounds21.getByRole('status').textContent(), '');
+  await bounds21.getByRole('button').click();
+  await page.reload();
+  await bounds21.locator('[data-tone=success]').waitFor();
+  assert.equal(await bounds21.getByRole('radio').nth(1).isChecked(), true);
+  await go21('practice-py21-1');
+  const wordTabs = practice.locator('.practice-check-tabs button');
+  const wordEditor = practice.locator('.CodeMirror');
+  const readWord = () => wordEditor.evaluate(e => e.CodeMirror.getValue());
+  const wordInitial = await readWord();
+  assert.match(wordInitial, /^word = "blue"/);
+  assert.doesNotMatch(wordInitial, /input\(/);
+  assert.equal(await wordTabs.count(), 7);
+  assert.equal(await wordTabs.nth(1).isDisabled(), true);
+  assert.equal(await wordTabs.nth(5).isDisabled(), true);
+  const wordNext = practice.locator('.practice-check-panel > button');
+  const runWord = async () => {
+    await practice.locator('.practice-run').click();
+    await practice.locator('.practice-run[data-state="run"]').waitFor({timeout:45000});
+  };
+  const wordCode = (value, inverted) => wordInitial.replace('blue', value).replace('==', inverted ? '!=' : '==');
+  const values = ['blue','Blue','blue ','','blue','Blue'];
+  for (const [i,value] of values.entries()) {
+    assert.equal(await wordTabs.nth(i).getAttribute('aria-selected'), 'true');
+    if (i) assert.equal(await readWord(), wordCode(values[i-1], i > 4));
+    if (i === 1) {
+      await runWord();
+      assert.equal(await wordNext.isDisabled(), true);
+      assert.equal(await wordTabs.nth(i).getAttribute('data-complete'), 'false');
+    }
+    await wordEditor.evaluate((e,code)=>e.CodeMirror.setValue(code), wordCode(value, i >= 4));
+    await runWord();
+    assert.equal(await wordTabs.nth(i).getAttribute('data-complete'), 'true');
+    if (i === 2) {
+      assert.equal(await practice.locator('.practice-instruction code').textContent(), 'word = "blue "');
+      await wordTabs.nth(i).press('ArrowLeft');
+      await page.keyboard.press('Enter');
+      assert.equal(await readWord(), wordCode('Blue', false));
+      assert.match(await practice.locator('.sandbox-output').innerText(), /\[Blue\]/);
+      await wordTabs.nth(i).click();
+      assert.equal(await readWord(), wordCode('blue ', false));
+    }
+    await wordNext.click();
+  }
+  assert.equal(await practice.locator('.practice-check-panel table tr').count(), 7);
+  assert.equal(await practice.locator('.practice-check-panel tr').nth(3).locator('td').last().textContent(), '[blue ]\nいいえ');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+  assert.deepEqual(errors, []);
+  console.log('PASS py21 inline code, age labels and saved answer, six ordered checks with independent code and output');
 } finally {
   await browser.close();
   await new Promise(resolve => site.server.close(resolve));

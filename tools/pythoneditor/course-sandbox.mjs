@@ -5,7 +5,7 @@ import { LIMITS } from './core.mjs';
 let hintNumber = 0;
 
 // 復習・追加練習専用。通常の下書き・実行履歴・提出の処理は呼び出さない。
-export function createSandbox(container, { code, setupCode = '', onFinish, onChange, inline = false }) {
+export function createSandbox(container, { code, setupCode = '', onFinish, onChange, onRunning, inline = false }) {
   const root = document.createElement('div');
   root.className = 'course-sandbox';
   root.innerHTML = `
@@ -110,6 +110,7 @@ export function createSandbox(container, { code, setupCode = '', onFinish, onCha
     form.hidden = true;
     input.value = '';
     setRunning(false);
+    onRunning?.(false);
     result.outcome = e.type === 'done' ? 'success' : e.outcome || e.type;
     if (e.type === 'error') {
       output.hidden = false;
@@ -138,7 +139,26 @@ export function createSandbox(container, { code, setupCode = '', onFinish, onCha
     output.replaceChildren();
     output.hidden = true;
     setRunning(true);
+    onRunning?.(true);
     runner.run({ code:current, setupCode, stdin:stdin.map(String), seed });
+  }
+  // 同じ実行環境を使い、チェックごとに入力・Undo履歴・表示中の結果を分ける。
+  const drafts = new Map();
+  let currentCheck = 0;
+  function switchCheck(index, seed) {
+    if (ended || runner.active || currentCheck === index) return;
+    drafts.set(currentCheck, { code: getCode(), doc: editor?.getDoc(), result,
+      status: status.textContent, output: [...output.childNodes], graphs: [...graphs.childNodes] });
+    currentCheck = index;
+    const saved = drafts.get(index);
+    if (editor) editor.swapDoc(saved?.doc ?? new globalThis.CodeMirror.Doc(seed, 'python'));
+    else field.value = saved?.code ?? seed;
+    result = saved?.result;
+    status.textContent = saved?.status ?? '';
+    output.replaceChildren(...(saved?.output ?? []));
+    output.hidden = !output.hasChildNodes();
+    graphs.replaceChildren(...(saved?.graphs ?? []));
+    editor?.refresh();
   }
   function stop() {
     if (runner.active) runner.stop();
@@ -151,7 +171,7 @@ export function createSandbox(container, { code, setupCode = '', onFinish, onCha
     catch (error) { status.textContent = error.message; }
   });
   return {
-    run, stop, getCode, get active() { return runner.active; },
+    run, stop, getCode, switchCheck, get active() { return runner.active; },
     refresh() { editor?.refresh(); },
     focus() { if (editor) { editor.refresh(); editor.focus(); } else field.focus(); },
     dispose() {
