@@ -173,6 +173,15 @@ const reviseUnit = {
 
     blockMatching(step('8ffcd4f8'), 'p')?.replaceChildren('文字列の外に半角の ', inline('#'),
       ' を書くと、そこから行末までが', element('strong', 'コメント'), 'になります。コメントには日本語で説明を書けます。計算には影響しません。');
+    for (const [id, position, where] of [
+      ['8ffcd4f8', 'inline', '式と同じ行の右側'],
+      ['85a7378a', 'before', '式より前の行']
+    ]) {
+      const entry = step(id);
+      if (!entry) continue;
+      entry.requiredComment = position;
+      entry.question.prompt = '見本の式を入力し、' + where + 'に半角の `#` で始まるコメントを付けて実行しましょう。説明は自分の言葉でかまいません。';
+    }
     blockMatching(step('bd875ab2'), 'p')?.replaceChildren('計算の優先順位は、高い順に累乗 ', inline('**'), '、乗除と余り ',
       inline('* / // %'), '、加減 ', inline('+ -'), ' です。累乗を除き、同じ順位なら左から計算します。',
       '括弧を使うと中の計算を優先できます。括弧が入れ子（ネスト）になっているときは内側から計算します。');

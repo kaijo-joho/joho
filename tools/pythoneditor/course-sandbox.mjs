@@ -1,4 +1,4 @@
-import { allowTabFocusWithEscape } from './code-keyboard.mjs?v=astra-max-fixes1';
+import { allowTabFocusWithEscape, preventCodePaste } from './code-keyboard.mjs?v=practice-input1';
 import { PythonRunner } from './runner.mjs?v=20261220-stage2';
 import { LIMITS } from './core.mjs';
 
@@ -42,6 +42,7 @@ export function createSandbox(container, { code, setupCode = '', onFinish, onCha
     extraKeys: { 'Cmd-Enter': enter, 'Ctrl-Enter': enter, 'Shift-Enter': enter,
       Tab: cm => cm.somethingSelected() ? cm.indentSelection('add') : cm.replaceSelection('    ', 'end') }
   });
+  if (inline) preventCodePaste(field, editor);
   if (editor) {
     allowTabFocusWithEscape(editor);
     const hint = document.createElement('p');

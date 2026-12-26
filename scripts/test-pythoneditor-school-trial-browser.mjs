@@ -66,6 +66,8 @@ async function context(account, mode = 'school-trial') {
   });
   await ctx.route('**/*', async route => {
     const request = route.request(), u = new URL(request.url()); requests.push({ account, mode, url: u.href });
+    if (u.origin === 'https://fonts.googleapis.com' && u.pathname === '/css2' && request.resourceType() === 'stylesheet')
+      return route.fulfill({ contentType: 'text/css', body: '' });
     if (u.origin === origin) {
       if (u.pathname === '/__pythoneditor/catalog') return route.fulfill({ status: 404, body: 'Not Found' });
       if (u.pathname.endsWith('/trial-config.mjs')) return route.fulfill({ contentType: 'text/javascript', body: "export const trialConfig={enabled:true,bridgeURL:'https://script.google.com/macros/s/synthetic_school_trial_only/exec'};" });
@@ -124,6 +126,15 @@ try {
     const code = `${fullCode}\n# ${role} 保存fixture\n`; expected.set(account, code); const before = calls.filter(c => c.account === account && c.action === 'store' && c.input.action === 'saveDraft').length;
     await edit(page, code); await page.waitForTimeout(250);
     assert.equal(calls.filter(c => c.account === account && c.action === 'store' && c.input.action === 'saveDraft').length, before, 'ordinary typing must not cause short-period cloud saves');
+    if (account === DEMO) {
+      assert.equal(await page.locator('#code-cell .CodeMirror').evaluate(node => {
+        const editor = node.CodeMirror;
+        editor.execCommand('selectAll');
+        return editor.getInputField().dispatchEvent(new Event('paste', { bubbles: true, cancelable: true }));
+      }), false);
+      assert.equal(await getCode(page), code);
+      check('演習のコード欄で選択範囲に貼り付けても下書きを上書きしない');
+    }
     if (account === OWNER) {
       await openLoginGuide(page); await reopenLogin(page, ctx);
       assert.equal(await getCode(page), code);
@@ -146,11 +157,15 @@ try {
     assert.equal(storeCall(account, 'getDraft', { tool: 'python', questionId: source.questionId, version: source.version }).draft.code, code);
     check(`${role}: authenticated actor stores code through actual school-trial/store GAS; typing alone does not send`);
 
-    await page.evaluate(async ({ ref, code }) => {
-      const { ConfirmationStore, CONFIRMATION_STORAGE_KEY } = await import('/tools/pythoneditor/confirmation-store.mjs?v=20261017-confirmation-sync1');
-      const store = new ConfirmationStore(); await store.record({ source: ref, code, inputs: [{ prompt: '値: ', value: '7' }], stdout: '7\n', stderr: '', outcome: 'success', truncated: false });
-      dispatchEvent(new StorageEvent('storage', { key: CONFIRMATION_STORAGE_KEY }));
-    }, { ref: { questionId: source.questionId, version: source.version }, code });
+    const { scopeId, actorKey } = fixture.session(account);
+    await page.evaluate(async ({ ref, code, scopeId, actorKey }) => {
+      const { ConfirmationStore } = await import('/tools/pythoneditor/confirmation-store.mjs');
+      const { TrialStorage } = await import('/tools/pythoneditor/trial.mjs');
+      const storage = new TrialStorage(localStorage, scopeId, actorKey, 'legacy');
+      const store = new ConfirmationStore(storage);
+      await store.record({ source: ref, code, inputs: [{ prompt: '値: ', value: '7' }], stdout: '7\n', stderr: '', outcome: 'success', truncated: false });
+      dispatchEvent(new StorageEvent('storage', { key: storage.prefix + store.storageKey }));
+    }, { ref: { questionId: source.questionId, version: source.version }, code, scopeId, actorKey });
     await qButton(page, confirmation).click(); await page.waitForFunction(() => document.querySelector('#confirmation-progress').textContent.includes('1/1'));
     await menu(page, 'save-cloud'); await saved(page); const journal = await remoteJournal(account);
     assert.equal(journal.trials.length, 1); assert.equal(journal.trials[0].inputs[0].value, '7'); assert.equal(await page.locator('#formal-submit').isDisabled(), true);

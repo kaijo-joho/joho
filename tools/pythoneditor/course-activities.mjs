@@ -1,5 +1,5 @@
-import { exampleActivities } from './course-activities-data.mjs?v=20261222-practice-review';
-import { createSandbox } from './course-sandbox.mjs?v=astra-max-fixes1';
+import { exampleActivities } from './course-activities-data.mjs?v=practice-input1';
+import { createSandbox } from './course-sandbox.mjs?v=practice-input1';
 import { matchesPracticeStep, practiceQuestions, practiceSteps } from './course-practice-checks.mjs?v=20261222-practice-reading';
 import { highlightPythonExample } from './python-syntax.mjs?v=20261218-lesson-code1';
 

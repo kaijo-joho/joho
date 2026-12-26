@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { matchesCourseExample, matchesCourseExampleRun } from '../course-lesson.mjs';
+import { matchesCourseExample, matchesCourseExampleRun, missingCommentHint } from '../course-lesson.mjs';
 import { operatorSpacingTip } from '../example-spacing.mjs';
 import { studyGuidance } from '../course-study-guidance.mjs';
 import { keyboardSymbolLabel, keyboardTipText, studyKeyboardSymbol } from '../course-keyboard.mjs';
@@ -10,6 +10,26 @@ const expectedException = { name: 'KeyError', message: "'大学生'" };
 const step = { modelCode, expectedException };
 const success = { outcome: 'success' };
 const raised = { outcome: 'error', diagnostics: expectedException };
+
+test('コメントの練習だけ、指定された位置に説明が必要。説明の文面は問わない', () => {
+  const inline = { modelCode: '123 + 456  # 足し算', requiredComment: 'inline' };
+  const before = { modelCode: '# 引き算\n789 - 123', requiredComment: 'before' };
+  for (const [step, code, position] of [[inline, '123+456', '同じ行'], [before, '789 - 123', '前の行']]) {
+    for (const empty of [code, code + ' #  ', '### \n' + code, code + '\n# あとから説明']) {
+      assert.equal(matchesCourseExampleRun(step, empty, success), false);
+      assert.ok(missingCommentHint(step, empty).includes(position));
+    }
+    assert.ok(matchesCourseExampleRun(step, step.modelCode, success));
+    assert.ok(matchesCourseExampleRun({ modelCode: step.modelCode }, code, success));
+  }
+  assert.ok(matchesCourseExampleRun(inline, '123+456#2つの数をたす', success));
+  assert.ok(matchesCourseExampleRun(before, '\n# 自分で計算してから実行\n\n789-123', success));
+  assert.equal(matchesCourseExampleRun(inline, '# たす\n123+456', success), false);
+  assert.equal(matchesCourseExampleRun(before, '789-123 # ひく', success), false);
+  assert.equal(matchesCourseExampleRun(inline, '123-456 # たす', success), false);
+  assert.equal(matchesCourseExampleRun({ ...inline, modelCode: 'print("# たす")' }, 'print("# たす")', success), false);
+  assert.equal(missingCommentHint(inline, '123+456 # 足す'), '');
+});
 
 test('演算子の左右どちらの半角空白を省いても合格し、見本で空ける箇所だけ助言する', () => {
   for (const op of ['=', '+=', '-=', '*=', '/=', '//=', '%=', '**=', '+', '-', '*', '/', '//', '%', '**',

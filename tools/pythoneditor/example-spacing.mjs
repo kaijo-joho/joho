@@ -5,6 +5,7 @@ const tokens = /"""(?:\\[\s\S]|(?!""")[^\\])*"""|'''(?:\\[\s\S]|(?!''')[^\\])*''
 // 比較にだけ使い、実行するコードや下書き、出力には書き戻さない。
 export function exampleLayout(code, { ignoreComments = false } = {}) {
   const operators = [];
+  const commentPositions = new Set();
   let key = '', line = '', cursor = 0;
   for (const token of code.matchAll(tokens)) {
     const [text, operator] = token;
@@ -24,11 +25,16 @@ export function exampleLayout(code, { ignoreComments = false } = {}) {
         else if (line.trim()) key += line.trimEnd() + '\n';
         line = '';
       } else if (!ignoreComments || !text.startsWith('#')) line += text;
+      else if (/[^#\s]/u.test(text)) {
+        // コメント自体が練習対象の場合に使う。文字列内の # や記号だけの # は数えない。
+        if (line.trim()) commentPositions.add('inline');
+        else if (!key) commentPositions.add('before');
+      }
     }
     cursor = end;
   }
   key += line + code.slice(cursor);
-  return { key: ignoreComments ? key.trimEnd() : key, operators };
+  return { key: ignoreComments ? key.trimEnd() : key, operators, commentPositions };
 }
 
 export function operatorSpacingTip(code, model) {

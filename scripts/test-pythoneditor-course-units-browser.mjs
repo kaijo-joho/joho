@@ -133,6 +133,54 @@ try {
   assert.ok(await feedback.isHidden());
   console.log('PASS py11 演算子の空白なしで★と助言、再読込でコード復元、見本どおりなら助言なし');
 
+  const priority = page.locator('#question-list .course-step-group').nth(2);
+  assert.equal(await priority.locator('button').last().getAttribute('data-practice'), 'py11-1');
+  assert.equal(await priority.locator('button').nth(-2).getAttribute('data-question'), 'demo-py11-step-8102612a');
+  for (const [id, expression, position, commented] of [
+    ['8ffcd4f8', '123 + 456', '同じ行', '123 + 456 # 合計を求める'],
+    ['85a7378a', '789 - 123', '前の行', '# 差を求める\n789 - 123']
+  ]) {
+    await chooseStep('demo-py11-step-' + id);
+    await codeEditor.evaluate((node, code) => node.CodeMirror.setValue(code), expression);
+    await page.locator('#run').click();
+    await feedback.waitFor({ timeout: 60000 });
+    assert.ok((await feedback.innerText()).includes(position));
+    assert.equal(await earnedStar.count(), 0);
+    await codeEditor.evaluate((node, code) => node.CodeMirror.setValue(code), commented);
+    await page.locator('#run').click();
+    await earnedStar.waitFor();
+    assert.ok(await feedback.isHidden());
+  }
+  await page.reload();
+  await earnedStar.waitFor();
+  const draft = await codeEditor.evaluate(node => node.CodeMirror.getValue());
+  assert.equal(draft, '# 差を求める\n789 - 123');
+  const blocked = await codeEditor.evaluate(node => {
+    const cm = node.CodeMirror, input = cm.getInputField();
+    cm.focus();
+    cm.execCommand('selectAll');
+    const options = { bubbles: true, cancelable: true };
+    const events = [new KeyboardEvent('keydown', { ...options, metaKey: true, key: 'v' }),
+      new KeyboardEvent('keydown', { ...options, ctrlKey: true, key: 'V', shiftKey: true }),
+      new Event('paste', options),
+      new InputEvent('beforeinput', { ...options, inputType: 'insertFromPaste' }),
+      new Event('drop', options)];
+    const prevented = events.map(event => !input.dispatchEvent(event));
+    cm.replaceSelection('abc', 'end', 'paste');
+    return prevented;
+  });
+  assert.deepEqual(blocked, [true, true, true, true, true]);
+  await page.locator('#code-cell .code-paste-notice').waitFor();
+  assert.equal(await codeEditor.evaluate(node => node.CodeMirror.getValue()), draft);
+  assert.equal(await page.locator('#input-line').evaluate(input =>
+    input.dispatchEvent(new Event('paste', { bubbles: true, cancelable: true }))), true);
+  await page.keyboard.type('3+4');
+  assert.equal(await codeEditor.evaluate(node => node.CodeMirror.getValue()), '3+4');
+  assert.ok(await page.locator('#code-cell .code-paste-notice').isHidden());
+  await codeEditor.evaluate(node => node.CodeMirror.undo());
+  assert.equal(await codeEditor.evaluate(node => node.CodeMirror.getValue()), draft);
+  console.log('PASS py11 検算の位置、コメントの前後と★、貼り付け抑止・手入力・取り消し・復元');
+
   await openPractice('py11', 'demo-py11-step-57e939c3');
   const trace = await material.locator('pre.result code').last().textContent();
   assert.match(trace, /File "<コード>", line 1/);

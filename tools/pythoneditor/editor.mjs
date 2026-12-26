@@ -1,4 +1,4 @@
-import { allowTabFocusWithEscape } from './code-keyboard.mjs?v=astra-max-fixes1';
+import { allowTabFocusWithEscape, preventCodePaste } from './code-keyboard.mjs?v=practice-input1';
 import { LIMITS, APP, FORMAT, DRAFT_FILE_LIMITS, questionKey, validId, validateCatalog, validateDraft, stdinLines, readWorkVersion, newWorkVersion } from './core.mjs?v=20261220-work-history-fixes';
 import { demoCatalog } from './demo.mjs?v=20261218-lesson-code1';
 import { PY21_DEMO_SET, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks,
@@ -6,7 +6,6 @@ import { PY21_DEMO_SET, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks,
 import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=20261220-stage2';
 import { DraftStore, draftFileParts } from './storage.mjs?v=astra-max-fixes1';
 import { PythonRunner } from './runner.mjs?v=20261220-stage2';
-import { studyResults } from './local-assessment.mjs?v=20261221-exercise-c';
 import { classifyPythonError, errorFollowUps, errorHints } from './diagnostics.mjs?v=senpai-follow-up1';
 import { ErrorHistoryStore } from './error-history.mjs?v=20261218-error-history1';
 import { renderPrompt } from './prompt.mjs?v=20261218-lesson-flow1';
@@ -21,8 +20,8 @@ import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
   productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=py47-1';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun } from './course-lesson.mjs?v=example-spacing1';
-import { operatorSpacingTip } from './example-spacing.mjs';
+import { createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=practice-input1';
+import { operatorSpacingTip } from './example-spacing.mjs?v=practice-input1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
 import { studyGuidance } from './course-study-guidance.mjs?v=senpai-symbol-tips1';
@@ -66,7 +65,7 @@ const teacherPreviewMode = params.get('mode') === 'teacher-preview';
 const schoolTrialMode = params.get('mode') === 'school-trial';
 const py21Mode = schoolTrialMode && params.get('pilot') === 'py21';
 let reopenQuiz = py21Mode && params.get('view') === 'quiz';
-let productionPanel, productionPublicCatalog, productionCourse, courseRetry, courseSenpai;
+let productionPanel, productionPublicCatalog, productionCourse, courseRetry, courseSenpai, studyResults;
 let py21UI, py21Quiz, py21, py21Course, trialStoragePrefix = '', trialSuspended = false, removeJournalListener;
 let restoreTrialCodeFocus = false;
 const includesVersion = version => py21Mode === py21TrialVersion(version);
@@ -374,6 +373,9 @@ function deleteLeadingIndent(editor) {
   editor.replaceRange('', { line: cursor.line, ch: cursor.ch - count }, cursor, '+delete');
   return true;
 }
+function isPracticeCodeInput() {
+  return question?.kind === 'code' && (!!productionTest || schoolTrialMode || isExampleStep(question));
+}
 function mountCodeMirror() {
   if (!globalThis.CodeMirror) return;
   const runFromKeyboard = () => run();
@@ -387,6 +389,7 @@ function mountCodeMirror() {
   input.setAttribute('aria-label', 'Pythonコード');
   input.setAttribute('aria-describedby', 'code-keyboard-hint');
   allowTabFocusWithEscape(editor);
+  preventCodePaste($('code'), editor, isPracticeCodeInput);
   editor.on('keydown', (active, event) => {
     const plainKey = !event.isComposing && event.keyCode !== 229 && !event.altKey && !event.ctrlKey && !event.metaKey;
     if (active.isReadOnly()) return;
@@ -842,8 +845,9 @@ function renderExampleChecks(next, isLast) {
     const review = !exploring && diagnosis?.examplePassed === false && (diagnosis.outcome === 'success' || diagnosis.outcome === 'error');
     let message = '';
     if (review) {
-      message = steps.length ? '設問の指示と、実行したコード・入力値・出力を見比べましょう。'
-        : '上の見本と見比べて、コードや出力の違いを確かめましょう。';
+      const hint = diagnosis.outcome === 'success' && missingCommentHint(lessonStep(question), diagnosis.code);
+      message = hint || (steps.length ? '設問の指示と、実行したコード・入力値・出力を見比べましょう。'
+        : '上の見本と見比べて、コードや出力の違いを確かめましょう。');
     } else if (singleCheck && cases[0].passed && work?.[0]?.passed === false) {
       message = '今回の作業版は未確認です。';
     } else if (diagnosis?.examplePassed) {
@@ -2814,6 +2818,7 @@ async function init() {
     confirmationStore.lastError.code === 'storage_invalid' && productionTestSchool ? 'warning' : 'error',
     false, { group: 'browser-storage' });
   cm = mountCodeMirror();
+  if (!cm) preventCodePaste($('code'), null, isPracticeCodeInput);
   // Webフォントが届いたら、CodeMirrorが保持する文字幅と行の高さを測り直す。
   document.fonts?.load('1em "Roboto Mono"').then(fonts => {
     if (!fonts.length) return;
@@ -3219,9 +3224,11 @@ async function init() {
   const initialGeneration=catalogGeneration;
   try {
     if (productionTestMode) {
-      const [{ ProductionCourse }, retry] = await Promise.all([
-        import('./production-course.mjs?v=example-spacing1'), import('./course-retry.mjs?v=20261220-work-history-fixes')
+      const [{ ProductionCourse }, retry, assessment] = await Promise.all([
+        import('./production-course.mjs?v=practice-input1'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
+        import('./local-assessment.mjs?v=20261221-exercise-c')
       ]);
+      studyResults = assessment.studyResults;
       setupCourseRetry(retry);
       const { py21ValidationLessonSet } = productionTest.id === 'py21'
         ? await import('./py21-lesson.mjs?v=20261220-stage2') : {};

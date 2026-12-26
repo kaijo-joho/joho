@@ -1,7 +1,7 @@
 import { questionKey } from './core.mjs';
-import { exampleLayout } from './example-spacing.mjs';
+import { exampleLayout } from './example-spacing.mjs?v=practice-input1';
 import { lessonCode, renderLessonBlocks } from './py21-lesson.mjs?v=20261220-stage2';
-import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=course-array-demos2';
+import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=practice-input1';
 
 const py22Examples = new Map([
   ['while文の例（ループ変数）', 'loop-counter'],
@@ -56,15 +56,18 @@ function readOnlyCode(block, code) {
     /\bgoogle\.colab\b/.test(code);
 }
 
-function normalizeExample(code) {
-  return exampleLayout(code, { ignoreComments: true }).key;
+export function missingCommentHint(step, code) {
+  if (!step?.requiredComment || exampleLayout(code, { ignoreComments: true }).commentPositions.has(step.requiredComment)) return '';
+  const where = step.requiredComment === 'inline' ? '式と同じ行の右側' : '式より前の行';
+  return where + 'に半角の「#」と、計算の説明を書きましょう。';
 }
 
 export function matchesCourseExample(step, code) {
   if (!step?.modelCode) return false;
-  const normalized = normalizeExample(code);
+  const { key, commentPositions } = exampleLayout(code, { ignoreComments: true });
+  if (step.requiredComment && !commentPositions.has(step.requiredComment)) return false;
   return [step.modelCode, step.legacyModelCode, step.previousModelCode]
-    .some(example => example && normalized === normalizeExample(example));
+    .some(example => example && key === exampleLayout(example, { ignoreComments: true }).key);
 }
 
 export function matchesCourseExampleRun(step, code, result) {
