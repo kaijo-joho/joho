@@ -370,6 +370,26 @@ try {
   assert.ok(root, output);
   assert.ok(Math.abs(Number(root[1]) + 3) < 1e-12, output);
   console.log('PASS selection sort earns a star with Tab indentation, decimal repeated root earns a star');
+
+  // 模擬設問。共通コードの空欄と、直前の小問のコードを参照する空欄を区別する。
+  const focusTargets = await page.evaluate(async () => {
+    const { Py21QuizPanel } = await import('./py21-quiz.mjs');
+    const items = ['ア', 'イ', 'ウ', 'ア'].map((label, index) => ({
+      id: 'test-' + index, number: index + 1, prompt: '[' + label + ']',
+      type: 'NUMBER', choices: [], code: index === 1 ? 'value = [ア] + [イ] + [ウ]' : ''
+    }));
+    const quiz = { sections: [{ number: 1, code: 'x = [ア]', items }] };
+    Py21QuizPanel.prototype.renderFields.call({ quiz, draft: { attempt: { requestId: 'sample' }, answers: {} } });
+    const section = document.querySelector('#py21-quiz-questions .py21-quiz-section');
+    document.body.append(section);
+    return [...section.querySelectorAll('input')].map(input => {
+      input.focus();
+      return [...section.querySelectorAll('pre .py21-quiz-blank--active')].map(blank =>
+        [blank.textContent, Boolean(blank.closest('fieldset'))]);
+    });
+  });
+  assert.deepEqual(focusTargets, [[['ア', false]], [['イ', true]], [['ウ', true]], [['ア', false]]]);
+  console.log('PASS quiz prompts focus shared and previous samples without unrelated blanks');
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

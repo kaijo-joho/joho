@@ -188,6 +188,7 @@ function appendQuestions(block, section, { answers, change, review, explanations
   const references = new Map(section.items.map(item => [item.id, referencedBlankLabels(item.prompt)]));
   const claimedLabels = new Set(Array.from(references.values()).flatMap(labels => [...labels]));
   const blanksByField = new Map();
+  let previousProgram;
   for (const item of section.items) {
     const field = element('fieldset', undefined, 'py21-quiz-item');
     field.tabIndex = -1;
@@ -196,9 +197,18 @@ function appendQuestions(block, section, { answers, change, review, explanations
     field.append(legend);
     const list = element('div', undefined, item.choices.length ? 'py21-quiz-radio-choices' : 'py21-quiz-choices');
     const mark = review?.get(item.id);
-    appendSample(field, item.code, item.output);
+    const program = appendSample(field, item.code, item.output);
     appendQuizImage(field, item.image);
-    blanksByField.set(field, questionBlanks(item, sharedBlanks, field, references.get(item.id), claimedLabels));
+    const labels = references.get(item.id);
+    const targets = questionBlanks(item, sharedBlanks, field, labels, claimedLabels);
+    // 直前の小問に載せたプログラムを続けて読む場合。大問や自分の欄にある空欄を優先する。
+    if (previousProgram && !program && !item.output && labels.size && targets.every(blank => blank.closest('legend'))) {
+      for (const blank of previousProgram.querySelectorAll('.py21-quiz-blank')) {
+        if (labels.has(blank.textContent)) targets.push(blank);
+      }
+    }
+    blanksByField.set(field, targets);
+    previousProgram = program;
     if (['NUMBER', 'FLOAT', 'TEXT'].includes(item.type)) {
       const label = element('label', undefined, 'py21-quiz-number');
       const input = element('input');
