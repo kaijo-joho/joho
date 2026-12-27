@@ -66,16 +66,16 @@ test('1-1の例題は商と余りを数式だけで確認する', () => {
 });
 
 test('配付された読む例題は、Cだけの単元でも練習の一覧に入る', () => {
-  const item = {kind:'exercise', id:'py33-reading', code:'2 + 3',
+  const item = {kind:'exercise', id:'py34-reading', code:'2 + 3',
     questions:[{prompt:'式の値は？',choices:['4','5'],answer:'5',explanation:'2と3を足すと5です。'}]};
-  const set = {setId:'py33c',questions:[]};
-  const unit = productionTestUnits.find(unit => unit.id === 'py33');
+  const set = {setId:'py34c',questions:[]};
+  const unit = productionTestUnits.find(unit => unit.id === 'py34');
   const course = Object.assign(Object.create(ProductionCourse.prototype), {
-    unit, lessonId:'demo-py33',
+    unit, lessonId:'demo-py34',
     host:{sets:() => [set]},
     activities:{items:() => unitPractice(unit,[item],[])}
   });
-  assert.deepEqual(course.extraSteps(set).map(step => step.questionId), ['practice-py33-reading']);
+  assert.deepEqual(course.extraSteps(set).map(step => step.questionId), ['practice-py34-reading']);
   assert.equal(unitPractice(unit,[],[]).some(candidate => candidate.id === item.id), false);
 });
 

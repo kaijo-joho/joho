@@ -79,6 +79,21 @@ export function guidedInputs(question, study) {
   }
   if (!study?.cases?.every(item => item.inputs?.length)) return false;
   const cases = study.cases.map(item => item.id).join();
+  if (question.setId === 'py33a' && question.version === 'py33a-matrix-20261227-v1') {
+    return cases === 'first,second,third' && study.cases.map(item => item.inputs.join()).join('|') === '1|2|3';
+  }
+  if (question.setId === 'py33b' && question.questionId === 'py33b_3-02') {
+    return question.version === 'py33b-matrix-20261227-v1' && cases === 'grid,small,column,row' &&
+      study.cases.map(item => item.inputs.join()).join('|') === '9,5|4,3|1,4|4,1';
+  }
+  if (question.setId === 'py33c' && question.questionId === 'py33c_1-01') {
+    return question.version === 'py33c-1-20261221-v1' && cases === 'transpose,isolated,shared' &&
+      study.cases.map(item => item.inputs.join()).join('|') === '1|2|3';
+  }
+  if (question.setId === 'py34c' && question.questionId === 'py34c_1-01') {
+    return question.version === 'py34c-1-20261221-v1' && cases === 'ordinary,empty,same,new' &&
+      study.cases.map(item => item.inputs.join()).join('|') === '1|2|3|4';
+  }
   if (question.setId === 'py32a' && question.version === 'py32a-functions-20261227-v1') {
     const inputs = { 'py32a_2-double': '5|0|-3', 'py32a_3-even': '8|7|0', 'py32a_4-count': '1|2|3' };
     return cases === 'first,second,third' && study.cases.map(item => item.inputs.join()).join('|') === inputs[question.questionId];
@@ -137,7 +152,8 @@ export function createInputChecks(tabs, panel, star, onSelect) {
     } else if (preparation?.starter) {
       text = labels[active] + ' 入力 ' + item.inputs[0] + '　雛形のままでは★は付きません。コードを修正して実行しましょう。';
     } else {
-      text = labels[active] + ' ' + (item.label?.startsWith('data = ') ? item.label + '　' : '') +
+      const description = item.label?.startsWith('data = ') ? item.label : item.label?.match(/^\d+　(.+)$/)?.[1];
+      text = labels[active] + ' ' + (description ? description + '　' : '') +
         '▶で「' + item.inputs.join(' → ') + '」を自動入力します。' +
         (item.passed ? ' 確認済み' : item.attempted ? ' 出力を確認しましょう。' : '');
     }

@@ -1,7 +1,7 @@
 import { previousExerciseSet, hasPreviousExerciseSet, productionTestExerciseRevision, productionTestLessonPage, productionTestLocation,
-  productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=py32-1227';
+  productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=py33-34-1227';
 import { CourseActivities, lessonReviewParent } from './course-activities.mjs?v=loops-1227';
-import { courseStepId, referenceParent, createCourseStepBadge } from './course-lesson.mjs?v=py32-1227';
+import { courseStepId, referenceParent, createCourseStepBadge } from './course-lesson.mjs?v=py33-34-1227';
 import { questionKey } from './core.mjs';
 
 const $ = id => document.getElementById(id);
@@ -444,11 +444,6 @@ export class ProductionCourse {
     else if (quiz) initial = 'quiz';
     else if (linksToExercise) initial = 'exercises';
     else if (!linked && productionTestTabs.includes(remembered)) initial = remembered;
-    // py33の未移行の演習セットを指定した旧URLでは、前回の解説・例文練習に戻す。
-    if (this.unit.id === 'py33' && request.set === 'py33a' && initial !== 'quiz') {
-      this.open('lesson');
-      return;
-    }
     this.open(initial, { ...request, quiz });
   }
 

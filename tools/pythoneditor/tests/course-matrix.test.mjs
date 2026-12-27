@@ -37,13 +37,16 @@ test('py33の9見本は行を4スペースでそろえ、旧検証版の字下�
   }
 });
 
-test('py33の未移行の演習URLは解説に戻り、確認テストA・Bを維持する', () => {
+test('py33の演習A・Bに直接移動し、同名の確認テストや演習Cと区別する', () => {
   const unit = productionTestUnit('py33');
-  assert.deepEqual(unit.exercises, ['py33c']);
+  assert.deepEqual(unit.exercises, ['py33a', 'py33b', 'py33c']);
   assert.deepEqual(unit.quizzes, ['py33a', 'py33b']);
   const course = { unit, host: { position() {} }, open(tab, target) { this.result = { tab, target }; } };
-  ProductionCourse.prototype.start.call(course, { set: 'py33a' }, 'exercises');
-  assert.deepEqual(course.result, { tab: 'lesson', target: undefined });
+  for (const set of unit.exercises) {
+    ProductionCourse.prototype.start.call(course, { set }, 'exercises');
+    assert.equal(course.result.tab, 'exercises');
+    assert.equal(course.result.target.set, set);
+  }
   ProductionCourse.prototype.start.call(course, {}, 'quiz', 'py33b');
   assert.equal(course.result.target.quiz, 'py33b');
 });

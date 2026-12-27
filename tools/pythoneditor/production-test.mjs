@@ -1,6 +1,6 @@
 import { validId, validateCatalog } from './core.mjs';
 
-import { productionTestUnitGroups, productionTestUnits } from './course-units.mjs?v=py32-1227';
+import { productionTestUnitGroups, productionTestUnits } from './course-units.mjs?v=py33-34-1227';
 
 export { productionTestUnitGroups, productionTestUnits };
 
@@ -34,7 +34,7 @@ const reviewedExerciseVersions = new Map([
 ]);
 
 export function hasPreviousExerciseSet(setId) {
-  return setId === 'py11c' || (setId !== 'py32b' && !setId?.endsWith('c'));
+  return setId === 'py11c' || (!['py32b', 'py33a', 'py33b'].includes(setId) && !setId?.endsWith('c'));
 }
 
 // 旧Aの設問IDと教材版を保ったままBへ移した5問。旧Colab版はAのまま扱う。
@@ -49,13 +49,14 @@ export function productionTestExerciseRevision(unitId) {
 
 // 公開レッスンだけの更新では、学校向けの演習版や保存キーを変更しない。
 export function productionTestEditorRevision(unitId) {
+  if (unitId === 'py33' || unitId === 'py34') return 'py33-34-1227';
   if (unitId === 'py32') return 'py32-1227';
   if (unitId === 'py31') return 'py31-1227';
   if (unitId === 'py25') return 'py25-1227';
   if (unitId === 'py24') return 'py24-1227';
   if (unitId === 'py21') return 'checks-1226';
   if (unitId === 'py47') return 'py47-1';
-  if (['py13', 'py34', 'py46'].includes(unitId)) return 'inline-1226';
+  if (['py13', 'py46'].includes(unitId)) return 'inline-1226';
   if (unitId === 'py11' || unitId === 'py12') return 'intro-1226';
   return productionTestUnit(unitId) ? '20261222-practice-review' : undefined;
 }

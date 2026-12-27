@@ -935,14 +935,34 @@ const reviseUnit = {
       '辞書（ディクショナリー、', inline('dict'), '）は、キーと値の組をまとめて持ちます。',
       'この単元では文字列をキーに使います。整数などもキーにできます。',
       '辞書はキーを追加した順序を保ち、値を取り出すときには対応するキーを指定します。');
-    blockMatching(step('2959ade6'), 'p')?.replaceChildren(
-      '波括弧 ', inline('{ }'), ' の中に、キーと値の組をカンマで区切って並べます。',
-      'それぞれの組はキー、半角コロン、値の順に書きます。',
-      '下は書式です。実行できるコードは「ディクショナリーの定義と値の取得の例」で確認します。');
-    blockMatching(step('ac692180'), 'p')?.replaceChildren(
-      '下の書式のように、角括弧の中にキーを書いて値を取り出します。',
-      'リストの添字 ', inline('0'), ' は先頭の位置を表します。辞書 ', inline('d'), ' の ', inline('d[0]'),
-      ' は、整数の ', inline('0'), ' をキーにして値を取り出す操作です。');
+    const basics = step('8f26949a');
+    if (basics) {
+      const form = source => {
+        const block = element('pre', element('code', source));
+        block.className = 'python example';
+        return block;
+      };
+      basics.blocks.push(
+        element('h4', '辞書の定義'),
+        element('p', '波括弧 ', inline('{ }'), ' の中に、キーと値の組をカンマで区切って並べます。キーと値の間は半角のコロンで区切ります。'),
+        form('辞書名 = {キー1: 値1, キー2: 値2, …}'),
+        element('h4', '値の取り出し'),
+        element('p', '角括弧の中に、取り出したい値に対応するキーを書きます。'),
+        form('値 = 辞書名[キー]'),
+        element('p', 'リストの添字 ', inline('0'), ' は先頭の位置を表します。辞書 ', inline('d'), ' の ', inline('d[0]'),
+          ' は、整数の ', inline('0'), ' をキーにして値を取り出す操作です。次の例文で、実際に辞書を作って値を取り出しましょう。')
+      );
+    }
+    // （2）のみ、見本の準備部分までを初期値にする。下書きがあれば通常の復元を優先する。
+    for (const id of ['5c1d401a', '29cde252', '16af38ab', 'cb6f65af', '7a5c0a53', 'b8edfd97',
+      '39034da1', '0e7aaf49', 'f7db356c', '03996988', 'acc617fa']) {
+      const item = step(id);
+      const prefix = item?.modelCode?.match(/^(?:#[^\n]*\n)*prices = \{[^\n]+\}\n/)?.[0];
+      if (!prefix) continue;
+      item.question.templateCode = prefix;
+      item.startAfterTemplate = true;
+      item.question.prompt = '辞書 `prices` の定義は入力済みです。見本の続きを入力して実行し、出力を確かめましょう。';
+    }
     amendText(step('80cbba7e'), '小人(小学生以下)', '小人（4歳から小学生まで）');
     amendText(step('950709b0'), '小人(小学生以下)', '小人（4歳から小学生まで）');
 

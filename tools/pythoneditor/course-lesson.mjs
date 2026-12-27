@@ -1,7 +1,7 @@
 import { questionKey } from './core.mjs';
 import { exampleLayout } from './example-spacing.mjs?v=practice-input1';
 import { lessonCode, renderLessonBlocks } from './py21-lesson.mjs?v=20261220-stage2';
-import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=py32-1227';
+import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=py33-34-1227';
 
 const py22Examples = new Map([
   ['while文の例（ループ変数）', 'loop-counter'],
@@ -33,7 +33,9 @@ const integratedReadings = new Map([
   ['demo-py31-step-1b206ab2', 'demo-py31-step-c7e790e0'],
   ['demo-py32-step-9af055f4', 'demo-py32-step-25c9ff7e'],
   ['demo-py32-step-4682cb2c', 'demo-py32-step-25c9ff7e'],
-  ['demo-py32-step-b5f1ac7c', 'demo-py32-step-25c9ff7e']
+  ['demo-py32-step-b5f1ac7c', 'demo-py32-step-25c9ff7e'],
+  ['demo-py34-step-2959ade6', 'demo-py34-step-8f26949a'],
+  ['demo-py34-step-ac692180', 'demo-py34-step-8f26949a']
 ]);
 export const courseStepId = id => integratedReadings.get(id) ?? id;
 

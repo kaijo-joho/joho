@@ -183,6 +183,21 @@ try {
       assert.equal(await material.locator('pre.python').count(), 1);
       assert.match(await material.innerText(), /仮引数[\s\S]*実引数[\s\S]*None/);
     }
+    if (unit.id === 'py34') {
+      assert.deepEqual(counts, [3, 18, 15]);
+      await chooseStep('demo-py34-step-8f26949a');
+      assert.deepEqual(await material.locator('h4').allTextContents(), ['辞書の定義', '値の取り出し']);
+      assert.equal(await material.locator('pre.python').count(), 2);
+      for (const suffix of ['5c1d401a', '29cde252', '16af38ab', 'cb6f65af', '7a5c0a53', 'b8edfd97',
+        '39034da1', '0e7aaf49', 'f7db356c', '03996988', 'acc617fa']) {
+        await chooseStep('demo-py34-step-' + suffix);
+        const sample = await material.locator('.lesson-example pre.python > code').first().textContent();
+        const initial = await codeEditor.evaluate(n => [n.CodeMirror.getValue(), n.CodeMirror.getCursor().line]);
+        assert.match(initial[0], /^(?:#[^\n]*\n)*prices = \{[^\n]+\}\n$/);
+        assert.ok(sample.startsWith(initial[0]) && sample.trimEnd() !== initial[0].trimEnd());
+        assert.equal(initial[1], initial[0].split('\n').length - 1);
+      }
+    }
     const badges = page.locator('#question-list .course-step-badge');
     assert.deepEqual(await badges.evaluateAll(nodes => [
       nodes.filter(node => node.textContent === '応用').length,

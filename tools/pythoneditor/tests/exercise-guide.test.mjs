@@ -95,3 +95,23 @@ test('3-2 groups each function and all three shopping input triples in order', (
   assert.ok(guidedInputs(q,{cases}));
   assert.ok(!guidedInputs(q,{cases:cases.slice().reverse()}));
 });
+
+test('3-3と3-4は対応する版で確認番号と順序がそろった場合だけチェックタブを使う', () => {
+  const numbered = ids => ids.map((id, index) => ({id, inputs: [String(index + 1)]}));
+  for (const [questionId, version, cases] of [
+    ['py33a_4-02', 'py33a-matrix-20261227-v1', numbered(['first', 'second', 'third'])],
+    ['py33b_3-02', 'py33b-matrix-20261227-v1', [
+      {id:'grid',inputs:['9','5']}, {id:'small',inputs:['4','3']},
+      {id:'column',inputs:['1','4']}, {id:'row',inputs:['4','1']}
+    ]],
+    ['py33c_1-01', 'py33c-1-20261221-v1', numbered(['transpose', 'isolated', 'shared'])],
+    ['py34c_1-01', 'py34c-1-20261221-v1', numbered(['ordinary', 'empty', 'same', 'new'])]
+  ]) {
+    const q = {setId: questionId.split('_')[0], questionId, version};
+    assert.ok(guidedInputs(q, {cases}));
+    assert.ok(!guidedInputs({...q, version:'old'}, {cases}));
+    assert.ok(!guidedInputs(q, {cases:cases.toReversed()}));
+    assert.ok(!guidedInputs(q, {cases:[{...cases[0], inputs:['0']}, ...cases.slice(1)]}));
+    assert.ok(!guidedInputs(q, {cases:cases.slice(1)}));
+  }
+});
