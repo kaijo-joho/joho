@@ -46,3 +46,25 @@ test('2-4の演習Cは指定の3入力を同じコード欄で切り替える', 
   assert.ok(!guidedInputs({...q,setId:'py24a'}, {cases}));
   assert.ok(!guidedInputs(q, {cases:[cases[0], cases[1], {id:'zero'}]}));
 });
+
+test('2-5 問3の4問は新旧の条件欄だけを選択し、解答後には解除する', () => {
+  for (let i = 1; i <= 4; i++) {
+    const q = {setId:'py25a', questionId:'py25a_3-0'+i, version:'py25-review-20261219-v1', templateCode:'    if 条件式:'};
+    for (const word of ['__条件式__', '条件式']) {
+      const code = '    if ' + word + ': # 条件式';
+      const [slot] = templateBlanks(q, code);
+      assert.equal(code.slice(slot.from.ch, slot.to.ch), word);
+      assert.deepEqual(templateBlanks(q, code.replace(word, 'i == j')), []);
+      assert.deepEqual(templateBlanks({...q, questionId:'py25a_2-01'}, code), []);
+    }
+  }
+});
+
+test('2-5 の修正後の採点は3件。雛形の確認を含む評価設定は対象外', () => {
+  const q = {setId:'py25c', questionId:'py25c_1-01', version:'py25c-1-20261227-v1'};
+  const cases = ['square','multiple','prime'].map((id, i) => ({id, inputs: [String(25 + 2 * i)]}));
+  assert.ok(guidedInputs(q, {cases}));
+  assert.ok(!guidedInputs(q, {cases: [{id:'before',inputs:['27']}, ...cases]}));
+  assert.ok(!guidedInputs(q, {cases: cases.toReversed()}));
+  assert.ok(!guidedInputs({...q, version:'v0'}, {cases}));
+});

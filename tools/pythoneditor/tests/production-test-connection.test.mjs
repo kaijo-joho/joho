@@ -173,7 +173,8 @@ test('introductory exercise A and B are requested by the updated catalog only', 
     py12: {exerciseC:true,introExerciseAB:true},
     py13: {exerciseC:true,introExerciseAB:true},
     py21: {exerciseC:true},
-    py24: {exerciseC:true}
+    py24: {exerciseC:true},
+    py25: {exerciseC:true}
   };
   for (const [id, body] of Object.entries(requests)) {
     const unit = productionTestUnit(id);

@@ -2,7 +2,7 @@ import { questionKey } from './core.mjs';
 import { ExerciseSetPanel } from './exercise-set-ui.mjs?v=intro-1226';
 import { CloudError, GoogleBridge, bridgeURL, codeHash, submissionText, confirmationSubmission } from './cloud.mjs?v=20261215-py21-live1';
 import { ToolsDraftPanel, verifyDraftConnection } from './tools-store-ui.mjs?v=20261220-work-history-fixes';
-import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession, TRIAL_PROTOCOL, TRIAL_KIND } from './trial.mjs?v=py24-1227';
+import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession, TRIAL_PROTOCOL, TRIAL_KIND } from './trial.mjs?v=py25-1227';
 import { authErrors, retryErrors } from './tools-store.mjs?v=20261220-work-history-fixes';
 import { trialConfig } from './trial-config.mjs?v=20261017-school-trial1';
 import { validateAssessmentPolicy, evaluateAssessment, studyResults } from './local-assessment.mjs?v=py24-1227';

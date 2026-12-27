@@ -174,9 +174,10 @@ test('見本の補足は各対象行の最初だけ。別の行や改訂で消�
   assert.deepEqual(lessonTipOffsets('x\n%\n%', both), [4]);
 });
 
-test('見本の補足30か所を保持し、記号はJIS案内があるものに限定する', () => {
-  assert.equal(Object.values(lessonTips).flatMap(tip => tip.lines).length, 30);
-  for (const { phrase, keys } of Object.values(lessonTips)) {
+test('見本32か所と本文1か所の補足を保持し、記号はJIS案内があるものに限定する', () => {
+  assert.equal(Object.values(lessonTips).flat().flatMap(tip => tip.lines ?? []).length, 32);
+  assert.deepEqual(Object.values(lessonTips).flat().filter(tip => tip.prose).map(tip => tip.phrase), ['フラグを立てる']);
+  for (const { phrase, keys } of Object.values(lessonTips).flat()) {
     assert.ok(phrase && !phrase.includes('\n'));
     for (const key of keys) assert.notEqual(keyboardSymbolLabel(key), key);
   }

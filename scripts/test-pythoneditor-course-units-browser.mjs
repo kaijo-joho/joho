@@ -37,37 +37,41 @@ async function chooseStep(id) {
   assert.equal(await page.locator('#question-id').textContent(), id);
 }
 async function checkLessonTips(unitId) {
-  for (const [id, hint] of Object.entries(lessonTips)) {
+  for (const [id, hints] of Object.entries(lessonTips)) {
     if (!id.startsWith('demo-' + unitId + '-')) continue;
     await chooseStep(id);
     const anchors = material.locator('.lesson-code-tip');
     const marked = await anchors.evaluateAll(nodes => nodes.map(node => {
       const range = document.createRange();
+      if (!node.closest('code')) return [null, node.textContent];
       range.setStart(node.closest('code'), 0);
       range.setEndBefore(node);
       return [range.toString().split('\n').length, node.textContent];
     }));
-    assert.deepEqual(marked, hint.lines.map(line => [line, hint.phrase]), id);
-    const source = anchors.first();
-    await source.press('Enter');
-    const callout = page.locator('#senpai-callout-content');
-    assert.equal(await callout.locator('#senpai-callout-tip').getAttribute('data-full-text'), hint.text);
-    assert.deepEqual(await callout.locator('.lesson-keyboard-keys button').allTextContents(), hint.keys);
-    if (hint.phrase === '\\n' || hint.phrase === '#') {
-      const zoom = page.locator('#senpai-keyboard-zoom');
-      const [hold, press] = hint.phrase === '#' ? ['shift', 'digit3'] : ['option', 'yen'];
-      await source.press('Tab');
-      const key = callout.locator('.lesson-keyboard-keys button');
-      assert.ok(await key.evaluate(node => document.activeElement === node));
-      await page.keyboard.press('Enter');
-      await zoom.locator('svg [data-key="' + hold + '"][data-highlight="hold"]').waitFor();
-      assert.ok(await zoom.locator('svg [data-key="' + press + '"][data-highlight="press"]').isVisible());
-      await page.keyboard.press('Escape');
-      await zoom.waitFor({ state: 'hidden' });
-      assert.ok(await key.evaluate(node => document.activeElement === node));
-      assert.ok(await page.locator('#operation-help').isHidden());
+    const expected = [hints].flat().flatMap(hint => (hint.prose ? [null] : hint.lines).map(line => [line, hint]));
+    assert.deepEqual(marked, expected.map(([line, hint]) => [line, hint.phrase]), id);
+    for (const [index, [, hint]] of expected.entries()) {
+      const source = anchors.nth(index);
+      await source.press('Enter');
+      const callout = page.locator('#senpai-callout-content');
+      assert.equal(await callout.locator('#senpai-callout-tip').getAttribute('data-full-text'), hint.text);
+      assert.deepEqual(await callout.locator('.lesson-keyboard-keys button').allTextContents(), hint.keys);
+      if (hint.phrase === '\\n' || hint.phrase === '#') {
+        const zoom = page.locator('#senpai-keyboard-zoom');
+        const [hold, press] = hint.phrase === '#' ? ['shift', 'digit3'] : ['option', 'yen'];
+        await source.press('Tab');
+        const key = callout.locator('.lesson-keyboard-keys button');
+        assert.ok(await key.evaluate(node => document.activeElement === node));
+        await page.keyboard.press('Enter');
+        await zoom.locator('svg [data-key="' + hold + '"][data-highlight="hold"]').waitFor();
+        assert.ok(await zoom.locator('svg [data-key="' + press + '"][data-highlight="press"]').isVisible());
+        await page.keyboard.press('Escape');
+        await zoom.waitFor({ state: 'hidden' });
+        assert.ok(await key.evaluate(node => document.activeElement === node));
+        assert.ok(await page.locator('#operation-help').isHidden());
+      }
+      await source.press('Escape');
     }
-    await source.press('Escape');
   }
 }
 async function runModel(id) {

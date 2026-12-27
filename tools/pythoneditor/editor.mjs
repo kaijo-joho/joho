@@ -1,5 +1,5 @@
 import { allowCheckPreview, bindCheckKeys } from './course-practice-checks.mjs?v=checks-1226';
-import { createBlankGuide, createInputChecks, guidedInputs } from './exercise-guide.mjs?v=py24-1227';
+import { createBlankGuide, createInputChecks, guidedInputs } from './exercise-guide.mjs?v=py25-1227';
 import { allowTabFocusWithEscape, preventCodePaste } from './code-keyboard.mjs?v=practice-input1';
 import { LIMITS, APP, FORMAT, DRAFT_FILE_LIMITS, questionKey, validId, validateCatalog, validateDraft, stdinLines, readWorkVersion, newWorkVersion } from './core.mjs?v=20261220-work-history-fixes';
 import { demoCatalog } from './demo.mjs?v=20261218-lesson-code1';
@@ -21,13 +21,13 @@ import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAG
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { hasPreviousExerciseSet, productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
-  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=py24-1227';
+  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=py25-1227';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=py24-1227';
+import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=py25-1227';
 import { operatorSpacingTip } from './example-spacing.mjs?v=practice-input1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
-import { prepareLessonDisplay } from './course-lesson-display.mjs?v=py24-1227';
+import { prepareLessonDisplay } from './course-lesson-display.mjs?v=py25-1227';
 import { studyGuidance } from './course-study-guidance.mjs?v=senpai-symbol-tips1';
 import { studyKeyboardSymbol } from './course-keyboard.mjs?v=lesson-tips2';
 const $ = id => document.getElementById(id);
@@ -629,13 +629,20 @@ function renderExerciseChecks() {
   if (runner.active) { inputChecks.lock(true); return; }
   const code = effectiveCode(question);
   // 旧版の雛形が残っているときも、採点と同じ未記入扱いにする。
-  const empty = grouped && (!code.trim() || study.starter === studyStarterHash(code));
-  const { cases } = studyResults(study, empty ? [] : workTrials(question), code);
+  const starter = grouped && !!study.starter && study.starter === studyStarterHash(code);
+  const trials = workTrials(question);
+  const { cases } = studyResults(study, grouped && (!code.trim() || starter) ? [] : trials, code);
   const passed = cases.filter(item => item.passed).length;
   const label = readWorkVersion(draftQuestion(question).version) ? '今回の作業版　' : '';
   setStatusText($('course-exercise-check-count'), `${label}${passed} / ${cases.length} 確認済み`, passed === cases.length ? 'success' : 'info');
   if (grouped) {
-    inputChecks.render(draftKey(question), cases);
+    let preparation;
+    if (question.setId === 'py25c') {
+      const original = trials.findLast(trial => trial.outcome === 'success' && !trial.truncated &&
+        trial.inputs.length === 1 && trial.inputs[0].value === '27' && studyStarterHash(trial.code) === study.starter);
+      preparation = {starter, output:original?.stdout};
+    }
+    inputChecks.render(draftKey(question), cases, preparation);
     inputChecks.lock(trialSuspended);
     return;
   }
@@ -1018,7 +1025,7 @@ async function markExplanationRead() {
   markingRead = true;
   renderExplanationAction(adjacentQuestion(1));
   try {
-    // 1-3 の解説は、統合前の項目単位で集計する保存先にも既読を残す。
+    // 統合した解説は、統合前の項目単位で集計する保存先にも既読を残す。
     const included = sourceLesson?.priorReadings?.filter(q => courseStepId(q.questionId) === step.questionId) ?? [];
     for (const part of [...included, step]) {
       if (journal.response(questionKey(part))?.answer !== 'read') await journal.setResponse(questionKey(part), { answer: 'read' });
@@ -2967,7 +2974,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=py24-1227')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=py25-1227')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     renderCourseWork: () => {
       renderCourseQuestionWork();
@@ -3284,7 +3291,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry, assessment] = await Promise.all([
-        import('./production-course.mjs?v=py24-1227'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
+        import('./production-course.mjs?v=py25-1227'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
         import('./local-assessment.mjs?v=py24-1227')
       ]);
       studyResults = assessment.studyResults;

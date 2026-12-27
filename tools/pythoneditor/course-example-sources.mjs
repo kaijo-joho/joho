@@ -114,9 +114,9 @@ for i in range(5):  # 5回繰り返す
   ["demo-py25-step-24b86247", `for i in range(1, 10):
     for j in range(1, 10):
         if i * j < 10:       # 積が10未満の場合十の位を空欄にする
-            print(" ", end="")    # ※1
-        print(i * j, end=" ")    # ※2
-    print()    # ※3`],
+            print(" ", end="")
+        print(i * j, end=" ")
+    print()`],
 
   // フラグの例
   ["demo-py25-step-c7276dfb", `year = 2024

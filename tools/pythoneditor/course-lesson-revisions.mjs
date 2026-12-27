@@ -1,4 +1,4 @@
-import { courseExampleSources, py33Matrix } from './course-example-sources.mjs?v=20261220-stage2';
+import { courseExampleSources, py33Matrix } from './course-example-sources.mjs?v=py25-1227';
 
 function element(tag, ...contents) {
   const node = document.createElement(tag);
@@ -625,15 +625,8 @@ const reviseUnit = {
       '行が変わるたびに、', inline('j'), ' は1から始まります。ループが1段内側になるごとに、半角スペース4つ分を字下げします。');
     blockMatching(nested, 'p', node => text(node).startsWith('次の例は'))?.replaceChildren(
       '各行で9列分の積を表示するので、積の表示は9 × 9で81回です。内側の繰り返しを終えるたびに行末で改行するので、改行は9回です。');
-    const notes = blockMatching(nested, 'ol.notes');
-    if (notes) {
-      notes.replaceChildren(
-        element('li', inline('print(" ", end="")'), ' は、積が1桁のときだけ十の位に空白を1つ表示します。この空白は表の一部です。'),
-        element('li', inline('print(i * j, end=" ")'), ' は、', inline('if'),
-          ' の外側で、内側の for 文の中にあります。各列で積と区切りの空白を表示します。'),
-        element('li', inline('print()'), ' は、内側の for 文の外側で、外側の for 文の中にあります。行末で1回改行します。')
-      );
-    }
+    // 3つの print の説明は、見本の該当箇所からパイソン先輩に聞ける。
+    if (nested) nested.blocks = nested.blocks.filter(node => !isElement(node) || !node.matches('ol.notes'));
     const result = blockMatching(nested, 'pre.result');
     const code = result?.querySelector('code');
     if (code) {
@@ -641,11 +634,19 @@ const reviseUnit = {
       result.classList.add('course-verbatim-output');
     }
     const flag = step('6e29f483');
-    blockMatching(flag, 'p')?.replaceChildren(
-      'あとで使う条件の判定結果を覚えておく変数を、フラグといいます。',
-      '最初に ', inline('True'), ' または ', inline('False'), ' を代入し、条件を調べながら必要なときに値を更新します。',
-      '最後にフラグを参照し、その値に応じて処理を分けます。', inline('is_leap_year'),
-      ' のように、何が真なのかが分かる名前を付けます。');
+    if (flag) {
+      flag.blocks = [
+        element('p', '条件を調べた結果や今の状態を覚えておき、あとで処理を分けるために使う変数を、',
+          element('strong', 'フラグ'), 'といいます。ここでは真偽値（', inline('True'), ' と ', inline('False'), '）を使います。'),
+        element('p', 'たとえば、ゲームを始めるときに ', inline('is_clear'), ' を ', inline('False'),
+          ' にしておきます。ゴールに着いたら ', inline('True'), ' に変更します。このように、条件を満たしたことを記録する操作を「',
+          element('strong', 'フラグを立てる'), '」といいます。次のステージに進めるかどうかは、あとでこの値を見て判断できます。'),
+        element('h4', 'フラグ変数の命名'),
+        element('p', inline('flag'), ' だけでは、何が ', inline('True'), ' なのか分かりにくいことがあります。',
+          '「素数か」なら ', inline('is_prime'), '、「閏年か」なら ', inline('is_leap_year'),
+          ' のように、', inline('is_'), ' で始めると、どんな状態を表すのか読み取りやすくなります。')
+      ];
+    }
     const leap = step('c7276dfb');
     blockMatching(leap, 'p', node => text(node).startsWith('閏年の判定'))?.replaceChildren(
       inline('is_leap_year'), ' を最初は ', inline('False'), ' にします。4、100、400で割り切れるかは独立した3つの ',

@@ -1,4 +1,4 @@
-import { lessonTips, lessonTipOffsets } from './course-lesson-tips.mjs?v=py24-1227';
+import { lessonTips, lessonTipOffsets } from './course-lesson-tips.mjs?v=py25-1227';
 import { lessonKeyboardControls } from './course-keyboard.mjs?v=lesson-tips2';
 
 // 教材を表示する時だけ加工する。実行結果・コード判定・演習・テストには適用しない。
@@ -67,31 +67,43 @@ function markPhrase(code, tip, makeButton) {
 }
 
 function addLessonTip(content, questionId, explain) {
-  const tip = lessonTips[questionId];
-  if (!tip) return;
+  const tips = lessonTips[questionId];
+  if (!tips) return;
   const code = content.querySelector('pre.python:not(.example,.error) > code');
-  if (!code) return;
   let note;
-  const count = markPhrase(code, tip, () => {
+  function makeButton(tip) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'lesson-code-tip';
     button.dataset.tip = 'パイソン先輩に ' + tip.phrase + ' の意味を聞く';
     button.setAttribute('aria-label', button.dataset.tip);
     button.addEventListener('click', () => {
-      // 相談中や吹き出しの場所がない場合も、見本の下で同じ説明と図を使える。
       const keyboard = lessonKeyboardControls(tip.keys);
       note?.remove();
       if (explain?.(button, tip.text, keyboard)) return;
+      // 小窓が開いている間も、対象の見本や段落の直後で説明を読める。
       note = document.createElement('p');
       note.className = 'lesson-code-note';
       note.setAttribute('role', 'status');
-      (code.closest('.lesson-example') ?? code.parentElement).after(note);
+      (button.closest('.lesson-example') ?? button.closest('p, pre') ?? button).after(note);
       note.append('パイソン先輩　' + tip.text);
       if (keyboard) note.append(keyboard);
     });
     return button;
-  });
+  }
+  let count = 0;
+  for (const tip of [tips].flat()) {
+    if (tip.prose) {
+      const word = [...content.querySelectorAll('p strong')].find(node => node.textContent === tip.phrase);
+      if (!word) continue;
+      const button = makeButton(tip);
+      button.textContent = tip.phrase;
+      word.replaceChildren(button);
+      count++;
+    } else if (code) {
+      count += markPhrase(code, tip, () => makeButton(tip));
+    }
+  }
   if (!count) return;
   if (questionId === 'demo-py23-step-9d126764') {
     for (const item of content.querySelectorAll('ol.notes > li:only-child')) {
