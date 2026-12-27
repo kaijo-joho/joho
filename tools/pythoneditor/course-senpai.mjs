@@ -1,9 +1,9 @@
 import { helpChatChoices, helpChatTyping } from '../shared/help-chat.mjs?v=1';
 import { CourseChatArchive, conversationActivity, conversationWithinRetention, mergeConversation } from './course-chat-archive.mjs?v=senpai-history-fixes2';
-import { courseHelpURL, createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=exercise-sets1';
+import { courseHelpURL, createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=lesson-tips2';
 import { chatAvatar as avatar, chatButton as button, chatElement as element, archiveChatMessage, chatLink, chatMessage, codeSnapshot, replyDelay, setChatFace as setFace, showArchivedChatMessage, typeChatReply } from './course-chat.mjs?v=senpai-history-fixes1';
 import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=senpai-history-fixes2';
-import { keyboardQuestion, keyboardTipText, loadKeyboardLayout, restoreArchivedKeyboard } from './course-keyboard.mjs?v=senpai-history-fixes1';
+import { keyboardQuestion, keyboardTipText, loadKeyboardLayout, restoreArchivedKeyboard } from './course-keyboard.mjs?v=lesson-tips2';
 import { studyGuideInterval } from './course-study-guidance.mjs?v=senpai-symbol-tips1';
 import { setWorkTooltip } from './course-work-status.mjs?v=20261221-step-icons';
 const geometryKey = 'joho.pythoneditor.senpai-window.v1';
@@ -51,7 +51,7 @@ function readDock() {
   } catch { return { docked: false, width: defaultDockWidth }; }
 }
 
-export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEditor, currentRun, guide, exerciseMode = () => false,
+export function createCourseSenpai({ root, opener, bounds, closeMenus, hideTooltip, refreshEditor, currentRun, guide, exerciseMode = () => false,
   unitTitle, getConversationOwner, privateAdviceConnection, connectSchoolAccount, privateAdviceFailure, privateAdviceProblemTitle, openAdviceAuthorization }) {
   const documentRoot = document.body;
   const conversation = topic('conversation', '会話');
@@ -193,7 +193,12 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     if (event.key !== 'Escape' || callout.hidden || calloutContent.hidden || event.isComposing) return;
     event.preventDefault();
     event.stopPropagation();
-    chooseCallout(false);
+    if (codeTip) {
+      const { source } = codeTip;
+      clearCodeTip();
+      updateCallout();
+      focusVisible(source, expandCallout);
+    } else chooseCallout(false);
   });
   callout.addEventListener('pointerenter', syncGuideRotation);
   callout.addEventListener('pointerleave', syncGuideRotation);
@@ -385,27 +390,37 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     if (!codeTip) return;
     codeTip.source.removeAttribute('aria-describedby');
     codeTip.source.dataset.tip = codeTip.source.getAttribute('aria-label');
-    codeTip.source.removeEventListener('keydown', dismissCodeTip);
+    codeTip.source.removeEventListener('keydown', handleCodeTipKey);
+    codeTip.keyboard?.remove();
     codeTip = null;
     requestedExpansion = false;
     tipStatus.textContent = displayedTip()?.text ?? '';
   }
 
-  function dismissCodeTip(event) {
-    if (event.key !== 'Escape' || event.isComposing) return;
+  function handleCodeTipKey(event) {
+    if (event.isComposing) return;
+    // 吹き出しは本文から離れているので、補足を開いた語句から Tab で図に進める。
+    if (event.key === 'Tab' && !event.shiftKey && codeTip?.keyboard && visibleCallout()) {
+      event.preventDefault();
+      codeTip.keyboard.querySelector('button').focus();
+      return;
+    }
+    if (event.key !== 'Escape') return;
     event.preventDefault();
     event.stopPropagation();
     clearCodeTip();
     updateCallout();
   }
 
-  function explainCode(source, text) {
+  function explainCode(source, text, keyboard) {
+    hideTooltip?.();
     if (!root.hidden || !suggestion || !source.isConnected || exerciseMode()) return false;
     clearCodeTip();
-    codeTip = { source, text };
+    codeTip = { source, text, keyboard };
+    if (keyboard) guideActions.prepend(keyboard);
     delete source.dataset.tip;
     source.setAttribute('aria-describedby', tipDescription.id);
-    source.addEventListener('keydown', dismissCodeTip);
+    source.addEventListener('keydown', handleCodeTipKey);
     updateCallout(true, true);
     if (!visibleCallout()) {
       clearCodeTip();

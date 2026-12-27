@@ -172,26 +172,56 @@ function highlightedDiagram(svg, keys) {
   return diagram;
 }
 
-function keyboardZoomButton(diagram, combo) {
-  const button = chatButton('', () => {
-    const dialog = document.getElementById('senpai-keyboard-zoom');
-    const viewport = dialog.querySelector('.senpai-keyboard-zoom-viewport');
-    const enlarged = diagram.cloneNode(true);
-    viewport.replaceChildren(enlarged);
-    dialog.querySelector('.senpai-key-combination').replaceChildren(...combo.cloneNode(true).childNodes);
-    button.focus({ preventScroll: true });
-    dialog.showModal();
+async function openKeyboardZoom(button, presentation) {
+  const dialog = document.getElementById('senpai-keyboard-zoom');
+  if (dialog.open) return;
+  const viewport = dialog.querySelector('.senpai-keyboard-zoom-viewport');
+  const caption = dialog.querySelector('.senpai-key-combination');
+  const loading = chatElement('span', '', 'キーボード図を読み込んでいます…');
+  loading.setAttribute('role', 'status');
+  viewport.replaceChildren(loading);
+  caption.replaceChildren();
+  button.focus({ preventScroll: true });
+  dialog.showModal();
 
-    // 横にスクロールできる場合は、押すキーの周辺から表示する。
-    const target = enlarged.querySelector('[data-highlight="press"]').getBoundingClientRect();
-    const view = viewport.getBoundingClientRect();
-    viewport.scrollLeft += target.left - view.left + (target.width - viewport.clientWidth) / 2;
-  });
+  // 図を待つ間に閉じたり、別の記号を開いたりしても古い図を表示しない。
+  const result = await presentation;
+  if (!dialog.open || !loading.isConnected) return;
+  if (result) caption.replaceChildren(...result.combo.cloneNode(true).childNodes);
+  if (!result?.diagram) {
+    loading.textContent = 'キーボード図を読み込めませんでした。閉じてもう一度試してください。';
+    return;
+  }
+  const enlarged = result.diagram.cloneNode(true);
+  viewport.replaceChildren(enlarged);
+  const target = enlarged.querySelector('[data-highlight="press"]').getBoundingClientRect();
+  const view = viewport.getBoundingClientRect();
+  viewport.scrollLeft += target.left - view.left + (target.width - viewport.clientWidth) / 2;
+}
+
+// 見本の補足からは図だけを表示する。新しい相談や会話履歴を作らない。
+export function lessonKeyboardControls(symbols) {
+  if (!symbols.length) return null;
+  const group = chatElement('span', 'lesson-keyboard-keys', 'キーボード図');
+  for (const symbol of symbols) {
+    const label = keyboardSymbolLabel(symbol) + ' の入力方法を図で見る';
+    const button = chatButton(symbol, () => openKeyboardZoom(button, keyboardPresentation({ symbol })));
+    button.dataset.tip = label;
+    button.setAttribute('aria-label', label);
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.setAttribute('aria-controls', 'senpai-keyboard-zoom');
+    group.append(button);
+  }
+  return group;
+}
+
+function keyboardZoomButton(presentation) {
+  const button = chatButton('', () => openKeyboardZoom(button, presentation));
   button.className = 'senpai-keyboard-zoom-button';
   button.setAttribute('aria-label', 'キーボード図を拡大');
   button.setAttribute('aria-haspopup', 'dialog');
   button.setAttribute('aria-controls', 'senpai-keyboard-zoom');
-  button.prepend(diagram);
+  button.prepend(presentation.diagram);
   return button;
 }
 
@@ -211,7 +241,7 @@ async function keyboardPresentation({ symbol, key }) {
   }
   if (!key && !keyIds.includes('key_shift')) combo.append('（Shiftなし）');
   const diagram = highlightedDiagram(svg, keys);
-  return { keys, combo, zoom: diagram && keyboardZoomButton(diagram, combo) };
+  return { keys, combo, diagram };
 }
 
 export async function renderKeyboardAnswer(body, label, { symbol, key }) {
@@ -223,8 +253,8 @@ export async function renderKeyboardAnswer(body, label, { symbol, key }) {
   }
   if (symbol) body.dataset.keyboardSymbol = symbol;
   if (key) body.dataset.keyboardKey = key;
-  const { keys, combo, zoom } = presentation;
-  if (zoom) body.prepend(zoom);
+  const { keys, combo, diagram } = presentation;
+  if (diagram) body.prepend(keyboardZoomButton(presentation));
   else body.append(chatElement('p', '', 'キーボード図を読み込めませんでした。'));
   body.append(combo, chatElement('p', '', keys.map(([name, position]) => name + ' は' + position + 'です。').join('')));
   if (symbol === '\\') {
@@ -245,5 +275,5 @@ export async function restoreArchivedKeyboard(row, { keyboard, blocks }) {
     selection = { symbol, key };
   }
   const presentation = await keyboardPresentation(selection);
-  if (presentation?.zoom && row.isConnected) row.querySelector('.senpai-message-body').prepend(presentation.zoom);
+  if (presentation?.diagram && row.isConnected) row.querySelector('.senpai-message-body').prepend(keyboardZoomButton(presentation));
 }

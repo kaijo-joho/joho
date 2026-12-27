@@ -601,13 +601,46 @@ body[data-production-course] #problem-cell .problem-meta { display: none; }
   color: inherit;
   background: transparent;
   white-space: inherit;
+  text-align: start;
+  max-width: 100%;
   text-decoration: underline dotted var(--accent) 2px;
   text-underline-offset: .22em;
   cursor: help;
 }
-#py21-lesson-material .lesson-code-tip:is(:hover, :focus-visible, [aria-describedby]) {
+#py21-lesson-material .lesson-code-tip:is(:hover, :focus-visible, [aria-describedby~="senpai-callout-description"]) {
   background: var(--accent-soft);
   text-decoration-style: solid;
+}
+/* コード内の記号が1文字だけでも、行間を少し含めて押せるようにする。 */
+#py21-lesson-material .lesson-code-tip::after {
+  content: '';
+  position: absolute;
+  inset: -.18em -.22em;
+}
+.lesson-keyboard-keys {
+  display: flex;
+  gap: .4em;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--muted);
+  font-size: .92em;
+}
+.lesson-code-note .lesson-keyboard-keys { margin-top: .5em; }
+:is(.senpai-callout, .lesson-code-note) .lesson-keyboard-keys button {
+  margin: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: .2em;
+  font: 600 1.12em var(--font-code);
+  border: 1px solid var(--line);
+  border-radius: .45em;
+  color: var(--accent);
+  background: var(--bg);
+  text-decoration: none;
+}
+:is(.senpai-callout, .lesson-code-note) .lesson-keyboard-keys button:is(:hover, :focus-visible) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 #py21-lesson-material .lesson-code-tip:focus-visible { outline: 2px solid var(--accent); }
 #py21-lesson-material .lesson-code-note {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { matchesCourseExample, matchesCourseExampleRun, missingCommentHint } from '../course-lesson.mjs';
+import { lessonTips, lessonTipOffsets } from '../course-lesson-tips.mjs';
 import { outputExcerpt } from '../course-lesson-display.mjs';
 import { operatorSpacingTip } from '../example-spacing.mjs';
 import { studyGuidance } from '../course-study-guidance.mjs';
@@ -162,4 +163,21 @@ test('出力例は8行までそのまま。9行以上でもタブや空白を保
   assert.deepEqual(outputExcerpt(eight + '\r\n'), { first, last: '', omitted: 6 });
   const twenty = Array.from({ length: 20 }, (_, i) => i + 1).join('\n');
   assert.deepEqual(outputExcerpt(twenty), { first: '1\n2', last: '20', omitted: 17 });
+});
+
+test('見本の補足は各対象行の最初だけ。別の行や改訂で消えた語句を補わない', () => {
+  const hint = lessonTips['demo-py12-step-11db69c8'];
+  assert.deepEqual(lessonTipOffsets('a\\nb\\nc\n\\n', hint), [1]);
+  assert.deepEqual(lessonTipOffsets('first\n\\n', hint), []);
+  const both = { lines: [1, 3], phrase: '%' };
+  assert.deepEqual(lessonTipOffsets('%\n%\n% %', both), [0, 4]);
+  assert.deepEqual(lessonTipOffsets('x\n%\n%', both), [4]);
+});
+
+test('既存の補足3か所と追加26か所を保持し、記号はJIS案内があるものに限定する', () => {
+  assert.equal(Object.values(lessonTips).flatMap(tip => tip.lines).length, 29);
+  for (const { phrase, keys } of Object.values(lessonTips)) {
+    assert.ok(phrase && !phrase.includes('\n'));
+    for (const key of keys) assert.notEqual(keyboardSymbolLabel(key), key);
+  }
 });

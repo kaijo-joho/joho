@@ -27,9 +27,9 @@ import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson,
 import { operatorSpacingTip } from './example-spacing.mjs?v=practice-input1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
-import { prepareLessonDisplay } from './course-lesson-display.mjs?v=lesson-tips1';
+import { prepareLessonDisplay } from './course-lesson-display.mjs?v=lesson-tips2';
 import { studyGuidance } from './course-study-guidance.mjs?v=senpai-symbol-tips1';
-import { studyKeyboardSymbol } from './course-keyboard.mjs?v=senpai-history-fixes1';
+import { studyKeyboardSymbol } from './course-keyboard.mjs?v=lesson-tips2';
 const $ = id => document.getElementById(id);
 // Only decoration is shared; the existing handlers retain their actions and labels.
 function addOperationIcon(button, id) {
@@ -968,7 +968,7 @@ function renderLessonMaterial() {
   const reference = lessonReference(question), step = lessonStep(question);
   const content = sourceLesson?.step(question) ? sourceLesson.material(question) : demoMaterial?.get(reference?.questionId)?.cloneNode(true);
   if (productionCourse && step && content) {
-    prepareLessonDisplay(content, productionCourse.unit.id, (button, text) => courseSenpai?.explainCode(button, text));
+    prepareLessonDisplay(content, question.questionId, courseSenpai?.explainCode);
     for (const block of content.querySelectorAll('pre.python:not(.result, .lesson-syntax, .lesson-example-output pre)')) numberLessonLines(block);
   }
   $('py21-lesson-material').hidden = !step || !content;
@@ -3051,9 +3051,9 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=lesson-tips1');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=lesson-tips2');
       courseSenpai = createCourseSenpai({
-        ...helpOptions, closeMenus, guide: courseSenpaiGuide, exerciseMode, currentRun: () => diagnosticRun()?.runId,
+        ...helpOptions, closeMenus, hideTooltip: tooltip?.hide, guide: courseSenpaiGuide, exerciseMode, currentRun: () => diagnosticRun()?.runId,
         refreshEditor: () => cm?.refresh(), unitTitle: productionTest.title,
         getConversationOwner: () => {
           if (!productionTestSchool) return '';

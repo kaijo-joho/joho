@@ -1,3 +1,6 @@
+import { lessonTips, lessonTipOffsets } from './course-lesson-tips.mjs?v=lesson-tips2';
+import { lessonKeyboardControls } from './course-keyboard.mjs?v=lesson-tips2';
+
 // 教材を表示する時だけ加工する。実行結果・コード判定・演習・テストには適用しない。
 export function outputExcerpt(text) {
   const lines = text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n');
@@ -33,24 +36,25 @@ function foldExampleOutput(full, index) {
   full.before(first, toggle, last);
 }
 
-// 一つの語句が複数の色付きトークンにまたがる場合も、文字を加えずに囲む。
-function markPhrase(code, phrase, makeButton) {
+// ハイライトの色の境目をまたいでも、コードの文字や改行は変えずにボタンにする。
+function markPhrase(code, tip, makeButton) {
+  const targets = lessonTipOffsets(code.textContent, tip);
+  if (!targets.length) return 0;
   const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
   const ranges = [];
-  const text = code.textContent;
-  let offset = 0, start = text.indexOf(phrase), range;
-  for (let node = walker.nextNode(); node && start >= 0; node = walker.nextNode()) {
+  let offset = 0, range;
+  for (let node = walker.nextNode(); node && ranges.length < targets.length; node = walker.nextNode()) {
     const end = offset + node.length;
-    while (start >= 0 && start < end) {
+    while (targets[ranges.length] < end) {
+      const start = targets[ranges.length];
       if (!range) {
         range = document.createRange();
         range.setStart(node, start - offset);
       }
-      if (start + phrase.length > end) break;
-      range.setEnd(node, start + phrase.length - offset);
+      if (start + tip.phrase.length > end) break;
+      range.setEnd(node, start + tip.phrase.length - offset);
       ranges.push(range);
       range = null;
-      start = text.indexOf(phrase, start + phrase.length);
     }
     offset = end;
   }
@@ -62,45 +66,41 @@ function markPhrase(code, phrase, makeButton) {
   return ranges.length;
 }
 
-const endSpace = {
-  phrase: 'end=" "',
-  label: 'パイソン先輩に end=" " の意味を聞く',
-  text: 'print() の end は、表示の最後に付ける文字を決めるよ。ふつうは改行（\\n）だよ。end=" " を指定すると、改行の代わりに半角スペースを1つ入れるので、次の値も同じ行に並ぶよ。'
-};
-
-function explainEnd(content, explain) {
-  const { phrase, label, text } = endSpace;
-  let marked = 0;
-  for (const code of content.querySelectorAll('pre.python:not(.example,.error) > code')) {
-    const block = code.closest('.lesson-example') ?? code.parentElement;
-    const note = document.createElement('p');
-    note.hidden = true;
-    note.className = 'lesson-code-note';
-    note.setAttribute('role', 'status');
-    const count = markPhrase(code, phrase, () => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'lesson-code-tip';
-      button.dataset.tip = label;
-      button.setAttribute('aria-label', label);
-      button.addEventListener('click', () => {
-        // 相談中の場合は小窓や入力中の文をそのままにして、見本の下で読めるようにする。
-        note.hidden = !!explain(button, text);
-        if (!note.hidden) note.textContent = 'パイソン先輩　' + text;
-      });
-      return button;
+function addLessonTip(content, questionId, explain) {
+  const tip = lessonTips[questionId];
+  if (!tip) return;
+  const code = content.querySelector('pre.python:not(.example,.error) > code');
+  if (!code) return;
+  let note;
+  const count = markPhrase(code, tip, () => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'lesson-code-tip';
+    button.dataset.tip = 'パイソン先輩に ' + tip.phrase + ' の意味を聞く';
+    button.setAttribute('aria-label', button.dataset.tip);
+    button.addEventListener('click', () => {
+      // 相談中や吹き出しの場所がない場合も、見本の下で同じ説明と図を使える。
+      const keyboard = lessonKeyboardControls(tip.keys);
+      note?.remove();
+      if (explain?.(button, tip.text, keyboard)) return;
+      note = document.createElement('p');
+      note.className = 'lesson-code-note';
+      note.setAttribute('role', 'status');
+      (code.closest('.lesson-example') ?? code.parentElement).after(note);
+      note.append('パイソン先輩　' + tip.text);
+      if (keyboard) note.append(keyboard);
     });
-    if (count) block.after(note);
-    marked += count;
-  }
-  if (marked) {
+    return button;
+  });
+  if (!count) return;
+  if (questionId === 'demo-py23-step-9d126764') {
     for (const item of content.querySelectorAll('ol.notes > li:only-child')) {
       if (item.querySelector('tt')?.textContent === 'print("...", end=" ")') item.parentElement.remove();
     }
   }
 }
 
-export function prepareLessonDisplay(content, unit, explain) {
+export function prepareLessonDisplay(content, questionId, explain) {
   for (const label of content.querySelectorAll('.lesson-example-output > .lesson-output-label')) label.remove();
   content.querySelectorAll('.lesson-example-output > pre.result').forEach(foldExampleOutput);
   for (const block of content.querySelectorAll('pre.python.example:not(.error)')) {
@@ -116,5 +116,5 @@ export function prepareLessonDisplay(content, unit, explain) {
       block.before(label);
     }
   }
-  if (unit === 'py23') explainEnd(content, explain);
+  addLessonTip(content, questionId, explain);
 }

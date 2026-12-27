@@ -3,7 +3,7 @@ import { choose, findArticles, startFlow, validateGuide } from '../../help-desk/
 import { deskCasesUrl, deskHandoffUrl } from '../../help-desk/preview/handoff.mjs';
 import { pythonCourseGuide } from '../../help-desk/preview/python-course-guide.mjs?v=course-guide-7';
 import { chatButton, chatElement, chatLink, chatMessage, replyDelay } from './course-chat.mjs?v=senpai-history-fixes1';
-import { keyboardGroups, keyboardKeys, keyboardQuestion, keyboardSymbolLabel, prepareKeyboardGuide, renderKeyboardAnswer } from './course-keyboard.mjs?v=senpai-history-fixes1';
+import { keyboardGroups, keyboardKeys, keyboardQuestion, keyboardSymbolLabel, prepareKeyboardGuide, renderKeyboardAnswer } from './course-keyboard.mjs?v=lesson-tips2';
 
 // この検証画面の提出単位に合わせる。共通ヘルプの配付データは変更しない。
 const guide = structuredClone(pythonCourseGuide);

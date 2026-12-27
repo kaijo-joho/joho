@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { createEditorServer } from './serve-pythoneditor.mjs';
 import { exampleActivities } from '../tools/pythoneditor/course-activities-data.mjs';
+import { lessonTips } from '../tools/pythoneditor/course-lesson-tips.mjs';
 import { productionTestUnits } from '../tools/pythoneditor/course-units.mjs';
 
 const { chromium, webkit } = createRequire(import.meta.url)('playwright');
@@ -36,6 +37,40 @@ async function chooseStep(id) {
   await step.click();
   assert.equal(await page.locator('#question-id').textContent(), id);
 }
+async function checkLessonTips(unitId) {
+  for (const [id, hint] of Object.entries(lessonTips)) {
+    if (!id.startsWith('demo-' + unitId + '-')) continue;
+    await chooseStep(id);
+    const anchors = material.locator('.lesson-code-tip');
+    const marked = await anchors.evaluateAll(nodes => nodes.map(node => {
+      const range = document.createRange();
+      range.setStart(node.closest('code'), 0);
+      range.setEndBefore(node);
+      return [range.toString().split('\n').length, node.textContent];
+    }));
+    assert.deepEqual(marked, hint.lines.map(line => [line, hint.phrase]), id);
+    const source = anchors.first();
+    await source.press('Enter');
+    const callout = page.locator('#senpai-callout-content');
+    assert.equal(await callout.locator('#senpai-callout-tip').getAttribute('data-full-text'), hint.text);
+    assert.deepEqual(await callout.locator('.lesson-keyboard-keys button').allTextContents(), hint.keys);
+    if (hint.phrase === '\\n' || hint.phrase === '#') {
+      const zoom = page.locator('#senpai-keyboard-zoom');
+      const [hold, press] = hint.phrase === '#' ? ['shift', 'digit3'] : ['option', 'yen'];
+      await source.press('Tab');
+      const key = callout.locator('.lesson-keyboard-keys button');
+      assert.ok(await key.evaluate(node => document.activeElement === node));
+      await page.keyboard.press('Enter');
+      await zoom.locator('svg [data-key="' + hold + '"][data-highlight="hold"]').waitFor();
+      assert.ok(await zoom.locator('svg [data-key="' + press + '"][data-highlight="press"]').isVisible());
+      await page.keyboard.press('Escape');
+      await zoom.waitFor({ state: 'hidden' });
+      assert.ok(await key.evaluate(node => document.activeElement === node));
+      assert.ok(await page.locator('#operation-help').isHidden());
+    }
+    await source.press('Escape');
+  }
+}
 async function runModel(id) {
   await chooseStep(id);
   const code = await material.locator('.lesson-example pre.python > code').first().textContent();
@@ -69,6 +104,7 @@ try {
     assert.ok(titles.every(title => !/^[（(]\s*[0-9０-９]+\s*[）)]/.test(title)), unit.id);
     assert.equal(await page.getByRole('tab').count(), (unit.id === 'py47' ? 1 : 1 + Math.max(1, unit.exercises.length)) + unit.quizzes.length);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await checkLessonTips(unit.id);
     if (unit.id === 'py22' || unit.id === 'py21') {
       const practice = unit.id === 'py22' ? 'loop-counter' : 'if';
       await page.goto(site.url + 'production-test-' + unit.id + '.html?tab=lesson&question=demo-' + unit.id + '-' + practice + '&version=demo-' + unit.id + '-v1');
