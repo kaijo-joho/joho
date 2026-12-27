@@ -1,5 +1,5 @@
 import { questionKey } from './core.mjs';
-import { builtins, examples } from './py47-content.mjs?v=py47-1';
+import { builtins, examples } from './py47-content.mjs?v=sort-1227';
 
 const paragraphs = (...lines) => lines.map(text => element('p', text));
 
@@ -57,11 +57,11 @@ let labAssets;
 function interactive(kind, name) {
   const host = element('div', '図を準備しています…');
   labAssets ??= Promise.all([
-    import('./py47-lab.mjs?v=py47-1'),
+    import('./py47-lab.mjs?v=sort-1227'),
     new Promise((resolve, reject) => {
       const link = document.createElement('link');
       link.rel = 'stylesheet';
-      link.href = new URL('./py47-lab.css?v=py47-1', import.meta.url).href;
+      link.href = new URL('./py47-lab.css?v=sort-1227', import.meta.url).href;
       link.onload = resolve;
       link.onerror = reject;
       document.head.append(link);
@@ -89,7 +89,10 @@ export function createPy47Lesson(unit, renderBlocks) {
     questions.push(question);
     groups.at(-1).ids.push(question.questionId);
     steps.set(questionKey(question), { question, difficulty: unit.difficulty, blocks, name, lab, prefilled: !!item,
-      modelCode: item?.code, expectedStdout: item?.output });
+      modelCode: item?.code, expectedStdout: item?.output,
+      // 配付済みの書き方でも見本の実行として扱う。保存コード自体は変更しない。
+      previousModelCode: item?.code.replace('j = j - gap', 'j -= gap').replace('gap = gap // 2', 'gap //= 2')
+        .replace('i = i + 1', 'i += 1').replace('j = j + 1', 'j += 1').replace('counts[x] = counts[x] + 1', 'counts[x] += 1') });
   }
 
   for (const [name, item] of Object.entries(examples)) {

@@ -3700,6 +3700,16 @@ function answerLines(source) {
 function studyStarterHash(code) {
   return assessmentCodeHash(answerLines(code).join('\n'));
 }
+// 既配付の判定設定と履歴を維持し、複合代入を展開した新しい雛形も未記入とする。
+// 照合用にだけ旧表記へ寄せる。実行・採点の証拠には元のコードをそのまま使う。
+function isStudyStarter(study, code, questionId) {
+  if (!study?.starter) return false;
+  if (study.starter === studyStarterHash(code)) return true;
+  if (questionId !== 'py23c_1-01' && questionId !== 'py45c_1-01') return false;
+  const lines = answerLines(code).join('\n');
+  const prior = lines.replace(/^( *)([a-z]+) = \2 ([-+]) (1|[a-z]+)$/gm, '$1$2 $3= $4');
+  return prior !== lines && study.starter === assessmentCodeHash(prior);
+}
 function starterKey(line) {
   return assessmentCodeHash(H.normalizeSimpleStringLiterals_(H.compactCodeOutsideStringLiterals_(line)));
 }
@@ -3788,7 +3798,7 @@ function evaluateAssessment(rawPolicy,input) {
     policy.checks.forEach(({id}, index) => statuses.set(id, { passed:results[index], eligible:true }));
     if (!answerLines(code).length) diagnostics.push('answer_empty');
   }
-  const emptyStudy = !policy.ranges.length && policy.study && (!answerLines(code).length || policy.study.starter === studyStarterHash(code));
+  const emptyStudy = !policy.ranges.length && policy.study && (!answerLines(code).length || isStudyStarter(policy.study, code, policy.questionId));
   if (emptyStudy || parts && work.size > 0 && work.size === policy.ranges.length &&
       ![...work.values()].some(answer => answer.attempted)) {
     if (emptyStudy) for (const check of policy.checks) statuses.set(check.id, {passed:false,eligible:true});

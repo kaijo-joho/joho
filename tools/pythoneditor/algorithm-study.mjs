@@ -45,18 +45,27 @@ function searchDrawing(source, type) {
 // ソートの図形と分岐の座標は元の教材の graphConfigs に従う。
 function sortDrawing(type) {
   const config = sort.graphConfigs[type], marker = 'study-' + type + '-arrow';
-  const diagram = svg('svg', { class: 'flowchart', viewBox: config.viewBox, role: 'img',
+  // 共有の経路と節点IDを保ち、縦方向だけ詰める。文字は変形しない。
+  const compression = .8;
+  const box = config.viewBox.split(' ').map(Number);
+  box[3] *= compression;
+  const diagram = svg('svg', { class: 'flowchart', viewBox: box.join(' '), role: 'img',
     'aria-label': config.label + 'のフローチャート' }, svg('title', {}, config.label), svg('desc', {}, config.description),
     svg('defs', {}, svg('marker', { id: marker, viewBox: '0 0 12 12', markerWidth: 12, markerHeight: 12,
       refX: 10, refY: 6, markerUnits: 'userSpaceOnUse', orient: 'auto' },
     svg('path', { class: 'flowchart__arrow', d: 'M0 0 L12 6 L0 12Z' }))));
   for (const edge of config.edges) {
     const key = { 'data-flow-edge': edge.id };
-    diagram.append(svg('path', { ...key, d: edge.d, class: 'flowchart__path', 'marker-end': 'url(#' + marker + ')',
+    diagram.append(svg('path', { ...key, d: edge.d, transform: 'scale(1 ' + compression + ')', class: 'flowchart__path', 'marker-end': 'url(#' + marker + ')',
       ...(edge.dashed ? { 'stroke-dasharray': '10 8' } : {}) }));
-    if (edge.label) diagram.append(svg('text', { ...key, class: 'flowchart__branch-label', x: edge.labelX, y: edge.labelY }, edge.label));
+    if (edge.label) diagram.append(svg('text', { ...key, class: 'flowchart__branch-label', x: edge.labelX, y: edge.labelY * compression }, edge.label));
   }
-  for (const {id, x, y, width, height, kind, lines} of config.nodes) {
+  for (const node of config.nodes) {
+    const { id, x, width, kind } = node;
+    const y = node.y * compression, height = node.height * compression;
+    const lines = type === 'quick' && id === 'swap'
+      ? ['交換して左を1増やし', '右を1減らす']
+      : node.lines;
     const key = { 'data-flow-node': id };
     const cx = x + width / 2, cy = y + height / 2, end = x + width;
     const d = kind === 'decision' ? ['M',cx,y,'L',end,cy,cx,y+height,x,cy,'Z'] :
@@ -64,8 +73,8 @@ function sortDrawing(type) {
     diagram.append(svg(d ? 'path' : 'rect', { ...key, class: 'flowchart__' + kind,
       ...(d ? {d:d.join(' ')} : {x,y,width,height,rx:kind === 'terminal' ? 28 : 0}) }));
     const label = svg('text', { ...key, class: 'flowchart__text' + (lines.length > 1 ? ' flowchart__text--small' : '') });
-    lines.forEach((line,i) => label.append(svg('tspan', {x:cx, y:cy + (i - (lines.length - 1) / 2) * 25 + 8,
-      class:line.code ? 'flowchart__code' : ''}, line.text ?? line)));
+    lines.forEach((line,i) => label.append(svg('tspan', {x:cx, y:cy + (i - (lines.length - 1) / 2) * 22 + 7,
+      class:line.code ? 'flowchart__code' : ''}, (line.text ?? line).replace('i += 1', 'i = i + 1'))));
     diagram.append(label);
   }
   return diagram;
@@ -92,8 +101,10 @@ function flowchart(source) {
   const actions = element('div', 'study-actions');
   const panel = element('div', 'study-status');
   const figure = element('figure', 'flowchart-figure', diagram);
+  const view = diagram.viewBox.baseVal;
+  figure.style.setProperty('--flow-ratio', view.width / view.height);
   figure.tabIndex = 0;
-  figure.setAttribute('aria-label', 'フローチャート。図の中をスクロールできます');
+  figure.setAttribute('aria-label', 'フローチャート。全体が収まらない場合は図の中をスクロールできます');
   for (const [name,label] of [['restart','最初に戻す'],['back','戻る'],['next','次へ']]) {
     const action = element('button', name === 'next' ? 'primary' : '', label);
     action.type = 'button';
@@ -106,8 +117,10 @@ function flowchart(source) {
     if (name === 'description') row.setAttribute('role','status');
     panel.append(row);
   }
-  root.append(element('div', 'study-setup', element('code', '', 'arr = [' + root.dataset.flowArray.split(',').join(', ') + ']'), form),
-    panel, actions, figure);
+  const setup = element('div', 'study-setup',
+    element('code', '', 'arr = [' + root.dataset.flowArray.split(',').join(', ') + ']'), form);
+  root.append(element('div', 'study-layout',
+    element('div', 'study-controls', setup, actions, panel), figure));
   flow.mount(root, sortSteps[type]);
   return root;
 }
@@ -222,7 +235,7 @@ export async function createStudyPanel(view, source) {
   ready ??= new Promise((resolve,reject)=>{
     const link=document.createElement('link');
     link.rel='stylesheet';
-    link.href=new URL('algorithm-study.css?v=search-1227',import.meta.url).href;
+    link.href=new URL('algorithm-study.css?v=sort-1227',import.meta.url).href;
     link.onload=resolve;
     link.onerror=reject;
     document.head.append(link);

@@ -2,11 +2,14 @@
 import '../../js/algorithm_demo.js?v=py43-bars1';
 import { linearFrames, binaryFrames, bubbleFrames, selectionFrames, insertionFrames, quickFrames } from './course-algorithm-frames.mjs?v=course-array-demos2';
 
-const { clampArrayLength, range, readInteger, shuffledRange, updateActionButtons, updateStats } = globalThis.AlgorithmDemo;
+const { range, readInteger, shuffledRange, updateActionButtons, updateStats } = globalThis.AlgorithmDemo;
 
+// 従来ページの入力上限や例を変更せず、講座の実験だけ16個まで扱う。
+const maxLength = 16;
+const sortExample = [6, 3, 2, 0, 7, 1, 4, 5];
 const algorithms = {
   'linear-search': {
-    name: '線形探索', values: [10, 23, 45, 67, 89, 12, 3], target: 45, build: linearFrames,
+    name: '線形探索', values: [10, 23, 45, 67, 89, 12, 3, 56], sample: [10, 23, 45, 67, 89, 12, 3], target: 45, build: linearFrames,
     markerRows: [['i']]
   },
   'binary-search': {
@@ -14,19 +17,19 @@ const algorithms = {
     markerRows: [['mid'], ['left'], ['right']]
   },
   'bubble-sort': {
-    name: 'バブルソート', values: [4, 1, 3, 2], build: bubbleFrames,
+    name: 'バブルソート', values: sortExample, sample: [4, 1, 3, 2], build: bubbleFrames,
     markerRows: [['j', 'j+1'], ['i']], countLabel: '交換', countKey: 'swap'
   },
   'selection-sort': {
-    name: '選択ソート', values: [3, 7, 9, 5, 1], build: selectionFrames,
+    name: '選択ソート', values: sortExample, sample: [3, 7, 9, 5, 1], build: selectionFrames,
     markerRows: [['j'], ['min'], ['i']], countLabel: '交換', countKey: 'swap'
   },
   'insertion-sort': {
-    name: '挿入ソート', values: [5, 3, 0, 1, 4, 2], build: insertionFrames,
+    name: '挿入ソート', values: sortExample, sample: [5, 3, 0, 1, 4, 2], build: insertionFrames,
     markerRows: [['j', 'j+1'], ['i']], countLabel: '右へ移動', countKey: 'move', extraLabel: 'tmp', extraKey: 'held'
   },
   'quick-sort': {
-    name: 'クイックソート', values: [3, 4, 0, 1, 2], build: quickFrames,
+    name: 'クイックソート', values: sortExample, sample: [3, 4, 0, 1, 2], build: quickFrames,
     markerRows: [['left'], ['right'], ['pivot']], countLabel: '交換', countKey: 'swap', extraLabel: 'pivot', extraKey: 'pivot'
   }
 };
@@ -83,8 +86,10 @@ export async function createCourseAlgorithmDemo(type) {
   root.setAttribute('aria-label', config.name + 'の配列デモ');
   root.innerHTML = `
     <form class="bubble-demo__setup" data-array-form novalidate>
-      <label>配列の長さ（2〜12） <input type="number" min="2" max="12" step="1"></label>
+      <label>配列の長さ（2〜${maxLength}） <input type="number" min="2" max="${maxLength}" step="1"></label>
       <button type="submit">新しい配列</button>
+      <button type="button" data-initial>初期配列に戻す</button>
+      ${config.sample ? `<button type="button" data-sample>別の見本（${config.sample.length}個）</button>` : ''}
     </form>
     ${search ? `<form class="bubble-demo__setup" data-target-form novalidate>
       <label>探索値 <input type="number" step="1"></label>
@@ -289,7 +294,8 @@ export async function createCourseAlgorithmDemo(type) {
     event.preventDefault();
     const searchValue = search ? readTarget() : null;
     if (search && searchValue === null) return;
-    const length = clampArrayLength(input, values.length);
+    const length = Math.max(2, Math.min(maxLength, readInteger(input) ?? values.length));
+    input.removeAttribute('aria-invalid');
     reset(type === 'binary-search' ? range(length) : shuffledRange(length), searchValue);
   });
   targetForm?.addEventListener('submit', event => {
@@ -297,6 +303,8 @@ export async function createCourseAlgorithmDemo(type) {
     const number = readTarget();
     if (number !== null) reset(values, number);
   });
+  form.querySelector('[data-initial]').addEventListener('click', () => reset(config.values, config.target));
+  form.querySelector('[data-sample]')?.addEventListener('click', () => reset(config.sample, config.target));
   root.querySelector('[data-restart]').addEventListener('click', () => reset(values));
   back.addEventListener('click', () => { position -= 1; render(true); });
   next.addEventListener('click', () => { position += 1; render(true); });

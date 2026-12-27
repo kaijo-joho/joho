@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { LOCAL_ASSESSMENT_ENGINE, compileAssessment, compileAnswerWork, validateAssessmentPolicy, evaluateAssessment, assessmentCodeHash, assessmentEvidenceHash,
-  assessmentCanonical, studyOutputHash, studyResults, studyStarterHash } from '../local-assessment.mjs';
+  assessmentCanonical, studyOutputHash, studyResults, studyStarterHash, isStudyStarter } from '../local-assessment.mjs';
 const plain=value=>JSON.parse(JSON.stringify(value));
 const ctx=vm.createContext({console});
 for(const file of ['06_python_editor_contract.js','13_python_editor_grader.js'])vm.runInContext(readFileSync(new URL('../../../scripts/pythoneditor-gas/'+file,import.meta.url),'utf8'),ctx);
@@ -490,6 +490,15 @@ test('独立した演習は指定入力の結果で3項目を評価し、元の�
   assert.ok(unchanged.diagnostics.includes('answer_empty'));
   assert.ok(report([],starter+' # コメント').diagnostics.includes('answer_empty'));
   assert.equal(report([first,second],code+'\n').earned,0);
+  const revised = { ...policy, questionId:'py45c_1-01', study:{ ...policy.study, starter:studyStarterHash('n -= 1') } };
+  delete revised.policyHash;
+  revised.policyHash = assessmentCodeHash(assessmentCanonical(revised));
+  for (const source of ['n -= 1', 'n = n - 1']) {
+    const request = input(source,'',{ evidence:studyResults(revised.study,[],source).evidence });
+    const result = evaluateAssessment(revised,request);
+    assert.ok(result.diagnostics.includes('answer_empty'));
+    assert.deepEqual(plain(ctx.PythonEditorLocalAssessment.evaluate(revised,request)),result);
+  }
 });
 
 test('整数式は対象の数、各演算子と実際の出力を照合し、代入や出力の直書きを除外する', () => {
@@ -584,4 +593,17 @@ test('all-output は同じコードで全入力が正しいときだけ出力点
   }
   assert.throws(()=>seal({...policy, study:{...policy.study,compatiblePolicyHashes:['invalid']}}));
   assert.throws(()=>seal({...policy, study:{...policy.study,credit:[{...credit[0],id:policy.checks[0].id}]}}));
+});
+
+test('既存の判定設定で新旧の雛形を未記入とし、編集した答案や他設問まで除外しない', () => {
+  for (const id of ['py23c_1-01', 'py45c_1-01']) {
+    const before = 'while n > 0:\n    count += 1\n    n -= 1\n';
+    const after = 'while n > 0:\n    count = count + 1 # 加算\n    n = n - 1\n';
+    const study = {starter:studyStarterHash(before)};
+    assert.ok(isStudyStarter(study, before, id));
+    assert.ok(isStudyStarter(study, after, id));
+    assert.ok(!isStudyStarter(study, after + 'print(count)', id));
+    assert.ok(!isStudyStarter(study, after, 'other'));
+    assert.notEqual(studyStarterHash(before), studyStarterHash(after));
+  }
 });

@@ -103,9 +103,9 @@ print(hash_search(arr, table, 32))`,
             j = i
             while j >= gap and arr[j - gap] > tmp:
                 arr[j] = arr[j - gap]
-                j -= gap
+                j = j - gap
             arr[j] = tmp
-        gap //= 2
+        gap = gap // 2
 
 arr = [8, 7, 6, 5, 4, 3, 2, 1]
 shell_sort(arr)
@@ -136,10 +136,10 @@ print(arr)`,
     while i < mid and j < hi:
         if arr[i] <= arr[j]:
             buf.append(arr[i])
-            i += 1
+            i = i + 1
         else:
             buf.append(arr[j])
-            j += 1
+            j = j + 1
     buf.extend(arr[i:mid])
     buf.extend(arr[j:hi])
     arr[lo:hi] = buf
@@ -178,7 +178,7 @@ print(arr)`,
         return []
     counts = [0] * (max(arr) + 1)
     for x in arr:
-        counts[x] += 1
+        counts[x] = counts[x] + 1
     result = []
     for x in range(len(counts)):
         for _ in range(counts[x]):

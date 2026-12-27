@@ -1,4 +1,4 @@
-import { allowCheckPreview, bindCheckKeys } from './course-practice-checks.mjs?v=checks-1226';
+import { allowCheckPreview, bindCheckKeys } from './course-practice-checks.mjs?v=sort-1227';
 import { createBlankGuide, createInputChecks, guidedInputs } from './exercise-guide.mjs?v=search-1227';
 import { allowTabFocusWithEscape, preventCodePaste } from './code-keyboard.mjs?v=practice-input1';
 import { LIMITS, APP, FORMAT, DRAFT_FILE_LIMITS, questionKey, validId, validateCatalog, validateDraft, stdinLines, readWorkVersion, newWorkVersion } from './core.mjs?v=20261220-work-history-fixes';
@@ -21,9 +21,9 @@ import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAG
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { previousExerciseSet, hasPreviousExerciseSet, productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
-  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=search-1227';
+  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=sort-1227';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=search-1227';
+import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=sort-1227';
 import { operatorSpacingTip } from './example-spacing.mjs?v=practice-input1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
@@ -58,7 +58,7 @@ let runGeneration=0;
 let catalogGeneration=0;
 let showDemoRatings=false;
 let exerciseCheckKey = '';
-let showExerciseBlanks, inputChecks, studyStarterHash;
+let showExerciseBlanks, inputChecks, isStudyStarter;
 const params = document.body.hasAttribute('data-course-unit-page')
   ? productionTestEditorURL(restoreProductionTestLocation(location.href, history.state)).searchParams
   : new URLSearchParams(location.search);
@@ -635,9 +635,10 @@ function renderExerciseChecks() {
   if (runner.active) { inputChecks.lock(true); return; }
   const code = effectiveCode(question);
   // 旧版の雛形が残っているときも、採点と同じ未記入扱いにする。
-  const starter = grouped && !!study.starter && study.starter === studyStarterHash(code);
+  const starter = (grouped || question.setId === 'py23c' || question.setId === 'py45c') &&
+    isStudyStarter(study, code, question.questionId);
   const trials = workTrials(question);
-  const { cases } = studyResults(study, grouped && (!code.trim() || starter) ? [] : trials, code);
+  const { cases } = studyResults(study, starter || (grouped && !code.trim()) ? [] : trials, code);
   const passed = cases.filter(item => item.passed).length;
   const label = readWorkVersion(draftQuestion(question).version) ? '今回の作業版　' : '';
   setStatusText($('course-exercise-check-count'), `${label}${passed} / ${cases.length} 確認済み`, passed === cases.length ? 'success' : 'info');
@@ -645,7 +646,7 @@ function renderExerciseChecks() {
     let preparation;
     if (question.setId === 'py25c') {
       const original = trials.findLast(trial => trial.outcome === 'success' && !trial.truncated &&
-        trial.inputs.length === 1 && trial.inputs[0].value === '27' && studyStarterHash(trial.code) === study.starter);
+        trial.inputs.length === 1 && trial.inputs[0].value === '27' && isStudyStarter(study, trial.code, question.questionId));
       preparation = {starter, output:original?.stdout};
     }
     inputChecks.render(draftKey(question), cases, preparation);
@@ -2980,7 +2981,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=search-1227')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=sort-1227')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     renderCourseWork: () => {
       renderCourseQuestionWork();
@@ -3297,11 +3298,11 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry, assessment] = await Promise.all([
-        import('./production-course.mjs?v=search-1227'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
-        import('./local-assessment.mjs?v=py31-1227')
+        import('./production-course.mjs?v=sort-1227'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
+        import('./local-assessment.mjs?v=sort-1227')
       ]);
       studyResults = assessment.studyResults;
-      studyStarterHash = assessment.studyStarterHash;
+      isStudyStarter = assessment.isStudyStarter;
       showExerciseBlanks = createBlankGuide($('exercise-blanks'), $('code'));
       inputChecks = createInputChecks($('exercise-input-tabs'), $('exercise-input-note'), checkStar, renderOutput);
       setupCourseRetry(retry);

@@ -37,7 +37,7 @@ const diagrams = {
   count: [
     ['start', '個数をすべて 0 にする', 'more'],
     ['more', '未集計の値がある？', 'add', 'next'],
-    ['add', 'counts[x] += 1', 'more'],
+    ['add', 'counts[x] = counts[x] + 1', 'more'],
     ['next', '次の箱がある？', 'repeat', 'done'],
     ['repeat', 'この値がまだ必要？', 'write', 'next'],
     ['write', '結果の末尾に x を追加', 'repeat'],
@@ -74,12 +74,13 @@ function drawing(name, label) {
   const rows = diagrams[name], cx = 206;
   let top = 14;
   const nodes = rows.map(([id, text, yes, no], index) => {
-    const h = no ? (text.includes('\n') ? 96 : 74) : 43, w = no ? 282 : 236;
+    const h = no ? (text.includes('\n') ? 84 : 60) : 34, w = no ? 282 : 236;
     const y = top + h / 2;
-    top += h + (no ? 36 : 26);
+    top += h + (no || id === 'return' ? 29 : 19);
     return { id, text, yes, no, index, y, h, w };
   });
   const graph = svg('svg', { viewBox: '0 0 412 ' + (top - 11), role: 'img', 'aria-label': label });
+  graph.style.setProperty('--p47-ratio', 412 / (top - 11));
   const caption = id => nodes.find(n => n.id === id)?.text;
   graph.append(svg('title', {}, label), svg('desc', {}, nodes.map(n => {
     if (n.no) return n.text + ' はいなら「' + caption(n.yes) + '」、いいえなら「' + caption(n.no) + '」。';

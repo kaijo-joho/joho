@@ -51,14 +51,11 @@ export function productionTestExerciseRevision(unitId) {
 
 // 公開レッスンだけの更新では、学校向けの演習版や保存キーを変更しない。
 export function productionTestEditorRevision(unitId) {
-  if (/^py4[1-6]$/.test(unitId)) return 'search-1227';
+  if (/^py(?:23|25|31|4[1-7]|52|53)$/.test(unitId)) return 'sort-1227';
   if (unitId === 'py33' || unitId === 'py34') return 'py33-34-1227';
   if (unitId === 'py32') return 'py32-1227';
-  if (unitId === 'py31') return 'py31-1227';
-  if (unitId === 'py25') return 'py25-1227';
   if (unitId === 'py24') return 'py24-1227';
   if (unitId === 'py21') return 'checks-1226';
-  if (unitId === 'py47') return 'py47-1';
   if (unitId === 'py13') return 'inline-1226';
   if (unitId === 'py11' || unitId === 'py12') return 'intro-1226';
   return productionTestUnit(unitId) ? '20261222-practice-review' : undefined;

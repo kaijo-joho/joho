@@ -536,6 +536,14 @@ body[data-production-course] #problem-cell .problem-meta { display: none; }
 .practice-check-panel .status-text:not(:empty) { margin-block: .65em; }
 .practice-check-panel .prompt table { margin-block: .75em; }
 .practice-check-panel .prompt th { text-align: start; }
+.practice-check-panel .practice-bubble-comparison { font-variant-numeric: tabular-nums; }
+.practice-bubble-comparison td span { display: inline-block; white-space: nowrap; }
+.practice-bubble-comparison td { padding-block: .5em; }
+.practice-bubble-comparison td span:first-child { margin-inline-end: .65em; }
+@media (max-width: 640px) {
+  .practice-bubble-comparison td span { display: block; }
+  .practice-bubble-comparison td span:first-child { margin-inline-end: 0; }
+}
 #py21-lesson-material {
   --lesson-code-inset: calc(var(--execution-gutter) + 8px);
   --lesson-line-gutter: linear-gradient(to right,
@@ -570,13 +578,16 @@ body[data-production-course] #problem-cell .problem-meta { display: none; }
   align-items: center;
   justify-content: center;
   gap: .55em;
-  width: calc(100% - 1.2em);
+  width: fit-content;
+  max-width: 100%;
   min-height: 44px;
-  margin: .35em .6em;
-  padding: .35em .6em;
-  color: var(--info-text);
-  background: var(--accent-soft);
-  font-size: .9em;
+  margin: 0 auto;
+  padding: .2em .65em;
+  border-color: transparent;
+  color: var(--muted);
+  background: transparent;
+  font-size: .87em;
+  font-weight: 500;
 }
 #py21-lesson-material .lesson-output-toggle::before {
   content: '';
@@ -589,7 +600,11 @@ body[data-production-course] #problem-cell .problem-meta { display: none; }
 #py21-lesson-material .lesson-output-toggle[aria-expanded="true"]::before {
   transform: translateY(.13em) rotate(225deg);
 }
-#py21-lesson-material .lesson-output-toggle:is(:hover, :focus-visible) { border-color: var(--accent); }
+#py21-lesson-material .lesson-output-toggle:is(:hover, :focus-visible) {
+  color: var(--accent);
+  background: var(--hover);
+  text-decoration: underline;
+}
 #py21-lesson-material pre:has(+ .lesson-output-toggle) { padding-block-end: 0; }
 #py21-lesson-material .lesson-code-tip {
   position: relative;

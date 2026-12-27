@@ -1,6 +1,6 @@
-import { createFlow } from './py47-flow.mjs?v=py47-1';
+import { createFlow } from './py47-flow.mjs?v=sort-1227';
 import { trace, searchNames, sortNames } from './py47-traces.mjs?v=py47-1';
-import { examples } from './py47-content.mjs?v=py47-1';
+import { examples } from './py47-content.mjs?v=sort-1227';
 
 const samples = {
   jump: [2, 4, 7, 9, 11, 14, 18, 21, 25, 28, 31, 35],
@@ -9,6 +9,12 @@ const samples = {
   merge: [8, 3, 6, 1],
   count: [3, 1, 3, 0, 1, 3]
 };
+// 導入・プログラム用の短い見本も「配列」から選び直せる。
+const initialSort = {
+  merge: [8, 3, 6, 1, 7, 4, 2, 5],
+  count: [3, 1, 3, 0, 1, 3, 0, 1]
+};
+const maxSize = 16;
 const distributions = {
   random: 'ランダム', ordered: '整列済み', reversed: '逆順',
   almost: 'ほぼ整列済み', repeated: '同じ値が多い'
@@ -222,14 +228,16 @@ function settings(form, name, update) {
     if (name === 'jump') inputs.step = select('step', '間隔', 1, 12, 3);
     if (name === 'hash') inputs.boxes = select('boxes', '箱の個数', 1, 9, 5);
   } else {
-    inputs.type = choice(form, 'type', '配列', { sample: '見本', ...distributions }, 'sample', update);
-    inputs.size = select('size', '要素数', 2, 12, samples[name].length);
+    const presets = initialSort[name] ? { initial: '初期配列', sample: '見本（' + samples[name].length + '個）' } : { sample: '見本' };
+    const fixed = () => ({ initial: initialSort[name], sample: samples[name] })[inputs.type.value];
+    inputs.type = choice(form, 'type', '配列', { ...presets, ...distributions }, initialSort[name] ? 'initial' : 'sample', update);
+    inputs.size = select('size', '要素数', 2, maxSize, fixed().length);
     inputs.size.onchange = () => {
-      if (inputs.type.value === 'sample') inputs.type.value = 'random';
+      if (fixed()) inputs.type.value = 'random';
       update();
     };
     inputs.type.onchange = () => {
-      if (inputs.type.value === 'sample') inputs.size.value = samples[name].length;
+      if (fixed()) inputs.size.value = fixed().length;
       update();
     };
   }
@@ -244,8 +252,8 @@ function demonstration(kind, name, root) {
   const note = el('div', 'message');
   note.setAttribute('role', 'status');
   const flow = kind === 'flow' && createFlow(name);
-  if (flow) content.append(flow.pane);
   content.append(screen);
+  if (flow) content.append(flow.pane);
   root.append(form, content);
   let input, frames;
   const control = player(screen, n => {
@@ -263,7 +271,8 @@ function demonstration(kind, name, root) {
   }));
   function refresh() {
     const choices = read();
-    input = !choices.type || choices.type === 'sample' ? samples[name] : generate(choices.size, choices.type);
+    input = !choices.type || choices.type === 'sample' ? samples[name]
+      : choices.type === 'initial' ? initialSort[name] : generate(choices.size, choices.type);
     frames = trace(name, input, choices);
     control.reset(frames.length);
   }
@@ -365,7 +374,7 @@ function experiment(root) {
       update();
     } else {
       const type = choice(form, 'type', '配列', distributions, 'reversed', update);
-      const size = choice(form, 'size', '要素数', rangeOptions(2, 12), 8, update);
+      const size = choice(form, 'size', '要素数', rangeOptions(2, maxSize), 8, update);
       form.append(button('シャッフル', () => { type.value = 'random'; update(); }));
       function update() {
         options = {};

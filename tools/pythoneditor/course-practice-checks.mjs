@@ -53,6 +53,9 @@ function matchesCode(code, expected) {
   const rows = code.split(/\r?\n/).map(compactLine);
   return expected.every(line => {
     const target = compactLine(line);
+    // 配列と早期終了の設定を重ね書きしたときは、最初の設定だけで確認済みにしない。
+    const setting = /^(a=\[|early=)/.exec(target);
+    if (setting && rows.filter(row => row.startsWith(setting[1])).length !== 1) return false;
     return rows.some(row => row === target || row.startsWith(target + '#'));
   });
 }

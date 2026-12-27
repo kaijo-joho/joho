@@ -136,13 +136,17 @@
 .p47-chart { text-align: center; }
 .p47-chart-view {
   margin-top: .5em;
-  max-height: clamp(230px, 49dvh, 33em);
+  --p47-height: clamp(23em, 100dvh - var(--course-header-height, 90px) - 10em, 57em);
+  max-height: calc(var(--p47-height) + 2px);
   overflow: auto;
-  scrollbar-gutter: stable;
+  min-width: 0;
   border-top: 1px solid var(--line);
 }
-.p47-full .p47-chart-view { max-height: none; scrollbar-gutter: auto; }
+.p47-full .p47-chart-view { max-height: none; }
 .p47-chart-view svg { width: min(100%, 29em); display: block; margin-inline: auto; }
+.p47-chart:not(.p47-full) .p47-chart-view svg {
+  width: min(100%, clamp(23em, var(--p47-height) * var(--p47-ratio), 29em));
+}
 .p47-chart-view strong { display: block; padding-top: .6em; border-top: 1px dashed var(--line); }
 .p47-chart-view text { font-size: 16px; fill: var(--text); text-anchor: middle; }
 .p47-node :is(rect, polygon) { stroke: var(--muted); stroke-width: 1.4; fill: var(--panel); }
@@ -189,13 +193,13 @@
 #py21-lesson-material .p47-totals :is(th, td) { text-align: end; padding: .45em; white-space: nowrap; }
 #py21-lesson-material .p47-totals th:first-child { text-align: start; background: var(--hover); }
 @container py47 (min-width: 735px) {
-  .p47-layout:has(.p47-chart) { grid-template-columns: minmax(320px, 44%) minmax(0, 1fr); }
+  .p47-layout:has(.p47-chart) { grid-template-columns: minmax(0, 1fr) minmax(320px, 44%); }
   .p47-layout:has(.p47-chart) .p47-screen { position: sticky; top: calc(var(--course-header-height, 90px) + 1em); }
   .p47-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .p47-charts .p47-race:only-child { grid-column: 1 / -1; }
 }
 @container py47 (max-width: 734px) {
-  .p47-chart-view { max-height: 26dvh; }
+  .p47-chart-view { --p47-height: clamp(22em, 70dvh, 43em); }
 }
 @container py47 (max-width: 470px) {
   .p47-screen, .p47-chart, .p47-preview, .p47-race { padding: .55em; }

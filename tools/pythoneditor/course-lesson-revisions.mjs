@@ -1066,7 +1066,7 @@ const reviseUnit = {
     }
     const demo = step('e248582a');
     if (demo) {
-      demo.arrayDemoGuide = '初期配列で、まず45を探します。次に探索値を13へ変え、「この値で開始」で同じ配列を調べましょう。結果のインデックス番号は0から数えます。';
+      demo.arrayDemoGuide = '初期配列で、まず45を探します。次に探索値を13へ変え、「この値で開始」で同じ配列を調べましょう。結果のインデックス番号は0から数えます。「別の見本（7個）」で例文と同じ配列を試せます。';
       demo.url.hash = 'linear-flow-target';
       demo.interactiveLinkText = '元の教材のフローチャートで試す';
       demo.arrayDemoFallbackGuide = 'フローチャートで探索値に45または13を入れ、「この値で開始」を押してから「次へ」で進めます。';
@@ -1187,10 +1187,11 @@ const reviseUnit = {
       const listing = exercise.sample.querySelector('code');
       exercise.modelCode = [
         `arr = list(range(${size}))`, '', `for target in [${targets.join(', ')}]:`, '    left = 0', '    right = len(arr) - 1', '    cnt = 0',
-        '    while left <= right:', '        mid = (left + right) // 2', '        cnt += 1', '        if arr[mid] == target:', '            break',
+        '    while left <= right:', '        mid = (left + right) // 2', '        cnt = cnt + 1', '        if arr[mid] == target:', '            break',
         '        elif arr[mid] < target:', '            left = mid + 1', '        else:', '            right = mid - 1',
         '    print(target, "の探索回数は", cnt, "回")'
       ].join('\n');
+      exercise.previousModelCode = exercise.modelCode.replace('cnt = cnt + 1', 'cnt += 1');
       exercise.expectedStdout = targets.map((target,index)=>`${target} の探索回数は ${answers[index]} 回`).join('\n');
       listing.textContent = exercise.modelCode;
       exercise.blocks.splice(exercise.blocks.indexOf(table),1);
@@ -1204,9 +1205,9 @@ const reviseUnit = {
       inline('a = b'), ' を先に実行すると、元の ', inline('a'), ' の値が失われます。',
       '先に ', inline('tmp'), ' に保存すると、上書き後も元の値を使えます。');
     amendText(swap, 'tmpは空', 'まだ代入していない');
-    blockMatching(swap, 'p', node => text(node).startsWith('Pythonでは、変数'))?.replaceChildren(
-      'Pythonでは同時代入でも交換できます。右辺の ', inline('b, a'),
-      ' の値を両方取り出してから、左辺の ', inline('a, b'), ' へ順に代入します。');
+    if (swap) swap.blocks = swap.blocks.filter(node => !isElement(node) ||
+      !(node.matches('p') && text(node).startsWith('Pythonでは、変数')) &&
+      !(node.matches('pre') && text(node) === 'a, b = b, a'));
     blockMatching(swap, 'p', node => text(node).startsWith('ただし、共通テスト'))?.replaceChildren(
       '共通テスト用プログラム表記でも追えるように、この例文では一時変数 ', inline('tmp'), ' を使う手順を練習します。');
 
@@ -1410,7 +1411,7 @@ const reviseUnit = {
         element('p', '「次へ」でピボットの選択や交換を1ステップずつ進め、「戻る」で直前の状態へ戻れます。'),
         element('p', '配列デモは左右の添字が交差した時点で走査を打ち切り、異なる位置を入れ替えたときだけ交換を数えます。',
           'Pythonの位置交換版は左右それぞれの ', inline('while'), ' 条件を調べ切り、同じ位置でも代入して両方の添字を進めます。'),
-        element('p', 'たとえば ', inline('[3, 4, 0, 1, 2]'), ' の要素とピボットの値の比較は、配列デモでは15回、Pythonの位置交換版では16回です。'));
+        element('p', '「別の見本（5個）」で試せる ', inline('[3, 4, 0, 1, 2]'), ' の要素とピボットの値の比較は、配列デモでは15回、Pythonの位置交換版では16回です。'));
     }
 
     const inPlace = step('4b157297');

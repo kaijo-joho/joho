@@ -121,9 +121,10 @@ const run = (programStdout, rest = {}) => ({
 });
 
 test('条件に合う出力と入力でだけ手順を確認し、途中停止や近い値は受け入れない', () => {
-  const [initial, changed] = practiceSteps(exampleActivities.py43[0]);
-  const base = run('[1, 2, 3, 4, 5, 6, 7, 8] 7 0\n', {code:'early = True'});
-  const then = run('[1, 2, 3, 4, 5, 6, 7, 8] 28 0\n', {code:'early = False'});
+  const exercise = exampleActivities.py43[0];
+  const [initial, changed] = practiceSteps(exercise);
+  const base = run('[1, 2, 3, 4, 5, 6, 7, 8] 7 0\n', {code:exercise.code});
+  const then = run('[1, 2, 3, 4, 5, 6, 7, 8] 28 0\n', {code:exercise.code.replace('early = True', 'early = False')});
   assert.equal(matchesPracticeStep(initial, base), true);
   assert.equal(matchesPracticeStep(changed, base), false);
   assert.equal(matchesPracticeStep(changed, then), true);
@@ -170,12 +171,30 @@ test('2-1の年齢は確認済みの保存単位と選択肢を保ち、4つの�
   assert.equal(strict.answer, 'False');
 });
 
-test('同じ出力でも方法が指定された手順は対応するコードを確かめる', () => {
-  const [early, full] = practiceSteps(exampleActivities.py43[0]).slice(-2);
-  assert.equal(early.output, full.output);
-  const result = run(early.output,{code:'early = True'});
-  assert.equal(matchesPracticeStep(early,result), true);
-  assert.equal(matchesPracticeStep(full,result), false);
+test('4-3の早期終了は配列・フラグ・実行結果がそろった1手順だけを確認する', () => {
+  const item = exampleActivities.py43[0];
+  const steps = practiceSteps(item);
+  assert.equal(steps.length, 6);
+  const arrays = ['1,2,3,4,5,6,7,8', '1,2,4,3,5,6,7,8', '8,7,6,5,4,3,2,1'];
+  const results = ['7 0', '28 0', '13 1', '28 1', '28 28', '28 28'];
+  steps.forEach((step, i) => {
+    const values = arrays[Math.floor(i / 2)];
+    const code = item.code.replace(/^a = .*\nearly = True/, 'a=[' + values + '] # 試行\nearly=' + (i % 2 ? 'False' : 'True'));
+    const output = '[1, 2, 3, 4, 5, 6, 7, 8] ' + results[i];
+    assert.deepEqual(steps.filter(candidate => matchesPracticeStep(candidate, run(output, {code}))), [step]);
+    assert.equal(matchesPracticeStep(step, run(output, {code:code.replace(values,'2,1,3,4,5,6,7,8')})), false);
+    assert.equal(matchesPracticeStep(step, run(output, {code:code.replace('a=[','#a=[')})), false);
+    assert.equal(matchesPracticeStep(step, run(output, {code:code.replace('early=', 'a=[2,1,3,4,5,6,7,8]\nearly=')})), false);
+    assert.equal(matchesPracticeStep(step, run(output + ' 1', {code})), false);
+  });
+});
+
+test('公開例題は通常の代入で更新し、交換は一時変数を使う', () => {
+  for (const item of Object.values(exampleActivities).flat()) {
+    assert.doesNotMatch(item.code, /(?:[-+*%]|\/{1,2})=/);
+    assert.doesNotMatch(item.code, /\], a\[.+?\] = a\[/);
+  }
+  for (const unit of ['py43', 'py44', 'py46']) assert.match(exampleActivities[unit][0].code, /tmp = a\[/);
 });
 
 test('乱数の確認は個数、推定値の範囲と実際の差を使う', () => {

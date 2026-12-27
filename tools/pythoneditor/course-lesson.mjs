@@ -1,7 +1,7 @@
 import { questionKey } from './core.mjs';
 import { exampleLayout } from './example-spacing.mjs?v=practice-input1';
 import { lessonCode, renderLessonBlocks } from './py21-lesson.mjs?v=20261220-stage2';
-import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=search-1227';
+import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=sort-1227';
 
 const py22Examples = new Map([
   ['while文の例（ループ変数）', 'loop-counter'],
@@ -117,7 +117,7 @@ export function matchesCourseExampleRun(step, code, result) {
 function loadArrayDemo(type, fallback, { arrayDemoGuide, arrayDemoFallbackGuide }) {
   const host = document.createElement('div');
   host.append(fallback);
-  import('./course-bubble-sort.mjs?v=course-array-demos4')
+  import('./course-bubble-sort.mjs?v=sort-1227')
     .then(({ createCourseAlgorithmDemo }) => createCourseAlgorithmDemo(type))
     .then(demo => {
       host.replaceChildren(demo);
@@ -138,7 +138,7 @@ function loadArrayDemo(type, fallback, { arrayDemoGuide, arrayDemoFallbackGuide 
 
 export async function loadCourseLesson(unit) {
   if (unit.id === 'py47') {
-    const { createPy47Lesson } = await import('./py47-lesson.mjs?v=py47-1');
+    const { createPy47Lesson } = await import('./py47-lesson.mjs?v=sort-1227');
     return createPy47Lesson(unit, renderLessonBlocks);
   }
   const sourceURL = new URL('../../' + unit.lesson, import.meta.url);
@@ -255,7 +255,7 @@ export async function loadCourseLesson(unit) {
             const panel = document.createElement('div');
             panel.setAttribute('aria-busy', 'true');
             widget.panel = panel;
-            import('./algorithm-study.mjs?v=search-1227')
+            import('./algorithm-study.mjs?v=sort-1227')
               .then(({ createStudyPanel }) => createStudyPanel(flow ? 'flow' : widget.studyView, widget.interactive))
               .then(view => panel.replaceChildren(view))
               .catch(() => panel.replaceChildren('教材を読み込めませんでした。', paragraph))

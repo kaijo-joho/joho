@@ -1,6 +1,6 @@
-import { exampleActivities } from './course-activities-data.mjs?v=sequence-1227';
+import { exampleActivities } from './course-activities-data.mjs?v=sort-1227';
 import { createSandbox } from './course-sandbox.mjs?v=loops-1227';
-import { allowCheckPreview, bindCheckKeys, matchesPracticeStep, practiceQuestions, practiceSteps } from './course-practice-checks.mjs?v=checks-1226';
+import { allowCheckPreview, bindCheckKeys, matchesPracticeStep, practiceQuestions, practiceSteps } from './course-practice-checks.mjs?v=sort-1227';
 import { highlightPythonExample } from './python-syntax.mjs?v=20261218-lesson-code1';
 
 const $ = id => document.getElementById(id);
@@ -198,12 +198,40 @@ function showKeyComparison(results, result, item) {
   results.append(comparison);
 }
 
+function bubbleComparison(checked) {
+  const table = el('table', '', 'practice-bubble-comparison');
+  const head = table.createTHead().insertRow();
+  for (const label of ['最初の並び', '早期終了あり', '早期終了なし']) {
+    const th = el('th', label);
+    th.scope = 'col';
+    head.append(th);
+  }
+  const body = table.createTBody();
+  ['整列済み', '3と4だけ逆', '逆順'].forEach((label, pair) => {
+    const row = body.insertRow();
+    const th = el('th', label);
+    th.scope = 'row';
+    row.append(th);
+    for (const i of [pair * 2, pair * 2 + 1]) {
+      const cell = row.insertCell();
+      if (!checked.has(i)) {
+        cell.textContent = '未確認';
+        continue;
+      }
+      const [checks, swaps] = checked.get(i).trim().split(/\s+/).slice(-2);
+      cell.append(el('span', '比較 ' + checks + '回'), el('span', '交換 ' + swaps + '回'));
+    }
+  });
+  return table;
+}
+
 // 通常の例文練習と同じ順序で進める。例題では★を増やさず確認印を使う。
-function buildWordChecks(item, steps, completed, pastRuns, history, notes, memo) {
+function buildGuidedChecks(item, steps, completed, pastRuns, history, notes, memo) {
+  const bubble = item.id === 'py43-1';
   const root = el('div', '', 'practice-body');
   const group = el('div', '', 'practice-check-tabs');
   group.setAttribute('role', 'tablist');
-  group.setAttribute('aria-label', '文字列の一致の確認');
+  group.setAttribute('aria-label', bubble ? '比較回数と交換回数の確認' : '文字列の一致の確認');
   const panel = el('div', '', 'practice-check-panel');
   panel.id = 'practice-panel-' + item.id;
   panel.setAttribute('role', 'tabpanel');
@@ -240,7 +268,9 @@ function buildWordChecks(item, steps, completed, pastRuns, history, notes, memo)
         status.dataset.tone = 'success';
         if (checked.size === steps.length) completed();
       } else {
-        status.textContent = 'まだ確認条件を満たしていません。word の文字と、3行目の比較演算子を確かめましょう。';
+        status.textContent = bubble
+          ? '最初の配列 a と early の値が設問どおりか、最後に比較回数と交換回数が表示されるかを確かめましょう。'
+          : 'まだ確認条件を満たしていません。word の文字と、3行目の比較演算子を確かめましょう。';
         status.dataset.tone = 'warning';
       }
       renderTabs();
@@ -278,10 +308,13 @@ function buildWordChecks(item, steps, completed, pastRuns, history, notes, memo)
     if (step) {
       sandbox.switchCheck(index, drafts.get(index - 1) ?? item.code);
       instruction.replaceChildren(number(index) + ' ');
-      for (const part of step.label.split(/(word = "[^"]*"|==|!=)/))
-        instruction.append(/^(word = |==|!=)/.test(part) ? el('code', part) : part);
+      const parts = step.label.split(bubble ? /(\[[\d, ]+\]|early = (?:True|False))/ : /(word = "[^"]*"|==|!=)/);
+      parts.forEach((part, i) => instruction.append(i % 2 ? el('code', part) : part));
       status.textContent = checked.has(index) ? '✓ 確認済み' : '';
       status.dataset.tone = 'success';
+    } else if (bubble) {
+      instruction.textContent = '早期終了で比較回数が減ったのはどの並びですか。交換回数にも違いがあるか比べましょう。';
+      summary.replaceChildren(bubbleComparison(checked));
     } else {
       instruction.textContent = '確認した文字列と出力を見比べましょう。';
       const table = el('table');
@@ -321,8 +354,8 @@ function buildInlinePractice(item, completed) {
   notes.append(el('summary', '解説・振り返り'), el('p', item.why), reflection);
   notes.hidden = true;
 
-  if (item.id === 'py21-1' && steps.length)
-    return buildWordChecks(item, steps, completed, pastRuns, history, notes, memo);
+  if (['py21-1', 'py43-1'].includes(item.id) && steps.length)
+    return buildGuidedChecks(item, steps, completed, pastRuns, history, notes, memo);
 
   const checks = el('ol', '', 'practice-steps');
   const states = steps.map(step => {

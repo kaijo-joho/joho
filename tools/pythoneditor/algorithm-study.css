@@ -30,8 +30,21 @@
 .study-status [data-flow-progress] { color: var(--accent); font-weight: 650; }
 .study-status [data-flow-state]:empty { display: none; }
 .study-status code { display: inline-block; background: var(--panel); padding: .1em .5em; border-radius: 5px; }
+.study-layout, .study-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  align-content: start;
+  min-width: 0;
+  gap: .75em;
+}
 .study-flow .study-actions button { flex: 1 1 auto; }
+.study-flow .study-status { min-width: 0; overflow-wrap: anywhere; }
+.study-flow [data-flow-state] { gap: .32em; min-width: 0; font-size: .94em; }
+.study-flow [data-flow-state] span { min-width: 0; }
+.study-flow [data-flow-state] code { max-width: 100%; white-space: normal; }
 #py21-lesson-material .study-flow .flowchart-figure {
+  --flow-height: clamp(23em, 62dvh, 48em);
   width: 100%;
   margin: 0;
   padding: 0;
@@ -39,14 +52,31 @@
   border: 1px solid var(--line);
   border-radius: 8px;
 }
-.study-flow.is-ready .flowchart-figure { max-height: clamp(16em, 46vh, 36em); }
-#py21-lesson-material .study-flow:not(.is-ready) .flowchart { min-width: 0; }
-#py21-lesson-material .study-flow .flowchart {
-  width: min(100%, 51em);
-  min-width: 38em;
-  max-width: none;
+#py21-lesson-material .study-flow.is-ready .flowchart-figure {
+  max-height: calc(var(--flow-height) + 2px);
 }
-#py21-lesson-material .study-flow .flowchart__text--small { font-size: 19px; }
+#py21-lesson-material .study-flow .flowchart {
+  width: min(100%, var(--flow-height) * var(--flow-ratio));
+  max-width: none;
+  min-width: min(100%, 32em);
+}
+#py21-lesson-material .study-flow.is-ready .flowchart { min-width: 32em; }
+#py21-lesson-material .study-flow .flowchart__text--small { font-size: 20px; }
+@container (32em <= width < 48em) {
+  #py21-lesson-material .study-flow .flowchart-figure {
+    --flow-height: clamp(27em, 72dvh, 46em);
+  }
+}
+@container (min-width: 48em) {
+  .study-layout { grid-template-columns: minmax(15em, 1fr) minmax(32em, 1.6fr); }
+  .study-controls { position: sticky; top: .5em; }
+  .study-controls .study-setup { align-items: start; flex-direction: column; }
+  .study-flow .study-actions { gap: .35em; }
+  .study-flow .study-actions button { padding-inline: .5em; }
+  #py21-lesson-material .study-flow .flowchart-figure {
+    --flow-height: clamp(25em, 100dvh - var(--course-header-height, 90px) - 8em, 57em);
+  }
+}
 #py21-lesson-material .study-flow .flowchart__text--start { text-anchor: start; }
 .study-flow .flowchart__code { font-family: var(--font-code); }
 #py21-lesson-material .study-flow .flowchart .is-visited:not(text) { stroke: var(--accent); }

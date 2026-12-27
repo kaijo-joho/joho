@@ -461,7 +461,7 @@ export const exampleActivities = {
     {
       "afterId": "demo-py41-step-fbdf499a",
       "task": "先頭から探すコードを読み、一致した位置の添字と、そこまでに調べた回数を区別しましょう。",
-      "code": "values = [8, 11, 4, 13, 7]\ntarget = 4\nindex = -1\ncount = 0\nfor i in range(len(values)):\n    count += 1\n    if values[i] == target:\n        index = i\n        break\nprint(index, count)",
+      "code": "values = [8, 11, 4, 13, 7]\ntarget = 4\nindex = -1\ncount = 0\nfor i in range(len(values)):\n    count = count + 1\n    if values[i] == target:\n        index = i\n        break\nprint(index, count)",
       "id": "py41-1",
       "kind": "example",
       "title": "添字と比較回数の違い",
@@ -529,8 +529,8 @@ export const exampleActivities = {
     {
       "afterId": "demo-py43-step-6388aec5",
       "title": "1周で交換がなければ終了",
-      "task": "末尾から左へ比較し、1周で一度も交換しなければ終了します。比較と交換を別々に数えます。",
-      "code": "a = [1, 2, 3, 4, 5, 6, 7, 8]\nearly = True\nchecks = 0\nswaps = 0\nfor i in range(len(a) - 1):\n    changed = False\n    for j in range(len(a) - 1, i, -1):\n        checks += 1\n        if a[j - 1] > a[j]:\n            a[j - 1], a[j] = a[j], a[j - 1]\n            swaps += 1\n            changed = True\n    if early and not changed:\n        break\nprint(a, checks, swaps)",
+      "task": "末尾から左へ比較するバブルソートです。early が True なら、交換しなかった周で終了します。False なら最後の周まで続けます。出力の末尾の2つの数は、比較回数と交換回数です。",
+      "code": "a = [1, 2, 3, 4, 5, 6, 7, 8]\nearly = True\nchecks = 0\nswaps = 0\nfor i in range(len(a) - 1):\n    changed = False\n    for j in range(len(a) - 1, i, -1):\n        checks = checks + 1\n        if a[j - 1] > a[j]:\n            tmp = a[j - 1]\n            a[j - 1] = a[j]\n            a[j] = tmp\n            swaps = swaps + 1\n            changed = True\n    if early and not changed:\n        break\nprint(a, checks, swaps)",
       "predict": "すでに並んでいる8個の数では、何回比較すれば終了できますか。",
       "compare": "整列済み、3と4だけ逆、全て逆順の3通りで early を True と False にして、結果・比較回数・交換回数を記録しましょう。",
       "question": "早く終了できる版で、3通りの比較回数は順にどれですか。",
@@ -540,7 +540,7 @@ export const exampleActivities = {
         "0・7・28回"
       ],
       "answer": 0,
-      "why": "最初の周で7回比較します。交換が1度あれば、次の6回で交換がないことを確かめます。逆順では毎周交換するので比較を省けません。",
+      "why": "整列済みなら最初の7回の比較で終了します。3と4だけが逆なら、交換した次の周に6回比較して、交換がないと分かります。逆順では毎周交換するので比較を省けません。早く終了しても、交換回数は変わりません。",
       "id": "py43-1",
       "kind": "example",
       "minutes": 12,
@@ -550,6 +550,7 @@ export const exampleActivities = {
           "label": "整列済みの [1, 2, 3, 4, 5, 6, 7, 8] を early = True で実行する。",
           "output": "[1, 2, 3, 4, 5, 6, 7, 8] 7 0",
           "codeLines": [
+            "a = [1, 2, 3, 4, 5, 6, 7, 8]",
             "early = True"
           ]
         },
@@ -557,6 +558,7 @@ export const exampleActivities = {
           "label": "整列済みの [1, 2, 3, 4, 5, 6, 7, 8] を early = False で実行する。",
           "output": "[1, 2, 3, 4, 5, 6, 7, 8] 28 0",
           "codeLines": [
+            "a = [1, 2, 3, 4, 5, 6, 7, 8]",
             "early = False"
           ]
         },
@@ -564,6 +566,7 @@ export const exampleActivities = {
           "label": "3と4を入れ替えた [1, 2, 4, 3, 5, 6, 7, 8] を early = True で実行する。",
           "output": "[1, 2, 3, 4, 5, 6, 7, 8] 13 1",
           "codeLines": [
+            "a = [1, 2, 4, 3, 5, 6, 7, 8]",
             "early = True"
           ]
         },
@@ -571,6 +574,7 @@ export const exampleActivities = {
           "label": "3と4を入れ替えた [1, 2, 4, 3, 5, 6, 7, 8] を early = False で実行する。",
           "output": "[1, 2, 3, 4, 5, 6, 7, 8] 28 1",
           "codeLines": [
+            "a = [1, 2, 4, 3, 5, 6, 7, 8]",
             "early = False"
           ]
         },
@@ -578,6 +582,7 @@ export const exampleActivities = {
           "label": "逆順の [8, 7, 6, 5, 4, 3, 2, 1] を early = True で実行する。",
           "output": "[1, 2, 3, 4, 5, 6, 7, 8] 28 28",
           "codeLines": [
+            "a = [8, 7, 6, 5, 4, 3, 2, 1]",
             "early = True"
           ]
         },
@@ -585,6 +590,7 @@ export const exampleActivities = {
           "label": "逆順の [8, 7, 6, 5, 4, 3, 2, 1] を early = False で実行する。",
           "output": "[1, 2, 3, 4, 5, 6, 7, 8] 28 28",
           "codeLines": [
+            "a = [8, 7, 6, 5, 4, 3, 2, 1]",
             "early = False"
           ]
         }
@@ -595,7 +601,7 @@ export const exampleActivities = {
     {
       "afterId": "demo-py44-step-b3d7e4ac",
       "task": "選択ソートの各周で、最小値の位置が変わるかを追い、比較と交換を分けて数えましょう。",
-      "code": "a = [4, 2, 4, 1, 2]\nchecks = 0\nswaps = 0\nfor i in range(len(a) - 1):\n    pos = i\n    for j in range(i + 1, len(a)):\n        checks += 1\n        if a[j] < a[pos]:\n            pos = j\n    if pos != i:\n        a[i], a[pos] = a[pos], a[i]\n        swaps += 1\n    print(i, pos, pos != i, a)\nprint(\"比較・交換\", checks, swaps)",
+      "code": "a = [4, 2, 4, 1, 2]\nchecks = 0\nswaps = 0\nfor i in range(len(a) - 1):\n    pos = i\n    for j in range(i + 1, len(a)):\n        checks = checks + 1\n        if a[j] < a[pos]:\n            pos = j\n    if pos != i:\n        tmp = a[i]\n        a[i] = a[pos]\n        a[pos] = tmp\n        swaps = swaps + 1\n    print(i, pos, pos != i, a)\nprint(\"比較・交換\", checks, swaps)",
       "id": "py44-1",
       "kind": "example",
       "title": "交換しない周を見つける",
@@ -629,7 +635,7 @@ export const exampleActivities = {
     {
       "afterId": "demo-py45-step-effd8840",
       "task": "最初の4をA、後の4をBとして区別します。挿入ソートで同点の順と、要素を右へずらす回数を追いましょう。",
-      "code": "a = [2, 4, 1, 4, 3]\nmoves = 0\nfor i in range(1, len(a)):\n    value = a[i]\n    j = i - 1\n    while j >= 0 and a[j] > value:\n        a[j + 1] = a[j]\n        moves += 1\n        j -= 1\n    a[j + 1] = value\n    print(i, a, moves)",
+      "code": "a = [2, 4, 1, 4, 3]\nmoves = 0\nfor i in range(1, len(a)):\n    value = a[i]\n    j = i - 1\n    while j >= 0 and a[j] > value:\n        a[j + 1] = a[j]\n        moves = moves + 1\n        j = j - 1\n    a[j + 1] = value\n    print(i, a, moves)",
       "id": "py45-1",
       "kind": "example",
       "title": "同点の2人の順を追う",
@@ -664,7 +670,7 @@ export const exampleActivities = {
       "afterId": "demo-py46-step-4b157297",
       "title": "ピボットとの比較を数える",
       "task": "位置交換版で値とピボットを比べる回数を数えます。左と右の走査が止まる比較も含め、添字同士の比較は除きます。",
-      "code": "def sort_count(a, start, end):\n    if start >= end:\n        return 0\n    pivot = a[(start + end) // 2]\n    left = start\n    right = end\n    count = 0\n    while left <= right:\n        while True:\n            count += 1\n            if a[left] >= pivot:\n                break\n            left += 1\n        while True:\n            count += 1\n            if a[right] <= pivot:\n                break\n            right -= 1\n        if left <= right:\n            a[left], a[right] = a[right], a[left]\n            left += 1\n            right -= 1\n    count += sort_count(a, start, right)\n    count += sort_count(a, left, end)\n    return count\n\ndata = [5, 5]\nchecks = sort_count(data, 0, len(data) - 1)\nprint(data, checks)",
+      "code": "def sort_count(a, start, end):\n    if start >= end:\n        return 0\n    pivot = a[(start + end) // 2]\n    left = start\n    right = end\n    count = 0\n    while left <= right:\n        while True:\n            count = count + 1\n            if a[left] >= pivot:\n                break\n            left = left + 1\n        while True:\n            count = count + 1\n            if a[right] <= pivot:\n                break\n            right = right - 1\n        if left <= right:\n            tmp = a[left]\n            a[left] = a[right]\n            a[right] = tmp\n            left = left + 1\n            right = right - 1\n    count = count + sort_count(a, start, right)\n    count = count + sort_count(a, left, end)\n    return count\n\ndata = [5, 5]\nchecks = sort_count(data, 0, len(data) - 1)\nprint(data, checks)",
       "predict": "同じ値が2個の場合、左右の走査は何回ずつ値を比べますか。",
       "compare": "[]、[5]、[1, 2, 3, 4]、[6, 3, 2, 0, 7, 1, 4, 5] でも試します。Pythonのコードが比較した位置を追いましょう。",
       "question": "空、1個、同じ値が2個の順に比較回数はどうなりますか。",
@@ -740,7 +746,7 @@ export const exampleActivities = {
       "afterId": "demo-py52-step-2c4a816e",
       "title": "時刻5を何歩で計算するか",
       "task": "一次反応で最初の量を100、単位時間あたりの減少割合を0.4とします。時刻5での基準値は式から直接求めた約13.5335です。",
-      "code": "import math\n\nk = 0.4\nreference = 100 * math.exp(-k * 5)\nprint(\"基準値\", round(reference, 4))\nfor dt in [1, 0.5, 0.2]:\n    amount = 100\n    steps = round(5 / dt)\n    for i in range(steps):\n        amount -= k * amount * dt\n    print(dt, steps, round(amount, 4), round(abs(amount - reference), 4))",
+      "code": "import math\n\nk = 0.4\nreference = 100 * math.exp(-k * 5)\nprint(\"基準値\", round(reference, 4))\nfor dt in [1, 0.5, 0.2]:\n    amount = 100\n    steps = round(5 / dt)\n    for i in range(steps):\n        amount = amount - k * amount * dt\n    print(dt, steps, round(amount, 4), round(abs(amount - reference), 4))",
       "predict": "刻み幅 dt が0.2なら何回更新しますか。刻み幅を半分にすると更新回数はどうなりますか。",
       "compare": "時刻5の量と基準値との差を表にします。次に dt の候補に0.1を追加し、計算回数と誤差の両方を比べましょう。",
       "question": "最初の3通りで、基準値との差が最も小さい刻み幅と更新回数はどれですか。",
@@ -772,7 +778,7 @@ export const exampleActivities = {
       "afterId": "demo-py53-step-23470b8c",
       "title": "円周率の推定値のばらつき",
       "task": "同じ点数で3回ずつ推定します。1回ごとに新しい点を打ち、点数、3つの推定値、最大値と最小値の差を記録しましょう。",
-      "code": "import random\n\nfor n in [100, 1000, 10000]:\n    results = []\n    for trial in range(3):\n        inside = 0\n        for i in range(n):\n            x = random.random()\n            y = random.random()\n            if x * x + y * y <= 1:\n                inside += 1\n        results.append(4 * inside / n)\n    print(n, results, round(max(results) - min(results), 4))",
+      "code": "import random\n\nfor n in [100, 1000, 10000]:\n    results = []\n    for trial in range(3):\n        inside = 0\n        for i in range(n):\n            x = random.random()\n            y = random.random()\n            if x * x + y * y <= 1:\n                inside = inside + 1\n        results.append(4 * inside / n)\n    print(n, results, round(max(results) - min(results), 4))",
       "predict": "点数が10倍になったら、推定値は毎回必ず前より円周率に近づくでしょうか。",
       "compare": "9個の推定値と点数ごとの差を記録します。もう一度実行して、差の大小関係が同じになるか確かめましょう。",
       "question": "点数ごとに推定値のばらつきを比べる方法として適切なのはどれですか。",
