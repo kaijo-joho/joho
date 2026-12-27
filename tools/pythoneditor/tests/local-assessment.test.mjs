@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { LOCAL_ASSESSMENT_ENGINE, compileAssessment, compileAnswerWork, validateAssessmentPolicy, evaluateAssessment, assessmentCodeHash, assessmentEvidenceHash,
+import { LOCAL_ASSESSMENT_ENGINE, compileAssessment, fixedExercisePolicy, compileAnswerWork, validateAssessmentPolicy, evaluateAssessment, assessmentCodeHash, assessmentEvidenceHash,
   assessmentCanonical, studyOutputHash, studyResults, studyStarterHash, isStudyStarter } from '../local-assessment.mjs';
 const plain=value=>JSON.parse(JSON.stringify(value));
 const ctx=vm.createContext({console});
@@ -118,6 +118,47 @@ test('出力は数値ラベル境界と空白の旧規則を保持し、停止�
   for(const outcome of ['error','stopped','not_run'])compare(body,input('print(1)','a=7 hello world',{run:{...input('print(1)').run,outcome}}));
   const data=input('print(2)','a=7 hello world');data.run.codeHash=assessmentCodeHash('print(1)');const local=evaluateAssessment(compileAssessment(body),data);
   assert.equal(local.checks.filter(c=>c.passed).length,1);assert.ok(local.diagnostics.includes('stale_output'));
+});
+test('改訂基準ではコメントと乱数の記述で出力点の分母を変えず、旧基準も再現する', () => {
+  const old = compileAssessment(snapshot(['hello'], {target:'output'}));
+  const policy = fixedExercisePolicy(old);
+  assert.equal(policy.codeRules.previousHash,old.policyHash);
+  assert.notEqual(old.policyHash,policy.policyHash);
+  assert.throws(() => validateAssessmentPolicy({...policy, codeRules:{version:2,previousHash:'0'.repeat(64)}}));
+  for (const code of ['print(1)', 'print(1) # import random', '# random.\nprint(1)',
+    'text = "import random"\nprint(1)', 'import random\nprint(1)']) {
+    const data = input(code,'1');
+    const result = evaluateAssessment(policy,data);
+    assert.equal(result.earned,1);
+    assert.equal(result.total,2);
+    assert.equal(result.checks[1].eligible,true);
+    assert.deepEqual(plain(ctx.PythonEditorLocalAssessment.evaluate(plain(policy),plain(data))),result);
+  }
+  const comment = input('print(1) # import random','1');
+  assert.equal(evaluateAssessment(old,comment).total,1);
+  assert.equal(evaluateAssessment(policy,input('print("hello")','hello')).earned,2);
+  assert.equal(evaluateAssessment(policy,input('# import random','hello')).earned,0);
+});
+test('採点区間内のコメントは行数・コード条件に数えず、文字列の # は評価する', () => {
+  const policy = fixedExercisePolicy(compileAssessment(snapshot(['print'], {
+    minLines:2, range:{startMarker:'# start',endMarker:'# end'}
+  })));
+  const grade = code => evaluateAssessment(policy, input('# start\n'+code+'\n# end'));
+  for (const code of ['# print(1)\n # 説明', 'x = 1 # print(1)\n # 2行目', '  \n# print']) {
+    assert.equal(grade(code).earned,0);
+  }
+  for (const code of ['x = "#"\nprint(x)', 'x = "\\\"#"\nprint(x)', "x = '''#\n#'''\nprint(x)"]) {
+    assert.equal(grade(code).score,1);
+  }
+  const hash = fixedExercisePolicy(compileAssessment(snapshot(['"#"'])));
+  assert.equal(evaluateAssessment(hash, input('x = "#" # メモ')).score,1);
+});
+test('文字列や変数名に含まれる or は論理演算子として数えない', () => {
+  const policy = fixedExercisePolicy(compileAssessment(snapshot(['or'])));
+  for (const code of ['import random', 'word = "or"', 's = "import random"', 'for i in a:', 'x = 1 # or']) {
+    assert.equal(evaluateAssessment(policy,input(code)).starEarned,0);
+  }
+  assert.equal(evaluateAssessment(policy,input('if n == 3 or n == 6:')).starEarned,1);
 });
 test('random使用時は旧エンジンと同じく出力点を分母から除外する',()=>{
   const body=snapshot(['hello'],{target:'output'}),data=input('import random\nprint(random.random())','hello'),legacy=ctx.PythonEditorGraderV1.grade(body,data),local=evaluateAssessment(compileAssessment(body),data);

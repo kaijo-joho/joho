@@ -9,22 +9,27 @@ const byScore = (a,b) => b.score - a.score || byTime(a,b);
 const invalid = () => new Error('採点履歴を照合できません。控えを残しているので、再接続してください。');
 // 同じ設問・教材版で明示された旧採点だけ、未送信の再試行と履歴の照会に使える。
 const matchesPolicy = (policy, hash) => typeof hash === 'string' &&
-  (policy?.policyHash === hash || policy?.study?.compatiblePolicyHashes?.includes(hash));
+  (policy?.policyHash === hash || policy?.codeRules?.previousHash === hash || policy?.study?.compatiblePolicyHashes?.includes(hash));
 const hasPoints = policy => policy?.checks.some(check => check.points > 0);
 export const gradedQuestions = (set, client) => set.questions.filter(q => q.kind !== 'observation' && hasPoints(client.policy(q)));
 
-export function gradeSummary(rows, q) {
+export function gradeSummary(rows, q, policy) {
   const attempts = rows.filter(row => questionKey(row) === questionKey(q)).sort(byTime);
-  const best = attempts.slice().sort(byScore)[0];
+  // 旧基準の得点率は分母が変わり得る。新基準の答案があればその中で最高点を選ぶ。
+  // 旧採点だけの設問は従来どおり提出できる。★と未提出の履歴は両方を保持する。
+  const current = attempts.filter(row => !policy?.codeRules || row.policyHash === policy.policyHash);
+  const previousBest = policy?.codeRules && attempts.filter(row => row.policyHash !== policy.policyHash).sort(byScore)[0];
+  const best = current.sort(byScore)[0] ?? previousBest;
   const pending = attempts.filter(row => !row.submitted).map(row => row.id).sort();
-  return { attempts, best, pending, stars: attempts.reduce((n, row) => Math.max(n, row.starEarned), 0) };
+  return { attempts, best, previousBest, pending, stars: attempts.reduce((n, row) => Math.max(n, row.starEarned), 0) };
 }
 
 export function planSubmission(set, client, rows) {
-  const items = gradedQuestions(set, client).map(q => ({ q, ...gradeSummary(rows, q) }));
+  const items = gradedQuestions(set, client).map(q => ({ q, ...gradeSummary(rows, q, client.policy(q)) }));
   return { setId:set.setId, items, targets:items.filter(item => item.pending.length),
     earned:items.reduce((sum, {best}) => sum + (best?.earned ?? 0), 0),
-    total:items.reduce((sum, {best,q}) => sum + (best?.total ?? client.policy(q).checks.reduce((n,c) => n+c.points,0)), 0) };
+    total:items.reduce((sum, {best,q}) => sum + (best && !client.policy(q).codeRules
+      ? best.total : client.policy(q).checks.reduce((n,c) => n+c.points,0)), 0) };
 }
 
 // One immutable key per press. Remove the local retry copy only after the same account's
@@ -42,7 +47,7 @@ export class ExerciseGrades {
   check() {
     if (!this.active()) throw new Error('接続先が変わりました。元の学校アカウントで確認してください。');
   }
-  summary(q) { return gradeSummary(this.rows.get(q.setId) ?? [], q); }
+  summary(q) { return gradeSummary(this.rows.get(q.setId) ?? [], q, this.client.policy(q)); }
   async rpc(setId, op, fields = {}) {
     this.check();
     const { scopeId, actorKey } = this.client.session;

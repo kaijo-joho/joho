@@ -737,7 +737,7 @@ function passedStudyCases(study, evidence) {
 }
 
 export function validateAssessmentPolicy(raw) {
-  only(raw,['schema','engineVersion','rubricVersion','policyHash','questionId','version','kind','checks','ranges','study','integerExpression']);
+  only(raw,['schema','engineVersion','rubricVersion','policyHash','questionId','version','kind','checks','ranges','study','integerExpression','codeRules']);
   need(raw.schema===1&&raw.engineVersion===LOCAL_ASSESSMENT_ENGINE&&raw.kind==='code'&&HASH.test(raw.policyHash),'判定版を確認してください。');
   safeId(raw.questionId);safeId(raw.version);safeId(raw.rubricVersion);
   need(Array.isArray(raw.checks)&&raw.checks.length>0&&raw.checks.length<=2000&&Array.isArray(raw.ranges)&&raw.ranges.length<=30,'評価項目を確認してください。');
@@ -780,6 +780,12 @@ export function validateAssessmentPolicy(raw) {
   const policy={schema:1,engineVersion:raw.engineVersion,rubricVersion:raw.rubricVersion,policyHash:raw.policyHash,questionId:raw.questionId,version:raw.version,kind:'code',checks,ranges};
   if (study) policy.study = study;
   if (expression) policy.integerExpression = clone(expression);
+  if (raw.codeRules !== undefined) {
+    only(raw.codeRules, ['version', 'previousHash']);
+    need(ranges.length && raw.codeRules.version === 2 && raw.codeRules.previousHash === policyDigest(policy),
+      '変更前の判定設定を確認してください。');
+    policy.codeRules = clone(raw.codeRules);
+  }
   need(policyDigest(policy)===raw.policyHash,'判定設定のhashが一致しません。');return policy;
 }
 function allFeatures(conditions) { return conditions.flatMap(c=>c.steps.flatMap(s=>s.expressions.flatMap(e=>e.flatMap(a=>a.flatMap(o=>o.flatMap(f=>f)))))); }
@@ -827,7 +833,14 @@ function featureCandidates(kind,source,run) {
   else if(kind==='numericOutput') {const pattern=/(?:^|[^A-Za-z0-9_])([A-Za-z_]\w*)\s*=\s*([+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?![A-Za-z0-9_.])/g;let match;while((match=pattern.exec(H.normalizeKeywordWhitespace_(source))))out.push([match[1],match[2]]);}
   return out;
 }
-function matcher(source,features,run = {}) {
+function matcher(source,features,run = {}, codeRules) {
+  let words;
+  function matchesToken(text) {
+    // 「import」の中の or や文字列中の論理演算子は、コード条件を満たさない。
+    if (!codeRules || !/^(and|or|not)$/.test(text)) return true;
+    if (!words) words = new Set(maskPythonStringsAndComments(source).match(/[\p{L}\p{N}_]+/gu) ?? []);
+    return words.has(text);
+  }
   const cache=new Map(), groups=new Map();
   for(const f of features.filter(f=>SUBSTRINGS.includes(f.kind))){const key=f.kind+'/'+f.length;if(!groups.has(key))groups.set(key,new Set());groups.get(key).add(f.filter);}
   return feature=>{
@@ -837,7 +850,11 @@ function matcher(source,features,run = {}) {
         const text=feature.kind==='text'?H.normalizeKeywordWhitespace_(source):feature.kind==='compact'?H.compactKeywordText_(source):H.normalizeSimpleStringLiterals_(H.compactCodeOutsideStringLiterals_(source));
         const length=feature.length,filters=groups.get(key),digests=new Set();let rolling=0,power=1;
         if(length<=text.length){for(let i=0;i<length;i++){rolling=(Math.imul(rolling,257)+text.charCodeAt(i))>>>0;if(i<length-1)power=Math.imul(power,257)>>>0;}
-          for(let i=0;i<=text.length-length;i++){if(filters.has(rolling))digests.add(assessmentCodeHash(feature.kind+'\0'+text.slice(i,i+length)));
+          for(let i=0;i<=text.length-length;i++){
+            if (filters.has(rolling)) {
+              const part = text.slice(i,i+length);
+              if (matchesToken(part)) digests.add(assessmentCodeHash(feature.kind+'\0'+part));
+            }
             if(i<text.length-length)rolling=(Math.imul((rolling-Math.imul(text.charCodeAt(i),power))>>>0,257)+text.charCodeAt(i+length))>>>0;}}
         cache.set(key,digests);
       }
@@ -925,6 +942,47 @@ function checkIntegerExpression(rule, code, run) {
     matched && assessmentCodeHash((run.outputText ?? '').trim()) === rule.resultHash];
 }
 
+// 設問と配点を維持し、旧基準のハッシュを明示して判定だけを更新する。
+// 既存の署名・再送を再現できるよう、旧基準のコンパイルは変更しない。
+export function fixedExercisePolicy(raw) {
+  const policy = validateAssessmentPolicy(raw);
+  if (!policy.ranges.length || policy.codeRules) return policy;
+  policy.codeRules = { version: 2, previousHash: policy.policyHash };
+  policy.policyHash = policyDigest(policy);
+  return policy;
+}
+
+// 採点範囲を切り出した後に使用する。文字列の中の # や改行は残し、
+// 保存・実行・署名用のコードには手を加えない。
+function withoutPythonComments(source) {
+  let delimiter = '';
+  const lines = [];
+  for (const line of source.split(/\r\n?|\n/)) {
+    let end = line.length;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (delimiter) {
+        if (ch === '\\') {
+          if (++i === line.length) break;
+        } else if (line.startsWith(delimiter, i)) {
+          i += delimiter.length - 1;
+          delimiter = '';
+        }
+      } else if (ch === '#') {
+        end = i;
+        break;
+      } else if (ch === '"' || ch === "'") {
+        delimiter = line.startsWith(ch.repeat(3), i) ? ch.repeat(3) : ch;
+        i += delimiter.length - 1;
+      }
+    }
+    const code = delimiter ? line : line.slice(0, end).trimEnd();
+    if (code || delimiter) lines.push(code);
+    if (delimiter.length === 1 && !line.endsWith('\\')) delimiter = '';
+  }
+  return lines.join('\n');
+}
+
 export function evaluateAssessment(rawPolicy,input) {
   const policy=validateAssessmentPolicy(rawPolicy);need(plain(input)&&plain(input.run),'実行記録を確認してください。');
   const code=boundedText(input.code),codeHash=assessmentCodeHash(code),run=input.run;
@@ -933,17 +991,20 @@ export function evaluateAssessment(rawPolicy,input) {
   try{parts=extractRanges(code,policy.ranges);}catch(error){if(!error.message.endsWith('markers_invalid'))throw error;diagnostics.push('markers_invalid');}
   const completed = usable && run.outcome === 'success' && typeof run.stdout === 'string' ? run : {};
   if(!usable)diagnostics.push(run.codeHash&&run.codeHash!==codeHash?'stale_output':'output_unavailable');
-  const work = new Map();
+  const work = new Map(), emptyRanges = [];
   for(const [index,range] of policy.ranges.entries()) {
-    const rawSource = parts?.[index] ?? '';
+    const original = parts?.[index] ?? '';
+    const rawSource = policy.codeRules ? withoutPythonComments(original) : original;
+    if (policy.codeRules && !rawSource.trim()) emptyRanges.push(range);
     const answer = range.work && answerWork(rawSource, range.work);
     if (answer) work.set(range, answer);
     const source = answer ? answer.code : rawSource;
-    const random = /\bimport\s+random\b|\brandom\./i.test(source), output = usable ? run.outputText ?? '' : '';
+    // 新版の出力判定の有無は設問定義で固定する。乱数を使う旧版の再送だけ従来の判定を行う。
+    const random = !policy.codeRules && /\bimport\s+random\b|\brandom\./i.test(source), output = usable ? run.outputText ?? '' : '';
     const enoughLines = !answer && !!parts && source.split('\n').filter(line => line.trim()).length >= range.minLines;
     statuses.set(range.lineId, { passed:enoughLines, eligible:true });
     const codeConditions=range.conditions.filter(c=>c.target==='code'),outputConditions=range.conditions.filter(c=>c.target==='output');
-    const codeHit=matcher(source,allFeatures(codeConditions)),outputHit=matcher(H.normalizeKeywordWhitespace_(output),allFeatures(outputConditions),completed);
+    const codeHit=matcher(source,allFeatures(codeConditions),{},policy.codeRules),outputHit=matcher(H.normalizeKeywordWhitespace_(output),allFeatures(outputConditions),completed);
     for(const condition of range.conditions){const eligible=!(condition.target==='output'&&random);statuses.set(condition.id,{passed:eligible?!!parts&&conditionPass(condition,condition.target==='output'?outputHit:codeHit):null,eligible});}
   }
   if (policy.study) {
@@ -953,6 +1014,11 @@ export function evaluateAssessment(rawPolicy,input) {
         rule.cases.every(id => passed.has(id));
       const previous = rule.mode === 'all-alternative' && statuses.get(rule.id)?.passed;
       statuses.set(rule.id, {passed: !!parts && (matched || !!previous), eligible:true});
+    }
+  }
+  for (const range of emptyRanges) {
+    for (const id of [range.lineId, ...range.conditions.map(c => c.id)]) {
+      statuses.set(id, {passed:false, eligible:true});
     }
   }
   for (const [range, answer] of work) {

@@ -555,7 +555,9 @@ export class Py21QuizPanel {
         if (client === this.client) await this.host.saveCloud().catch(() => {});
       }
       if (edit !== this.edit || client !== this.client) return;
-      this.quiz = value.quiz;
+      // 一覧照会は採点済みでも結果の詳細を返さない。旧回答の控えは残し、
+      // 新しい受験番号を取得するまで解答欄には結び付けない。
+      this.quiz = overview && value.completed === true ? null : value.quiz;
       this.latest = submitted(value.latest) ? value.latest : null;
       this.statusKnown = true;
       this.result = value.result;
@@ -727,7 +729,7 @@ export class Py21QuizPanel {
     }
   }
   change(id, index) {
-    if (!this.draft || this.draft.pending || this.finished || this.busy || this.conflict) return;
+    if (!this.quiz || !this.draft || this.draft.pending || this.finished || this.busy || this.conflict) return;
     const answers = { ...this.draft.answers, [id]: index };
     if (typeof index === 'string' && !index.trim()) delete answers[id];
     this.draft = { ...this.draft, answers };
@@ -738,7 +740,7 @@ export class Py21QuizPanel {
   }
   async confirmSubmission() {
     const { edit, client } = this;
-    if (!client || !this.draft || this.draft.pending || this.busy || this.finished || this.conflict) return;
+    if (!client || !this.quiz || !this.draft || this.draft.pending || this.busy || this.finished || this.conflict) return;
     this.busy = true;
     try {
       await this.saveAnswers();
@@ -778,7 +780,7 @@ export class Py21QuizPanel {
   }
   async submit(confirmed = this.draft) {
     const { client, edit } = this;
-    if (!client || !confirmed || this.busy || this.finished || this.expired || this.conflict ||
+    if (!client || !this.quiz || !confirmed || this.busy || this.finished || this.expired || this.conflict ||
         !Object.keys(confirmed.answers).length) return;
     const store = this.host.store();
     this.busy = true;

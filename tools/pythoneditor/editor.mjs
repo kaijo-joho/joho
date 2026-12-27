@@ -1,4 +1,4 @@
-import { gradeSummary } from './exercise-grades.mjs?v=search-1227';
+import { gradeSummary } from './exercise-grades.mjs?v=credit-1228';
 import { allowCheckPreview, bindCheckKeys } from './course-practice-checks.mjs?v=ranges-1228';
 import { createBlankGuide, createInputChecks, guidedInputs } from './exercise-guide.mjs?v=math-1227';
 import { allowTabFocusWithEscape, preventCodePaste } from './code-keyboard.mjs?v=practice-input1';
@@ -1347,10 +1347,12 @@ function pastExercise(root) {
     try {
       const { rows } = await exercise.book.rpc(q.setId, 'list');
       if (!active()) return;
-      const { best, attempts, stars } = gradeSummary(rows, q);
+      const { best, previousBest, attempts, stars } = gradeSummary(rows, q, exercise.book.client.policy(q));
       const points = row => row.earned + ' / ' + row.total + '点';
-      scores.textContent = best ? '★' + stars + '　最高 ' + points(best) : '採点履歴はありません。';
-      for (const row of attempts) append(panel, 'p', new Date(row.at).toLocaleString('ja-JP') + '　' + points(row) + (row.submitted ? '　提出済み' : '　未提出'));
+      scores.textContent = best ? '★' + stars +
+        (best !== previousBest ? '　最高 ' + points(best) : '') +
+        (previousBest ? '　旧基準の最高 ' + points(previousBest) : '') : '採点履歴はありません。';
+      for (const row of attempts) append(panel, 'p', new Date(row.at).toLocaleString('ja-JP') + (previousBest && row.policyHash !== exercise.book.client.policy(q).policyHash ? '　旧基準 ' : '　') + points(row) + (row.submitted ? '　提出済み' : '　未提出'));
     } catch { scores.textContent = '採点履歴を確認できませんでした。'; }
     if (!active()) return;
     try {
@@ -3028,7 +3030,7 @@ async function init() {
   let productionOptions;
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
-      import('./production-test-ui.mjs?v=math-1227'),
+      import('./production-test-ui.mjs?v=credit-1228'),
       import('./production-test-connection.mjs?v=intro-1226')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
@@ -3057,7 +3059,7 @@ async function init() {
     ]);
     py21 = rules;
     py21Course = course;
-    const { Py21QuizPanel } = await import('./py21-quiz.mjs?v=math-1227');
+    const { Py21QuizPanel } = await import('./py21-quiz.mjs?v=credit-1228');
     py21Quiz = new Py21QuizPanel({
       store: () => confirmationStore, openDialog,
       open: () => {
@@ -3091,7 +3093,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=graphs-1227')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=credit-1228')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     renderCourseWork: () => {
       renderCourseQuestionWork();
@@ -3413,7 +3415,7 @@ async function init() {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry, assessment] = await Promise.all([
         import('./production-course.mjs?v=ranges-1228'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
-        import('./local-assessment.mjs?v=graphs-1227')
+        import('./local-assessment.mjs?v=credit-1228')
       ]);
       studyResults = assessment.studyResults;
       isStudyStarter = assessment.isStudyStarter;

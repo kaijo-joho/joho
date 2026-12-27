@@ -21,6 +21,20 @@ function client() {
 }
 const response = {setId:q.setId,scopeId:'test',actorKey:'one'};
 
+test('旧採点のみなら引き継ぎ、新採点後は最高点を分けても★と未提出記録をすべて残す', () => {
+  const c = client();
+  c.policy = () => ({ ...policy(), codeRules:{version:2, previousHash:'old'} });
+  const old = grade(1,2,{policyHash:'old',total:2,score:1});
+  const plan = rows => planSubmission({ ...set, questions:[q] }, c, rows);
+  assert.equal(plan([old]).earned,2);
+  assert.equal(plan([old]).total,3);
+  const item = plan([old,grade(2,1,{starEarned:0}),grade(3,0)]).items[0];
+  assert.equal(item.best.id,key(2));
+  assert.equal(item.previousBest.id,key(1));
+  assert.equal(item.stars,1);
+  assert.deepEqual(item.pending,[key(1),key(2),key(3)]);
+});
+
 test('highest answer, newest tie and all mistakes survive work-version changes', () => {
   const rows = [grade(1,0),grade(2,3),grade(3,3,{workVersion:'retry'}),grade(4,0),grade(5,3,{version:'v0'})];
   const result = gradeSummary(rows,q);

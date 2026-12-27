@@ -1,5 +1,5 @@
 import { questionKey } from './core.mjs';
-import { ExerciseGrades, gradedQuestions, matchesGrade } from './exercise-grades.mjs?v=search-1227';
+import { ExerciseGrades, gradedQuestions, matchesGrade } from './exercise-grades.mjs?v=credit-1228';
 
 const $ = id => document.getElementById(id);
 const points = row => row.earned + ' / ' + row.total + '点';
@@ -94,12 +94,14 @@ export class ExerciseSetPanel {
       return;
     }
     const policy = this.client.policy(q);
-    const {best,attempts} = this.book.summary(q);
+    const {best,previousBest,attempts} = this.book.summary(q);
     const rating = this.panel.rating(q);
     stars($('exercise-grade-stars'), rating?.earned ?? 0, rating?.total ?? 0);
     const latest = attempts.find(a => !a.legacy);
     const notes = [];
-    if (best) notes.push('最高 ' + points(best), '記録 ' + attempts.length + '回');
+    if (best && best !== previousBest) notes.push('最高 ' + points(best));
+    if (previousBest) notes.push('旧基準の最高 ' + points(previousBest));
+    if (best) notes.push('記録 ' + attempts.length + '回');
     const label = notes.join('　');
     const result = $('exercise-grade-result');
     if (result.textContent !== label) result.textContent = label;
@@ -167,7 +169,7 @@ export class ExerciseSetPanel {
       const list = $('exercise-set-items');
       list.replaceChildren();
       let missing = 0, edited = 0, count = 0;
-      for (const {q,best,attempts,pending} of plan.items) {
+      for (const {q,best,previousBest,attempts,pending} of plan.items) {
         const li = document.createElement('li');
         const label = document.createElement('strong');
         label.textContent = q.title;
@@ -179,7 +181,7 @@ export class ExerciseSetPanel {
           state += '（変更分は対象外）';
           edited++;
         }
-        if (best) state += '　最高 ' + points(best) + '　記録 ' + attempts.length + '回';
+        if (best) state += (best === previousBest ? '　旧基準の最高 ' : '　最高 ') + points(best) + '　記録 ' + attempts.length + '回';
         count += pending.length;
         info.textContent = state;
         li.append(label,info);
@@ -187,7 +189,12 @@ export class ExerciseSetPanel {
       }
       $('exercise-set-title').textContent = setName(plan.setId) + 'の提出';
       $('exercise-set-total').textContent = '最高点の合計 ' + plan.earned + ' / ' + plan.total + '点　未採点 ' + missing + '問';
-      $('exercise-set-warning').textContent = (missing || edited) ? '未採点の内容は提出に含みません。下書きは残ります。' : '';
+      const warnings = [];
+      if (missing || edited) warnings.push('未採点の内容は提出に含みません。下書きは残ります。');
+      if (plan.items.some(item => item.previousBest)) {
+        warnings.push('合計の満点は現在の配点です。新基準の採点がある設問はその中の最高点を使い、旧基準のみの設問は当時の得点を引き継ぎます。');
+      }
+      $('exercise-set-warning').textContent = warnings.join(' ');
       $('exercise-set-summary').textContent = count
         ? '今回の対象は' + plan.targets.length + '問です。各問の最高点の答案と、不正解を含む未提出の採点履歴' + count + '件（コード・入力・実行結果・判定）を先生に送ります。'
         : '新しく提出できる採点記録はありません。';

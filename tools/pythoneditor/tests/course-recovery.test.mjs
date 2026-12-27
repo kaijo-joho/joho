@@ -17,6 +17,7 @@ function quizWithStorageFailure(pending) {
   };
   const panel = Object.assign(Object.create(Py21QuizPanel.prototype), {
     edit: { draft, base: draft, writes: Promise.resolve(), conflict: null },
+    quiz: { sections: [] },
     unsavedEdits: new Set(),
     draftKey: 'python-test-quiz-v1/py21',
     client: {
@@ -29,6 +30,34 @@ function quizWithStorageFailure(pending) {
   });
   return { panel, draft, state: () => ({ saved, requests, message }) };
 }
+
+test('採点済みの概要から旧回答を編集・再送せず、受験中と送信確認待ちは維持する', async t => {
+  const before = globalThis.document;
+  globalThis.document = { getElementById: () => null };
+  t.after(() => { if (before === undefined) delete globalThis.document; else globalThis.document = before; });
+  for (const state of ['completed', 'active', 'pending']) {
+    const { panel, draft } = quizWithStorageFailure(state === 'pending');
+    const calls = [], quiz = panel.quiz;
+    const latest = {requestId:draft.attempt.requestId, score:4, maxScore:5};
+    Object.assign(panel, { attemptHistory:true, finished:state === 'completed',
+      renderFields() {}, renderHistory() {}, async saveAnswers() {} });
+    panel.client.call = async (action, args) => {
+      calls.push({action, args});
+      return { quiz, result:null, completed:state === 'completed',
+        attempt:state === 'completed' ? null : draft.attempt, history:[latest] };
+    };
+    await panel.load();
+    assert.equal(calls[0].args.overview, state === 'pending' ? undefined : true);
+    assert.equal(panel.quiz, state === 'completed' ? null : quiz);
+    assert.deepEqual(panel.historyEntries, [latest]);
+    if (state === 'completed') {
+      panel.change('q-1-1', 2);
+      await panel.submit(draft);
+      assert.equal(calls.length, 1);
+    }
+    assert.deepEqual(panel.draft, draft);
+  }
+});
 
 test('確認テストの送信前に保存が失敗したら、回答と受付状態を戻す', async () => {
   const { panel, draft, state } = quizWithStorageFailure(false);

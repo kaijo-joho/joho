@@ -52,8 +52,7 @@ export function productionTestExerciseRevision(unitId) {
 // 公開レッスンだけの更新では、学校向けの演習版や保存キーを変更しない。
 export function productionTestEditorRevision(unitId) {
   if (unitId === 'py47') return 'sort-1227';
-  if (['py34', 'py51', 'py52', 'py53'].includes(unitId)) return 'ranges-1228';
-  return productionTestUnit(unitId) ? 'graphs-1227' : undefined;
+  return productionTestUnit(unitId) ? 'credit-1228' : undefined;
 }
 
 export const productionTestTabs = Object.freeze(['lesson', 'exercises', 'quiz']);
