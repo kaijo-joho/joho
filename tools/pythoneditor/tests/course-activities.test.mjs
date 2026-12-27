@@ -79,10 +79,16 @@ test('配付された読む例題は、Cだけの単元でも練習の一覧に�
   assert.equal(unitPractice(unit,[],[]).some(candidate => candidate.id === item.id), false);
 });
 
+test('4-1の旧例題は以前の配付に含まれていても順路から外す', () => {
+  const unit = productionTestUnits.find(u => u.id === 'py41');
+  const previous = {id:'py41-2',kind:'exercise',code:'',choices:[]};
+  assert.equal(unitPractice(unit,[previous],[]).some(item => item.id === previous.id),false);
+});
+
 test('関連する演習の版が複数あっても、例題は指定の位置に一度だけ入る', () => {
   for (const [id, anchor, before] of [
     ['py23-4','py23b_2-02'], ['py24-2','py24a_1-03'], ['py25-2','py25b_4-01'],
-    ['py31-2','py31b_3-01',true], ['py41-2','py41a_1-01'], ['py44-2','py44a_2-01']
+    ['py31-2','py31b_3-01',true], ['py44-2','py44a_2-01']
   ]) {
     const unit = productionTestUnits.find(u => u.id === id.slice(0,4));
     const sets = unit.exercises.map(setId => ({ setId, questions:anchor.startsWith(setId)

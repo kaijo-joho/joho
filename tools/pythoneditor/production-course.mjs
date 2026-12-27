@@ -1,7 +1,7 @@
 import { previousExerciseSet, hasPreviousExerciseSet, productionTestExerciseRevision, productionTestLessonPage, productionTestLocation,
-  productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=py33-34-1227';
-import { CourseActivities, lessonReviewParent } from './course-activities.mjs?v=loops-1227';
-import { courseStepId, referenceParent, createCourseStepBadge } from './course-lesson.mjs?v=py33-34-1227';
+  productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=search-1227';
+import { CourseActivities, lessonReviewParent } from './course-activities.mjs?v=search-1227';
+import { courseStepId, referenceParent, createCourseStepBadge } from './course-lesson.mjs?v=search-1227';
 import { questionKey } from './core.mjs';
 
 const $ = id => document.getElementById(id);
@@ -18,7 +18,6 @@ const exercisePlacement = new Map([
   ['py24-2', { after: 'py24a_1-03' }],
   ['py25-2', { after: 'py25b_4-01' }],
   ['py31-2', { before: 'py31b_3-01' }],
-  ['py41-2', { after: 'py41a_1-01' }],
   ['py44-2', { after: 'py44a_2-01' }]
 ]);
 
@@ -533,7 +532,7 @@ export class ProductionCourse {
       // 移動前のリンク・前回位置も例題IDで解決する。セットを明示したタブ操作は優先する。
       const requested = target.question || (target.set ? undefined : remembered?.question);
       // 旧リンクと保存済みの再開位置に限り、配付済みの移設先へ。Aタブの明示選択は優先する。
-      if (tab === 'exercises' && this.unit.id === 'py32' && requested) {
+      if (tab === 'exercises' && ['py32', 'py42'].includes(this.unit.id) && requested) {
         const position = target.question ? target : remembered;
         for (const set of sets) {
           const moved = set.questions.find(q => matchesQuestion(q, position));
@@ -791,8 +790,10 @@ export class ProductionCourse {
     if (this.legacyExercises) target.searchParams.delete('legacy');
     else {
       target.searchParams.set('legacy', '1');
-      // 3-2の旧版にはBがない。移設前のAを同じ設問IDで開く。
-      if (this.unit.id === 'py32' && target.searchParams.get('set') === 'py32b') target.searchParams.set('set', 'py32a');
+      // 旧版にBがない場合は、移設前のAを同じ設問IDで開く。
+      if (['py32', 'py42'].includes(this.unit.id) && target.searchParams.get('set') === this.unit.id + 'b') {
+        target.searchParams.set('set', this.unit.id + 'a');
+      }
     }
     $('course-exercise-edition-link').href = target.href;
   }

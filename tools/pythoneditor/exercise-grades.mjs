@@ -1,4 +1,4 @@
-import { previousExerciseSet } from './production-test.mjs?v=py33-34-1227';
+import { previousExerciseSet } from './production-test.mjs?v=search-1227';
 import { questionKey } from './core.mjs';
 import { codeHash } from './cloud.mjs?v=20261215-py21-live1';
 

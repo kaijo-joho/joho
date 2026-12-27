@@ -79,6 +79,14 @@ export function guidedInputs(question, study) {
   }
   if (!study?.cases?.every(item => item.inputs?.length)) return false;
   const cases = study.cases.map(item => item.id).join();
+  if (question.setId === 'py42c' && question.questionId === 'py42c_1-01') {
+    return question.version === 'py42c-1-20261221-v1' && cases === 'repeated,all,absent,empty' &&
+      study.cases.map(item => item.inputs.join()).join('|') === '1|2|3|4';
+  }
+  if (question.setId === 'py42b' && question.version === 'py42-review-20261219-v1') {
+    const inputs = { 'py42a_3-01': '31|63|64', 'py42a_4-01': '0|31|63' };
+    return cases === 'first,second,third' && study.cases.map(item => item.inputs.join()).join('|') === inputs[question.questionId];
+  }
   if (question.setId === 'py33a' && question.version === 'py33a-matrix-20261227-v1') {
     return cases === 'first,second,third' && study.cases.map(item => item.inputs.join()).join('|') === '1|2|3';
   }

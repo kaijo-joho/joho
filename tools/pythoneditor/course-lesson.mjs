@@ -1,7 +1,7 @@
 import { questionKey } from './core.mjs';
 import { exampleLayout } from './example-spacing.mjs?v=practice-input1';
 import { lessonCode, renderLessonBlocks } from './py21-lesson.mjs?v=20261220-stage2';
-import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=py33-34-1227';
+import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=search-1227';
 
 const py22Examples = new Map([
   ['while文の例（ループ変数）', 'loop-counter'],
@@ -35,7 +35,14 @@ const integratedReadings = new Map([
   ['demo-py32-step-4682cb2c', 'demo-py32-step-25c9ff7e'],
   ['demo-py32-step-b5f1ac7c', 'demo-py32-step-25c9ff7e'],
   ['demo-py34-step-2959ade6', 'demo-py34-step-8f26949a'],
-  ['demo-py34-step-ac692180', 'demo-py34-step-8f26949a']
+  ['demo-py34-step-ac692180', 'demo-py34-step-8f26949a'],
+  ['demo-py41-step-e248582a', 'demo-py41-step-0a4b91da'],
+  ['demo-py42-step-a83b0d6b', 'demo-py42-step-fcfbccd1'],
+  ['demo-py42-step-a01cda1e', 'demo-py42-step-70d66c0c'],
+  ['demo-py43-step-5c426f39', 'demo-py43-step-d8b433e9'],
+  ['demo-py44-step-68e65620', 'demo-py44-step-79f76620'],
+  ['demo-py45-step-c4cd70a4', 'demo-py45-step-923a37b8'],
+  ['demo-py46-step-8feddf2f', 'demo-py46-step-dc4e1fd3']
 ]);
 export const courseStepId = id => integratedReadings.get(id) ?? id;
 
@@ -214,6 +221,9 @@ export async function loadCourseLesson(unit) {
     if (step.difficulty) step.question.title = step.question.title.replace(/[†‡]/g, '').trim();
   }
   const arrayDemoId = arrayDemos.get(unit.id);
+  // 元の見出しIDで再開した場合も、導入の中で同じデモに戻る。
+  const demo = arrayDemoId && [...steps.values()].find(s => s.interactive?.id === arrayDemoId);
+  const introduction = demo && courseStepId(demo.question.questionId);
   let arrayDemo;
   return {
     set: { setId, title: unit.title, questions },
@@ -223,17 +233,36 @@ export async function loadCourseLesson(unit) {
     material: q => {
       const step = steps.get(questionKey(q));
       const fragment = renderLessonBlocks(step.blocks.filter(node => node !== step.interactive), sourceURL);
-      if (step.interactive) {
+      const widget = q.questionId === introduction ? demo : step;
+      const flow = widget.interactive?.matches('[data-flowchart-demo], [data-sort-flowchart-demo]');
+      if (widget.interactive || widget.studyView) {
         const link = document.createElement('a');
-        link.href = step.url.href;
+        link.href = widget.url.href;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
-        link.textContent = step.interactiveLinkText ?? '元の教材でデモを操作する';
+        link.textContent = widget.interactiveLinkText ?? (flow ? '元の教材でフローチャートを操作する' :
+          widget.studyView ? '元の教材で確認する' : '元の教材でデモを操作する');
         const paragraph = document.createElement('p');
         paragraph.append(link);
-        if (arrayDemoId && step.interactive.id === arrayDemoId) {
-          arrayDemo ??= loadArrayDemo(arrayDemoId, paragraph, step);
+        if (widget === demo) {
+          if (widget !== step) {
+            fragment.append(renderLessonBlocks(widget.blocks.filter(node => node !== widget.interactive), sourceURL));
+          }
+          arrayDemo ??= loadArrayDemo(arrayDemoId, paragraph, widget);
           fragment.append(arrayDemo);
+        } else if (flow || widget.studyView) {
+          if (!widget.panel) {
+            const panel = document.createElement('div');
+            panel.setAttribute('aria-busy', 'true');
+            widget.panel = panel;
+            import('./algorithm-study.mjs?v=search-1227')
+              .then(({ createStudyPanel }) => createStudyPanel(flow ? 'flow' : widget.studyView, widget.interactive))
+              .then(view => panel.replaceChildren(view))
+              .catch(() => panel.replaceChildren('教材を読み込めませんでした。', paragraph))
+              .finally(() => panel.removeAttribute('aria-busy'));
+          }
+          if (widget.studyView === 'counts') fragment.querySelector('p').after(widget.panel);
+          else fragment.append(widget.panel);
         } else {
           fragment.append(paragraph);
         }

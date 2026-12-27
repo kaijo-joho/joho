@@ -1058,7 +1058,7 @@ const reviseUnit = {
     if (flow) {
       flow.url.hash = 'linear-flow-target';
       flow.blocks.unshift(element('p',
-        '元の教材のフローチャートで探索値に45を入れて「この値で開始」を押し、「次へ」で進めましょう。',
+        '探索値に45を入れて「この値で開始」を押し、「次へ」で進めましょう。',
         '10、23、45の順に3回比較し、', inline('x = 2'), ' で終わります。13でも同じ手順を試すと、7回比較して ',
         inline('x = -1'), ' のまま終わります。'), element('p',
         '図の「x番目」は、先頭を0とするインデックス番号です。見本ではループの後の ', inline('if x != -1:'),
@@ -1151,11 +1151,10 @@ const reviseUnit = {
 
     const count = step('98273c27');
     if (count) {
-      const tables = count.blocks.filter(node => isElement(node) && node.matches('table'));
+      count.studyView = 'counts';
       count.blocks = [
         element('p', '探索回数は、調べた要素の個数です。バイナリサーチでは中央の要素を調べるたびに1回、',
-          'リニアサーチでは次の要素を調べるたびに1回と数えます。表の各列は探索値で、印はその値が見つかった回を表します。'),
-        ...tables.flatMap((table,index)=>[element('h4', '要素数 ' + [8, 15, 16][index] + ' の例'),table]),
+          'リニアサーチでは次の要素を調べるたびに1回と数えます。ここでは0から始まる連番のリストを使うので、添字 ', inline('mid'), ' と値 ', inline('arr[mid]'), ' は同じ数になります。'),
         element('h4', '最大探索回数'),
         element('p', '候補が ', inline('m'), ' 個なら、中央の1個を調べた後に残す片側は、最大で ', inline('⌊m/2⌋'), ' 個です。',
           '末尾を探す場合は、大きい側の候補が毎回残ります。最初の中央で一致した場合の探索回数は1回です。'),
@@ -1170,12 +1169,10 @@ const reviseUnit = {
       ];
     }
     const graph = step('32407be7');
-    blockMatching(graph, 'p', node=>text(node).startsWith('データ数が'))?.replaceChildren(
-      '橙色の点は、要素数ごとのバイナリサーチの最大探索回数です。点を結ぶ線は増え方の目安です。',
-      '要素数が1個以上なら、2倍になってもバイナリサーチの最大探索回数は1回増えるだけです。');
-    blockMatching(step('a01cda1e'), 'p')?.replaceChildren(
-      'それぞれの探索値について、リニアサーチとバイナリサーチで何回調べるかを紙に予想しましょう。',
-      'その後に見本を入力して探索回数を表示し、「答え合わせ」で表を見比べます。');
+    if (graph) {
+      graph.studyView = 'comparison';
+      graph.blocks = [element('p', '要素数を変えて、最大で何回調べるかを比べましょう。1個以上のリストの要素数を2倍にすると、リニアサーチの最大回数は2倍になり、バイナリサーチでは1回だけ増えます。')];
+    }
 
     for (const [id,size] of [['70d66c0c',16],['4c2f620e',256]]) {
       const exercise = step(id);
@@ -1184,8 +1181,8 @@ const reviseUnit = {
       const targets = Array.from(table.rows[0].cells).slice(1).map(cell=>Number(text(cell)));
       const answers = Array.from(table.rows[2].cells).slice(1).map(cell=>Number(text(cell)));
       blockMatching(exercise,'p')?.replaceChildren(
-        '0から', String(size - 1), 'までの整数を昇順に並べた', String(size), '個のリストです。',
-        '探索値 ', inline(targets.join('、')), ' について、リニアサーチとバイナリサーチの回数を予想しましょう。');
+        '0から', String(size - 1), 'までの整数を昇順に並べた', String(size), '個のリストを ', inline('list(range(' + size + '))'), ' で作ります。',
+        '探索値 ', inline(targets.join('、')), ' について、リニアサーチとバイナリサーチで何回調べるかを紙に予想しましょう。実行後に「答え合わせ」を開いて、両方の回数を比べます。');
       exercise.question.prompt = '予想したら、見本をコード欄に入力して実行しましょう。出力されたバイナリサーチの探索回数を確かめます。';
       const listing = exercise.sample.querySelector('code');
       exercise.modelCode = [
@@ -1402,7 +1399,7 @@ const reviseUnit = {
     const flowchart = step('6c51db87');
     if (flowchart) {
       flowchart.interactiveLinkText = '元の教材でフローチャートを操作する';
-      flowchart.blocks.unshift(element('p', 'リンク先の「フローチャート」で「この配列で開始」を押します。「次へ」と「戻る」で、',
+      flowchart.blocks.unshift(element('p', '「この配列で開始」を押します。「次へ」と「戻る」で、',
         '各処理に対応する配列、添字、通った経路を確認できます。'));
     }
 

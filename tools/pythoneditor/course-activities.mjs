@@ -57,6 +57,8 @@ export function unitPractice(unit, authorized, quizzes) {
       ? practiceQuestions(x).length > 0 : Array.isArray(x.choices);
     if (!valid) continue;
     if (x.kind === 'review' && x.id === 'py13-3') continue;
+    // 旧例題の保存領域は残して、一覧と前後移動から外す。
+    if (x.kind === 'exercise' && x.id === 'py41-2') continue;
     if (x.kind === 'review' && reviewPlacement.has(x.id)) {
       if (x.access !== 'lesson' || unit.quizzes.length) continue;
       const review = lessonReview(x);
