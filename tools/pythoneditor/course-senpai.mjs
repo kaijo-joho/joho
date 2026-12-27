@@ -507,7 +507,8 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, hideToolt
     callout.toggleAttribute('data-compact-callout', !expanded);
   }
 
-  const protectedControls = '.course-save-toggle, .lesson-code-tip, .lesson-output-toggle, #formal-submit, #exercise-set-end, #exercise-set-open, #course-exercise-results-open, #find-errors, #error-line-hint, #interactive-input, #run, #py21-quiz-submit, .practice-run, .course-sandbox form, .p47-form, .p47-methods, .p47-mode, .p47-controls, .p47-chart button, .p47-message, .algorithm-study :is(button,input), .bubble-demo :is(button,input)';
+  const practiceQuestions = '#py21-practice-instruction, .practice-instruction, .practice-output-question :is(legend, button, .practice-output-feedback, label:focus-within)';
+  const protectedControls = practiceQuestions + ', .course-save-toggle, .lesson-code-tip, .lesson-output-toggle, #formal-submit, #exercise-set-end, #exercise-set-open, #course-exercise-results-open, #find-errors, #error-line-hint, #interactive-input, #run, #py21-quiz-submit, .practice-run, .course-sandbox form, .p47-form, .p47-methods, .p47-mode, .p47-controls, .p47-chart button, .p47-message, .algorithm-study :is(button,input), .bubble-demo :is(button,input)';
   const protectedEditor = '#code-cell .CodeMirror, .practice-sandbox .CodeMirror, #output-cell, .p47-lab, .algorithm-study, .bubble-demo';
   let placementFrame, requestedExpansion = false;
   function placeResident() {
@@ -522,7 +523,8 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, hideToolt
     const rectangles = selector => [...document.querySelectorAll(selector)].map(control => control.getBoundingClientRect())
       .filter(rect => rect.width && rect.height && rect.bottom > headerBottom && rect.top < viewportBottom);
     const controls = rectangles(protectedControls);
-    const editing = [...controls, ...rectangles(protectedEditor)];
+    const choices = rectangles('.practice-output-question label');
+    const editing = [...controls, ...choices, ...rectangles(protectedEditor)];
     const overlaps = (rect, other, lift = 0) =>
       rect.left < other.right && rect.right > other.left && rect.top - lift < other.bottom && rect.bottom - lift > other.top;
     const findLift = (rect, areas) => {
@@ -544,7 +546,8 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, hideToolt
     const expanded = !calloutContent.hidden;
     if (!expanded) {
       newGuideMark.hidden = blocked || suggestion.key === seenSuggestion;
-      lift = findLift(resident.getBoundingClientRect(), controls) ?? 0;
+      const compact = resident.getBoundingClientRect();
+      lift = (choices.length ? findLift(compact, [...controls, ...choices]) : undefined) ?? findLift(compact, controls) ?? 0;
       // 小さい画面でも操作の上には重ねず、必要なときだけ案内を少し上へ逃がす。
       if (!lift && controls.some(area => overlaps(resident.getBoundingClientRect(), area))) {
         newGuideMark.hidden = true;
@@ -566,6 +569,11 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, hideToolt
     placementFrame = requestAnimationFrame(() => {
       placementFrame = undefined;
       placeResident();
+      // 計測後の余白変更を監視コールバックから分離し、長い案内でも最終行を上に送れるようにする。
+      if (!resident.hidden) {
+        const height = resident.offsetHeight + 'px';
+        if (documentRoot.style.getPropertyValue('--senpai-height') !== height) documentRoot.style.setProperty('--senpai-height', height);
+      }
     });
   }
 

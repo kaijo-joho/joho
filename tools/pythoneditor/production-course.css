@@ -326,6 +326,9 @@ body[data-production-course] .layout {
   gap: 20px;
   padding-block-start: 16px;
 }
+body[data-production-course]:has(.senpai-resident:not([hidden])) #course-content {
+  padding-bottom: max(96px, calc(var(--senpai-height, 48px) + max(12px, env(safe-area-inset-bottom)) + 12px));
+}
 body[data-production-course] .layout.nav-hidden { grid-template-columns: minmax(0, 1fr); }
 body[data-production-course] #question-nav {
   inset-block-start: calc(var(--course-header-height, 90px) + 16px);
@@ -1141,6 +1144,8 @@ body[data-course-run-tools] .practice-run[data-state="stop"]::after { border-col
   #execution:not(:has(#code-cell .CodeMirror-focused)) #course-output-tools:not(:has(button:not([hidden]))) { display: none; }
 }
 #course-exercise-submit { justify-content: flex-end; align-items: center; gap: .5em .8em; }
+/* 閉じた一覧のつまみは、見た目より広い44pxの操作領域を持つ。 */
+#course-content.nav-hidden #course-current-unit { padding-inline-start: 36px; }
 #course-current-unit { margin: 0; font-size: .9em; overflow-wrap: anywhere; }
 .course-exercise-submission-status { flex: 1 1 12em; }
 .course-exercise-submission-status > p { margin: 0; overflow-wrap: anywhere; }

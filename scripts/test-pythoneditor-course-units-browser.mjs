@@ -523,6 +523,36 @@ try {
   assert.ok(Math.abs(Number(root[1]) + 3) < 1e-12, output);
   console.log('PASS selection sort earns a star with Tab indentation, decimal repeated root earns a star');
 
+  // グラフの試行では、式に合わせて凡例・題名も直せるようにする。
+  for (const id of ['6e53e98a', 'bdccd974']) {
+    await openPractice('py51', 'demo-py51-step-' + id);
+    const trial = material.locator('ol').filter({ hasText: '凡例' });
+    const [assignment, , legend, title] = await trial.locator('code').allTextContents();
+    assert.match(assignment, /^y = /);
+    assert.match(legend, /^label=".+"/);
+    assert.ok(title.includes(legend.split('"')[1]));
+  }
+
+  await page.setViewportSize({ width:390, height:820 });
+  await page.goto(site.url + 'lesson-test-py21.html?question=demo-py21-and');
+  await page.locator('#course-current-unit').waitFor();
+  assert.ok(await page.locator('#course-current-unit').evaluate(node => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return range.getBoundingClientRect().left >= document.querySelector('#course-list-toggle').getBoundingClientRect().right;
+  }));
+  await page.goto(site.url + 'lesson-test-py22.html?question=practice-py22-1');
+  await page.locator('.practice-output-question legend').nth(1).waitFor();
+  await page.waitForFunction(() => {
+    const box = document.querySelector('.senpai-resident')?.getBoundingClientRect();
+    return box?.width && [...document.querySelectorAll('.practice-output-question legend')].every(legend => {
+      const r = legend.getBoundingClientRect();
+      return r.right <= box.left || r.bottom <= box.top || r.top >= box.bottom;
+    });
+  });
+  await page.setViewportSize({ width:1280, height:900 });
+  console.log('PASS graph trials, narrow unit title and practice prompts');
+
   // 模擬設問。共通コードの空欄と、直前の小問のコードを参照する空欄を区別する。
   const focusTargets = await page.evaluate(async () => {
     const { Py21QuizPanel } = await import('./py21-quiz.mjs');
@@ -542,6 +572,27 @@ try {
   });
   assert.deepEqual(focusTargets, [[['ア', false]], [['イ', true]], [['ウ', true]], [['ア', false]]]);
   console.log('PASS quiz prompts focus shared and previous samples without unrelated blanks');
+  // 同じ記号を上下のコードに置く。実際の設問や採点データは使わない。
+  const pairedTargets = await page.evaluate(async () => {
+    const { Py21QuizPanel } = await import('./py21-quiz.mjs');
+    const sections = [1, 2].map(number => ({
+      number, code: 'a = [ア] + [イ]',
+      items: ['ア', 'イ', 'ウ', 'エ'].map((label, index) => ({
+        id: 'q-' + number + '-' + (index + 1), number: index + 1, prompt: '[' + label + ']',
+        type: 'NUMBER', choices: [], code: index === 2 ? 'b = [ア] + [ウ] + [エ]' : ''
+      }))
+    }));
+    const root = document.querySelector('#py21-quiz-questions');
+    document.body.append(root);
+    Py21QuizPanel.prototype.renderFields.call({ quiz: { quizId:'py24b', sections },
+      draft: { attempt: { requestId:'paired' }, answers:{} } });
+    return [...root.querySelectorAll('input')].map(input => {
+      input.focus();
+      return [...root.querySelectorAll('pre .py21-quiz-blank--active')].map(blank => blank.textContent).join('');
+    });
+  });
+  assert.deepEqual(pairedTargets, ['アア', 'イ', 'ウ', 'エ', 'ア', 'イ', 'ウ', 'エ']);
+  console.log('PASS only the linked blank of the first section highlights both programs');
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

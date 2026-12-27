@@ -63,9 +63,9 @@ function sortDrawing(type) {
   for (const node of config.nodes) {
     const { id, x, width, kind } = node;
     const y = node.y * compression, height = node.height * compression;
-    const lines = type === 'quick' && id === 'swap'
-      ? ['交換して左を1増やし', '右を1減らす']
-      : node.lines;
+    let lines = node.lines;
+    if (type === 'quick' && id === 'swap') lines = ['交換して左を1増やし', '右を1減らす'];
+    if (type === 'bubble' && id === 'next') lines = ['次の組へ。未整列部分の先頭', '（j = i）の組を調べたら1巡終了'];
     const key = { 'data-flow-node': id };
     const cx = x + width / 2, cy = y + height / 2, end = x + width;
     const d = kind === 'decision' ? ['M',cx,y,'L',end,cy,cx,y+height,x,cy,'Z'] :

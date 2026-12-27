@@ -23,9 +23,9 @@ import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAG
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { previousExerciseSet, hasPreviousExerciseSet, productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
-  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=progress-1228';
+  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=study-1228';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=ranges-1228';
+import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=study-1228';
 import { operatorSpacingTip } from './example-spacing.mjs?v=practice-input1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
@@ -3031,7 +3031,7 @@ async function init() {
   let productionOptions;
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
-      import('./production-test-ui.mjs?v=progress-1228'),
+      import('./production-test-ui.mjs?v=study-1228'),
       import('./production-test-connection.mjs?v=intro-1226')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
@@ -3060,7 +3060,7 @@ async function init() {
     ]);
     py21 = rules;
     py21Course = course;
-    const { Py21QuizPanel } = await import('./py21-quiz.mjs?v=progress-1228');
+    const { Py21QuizPanel } = await import('./py21-quiz.mjs?v=study-1228');
     py21Quiz = new Py21QuizPanel({
       store: () => confirmationStore, openDialog,
       open: () => {
@@ -3178,7 +3178,7 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=progress-1228');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=study-1228');
       courseSenpai = createCourseSenpai({
         ...helpOptions, closeMenus, hideTooltip: tooltip?.hide, guide: courseSenpaiGuide, exerciseMode, currentRun: () => diagnosticRun()?.runId,
         refreshEditor: () => cm?.refresh(), unitTitle: productionTest.title,
@@ -3415,7 +3415,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry, assessment] = await Promise.all([
-        import('./production-course.mjs?v=progress-1228'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
+        import('./production-course.mjs?v=study-1228'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
         import('./local-assessment.mjs?v=credit-1228')
       ]);
       studyResults = assessment.studyResults;

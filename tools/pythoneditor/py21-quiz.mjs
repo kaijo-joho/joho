@@ -180,7 +180,7 @@ function sizeRadioChoices(root) {
   }
 }
 
-function appendQuestions(block, section, { answers, change, review, explanations, retry = false }) {
+function appendQuestions(block, section, { quizId, answers, change, review, explanations, retry = false }) {
   if (section.prompt) {
     const prompt = markdown(section.prompt);
     renderQuizBlanks(prompt);
@@ -192,6 +192,9 @@ function appendQuestions(block, section, { answers, change, review, explanations
   const references = new Map(section.items.map(item => [item.id, referencedBlankLabels(item.prompt)]));
   const claimedLabels = new Set(Array.from(references.values()).flatMap(labels => [...labels]));
   const blanksByField = new Map();
+  // 2-4 Bの大問1だけは、小問(1)の空欄が小問(3)のコードにも登場する。
+  const paired = quizId === 'py24b' && section.number === 1;
+  let firstTargets, secondCode;
   let previousProgram;
   for (const item of section.items) {
     const field = element('fieldset', undefined, 'py21-quiz-item');
@@ -211,6 +214,8 @@ function appendQuestions(block, section, { answers, change, review, explanations
         if (labels.has(blank.textContent)) targets.push(blank);
       }
     }
+    if (paired && item.id === 'q-1-1') firstTargets = targets;
+    if (paired && item.id === 'q-1-3') secondCode = program;
     blanksByField.set(field, targets);
     previousProgram = program;
     if (['NUMBER', 'FLOAT', 'TEXT'].includes(item.type)) {
@@ -258,6 +263,11 @@ function appendQuestions(block, section, { answers, change, review, explanations
     }
     block.append(field);
   }
+  if (secondCode && firstTargets?.some(blank => sharedCode?.contains(blank) && blank.textContent === 'ア')) {
+    for (const blank of secondCode.querySelectorAll('.py21-quiz-blank')) {
+      if (blank.textContent === 'ア') firstTargets.push(blank);
+    }
+  }
   trackQuestionFocus(block, blanksByField, sharedCode);
   if (explanations?.get(section.number)) {
     block.append(element('h4', '問' + section.number + 'の解説'), markdown(explanations.get(section.number)));
@@ -296,7 +306,7 @@ function quizReview(content, quiz, review, explanations) {
       const heading = element('h3', '問' + section.number);
       heading.tabIndex = -1;
       block.append(heading);
-      appendQuestions(block, section, { answers, change, retry:true,
+      appendQuestions(block, section, { quizId:quiz.quizId, answers, change, retry:true,
         ...(showing ? { review, explanations } : {}) });
       if (showing) for (const field of block.querySelectorAll('fieldset')) setQuestionLocked(field, true);
       questions.append(block);
@@ -888,7 +898,7 @@ export class Py21QuizPanel {
           jump.dataset.state = earned === possible ? 'complete' : 'review';
         }
       }
-      appendQuestions(block, section, { answers:this.draft?.answers, review, explanations,
+      appendQuestions(block, section, { quizId:this.quiz.quizId, answers:this.draft?.answers, review, explanations,
         change:(id, value) => this.change(id, value) });
       root.append(block);
     }
@@ -965,7 +975,7 @@ export class Py21QuizPanel {
       for (const section of quiz.sections) {
         const block = element('section', undefined, 'py21-quiz-section');
         block.append(element('h3', '問' + section.number));
-        appendQuestions(block, section, { review, explanations, change: () => {} });
+        appendQuestions(block, section, { quizId:quiz.quizId, review, explanations, change: () => {} });
         for (const field of block.querySelectorAll('fieldset')) setQuestionLocked(field, true);
         content.append(block);
       }

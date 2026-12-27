@@ -151,6 +151,12 @@ const reviseUnit = {
       entry.blocks = entry.blocks.filter(node => !isElement(node) || !node.querySelector('img[src*="_colab_"]'));
     }
     const addition = step('4e55b703');
+    const keys = blockMatching(addition, 'p', node => node.querySelector('img[src*="key_semicolon"]'));
+    if (keys) {
+      const [shift, semicolon] = keys.querySelectorAll('img');
+      if (shift && semicolon) keys.replaceChildren('足し算には ', inline('+'), '（プラス）を使います。', element('br'),
+        '英数入力で ', shift, ' Shift を押しながら、', semicolon, '「れ」（', inline(';'), '）のキーを押します。');
+    }
     if (addition) addition.question.prompt = 'コード欄に `123 + 456` と入力し、出力欄の左の▶で実行しましょう。出力欄に `579` と表示されますか？';
 
     const division = step('57e939c3');
@@ -373,6 +379,11 @@ const reviseUnit = {
       if (['00000101', '6.02'].includes(text(result))) result.textContent = "'" + text(result) + "'";
     }
     const other = step('91bb05a0');
+    blockMatching(other, 'p', node => text(node).includes('round関数'))?.replaceChildren(
+      '※ ', inline('round()'), ' は指定した桁で最も近い値に丸めます。ちょうど中間なら、残す最後の桁が偶数になる方を選びます。',
+      'たとえば ', inline('round(234.5, 0)'), ' は ', inline('234.0'), ' です。', element('br'),
+      '十進小数をコンピュータの内部で二進数にすると、正確に表せないことがあります。',
+      inline('2.675'), ' は実際にはほんの少し小さい値として扱われるので、', inline('round(2.675, 2)'), ' は ', inline('2.67'), ' になります。');
     amendText(other, '変数の型を返す', '引数の型を返す');
     for (const result of blockMatching(other, 'table')?.querySelectorAll('td:last-child tt') ?? []) {
       if (['int', 'str', 'float'].includes(text(result))) result.textContent = typeDisplay(text(result));
@@ -463,6 +474,10 @@ const reviseUnit = {
     if (counter) counter.question.prompt += ' 繰り返しが終わらないときは、出力欄の左にある停止ボタン（■）を押します。コードを直したら、同じ場所にある実行ボタンでやり直せます。';
 
     const divisible = step('loop-condition-1');
+    if (divisible?.sample) {
+      divisible.modelCode = divisible.modelCode.replace('nに1つ大きくする', 'nを1つ大きくする');
+      divisible.sample.querySelector('code').textContent = divisible.modelCode;
+    }
     const divisibleIntro = blockMatching(divisible, 'p', node => text(node).startsWith('nを100からはじめ'));
     divisibleIntro?.replaceChildren('まず初期値の100が19で割り切れるかを調べます。割り切れない間は ',
       inline('n'), ' を1増やして、次の判定へ戻ります。最初に割り切れる114で繰り返しを終えます。',
@@ -816,7 +831,9 @@ const reviseUnit = {
     quadratic.blocks.splice(index, 0, element('p', inline('math.isclose()'), ' で、引き算する前の ',
       inline('b ** 2'), ' と ', inline('4 * a * c'), ' を比較します。',
       '小数の丸め誤差を考慮して、2つの値がごく近ければ見本では重解として扱います。',
-      '重解が0の場合は ', inline('0.0'), ' を返すので、', inline('-0.0'), ' と表示されることを避けられます。'));
+      '「解なし」は、実数の範囲に解がないという意味です。'),
+      element('p', inline('return 0.0 if x == 0 else x'), ' は、', inline('x'), ' が0なら ', inline('0.0'),
+        '、それ以外なら ', inline('x'), ' を返します。重解が0のときに ', inline('-0.0'), ' と表示されるのを防ぎます。'));
     const quadraticOutput = blockMatching(quadratic, 'pre.result')?.querySelector('code');
     if (quadraticOutput) quadraticOutput.textContent = quadraticOutput.textContent.replace(/[ \t]+# (?:1|-5|6)と入力/g, '');
     quadratic.blocks.push(element('ul',
@@ -1526,10 +1543,30 @@ const reviseUnit = {
     blockMatching(step('bdccd974'), 'p', node => text(node).startsWith('次の例では、'))?.replaceChildren(
       formula('y = sin(x)'), ' を描きます。横軸に使う ', inline('degrees'), ' は度のまま使い、正弦の計算には換算したラジアンを渡します。');
 
+    // 式を変える試行は、見本とその★判定を保ったまま出力例の後に案内する。
+    for (const [id, assignment, label, compare] of [
+      ['6e53e98a', 'y = 2 * x ** 2 - 20 * x - 20', '$y=2x^2-20x-20$', '放物線の頂点はどこに移りましたか。'],
+      ['bdccd974', 'y = 2 * np.sin(2 * radians + np.pi / 8)', 'y = 2 sin(2x + pi/8)',
+        '式の x はラジアン、横軸は度です。0度から360度までの波の数と高さはどう変わりましたか。']
+    ]) {
+      const example = step(id);
+      const trial = blockMatching(example, 'p', node => text(node).includes('変えてもう一度'));
+      if (trial) example.blocks.splice(example.blocks.indexOf(trial), 1,
+        element('p', element('strong', '見本を実行して★を獲得したら'), '、次の3か所を変更してもう一度実行しましょう。'),
+        element('ol',
+          element('li', '計算式の行を ', inline(assignment), ' にします。'),
+          element('li', '凡例は ', inline('plt.plot()'), ' の中の ', inline('label="' + label + '"'), ' で指定します。'),
+          element('li', '題名の行を ', inline('plt.title("' + label + ' のグラフ")'), ' にします。')),
+        element('p', '題名と凡例が新しい式にそろったことを確かめ、見本と比べましょう。', compare));
+    }
+
     const sorting = step('d9a75797');
     blockMatching(sorting, 'p', node => text(node).startsWith('挿入ソートの平均移動回数'))?.replaceChildren(
       '要素数を ', formula('n'), ' とします。青は挿入ソートの平均移動回数の目安 ', formula('n(n − 1) ÷ 4'), '、',
-      '赤はクイックソートの処理量の増え方の目安 ', formula('n log₂ n'), ' です。二つの式でデータ数に対する増え方を比べます。');
+      '赤はクイックソートの処理量の増え方の目安 ', formula('n log₂ n'), ' です。', element('br'),
+      'クイックソートでは、基準値を選んでデータを大小に分け、分けた先でも同じ操作を繰り返します。',
+      'ほぼ半分ずつに分かれると約 ', formula('log₂ n'), ' 段になり、各段で合わせて約 ', formula('n'), ' 個を扱います。',
+      'ここでは2つの式から増え方を比べます。実行時間の測定や、比較回数の厳密な計算はしていません。');
     if (sorting?.sample) {
       sorting.legacyModelCode = sorting.modelCode;
       sorting.modelCode = sorting.modelCode.replace('label="挿入ソート"', 'label="挿入ソート（平均移動の目安）"')
@@ -1695,7 +1732,10 @@ const reviseUnit = {
     }
     blockMatching(weather, 'p', node => text(node).startsWith('0日後の天気が'))?.replaceChildren(
       '遷移確率行列 ', inline('prob_matrix'), ' の行は今日の天気、列は翌日の天気です。行・列の順はどちらも晴れ、曇り、雨で、各行の確率の合計は1です。',
-      '今日が晴れなら、', inline('r'), ' が0以上0.5未満なら晴れ、0.5以上0.8未満なら曇り、0.8以上1未満なら雨を選びます。',
+      element('br'), '今日が晴れなら ', inline('weather'), ' は0です。まず ', inline('prob_matrix[0]'), ' で1行分の確率 ',
+      inline('[0.5, 0.3, 0.2]'), ' を取り出して ', inline('probs'), ' に入れます。次に、その行の先頭 ',
+      inline('probs[0]'), ' を読むと、翌日も晴れる確率の0.5が得られます。', element('br'),
+      '乱数 ', inline('r'), ' が0以上0.5未満なら晴れ、0.5以上0.8未満なら曇り、0.8以上1未満なら雨を選びます。',
       '区間の長さが図の矢印の確率に対応します。');
     blockMatching(weather, 'p.small-text')?.replaceChildren(
       '見本では0日後を晴れとして記録し、そこから30回、翌日の天気を決めます。ステッププロットは0日後から30日後までを表し、棒グラフの日数の合計は31日です。');
@@ -1706,7 +1746,9 @@ const reviseUnit = {
     blockMatching(pi, 'p', node => text(node).startsWith('平面の第１象限'))?.replaceChildren(
       '第1象限の一辺1の正方形の中に、点 ', formula('(x, y)'), ' を一様な乱数で打ちます。原点からの距離が1以下、つまり ',
       formula('x² + y² ≤ 1'), ' なら四分円の範囲に入ります。正方形の面積は1、四分円の面積は ', formula('π/4'), ' です。',
-      'したがって、四分円に入った点の割合 ', inline('cnt / n'), ' を4倍すると円周率を近似できます。');
+      'したがって、四分円に入った点の割合 ', inline('cnt / n'), ' を4倍すると円周率を近似できます。', element('br'),
+      inline('random.random()'), ' で選ぶ横と縦の座標はどちらも0以上1未満です。', inline('plt.axis("equal")'),
+      ' で縦横の1目盛りの長さをそろえると、軸が0〜1の外まで広がることがあります。この余白には点を打ちません。');
     blockMatching(pi, 'p', node => text(node).startsWith('プログラムを何度か'))?.replaceChildren(
       '同じ回数でも、実行ごとに推定値は変わります。試行回数ごとに何度か実行し、推定値の散らばりや3.14付近への近づき方を比べましょう。');
 
@@ -1726,7 +1768,9 @@ const reviseUnit = {
         ' を足した変動率を使って、前日の値を更新します。'));
     blockMatching(step('bab208f0'), 'p', node => text(node).startsWith('液体や気体中'))?.replaceChildren(
       '液体や気体の中に浮かぶ微小な粒子が不規則に動く現象をブラウン運動といいます。',
-      '見本は、その動きを離散的なステップで近似します。原点から出発し、横と縦の移動量を毎回それぞれ乱数で決めます。');
+      '見本は、その動きを離散的なステップで近似します。原点から出発し、横と縦の移動量を毎回それぞれ乱数で決めます。',
+      element('br'), '入力済みの描画部分では、添字 ', inline('-1'), ' でリストの末尾を読みます。',
+      inline('x[-1]'), ' と ', inline('y[-1]'), ' が終了点の横と縦の座標です。');
   }
 };
 

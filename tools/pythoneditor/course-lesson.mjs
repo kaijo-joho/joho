@@ -2,7 +2,7 @@ import { questionKey } from './core.mjs';
 import { exampleLayout } from './example-spacing.mjs?v=practice-input1';
 import { lessonCode, renderLessonBlocks } from './py21-lesson.mjs?v=20261220-stage2';
 import { typesetLessonMath } from './course-math.mjs?v=math-1227';
-import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=ranges-1228';
+import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=study-1228';
 
 const py22Examples = new Map([
   ['while文の例（ループ変数）', 'loop-counter'],
@@ -260,7 +260,7 @@ export async function loadCourseLesson(unit) {
             const panel = document.createElement('div');
             panel.setAttribute('aria-busy', 'true');
             widget.panel = panel;
-            import('./algorithm-study.mjs?v=sort-1227')
+            import('./algorithm-study.mjs?v=study-1228')
               .then(({ createStudyPanel }) => createStudyPanel(flow ? 'flow' : widget.studyView, widget.interactive))
               .then(view => panel.replaceChildren(view))
               .catch(() => panel.replaceChildren('教材を読み込めませんでした。', paragraph))

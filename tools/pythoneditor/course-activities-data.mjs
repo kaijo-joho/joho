@@ -713,7 +713,7 @@ export const exampleActivities = {
     {
       "afterId": "demo-py51-step-9e1dc0fd",
       "title": "0から1までを何点に分けるか",
-      "task": "刻み幅を指定する arange と、点の個数を指定する linspace を比べます。各行に個数、末尾、配列全体を表示します。",
+      "task": "刻み幅を指定する arange と、点の個数を指定する linspace を比べます。各行に個数、末尾、配列全体を表示します。添字の -1 は末尾を指します。たとえば a[-1] は配列 a の最後の値です。",
       "code": "import numpy as np\n\na = np.arange(0, 1, 0.1)\nb = np.linspace(0, 1, 11)\nprint(len(a), a[-1], a)\nprint(len(b), b[-1], b)\n\nc = np.arange(0.1, 0.4, 0.1)\nprint(len(c), c[-1], c)",
       "predict": "0と1を両方含めて0.1刻みに並べると、間隔の数と点の数はそれぞれいくつですか。",
       "compare": "最初の2行で末尾と個数を比べます。3行目では小数の計算誤差で終了値の0.4まで入るか調べ、linspace の点数を10にした結果とも比べましょう。",

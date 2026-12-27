@@ -1,4 +1,4 @@
-import { exampleActivities } from './course-activities-data.mjs?v=ranges-1228';
+import { exampleActivities } from './course-activities-data.mjs?v=study-1228';
 import { addPracticeTips } from './course-lesson-display.mjs?v=models-1228';
 import { createSandbox } from './course-sandbox.mjs?v=graphs-1227';
 import { allowCheckPreview, bindCheckKeys, matchesPracticeStep, piEstimateRows, piSampleCounts, practiceQuestions, practiceSteps } from './course-practice-checks.mjs?v=ranges-1228';
