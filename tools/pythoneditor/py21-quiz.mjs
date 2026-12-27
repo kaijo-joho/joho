@@ -1,3 +1,4 @@
+import { typesetProblemMath } from './course-math.mjs?v=math-1227';
 import { joinExampleOutput } from './prompt.mjs?v=20261218-lesson-flow1';
 import { highlightPythonExample } from './python-syntax.mjs?v=20261218-lesson-code1';
 
@@ -31,6 +32,7 @@ function markdown(text) {
     node.append(DOMPurify.sanitize(marked.parse(text), { RETURN_DOM_FRAGMENT: true,
       ALLOWED_TAGS: ['p', 'br', 'strong', 'em', 'code', 'pre', 'ul', 'ol', 'li', 'blockquote'] }));
   } else node.textContent = text;
+  typesetProblemMath(node);
   return node;
 }
 function renderQuizBlanks(container) {

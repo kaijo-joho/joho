@@ -1,7 +1,8 @@
 import { questionKey } from './core.mjs';
 import { exampleLayout } from './example-spacing.mjs?v=practice-input1';
 import { lessonCode, renderLessonBlocks } from './py21-lesson.mjs?v=20261220-stage2';
-import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=sort-1227';
+import { typesetLessonMath } from './course-math.mjs?v=math-1227';
+import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=math-1227';
 
 const py22Examples = new Map([
   ['while文の例（ループ変数）', 'loop-counter'],
@@ -267,6 +268,7 @@ export async function loadCourseLesson(unit) {
           fragment.append(paragraph);
         }
       }
+      typesetLessonMath(fragment);
       return fragment;
     }
   };

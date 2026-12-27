@@ -1,5 +1,5 @@
 import { allowCheckPreview, bindCheckKeys } from './course-practice-checks.mjs?v=sort-1227';
-import { createBlankGuide, createInputChecks, guidedInputs } from './exercise-guide.mjs?v=search-1227';
+import { createBlankGuide, createInputChecks, guidedInputs } from './exercise-guide.mjs?v=math-1227';
 import { allowTabFocusWithEscape, preventCodePaste } from './code-keyboard.mjs?v=practice-input1';
 import { LIMITS, APP, FORMAT, DRAFT_FILE_LIMITS, questionKey, validId, validateCatalog, validateDraft, stdinLines, readWorkVersion, newWorkVersion } from './core.mjs?v=20261220-work-history-fixes';
 import { demoCatalog } from './demo.mjs?v=20261218-lesson-code1';
@@ -11,6 +11,7 @@ import { PythonRunner } from './runner.mjs?v=loops-1227';
 import { createSandbox } from './course-sandbox.mjs?v=loops-1227';
 import { classifyPythonError, errorFollowUps, errorHints } from './diagnostics.mjs?v=senpai-follow-up1';
 import { ErrorHistoryStore } from './error-history.mjs?v=20261218-error-history1';
+import { typesetProblemMath } from './course-math.mjs?v=math-1227';
 import { renderPrompt } from './prompt.mjs?v=20261218-lesson-flow1';
 import { CloudPanel } from './cloud-ui.mjs?v=20261218-lesson-flow1';
 import { cloudConfig } from './cloud-config.mjs';
@@ -21,9 +22,9 @@ import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAG
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { previousExerciseSet, hasPreviousExerciseSet, productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
-  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=sort-1227';
+  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=math-1227';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=sort-1227';
+import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=math-1227';
 import { operatorSpacingTip } from './example-spacing.mjs?v=practice-input1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
@@ -1509,6 +1510,7 @@ function selectQuestion(q, updateURL = true) {
     if (!guidedPracticeSteps(q).length) renderPrompt(instruction, view.prompt);
   } else {
     renderPrompt(prompt, view.prompt);
+    if (productionTest?.exercises.includes(q.setId)) typesetProblemMath(prompt);
     instruction.textContent = '';
   }
   $('execution').hidden = explanation;
@@ -2918,7 +2920,7 @@ async function init() {
   let productionOptions;
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
-      import('./production-test-ui.mjs?v=exercise-sets1'),
+      import('./production-test-ui.mjs?v=math-1227'),
       import('./production-test-connection.mjs?v=intro-1226')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
@@ -2947,7 +2949,7 @@ async function init() {
     ]);
     py21 = rules;
     py21Course = course;
-    const { Py21QuizPanel } = await import('./py21-quiz.mjs?v=intro-1226');
+    const { Py21QuizPanel } = await import('./py21-quiz.mjs?v=math-1227');
     py21Quiz = new Py21QuizPanel({
       store: () => confirmationStore, openDialog,
       open: () => {
@@ -3298,7 +3300,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry, assessment] = await Promise.all([
-        import('./production-course.mjs?v=sort-1227'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
+        import('./production-course.mjs?v=math-1227'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
         import('./local-assessment.mjs?v=sort-1227')
       ]);
       studyResults = assessment.studyResults;

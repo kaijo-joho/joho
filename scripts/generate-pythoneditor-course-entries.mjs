@@ -54,7 +54,9 @@ for (const unit of productionTestUnits) {
     ['<title>Pythonエディタ｜海城情報科</title>', `<title>${title} | Python講座（本番前検証）</title>`],
     ['<body>', '<body data-course-unit-page>']
   ];
-  const page = replacements.reduce((html, [text, value]) => replace(html, text, value), source);
+  // 単元別ページの入口も、エディタ形式と同じ単元ごとの更新範囲に合わせる。
+  const page = replacements.reduce((html, [text, value]) => replace(html, text, value), source)
+    .replace(/((?:production-course\.css|editor\.mjs)\?v=)[\w.-]+/g, (_, prefix) => prefix + productionTestEditorRevision(unit.id));
   await output(productionTestLessonPage(unit), page);
 }
 

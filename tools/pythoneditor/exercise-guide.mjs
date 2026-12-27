@@ -79,6 +79,10 @@ export function guidedInputs(question, study) {
   }
   if (!study?.cases?.every(item => item.inputs?.length)) return false;
   const cases = study.cases.map(item => item.id).join();
+  if (question.setId === 'py45c' && question.questionId === 'py45c_1-01') {
+    return question.version === 'py45c-1-20261221-v1' && cases === 'equal,start,end,middle,empty' &&
+      study.cases.map(item => item.inputs.join()).join('|') === '1|2|3|4|5';
+  }
   if (question.setId === 'py42c' && question.questionId === 'py42c_1-01') {
     return question.version === 'py42c-1-20261221-v1' && cases === 'repeated,all,absent,empty' &&
       study.cases.map(item => item.inputs.join()).join('|') === '1|2|3|4';

@@ -225,13 +225,59 @@ function bubbleComparison(checked) {
   return table;
 }
 
+// 確認できた実行だけを読み取る。分割時の4個の要素数を、最後に表示したリストごとにまとめる。
+function recursionComparison(checked) {
+  const table = el('table', '', 'practice-recursion-comparison');
+  const head = table.createTHead().insertRow();
+  for (const label of ['確認', '分割前 → 小・同値・大', '実際の出力（リスト）']) {
+    const th = el('th', label);
+    th.scope = 'col';
+    head.append(th);
+  }
+  const body = table.createTBody();
+  ['① 修正前', '② 分割を修正', '③ 両側を再帰'].forEach((label, index) => {
+    const parts = [];
+    const add = result => {
+      const row = body.insertRow();
+      const th = el('th', label);
+      th.scope = 'row';
+      row.append(th);
+      const sizes = row.insertCell();
+      if (index === 2 && result) {
+        if (!parts.length) th.textContent = result === '[]' ? '③ 空リスト' : '③ 1個';
+        else {
+          const [, small, equal, large] = parts[0];
+          if (!small && !large && equal) th.textContent = '③ すべて同値';
+          else if (small > 1 && large <= 1) th.textContent = '③ 小さい側を再分割';
+          else if (large > 1 && small <= 1) th.textContent = '③ 大きい側を再分割';
+        }
+      }
+      if (parts.length) {
+        for (const [total, ...groups] of parts) sizes.append(el('div', total + ' → ' + groups.join('・')));
+      } else sizes.textContent = result ? '分割せずに終了' : '未確認';
+      row.insertCell().append(el('code', result ?? '—'));
+      parts.length = 0;
+    };
+    if (!checked.has(index)) return add();
+    for (const line of checked.get(index).split(/\r?\n/)) {
+      const counts = /^(\d+)\s+(\d+)\s+(\d+)\s+(\d+)$/.exec(line.trim());
+      if (counts) parts.push(counts.slice(1).map(Number));
+      else if (line.trim().startsWith('[')) add(line.trim());
+    }
+  });
+  return table;
+}
+
 // 通常の例文練習と同じ順序で進める。例題では★を増やさず確認印を使う。
 function buildGuidedChecks(item, steps, completed, pastRuns, history, notes, memo) {
   const bubble = item.id === 'py43-1';
+  const recursion = item.id === 'py46-2';
+  const terms = recursion ? /(\[[\d, ]*\]|\b(?:small|large|equal|sort_three|return)\b)/
+    : bubble ? /(\[[\d, ]+\]|early = (?:True|False))/ : /(word = "[^"]*"|==|!=)/;
   const root = el('div', '', 'practice-body');
   const group = el('div', '', 'practice-check-tabs');
   group.setAttribute('role', 'tablist');
-  group.setAttribute('aria-label', bubble ? '比較回数と交換回数の確認' : '文字列の一致の確認');
+  group.setAttribute('aria-label', recursion ? '分割と再帰の確認' : bubble ? '比較回数と交換回数の確認' : '文字列の一致の確認');
   const panel = el('div', '', 'practice-check-panel');
   panel.id = 'practice-panel-' + item.id;
   panel.setAttribute('role', 'tabpanel');
@@ -268,7 +314,11 @@ function buildGuidedChecks(item, steps, completed, pastRuns, history, notes, mem
         status.dataset.tone = 'success';
         if (checked.size === steps.length) completed();
       } else {
-        status.textContent = bubble
+        status.textContent = recursion ? [
+          'まず修正前のコードをそのまま実行し、2つのリストの分割を確かめましょう。',
+          '同じ値を振り分ける条件を見直しましょう。呼び出しは①と同じ2件のままです。',
+          '指定の順に5件を表示しましたか。最後の2件は、小さい側と大きい側のそれぞれで、分割した要素数と並びを確認しましょう。'
+        ][index] : bubble
           ? '最初の配列 a と early の値が設問どおりか、最後に比較回数と交換回数が表示されるかを確かめましょう。'
           : 'まだ確認条件を満たしていません。word の文字と、3行目の比較演算子を確かめましょう。';
         status.dataset.tone = 'warning';
@@ -308,10 +358,14 @@ function buildGuidedChecks(item, steps, completed, pastRuns, history, notes, mem
     if (step) {
       sandbox.switchCheck(index, drafts.get(index - 1) ?? item.code);
       instruction.replaceChildren(number(index) + ' ');
-      const parts = step.label.split(bubble ? /(\[[\d, ]+\]|early = (?:True|False))/ : /(word = "[^"]*"|==|!=)/);
+      const parts = step.label.split(terms);
       parts.forEach((part, i) => instruction.append(i % 2 ? el('code', part) : part));
       status.textContent = checked.has(index) ? '✓ 確認済み' : '';
       status.dataset.tone = 'success';
+    } else if (recursion) {
+      instruction.textContent = '①と②で同じ値をどこに分けたかを比べましょう。③の最後の2件では、それぞれどちらの側でもう一度分割しましたか。';
+      summary.replaceChildren(recursionComparison(checked));
+      if (checked.size === steps.length) summary.append(el('p', item.why));
     } else if (bubble) {
       instruction.textContent = '早期終了で比較回数が減ったのはどの並びですか。交換回数にも違いがあるか比べましょう。';
       summary.replaceChildren(bubbleComparison(checked));
@@ -351,10 +405,11 @@ function buildInlinePractice(item, completed) {
   const memo = el('textarea');
   memo.rows = 2;
   reflection.append(memo);
-  notes.append(el('summary', '解説・振り返り'), el('p', item.why), reflection);
+  if (item.id === 'py46-2') notes.append(el('summary', '振り返りメモ'), reflection);
+  else notes.append(el('summary', '解説・振り返り'), el('p', item.why), reflection);
   notes.hidden = true;
 
-  if (['py21-1', 'py43-1'].includes(item.id) && steps.length)
+  if (['py21-1', 'py43-1', 'py46-2'].includes(item.id) && steps.length)
     return buildGuidedChecks(item, steps, completed, pastRuns, history, notes, memo);
 
   const checks = el('ol', '', 'practice-steps');

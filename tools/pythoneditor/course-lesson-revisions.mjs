@@ -11,6 +11,11 @@ const text = node => node.textContent.trim();
 const blockMatching = (step, selector, predicate = () => true) =>
   step?.blocks.find(node => isElement(node) && node.matches(selector) && predicate(node));
 const inline = value => element('code', value);
+function formula(value) {
+  const node = element('span', value);
+  node.className = 'course-formula';
+  return node;
+}
 
 function moveIntroduction(previous, next, label) {
   const heading = blockMatching(previous, 'h4', node => text(node) === label);
@@ -166,8 +171,8 @@ const reviseUnit = {
 
     step('901fe35b')?.blocks.push(element('p', inline('//'), ' は割り算の結果を、それ以下で最も大きい整数に丸めます。',
       inline('-7 / 2'), ' は ', inline('-3.5'), ' なので、', inline('-7 // 2'), ' は ', inline('-4'), ' です。'));
-    step('ab4e8963')?.blocks.push(element('p', '「割られる数 ＝ 割る数 × 商 ＋ 余り」という関係は負の数でも成り立ちます。',
-      inline('-7 // 2'), ' の商は ', inline('-4'), ' で、', inline('-7 = 2 × (-4) + 1'), ' となるので、', inline('-7 % 2'), ' は ', inline('1'), ' です。'));
+    step('ab4e8963')?.blocks.push(element('p', '「', formula('割られる数 ＝ 割る数 × 商 ＋ 余り'), '」という関係は負の数でも成り立ちます。',
+      inline('-7 // 2'), ' の商は ', inline('-4'), ' で、', formula('-7 = 2 × (-4) + 1'), ' となるので、', inline('-7 % 2'), ' は ', inline('1'), ' です。'));
     step('ead75e93')?.blocks.push(element('p', '累乗が続くときは右側からまとめます。', inline('2 ** 3 ** 2'),
       ' は ', inline('2 ** (3 ** 2)'), ' の意味で、', inline('2 ** 9'), ' を計算すると ', inline('512'), ' になります。'));
 
@@ -624,7 +629,7 @@ const reviseUnit = {
       '外側の ', inline('i'), ' が九九表の行、内側の ', inline('j'), ' が列を決めます。',
       '行が変わるたびに、', inline('j'), ' は1から始まります。ループが1段内側になるごとに、半角スペース4つ分を字下げします。');
     blockMatching(nested, 'p', node => text(node).startsWith('次の例は'))?.replaceChildren(
-      '各行で9列分の積を表示するので、積の表示は9 × 9で81回です。内側の繰り返しを終えるたびに行末で改行するので、改行は9回です。');
+      '各行で9列分の積を表示するので、積の表示は ', formula('9 × 9'), ' で81回です。内側の繰り返しを終えるたびに行末で改行するので、改行は9回です。');
     // 3つの print の説明は、見本の該当箇所からパイソン先輩に聞ける。
     if (nested) nested.blocks = nested.blocks.filter(node => !isElement(node) || !node.matches('ol.notes'));
     const result = blockMatching(nested, 'pre.result');
@@ -1088,14 +1093,14 @@ const reviseUnit = {
     const count = step('fbdf499a');
     if (count) count.blocks = [
       element('p', '探索回数は、探す値とリストの要素を比較した回数です。先頭の添字は0なので、最初の一致が添字 ',
-        inline('i'), ' なら ', inline('i + 1'), ' 回比較します。'),
+        formula('i'), ' なら ', formula('i + 1'), ' 回比較します。'),
       element('ul', element('li', '先頭で一致すると1回です。'), element('li',
-        'リストの要素が ', inline('n'), ' 個のとき、末尾で初めて一致する場合も、最後まで見つからない場合も ', inline('n'), ' 回です。')),
+        'リストの要素が ', formula('n'), ' 個のとき、末尾で初めて一致する場合も、最後まで見つからない場合も ', formula('n'), ' 回です。')),
       element('h4', '平均探索回数'),
-      element('p', '要素の重複がない ', inline('n ≥ 1'), ' 個のリストを考えます。探す値はリストにあり、どの位置にある確率も同じとします。',
-        '1回から ', inline('n'), ' 回までがそれぞれ確率 ', inline('1/n'), ' で起こるので、比較回数の合計を ', inline('n'), ' で割ります。'),
-      element('p', inline('(1 + 2 + … + n) ÷ n = (n + 1) ÷ 2')),
-      element('p', '要素が7個なら、平均は ', inline('(1 + 2 + 3 + 4 + 5 + 6 + 7) ÷ 7 = 4'), ' 回です。')
+      element('p', '要素の重複がない ', formula('n ≥ 1'), ' 個のリストを考えます。探す値はリストにあり、どの位置にある確率も同じとします。',
+        '1回から ', formula('n'), ' 回までがそれぞれ確率 ', formula('1/n'), ' で起こるので、比較回数の合計を ', formula('n'), ' で割ります。'),
+      element('p', formula('(1 + 2 + … + n) ÷ n = (n + 1) ÷ 2')),
+      element('p', '要素が7個なら、平均は ', formula('(1 + 2 + 3 + 4 + 5 + 6 + 7) ÷ 7 = 4'), ' 回です。')
     ];
 
     const extrema = step('a53ec9c7');
@@ -1104,7 +1109,7 @@ const reviseUnit = {
       '先頭の値を暫定値に使うので、要素がすべて負でも扱えます。');
     blockMatching(extrema, 'p', node => node !== first)?.replaceChildren(
       '添字1から末尾まで比較し、最大値を探すときはより大きい値、最小値を探すときはより小さい値で更新します。',
-      '要素が ', inline('n'), ' 個なら比較回数は ', inline('n − 1'), ' 回です。要素が1個なら比較は0回で、先頭の値が答えです。',
+      '要素が ', formula('n'), ' 個なら比較回数は ', formula('n − 1'), ' 回です。要素が1個なら比較は0回で、先頭の値が答えです。',
       '位置も保存する場合、同じ値では更新せずにおくと最初の位置が残ります。');
   },
   py42(step) {
@@ -1156,16 +1161,16 @@ const reviseUnit = {
         element('p', '探索回数は、調べた要素の個数です。バイナリサーチでは中央の要素を調べるたびに1回、',
           'リニアサーチでは次の要素を調べるたびに1回と数えます。ここでは0から始まる連番のリストを使うので、添字 ', inline('mid'), ' と値 ', inline('arr[mid]'), ' は同じ数になります。'),
         element('h4', '最大探索回数'),
-        element('p', '候補が ', inline('m'), ' 個なら、中央の1個を調べた後に残す片側は、最大で ', inline('⌊m/2⌋'), ' 個です。',
+        element('p', '候補が ', formula('m'), ' 個なら、中央の1個を調べた後に残す片側は、最大で ', formula('⌊m/2⌋'), ' 個です。',
           '末尾を探す場合は、大きい側の候補が毎回残ります。最初の中央で一致した場合の探索回数は1回です。'),
-        element('p', '要素数 ', inline('n = 0'), ' の探索回数は0回です。', inline('n ≥ 1'), ' では最大で ',
-          inline('⌊log₂ n⌋ + 1'), ' 回です。', inline('⌊ ⌋'), ' は小数部分を切り捨てる記号です。',
-          'たとえば ', inline('2³ = 8'), ' なので ', inline('log₂ 8 = 3'), ' となり、8個の最大は4回です。'),
+        element('p', '要素数 ', formula('n = 0'), ' の探索回数は0回です。', formula('n ≥ 1'), ' では最大で ',
+          formula('⌊log₂ n⌋ + 1'), ' 回です。', formula('⌊ ⌋'), ' は小数部分を切り捨てる記号です。',
+          'たとえば ', formula('2³ = 8'), ' なので ', formula('log₂ 8 = 3'), ' となり、8個の最大は4回です。'),
         element('h4', '平均探索回数'),
         element('p', '重複のないリストに探索値があり、どの値を探す確率も等しいとします。',
           '表の探索回数に、その回で見つかる値の数を掛け、合計を要素数で割ります。'),
         element('p', '15個の表では1回で見つかる値は1個、2回は2個、3回は4個、4回は8個です。',
-          '平均は ', inline('(1×1 + 2×2 + 3×4 + 4×8) ÷ 15 = 49/15'), ' 回です。')
+          '平均は ', formula('(1×1 + 2×2 + 3×4 + 4×8) ÷ 15 = 49/15'), ' 回です。')
       ];
     }
     const graph = step('32407be7');
@@ -1248,9 +1253,9 @@ const reviseUnit = {
       element('h4', '交換が0回のとき'),
       element('p', '最初から昇順に並んでいるときは、比較しても交換は0回です。同じ値は交換しません。'),
       element('h4', '比較回数と交換回数'),
-      element('p', '見本では交換のない周も最後まで続けます。要素数を ', inline('n'),
-        ' とすると、最初の周は ', inline('n − 1'), ' 回、次は ', inline('n − 2'),
-        ' 回と、比較回数が1ずつ減ります。全体の比較回数は ', inline('n(n − 1) ÷ 2'),
+      element('p', '見本では交換のない周も最後まで続けます。要素数を ', formula('n'),
+        ' とすると、最初の周は ', formula('n − 1'), ' 回、次は ', formula('n − 2'),
+        ' 回と、比較回数が1ずつ減ります。全体の比較回数は ', formula('n(n − 1) ÷ 2'),
         ' 回です。要素が0個か1個なら比較は0回です。'),
       element('p', '交換回数は並び方によって変わります。すべて異なる値が逆順に並ぶと、どの比較でも交換するため、比較回数と交換回数は同じです。')
     ];
@@ -1283,12 +1288,12 @@ const reviseUnit = {
     const counts = step('b3d7e4ac');
     if (counts) counts.blocks = [
       element('h4', '比較回数'),
-      element('p', '並び順に関係なく、最初の周では ', inline('n − 1'), ' 回、次の周では ', inline('n − 2'),
-        ' 回と、比較が1回ずつ減ります。要素数が ', inline('n'), ' 個のとき、全体の比較回数は ',
-        inline('(n − 1) + (n − 2) + … + 1 = n(n − 1) ÷ 2'), ' 回です。空リストの比較回数は0回です。'),
+      element('p', '並び順に関係なく、最初の周では ', formula('n − 1'), ' 回、次の周では ', formula('n − 2'),
+        ' 回と、比較が1回ずつ減ります。要素数が ', formula('n'), ' 個のとき、全体の比較回数は ',
+        formula('(n − 1) + (n − 2) + … + 1 = n(n − 1) ÷ 2'), ' 回です。空リストの比較回数は0回です。'),
       element('h4', '交換回数'),
-      element('p', '位置が異なるときだけ、1周につき最大1回交換します。', inline('n ≥ 1'),
-        ' のとき最大 ', inline('n − 1'), ' 回で、要素が0個なら交換も0回です。'),
+      element('p', '位置が異なるときだけ、1周につき最大1回交換します。', formula('n ≥ 1'),
+        ' のとき最大 ', formula('n − 1'), ' 回で、要素が0個なら交換も0回です。'),
       element('p', '要素が8個なら、昇順のリストで交換0回、逆順の ', inline('[7, 6, 5, 4, 3, 2, 1, 0]'),
         ' で4回、', inline('[1, 2, 3, 4, 5, 6, 7, 0]'), ' で最大の7回です。いずれも比較は28回です。'),
       element('h4', 'バブルソートとの比較'),
@@ -1343,15 +1348,15 @@ const reviseUnit = {
     if (counts) counts.blocks = [
       element('h4', '最大比較回数・最大移動回数'),
       element('p', '異なる値が逆順なら、2番目の値では1回、3番目では2回と、毎回整列済みの値をすべて右へずらします。',
-        '要素数を ', inline('n'), ' とすると、値を比べる回数と右へずらす回数はともに ',
-        inline('1 + 2 + … + (n − 1) = n(n − 1) ÷ 2'), ' 回です。'),
+        '要素数を ', formula('n'), ' とすると、値を比べる回数と右へずらす回数はともに ',
+        formula('1 + 2 + … + (n − 1) = n(n − 1) ÷ 2'), ' 回です。'),
       element('h4', '最小比較回数・最小移動回数'),
       element('p', '要素数が0個か1個なら、比較・移動はいずれも0回です。2個以上で初めから昇順なら、各周の最初の比較で止まります。',
-        '比較は ', inline('n − 1'), ' 回、移動は0回です。'),
+        '比較は ', formula('n − 1'), ' 回、移動は0回です。'),
       element('h4', '平均移動回数と平均比較回数'),
       element('p', '異なる値のすべての並び方が同じ確率で現れるとします。整列済みの値が ',
-        inline('i'), ' 個ある周では、右へずらす回数は0回から ', inline('i'), ' 回まで等確率なので平均は ',
-        inline('i ÷ 2'), ' 回です。全体の平均移動回数は ', inline('(1 + 2 + … + (n − 1)) ÷ 2 = n(n − 1) ÷ 4'), ' 回です。'),
+        formula('i'), ' 個ある周では、右へずらす回数は0回から ', formula('i'), ' 回まで等確率なので平均は ',
+        formula('i ÷ 2'), ' 回です。全体の平均移動回数は ', formula('(1 + 2 + … + (n − 1)) ÷ 2 = n(n − 1) ÷ 4'), ' 回です。'),
       element('p', '比較回数には、右へずらす比較に加え、挿入先を確定させるために止まったときの値の比較も含みます。',
         'たとえば異なる値が2個なら、平均移動は0.5回、平均比較は1回です。'),
       element('h4', 'バブルソートとの比較'),
@@ -1446,15 +1451,15 @@ const reviseUnit = {
     const features = step('4671260b');
     if (features) features.blocks = [
       element('h4', 'ほぼ半分ずつ分けられる場合'),
-      element('p', '要素数を ', inline('n'), ' とします。ほぼ半分ずつに分けられると、要素が1個になるまでの段数は ',
-        inline('log₂ n'), ' 程度です。各段で分割対象になる要素は合計で高々 ', inline('n'), ' 個なので、全体の処理は ',
-        inline('n log₂ n'), ' の規模になります。'),
+      element('p', '要素数を ', formula('n'), ' とします。ほぼ半分ずつに分けられると、要素が1個になるまでの段数は ',
+        formula('log₂ n'), ' 程度です。各段で分割対象になる要素は合計で高々 ', formula('n'), ' 個なので、全体の処理は ',
+        formula('n log₂ n'), ' の規模になります。'),
       element('p', '二分探索は調べる範囲を片側に絞ります。クイックソートは分けた両側を処理します。'),
       element('h4', '分割の偏りが続く場合'),
       element('p', 'たとえば ', inline('[3, 4, 0, 1, 2]'), ' では、中央の値は0です。3グループ版では0より小さい側が空になり、',
         '位置交換版では最初に1個と4個の範囲に分かれます。'),
       element('p', '大きい側にほとんどの要素が残る分割が続くと、一度に調べる要素の数が少しずつしか減りません。',
-        'この場合、全体の処理は ', inline('n²'), ' の規模で増えます。ほぼ整列済みのリストでは、挿入ソートの方が少ない処理で済む場合もあります。'),
+        'この場合、全体の処理は ', formula('n²'), ' の規模で増えます。ほぼ整列済みのリストでは、挿入ソートの方が少ない処理で済む場合もあります。'),
       element('h4', '比較回数の例'),
       element('p', '実際の回数は、分割方法や数え方によって変わります。見本の8要素を並べ替えると、要素とピボットの値の比較は、',
         '位置交換版で40回、for文版で56回、内包表記版で96回です。', inline('<'), '、', inline('>'), '、', inline('=='),
@@ -1509,19 +1514,19 @@ const reviseUnit = {
       inline('np.log2(x)'), ' は底2、', inline('np.log(x)'), ' は自然対数です。');
     const trig = step('65983157');
     blockMatching(trig, 'p', node => text(node).startsWith('ただし、sin'))?.replaceChildren(
-      'NumPyの三角関数に渡す角はラジアンです。180°はπ radなので、度の配列を ', inline('np.radians(degrees)'), ' でラジアンに換算してから計算します。');
-    blockMatching(trig, 'p', node => text(node).startsWith('また、np.pi'))?.replaceChildren(inline('np.pi'), ' は円周率πです。');
+      'NumPyの三角関数に渡す角はラジアンです。', formula('180°'), ' は ', formula('π'), ' radなので、度の配列を ', inline('np.radians(degrees)'), ' でラジアンに換算してから計算します。');
+    blockMatching(trig, 'p', node => text(node).startsWith('また、np.pi'))?.replaceChildren(inline('np.pi'), ' は円周率 ', formula('π'), ' です。');
     if (trig) trig.blocks.push(element('p',
       '180°と360°の正弦は理論上0です。浮動小数点の丸めにより、実行結果では0にごく近い小さな値が表示されます。'));
     blockMatching(step('6e53e98a'), 'p', node => text(node).startsWith('次の例では、'))?.replaceChildren(
-      'この例では、放物線 ', inline('y = x²'), ' を描きます。');
+      'この例では、放物線 ', formula('y = x²'), ' を描きます。');
     blockMatching(step('bdccd974'), 'p', node => text(node).startsWith('次の例では、'))?.replaceChildren(
-      '横軸に使う ', inline('degrees'), ' は度のまま使い、正弦の計算には換算したラジアンを渡します。');
+      formula('y = sin(x)'), ' を描きます。横軸に使う ', inline('degrees'), ' は度のまま使い、正弦の計算には換算したラジアンを渡します。');
 
     const sorting = step('d9a75797');
     blockMatching(sorting, 'p', node => text(node).startsWith('挿入ソートの平均移動回数'))?.replaceChildren(
-      '要素数を ', inline('n'), ' とします。青は挿入ソートの平均移動回数の目安 ', inline('n(n − 1) ÷ 4'), '、',
-      '赤はクイックソートの処理量の増え方の目安 ', inline('n log₂ n'), ' です。二つの式でデータ数に対する増え方を比べます。');
+      '要素数を ', formula('n'), ' とします。青は挿入ソートの平均移動回数の目安 ', formula('n(n − 1) ÷ 4'), '、',
+      '赤はクイックソートの処理量の増え方の目安 ', formula('n log₂ n'), ' です。二つの式でデータ数に対する増え方を比べます。');
     if (sorting?.sample) {
       sorting.legacyModelCode = sorting.modelCode;
       sorting.modelCode = sorting.modelCode.replace('label="挿入ソート"', 'label="挿入ソート（平均移動の目安）"')
@@ -1538,9 +1543,9 @@ const reviseUnit = {
     const circle = step('95a77fa8');
     if (circle?.sample) circle.blocks.splice(0,circle.blocks.indexOf(circle.sample),
       element('h4', '実習4 円のグラフ'),
-      element('p', '原点を中心とする半径1の円では、媒介変数 ', inline('t'), ' から座標の組 ', inline('(x, y)'),
-        ' を ', inline('x = cos(t)'), '、', inline('y = sin(t)'), ' で求め、順に結びます。'),
-      element('p', inline('np.linspace(-np.pi, np.pi, 1000)'), ' は −π と π を含めて1000点を等間隔に作ります。両端で同じ座標に戻ります。',
+      element('p', '原点を中心とする半径1の円では、媒介変数 ', formula('t'), ' から座標の組 ', formula('(x, y)'),
+        ' を ', formula('x = cos(t)'), '、', formula('y = sin(t)'), ' で求め、順に結びます。'),
+      element('p', inline('np.linspace(-np.pi, np.pi, 1000)'), ' は ', formula('−π'), ' と ', formula('π'), ' を含めて1000点を等間隔に作ります。両端で同じ座標に戻ります。',
         inline('plt.axis("equal")'), ' は縦横の1単位の長さをそろえます。'));
     const lissajous = step('6b822679');
     if (lissajous?.sample) {
@@ -1548,9 +1553,9 @@ const reviseUnit = {
         element('h4', '実習5 リサジュー曲線'),
         element('p', '横方向と縦方向に振動する座標を組み合わせると、リサジュー曲線になります。',
           'たとえば基準の信号を横軸に、測りたい信号を縦軸に置くと、周波数の比を調べる手がかりになります。'),
-        element('p', inline('x = sin(a × t + δ)'), '、', inline('y = sin(b × t)'), ' の組を、', inline('t'), ' が −π から π まで変わる順に結びます。',
-          inline('δ'), ' は振動の始まりのずれ（位相差）です。'),
-        element('p', '見本では横方向に3回、縦方向に4回振動します。', inline('δ = π ÷ 2'),
+        element('p', formula('x = sin(a × t + δ)'), '、', formula('y = sin(b × t)'), ' の組を、', formula('t'), ' が ', formula('−π'), ' から ', formula('π'), ' まで変わる順に結びます。',
+          formula('δ'), ' は振動の始まりのずれ（位相差）です。'),
+        element('p', '見本では横方向に3回、縦方向に4回振動します。', formula('δ = π ÷ 2'),
           ' の図は右辺に3か所、上辺に4か所で接します。位相差を変えると形や接点の位置が変わります。'));
       blockMatching(lissajous, 'p', node => text(node).startsWith('$a$,$b$の値'))?.replaceChildren(
         '動きの違いを確かめるときは、', inline('a'), '、', inline('b'), '、', inline('delta'),
@@ -1580,8 +1585,8 @@ const reviseUnit = {
     explainExample(step('eaf6d0a1'),
       element('p', '複利法では、残高に利息を足し、翌年は利息を含めた残高から次の利息を計算します。'),
       element('ol',
-        element('li', inline('利息 = 前年の残高 × 年利'), ' で求め、毎年1円未満を切り捨てます。'),
-        element('li', inline('新しい残高 = 前年の残高 + 利息'), ' でその年の残高を求めます。')),
+        element('li', formula('利息 = 前年の残高 × 年利'), ' で求め、毎年1円未満を切り捨てます。'),
+        element('li', formula('新しい残高 = 前年の残高 + 利息'), ' でその年の残高を求めます。')),
       element('p', '見本では ', inline('x'), ' に開始時の0年、', inline('y'), ' に初期残高10,000円を入れます。',
         '毎年、', inline('int(amount * rate)'), ' で利息を求め、', inline('append()'),
         ' で年数と新しい残高を記録します。', inline('\\t'), ' は出力にタブを入れます。'));
@@ -1607,10 +1612,10 @@ const reviseUnit = {
     }
     const reactionExample = step('2c4a816e');
     explainExample(reactionExample,
-      element('p', '単位時間あたりのAの減少割合を ', inline('k'), '、1ステップの時間幅を ', inline('Δt（dt）'),
+      element('p', '単位時間あたりのAの減少割合を ', formula('k'), '、1ステップの時間幅を ', formula('Δt'), '（', inline('dt'), '）',
         ' とします。更新前のAの量から、この間の変化を近似します。'),
-      element('ul', element('li', inline('ΔA ≈ −k × A × Δt'), '（Aの符号付き変化量）'),
-        element('li', inline('ΔB ≈ −ΔA'), '（Bの増加量）')),
+      element('ul', element('li', formula('ΔA ≈ −k × A × Δt'), '（Aの符号付き変化量）'),
+        element('li', formula('ΔB ≈ −ΔA'), '（Bの増加量）')),
       element('p', 'コードの ', inline('dA = k * nA * dt'), ' はAから引く量を正の値で求めます。',
         '見本では ', inline('k = 0.40'), '、', inline('dt = 0.2'), ' なので、最初にAから8を引き、Bに8を足します。'));
 
@@ -1619,9 +1624,9 @@ const reviseUnit = {
     const growth = step('a82be713');
     explainExample(growth,
       element('p', '人口予測の例では、個体数に対する増加の割合を一定としました。ロジスティック成長では、資源に限りがある環境を表すため、個体数 ',
-        inline('N'), ' が増えるにつれ、1個体あたりの増加率 ', inline('r × (1 − N/K)'), ' を下げます。'),
-      element('p', inline('r'), ' は個体数が少ないときの増加率の目安です。', inline('K'), ' は環境収容力で、このモデルで増加が止まる個体数です。'),
-      element('p', '1ステップの増加量 ', inline('ΔN ≈ r × N × (1 − N/K) × Δt'), ' を、コードでは ',
+        formula('N'), ' が増えるにつれ、1個体あたりの増加率 ', formula('r × (1 − N/K)'), ' を下げます。'),
+      element('p', formula('r'), ' は個体数が少ないときの増加率の目安です。', formula('K'), ' は環境収容力で、このモデルで増加が止まる個体数です。'),
+      element('p', '1ステップの増加量 ', formula('ΔN ≈ r × N × (1 − N/K) × Δt'), ' を、コードでは ',
         inline('dN'), ' として計算します。個体数が少ないときやKに近いときは増加量が小さく、同じ時間幅ではKの半分で最大になります。'),
       element('p', '見本ではKは1,000です。更新前の時刻460.5で個体数が約500になり、次の1ステップでの増加量は約1.25で最大になります。'));
 
@@ -1630,16 +1635,16 @@ const reviseUnit = {
     const sir = step('02d515da');
     explainExample(sir,
       element('p', 'SIRモデルは、集団を三つに分けて、それぞれの人数の割合の変化を表します。この架空の例では、'),
-      element('ul', element('li', inline('S'), ' は未感染者の割合です。'),
-        element('li', inline('I'), ' は現在の感染者の割合です。'),
-        element('li', inline('R'), ' は回復して免疫を持つ人の割合です。')),
+      element('ul', element('li', formula('S'), ' は未感染者の割合です。'),
+        element('li', formula('I'), ' は現在の感染者の割合です。'),
+        element('li', formula('R'), ' は回復して免疫を持つ人の割合です。')),
       element('p', '最初は ', inline('S = 0.999'), '、', inline('I = 0.001'), '、', inline('R = 0'),
-        ' とします。モデル内で人が同じ集団の中を移るため、', inline('S + I + R = 1'), ' です。'),
-      element('p', '時間幅 ', inline('Δt'), ' ごとの変化を、', inline('β'), '（感染率の係数）と ', inline('γ'),
+        ' とします。モデル内で人が同じ集団の中を移るため、', formula('S + I + R = 1'), ' です。'),
+      element('p', '時間幅 ', formula('Δt'), ' ごとの変化を、', formula('β'), '（感染率の係数）と ', formula('γ'),
         '（回復率の係数）を使って次のように近似します。'),
-      element('ul', element('li', inline('ΔS ≈ −β × S × I × Δt')),
-        element('li', inline('ΔI ≈ (β × S × I − γ × I) × Δt')),
-        element('li', inline('ΔR ≈ γ × I × Δt'))),
+      element('ul', element('li', formula('ΔS ≈ −β × S × I × Δt')),
+        element('li', formula('ΔI ≈ (β × S × I − γ × I) × Δt')),
+        element('li', formula('ΔR ≈ γ × I × Δt'))),
       element('p', 'コードは ', inline('dS'), '、', inline('dI'), '、', inline('dR'),
         ' をすべて更新前の割合から求めてから、それぞれの値に足します。グラフの縦軸は人口に占める割合です。'));
     reviseExampleCode(sir, code => code.replace('除去率（回復率）', '回復率')
@@ -1657,13 +1662,13 @@ const reviseUnit = {
   py53(step) {
     const dice = step('a73aad20');
     blockMatching(dice, 'p', node => text(node).startsWith('サイコロを$n$回'))?.replaceChildren(
-      '公平なサイコロを ', inline('n'), ' 回振り、1〜6の各目が出た回数を棒グラフで表します。');
+      '公平なサイコロを ', formula('n'), ' 回振り、1〜6の各目が出た回数を棒グラフで表します。');
     blockMatching(dice, 'p', node => text(node).startsWith('試行回数を'))?.replaceChildren(
       '試行回数を60、600、6,000と変えて比べてみましょう。さらに回数を増やした結果は下の図で確認できます。');
     blockMatching(dice, 'p', node => text(node).startsWith('このように、試行回数が'))?.replaceChildren(
       '図ごとに縦軸の回数の尺度が違います。各目の回数を総回数で割った割合 ',
-      inline('counts[i] / n'), ' を、理論上の確率 ', inline('1/6'), ' と比べましょう。',
-      '試行回数が多いほど、1/6に近い割合が得られやすくなります。');
+      inline('counts[i] / n'), ' を、理論上の確率 ', formula('1/6'), ' と比べましょう。',
+      '試行回数が多いほど、', formula('1/6'), ' に近い割合が得られやすくなります。');
 
     const average = step('a02499ba');
     blockMatching(average, 'p')?.replaceChildren(
@@ -1695,8 +1700,8 @@ const reviseUnit = {
       element('strong', 'モンテカルロ法'), 'では、乱数で多くの試行を行い、その結果から面積や体積などを近似します。');
     const pi = step('23470b8c');
     blockMatching(pi, 'p', node => text(node).startsWith('平面の第１象限'))?.replaceChildren(
-      '第1象限の一辺1の正方形の中に、点 ', inline('(x, y)'), ' を一様な乱数で打ちます。原点からの距離が1以下、つまり ',
-      inline('x² + y² ≤ 1'), ' なら四分円の範囲に入ります。正方形の面積は1、四分円の面積は ', inline('π/4'), ' です。',
+      '第1象限の一辺1の正方形の中に、点 ', formula('(x, y)'), ' を一様な乱数で打ちます。原点からの距離が1以下、つまり ',
+      formula('x² + y² ≤ 1'), ' なら四分円の範囲に入ります。正方形の面積は1、四分円の面積は ', formula('π/4'), ' です。',
       'したがって、四分円に入った点の割合 ', inline('cnt / n'), ' を4倍すると円周率を近似できます。');
     blockMatching(pi, 'p', node => text(node).startsWith('プログラムを何度か'))?.replaceChildren(
       '同じ回数でも、実行ごとに推定値は変わります。試行回数ごとに何度か実行し、推定値の散らばりや3.14付近への近づき方を比べましょう。');

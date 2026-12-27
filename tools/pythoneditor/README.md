@@ -83,6 +83,7 @@ URLは`?set=<setId>&question=<questionId>&version=<version>`。将来の写経�
 - `cloud.mjs` / `cloud-ui.mjs`: 学校アカウント接続、GSS保存/復元/競合、送信控え、正式提出と結果照会。
 - `scripts/pythoneditor-gas/`: gradeへ追加する専用8ファイル。版固定、GSSの追記保存、現行Python判定コードの独立コピー。配置・保存契約は[CLOUD.md](CLOUD.md)。
 - `question-structure.mjs`: 取得済みの問題からセット・大問・小問の表示を整理する。正本は書き換えず、共通説明・条件・入出力例を保持する。
+- 4-7を除く検証用の単元ページとエディタ形式では、解説の数式を`course-lesson-revisions.mjs`の`formula()`で指定する。`inline()`はPythonのコード表記に使う。`course-math.mjs`は必要な画面でだけ同梱のMathJax 3を読み込み、数式と判別できる問題文・解説も個別に組版する。コードブロック、入出力、解答欄、既存のKaTeX出力は対象外。読み込みに失敗しても元の文字列は残る。
 - `prompt.mjs`: Markdown、ヒント、表、数式の表示。DOMPurifyでタグ・属性を限定し、外部画像・iframe・スクリプトを通さない。
 - `scripts/pythoneditor-master.mjs`: GSS読取データから生徒向け項目だけを取り出す。
 - `scripts/serve-pythoneditor.mjs`: ローカル確認用の配信。固定パス、同一origin、GET/HEADのみ。

@@ -536,7 +536,29 @@ body[data-production-course] #problem-cell .problem-meta { display: none; }
 .practice-check-panel .status-text:not(:empty) { margin-block: .65em; }
 .practice-check-panel .prompt table { margin-block: .75em; }
 .practice-check-panel .prompt th { text-align: start; }
-.practice-check-panel .practice-bubble-comparison { font-variant-numeric: tabular-nums; }
+.practice-check-panel :is(.practice-bubble-comparison, .practice-recursion-comparison) { font-variant-numeric: tabular-nums; }
+.practice-recursion-comparison td div { white-space: nowrap; }
+.practice-recursion-comparison td code { overflow-wrap: anywhere; }
+.course-formula {
+  display: inline-block;
+  max-inline-size: 100%;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.course-formula mjx-container[jax="SVG"] { display: block; }
+.course-formula mjx-container[jax="SVG"] > svg {
+  display: block;
+  max-inline-size: 100%;
+  height: auto;
+}
+.course-formula-text {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .practice-bubble-comparison td span { display: inline-block; white-space: nowrap; }
 .practice-bubble-comparison td { padding-block: .5em; }
 .practice-bubble-comparison td span:first-child { margin-inline-end: .65em; }
