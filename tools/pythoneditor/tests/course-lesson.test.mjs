@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { matchesCourseExample, matchesCourseExampleRun, missingCommentHint } from '../course-lesson.mjs';
+import { outputExcerpt } from '../course-lesson-display.mjs';
 import { operatorSpacingTip } from '../example-spacing.mjs';
 import { studyGuidance } from '../course-study-guidance.mjs';
 import { keyboardSymbolLabel, keyboardTipText, studyKeyboardSymbol } from '../course-keyboard.mjs';
@@ -150,4 +151,15 @@ test('教材の記号から入力案内を選び、名前とキーの組み合�
   assert.match(keyboardTipText('<', layout), /Shift を押しながら .*「,／ね」/);
   assert.doesNotMatch(keyboardTipText(':', layout), /Shift/);
   assert.match(keyboardTipText('>', null), /入力方法を確認/);
+});
+
+test('出力例は8行までそのまま。9行以上でもタブや空白を保ち、末尾の改行だけは行数に含めない', () => {
+  assert.equal(outputExcerpt(''), null);
+  const eight = '1\t2\r\n  3  \r\n4\r\n5\r\n6\r\n7\r\n8\r\n9\r\n';
+  assert.equal(outputExcerpt(eight), null);
+  const first = '1\t2\n  3  ';
+  assert.deepEqual(outputExcerpt(eight + '  10\t'), { first, last: '  10\t', omitted: 6 });
+  assert.deepEqual(outputExcerpt(eight + '\r\n'), { first, last: '', omitted: 6 });
+  const twenty = Array.from({ length: 20 }, (_, i) => i + 1).join('\n');
+  assert.deepEqual(outputExcerpt(twenty), { first: '1\n2', last: '20', omitted: 17 });
 });

@@ -136,12 +136,13 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   const autoCallout = matchMedia('(min-width: 621px) and (min-height: 641px)');
   const canHover = matchMedia('(hover: hover)');
   let suggestion, seenSuggestion, calloutChoice, rotationTimer, guideKeyboardLayout;
-  let tipIndex = 0;
+  let tipIndex = 0, codeTip;
   try {
     const choice = sessionStorage.getItem(calloutKey);
     if (choice === 'open' || choice === 'closed') calloutChoice = choice === 'open';
   } catch {}
   function chooseCallout(expanded) {
+    if (!expanded) clearCodeTip();
     calloutChoice = expanded;
     try { sessionStorage.setItem(calloutKey, expanded ? 'open' : 'closed'); } catch {}
     updateCallout(expanded, expanded);
@@ -379,7 +380,44 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     return suggestion ? 1 + (suggestion.alternatives?.length ?? 0) + Number(!!suggestion.symbol) : 0;
   }
 
+  // コードから呼んだ補足はその見本を表示している間だけ使う。会話や保存済みの表示設定には残さない。
+  function clearCodeTip() {
+    if (!codeTip) return;
+    codeTip.source.removeAttribute('aria-describedby');
+    codeTip.source.dataset.tip = codeTip.source.getAttribute('aria-label');
+    codeTip.source.removeEventListener('keydown', dismissCodeTip);
+    codeTip = null;
+    requestedExpansion = false;
+    tipStatus.textContent = displayedTip()?.text ?? '';
+  }
+
+  function dismissCodeTip(event) {
+    if (event.key !== 'Escape' || event.isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    clearCodeTip();
+    updateCallout();
+  }
+
+  function explainCode(source, text) {
+    if (!root.hidden || !suggestion || !source.isConnected || exerciseMode()) return false;
+    clearCodeTip();
+    codeTip = { source, text };
+    delete source.dataset.tip;
+    source.setAttribute('aria-describedby', tipDescription.id);
+    source.addEventListener('keydown', dismissCodeTip);
+    updateCallout(true, true);
+    if (!visibleCallout()) {
+      clearCodeTip();
+      updateCallout();
+      return false;
+    }
+    tipStatus.textContent = text;
+    return true;
+  }
+
   function displayedTip() {
+    if (codeTip) return codeTip;
     if (!suggestion || tipIndex === 0) return suggestion;
     const { symbol } = suggestion;
     if (tipIndex === 1 && symbol) {
@@ -394,7 +432,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   }
 
   function canRotateGuide() {
-    return guideTipCount() > 1 && visibleCallout() &&
+    return !codeTip && guideTipCount() > 1 && visibleCallout() &&
       !callout.matches(':focus-within') && !(canHover.matches && callout.matches(':hover'));
   }
 
@@ -411,11 +449,21 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     }
     if (guideAction.textContent !== (action || '')) guideAction.textContent = action || '';
     guideAction.hidden = !(current.target || current.keyboardSymbol);
-    nextTip.hidden = guideTipCount() < 2;
+    nextTip.hidden = !codeTip && guideTipCount() < 2;
+    const nextLabel = codeTip ? '通常の案内に戻る' : '次の案内を表示';
+    nextTip.setAttribute('aria-label', nextLabel);
+    setWorkTooltip(nextTip, nextLabel);
     guideActions.hidden = guideAction.hidden && nextTip.hidden;
   }
 
   function advanceGuide(announce = false) {
+    if (codeTip) {
+      const source = codeTip.source;
+      clearCodeTip();
+      updateCallout();
+      if (calloutContent.hidden || nextTip.hidden) focusVisible(source, expandCallout);
+      return;
+    }
     const count = guideTipCount();
     if (count < 2) return;
     stopGuideRotation();
@@ -444,7 +492,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     callout.toggleAttribute('data-compact-callout', !expanded);
   }
 
-  const protectedControls = '#formal-submit, #exercise-set-end, #exercise-set-open, #course-exercise-results-open, #find-errors, #error-line-hint, #interactive-input, #run, #py21-quiz-submit, .practice-run, .course-sandbox form, .p47-form, .p47-methods, .p47-mode, .p47-controls, .p47-chart button, .p47-message';
+  const protectedControls = '.lesson-code-tip, .lesson-output-toggle, #formal-submit, #exercise-set-end, #exercise-set-open, #course-exercise-results-open, #find-errors, #error-line-hint, #interactive-input, #run, #py21-quiz-submit, .practice-run, .course-sandbox form, .p47-form, .p47-methods, .p47-mode, .p47-controls, .p47-chart button, .p47-message';
   const protectedEditor = '#code-cell .CodeMirror, .practice-sandbox .CodeMirror, #output-cell, .p47-lab';
   let placementFrame, requestedExpansion = false;
   function placeResident() {
@@ -452,7 +500,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     const focused = callout.contains(document.activeElement);
     const wasExpanded = !calloutContent.hidden;
     resident.style.removeProperty('--senpai-lift');
-    revealCallout(calloutChoice ?? autoCallout.matches);
+    revealCallout(!!codeTip || (calloutChoice ?? autoCallout.matches));
 
     const headerBottom = $('editor-header').getBoundingClientRect().bottom;
     const viewportBottom = window.visualViewport ? visualViewport.offsetTop + visualViewport.height : innerHeight;
@@ -474,7 +522,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
     let lift = 0;
     if (!calloutContent.hidden && blocked) {
       // 生徒が案内を開いたときは、ボタンや入力欄を避けて案内の場所を確保する。
-      const safeLift = requestedExpansion ? findLift(normal, editing) ?? findLift(normal, controls) : undefined;
+      const safeLift = codeTip || requestedExpansion ? findLift(normal, editing) ?? findLift(normal, controls) : undefined;
       if (safeLift === undefined) revealCallout(false);
       else lift = safeLift;
     }
@@ -507,6 +555,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   }
 
   function updateCallout(replay = false, expandNow = false) {
+    if (codeTip && (!root.hidden || !codeTip.source.getClientRects().length)) clearCodeTip();
     if (expandNow || calloutChoice === false) requestedExpansion = expandNow;
     const opened = !root.hidden && root.dataset.minimized !== 'true';
     resident.hidden = !suggestion || opened;
@@ -1217,7 +1266,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
         requestedExpansion = false;
         tipIndex = 0;
         // 自動で切り替える声かけは読み上げに割り込ませない。
-        tipStatus.textContent = latest?.text ?? '';
+        if (!codeTip) tipStatus.textContent = latest?.text ?? '';
       }
       suggestion = latest;
       if (suggestion) {
@@ -1362,5 +1411,5 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, refreshEd
   }
 
   update();
-  return { root, openHelp, localHint, update };
+  return { root, openHelp, localHint, update, explainCode };
 }

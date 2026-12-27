@@ -76,6 +76,29 @@ try {
       assert.equal(await page.locator('#question-id').textContent(), 'demo-' + unit.id + '-' + practice);
       await page.locator('#py21-lesson-material pre.python + .lesson-example-output').first().waitFor({ state: 'attached' });
     }
+    if (unit.id === 'py23') {
+      await chooseStep('demo-py23-step-74e98efd');
+      const toggle = material.locator('.lesson-output-toggle');
+      const full = material.locator('.lesson-example-output pre.result');
+      assert.equal(await toggle.innerText(), '途中の17行を表示');
+      assert.ok(await full.isHidden());
+      await toggle.press('Enter');
+      const lines = (await full.innerText()).trimEnd().split('\n');
+      assert.equal(lines.length, 20);
+      await toggle.press('Space');
+      assert.deepEqual(await material.locator('.lesson-output-excerpt').allTextContents(),
+        [lines.slice(0, 2).join('\n'), lines.at(-1)]);
+      await chooseStep('demo-py23-step-9d126764');
+      assert.equal(await material.locator('pre.lesson-syntax').count(), 1);
+      assert.equal(await material.locator('pre.lesson-syntax .lesson-line-number').count(), 0);
+      const link = material.locator('pre.lesson-numbered .lesson-code-tip');
+      assert.equal(await link.textContent(), 'end=" "');
+      await link.press('Enter');
+      const tip = page.locator('#senpai-callout-tip');
+      assert.match(await tip.getAttribute('data-full-text'), /改行の代わりに半角スペース/);
+      await link.press('Escape');
+      assert.doesNotMatch(await tip.getAttribute('data-full-text'), /改行の代わりに半角スペース/);
+    }
     if (unit.id === 'py12') {
       assert.equal(titles[0], '変数');
       assert.equal(titles.filter(title => title === '変数の名前の付け方').length, 1);

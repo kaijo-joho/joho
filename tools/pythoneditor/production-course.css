@@ -551,6 +551,71 @@ body[data-production-course] #problem-cell .problem-meta { display: none; }
   padding-inline-start: var(--lesson-code-inset);
   background-image: var(--lesson-line-gutter);
 }
+/* 入力する見本と、構文・書式を説明するコードを分ける。 */
+#py21-lesson-material pre.lesson-syntax {
+  background: var(--accent-soft);
+  border: 1px solid var(--info-line);
+  padding: .65em .9em;
+}
+.lesson-syntax-label {
+  display: block;
+  margin-block-start: .75em;
+  color: var(--info-text);
+  font-size: .9em;
+  font-weight: 650;
+}
+#py21-lesson-material .lesson-syntax-label + pre { margin-block-start: .3em; }
+#py21-lesson-material .lesson-output-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55em;
+  width: calc(100% - 1.2em);
+  min-height: 44px;
+  margin: .35em .6em;
+  padding: .35em .6em;
+  color: var(--info-text);
+  background: var(--accent-soft);
+  font-size: .9em;
+}
+#py21-lesson-material .lesson-output-toggle::before {
+  content: '';
+  width: .48em;
+  height: .48em;
+  border-inline-end: 2px solid;
+  border-block-end: 2px solid;
+  transform: translateY(-.13em) rotate(45deg);
+}
+#py21-lesson-material .lesson-output-toggle[aria-expanded="true"]::before {
+  transform: translateY(.13em) rotate(225deg);
+}
+#py21-lesson-material .lesson-output-toggle:is(:hover, :focus-visible) { border-color: var(--accent); }
+#py21-lesson-material pre:has(+ .lesson-output-toggle) { padding-block-end: 0; }
+#py21-lesson-material .lesson-code-tip {
+  position: relative;
+  display: inline;
+  min-height: 0;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  white-space: inherit;
+  text-decoration: underline dotted var(--accent) 2px;
+  text-underline-offset: .22em;
+  cursor: help;
+}
+#py21-lesson-material .lesson-code-tip:is(:hover, :focus-visible, [aria-describedby]) {
+  background: var(--accent-soft);
+  text-decoration-style: solid;
+}
+#py21-lesson-material .lesson-code-tip:focus-visible { outline: 2px solid var(--accent); }
+#py21-lesson-material .lesson-code-note {
+  color: var(--info-text);
+  background: var(--accent-soft);
+  padding: .6em .8em;
+  border-radius: .65em;
+}
 .lesson-line-number {
   position: sticky;
   inset-inline-start: 0;

@@ -27,6 +27,7 @@ import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson,
 import { operatorSpacingTip } from './example-spacing.mjs?v=practice-input1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
+import { prepareLessonDisplay } from './course-lesson-display.mjs?v=lesson-tips1';
 import { studyGuidance } from './course-study-guidance.mjs?v=senpai-symbol-tips1';
 import { studyKeyboardSymbol } from './course-keyboard.mjs?v=senpai-history-fixes1';
 const $ = id => document.getElementById(id);
@@ -967,8 +968,8 @@ function renderLessonMaterial() {
   const reference = lessonReference(question), step = lessonStep(question);
   const content = sourceLesson?.step(question) ? sourceLesson.material(question) : demoMaterial?.get(reference?.questionId)?.cloneNode(true);
   if (productionCourse && step && content) {
-    for (const label of content.querySelectorAll('.lesson-example-output > .lesson-output-label')) label.remove();
-    for (const block of content.querySelectorAll('pre.python:not(.result, .lesson-example-output pre)')) numberLessonLines(block);
+    prepareLessonDisplay(content, productionCourse.unit.id, (button, text) => courseSenpai?.explainCode(button, text));
+    for (const block of content.querySelectorAll('pre.python:not(.result, .lesson-syntax, .lesson-example-output pre)')) numberLessonLines(block);
   }
   $('py21-lesson-material').hidden = !step || !content;
   $('py21-lesson-material').replaceChildren(...(step && content ? [content] : []));
@@ -3050,7 +3051,7 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=exercise-sets1');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=lesson-tips1');
       courseSenpai = createCourseSenpai({
         ...helpOptions, closeMenus, guide: courseSenpaiGuide, exerciseMode, currentRun: () => diagnosticRun()?.runId,
         refreshEditor: () => cm?.refresh(), unitTitle: productionTest.title,
