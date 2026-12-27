@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { createEditorServer } from './serve-pythoneditor.mjs';
+import { exampleActivities } from '../tools/pythoneditor/course-activities-data.mjs';
 import { productionTestUnits } from '../tools/pythoneditor/course-units.mjs';
 
 const { chromium, webkit } = createRequire(import.meta.url)('playwright');
@@ -131,6 +132,23 @@ try {
     assert.deepEqual(await page.locator('#course-unit-menu section a').evaluateAll(nodes => nodes.map(link => link.getAttribute('href'))),
       productionTestUnits.map(item => 'lesson-test-' + item.id + '.html'));
     assert.equal(await page.locator('#topbar').evaluate(bar => document.body.firstElementChild === bar.parentElement), true);
+    const order = await page.locator('#question-list button[data-question]').evaluateAll(nodes => nodes.map(b => b.dataset.question));
+    const examples = exampleActivities[unit.id] ?? [];
+    assert.deepEqual(order.filter(id => id.startsWith('practice-')).sort(), examples.map(x => 'practice-' + x.id).sort());
+    for (const activity of examples) {
+      const id = 'practice-' + activity.id, index = order.indexOf(id);
+      assert.equal(order[index - 1], activity.afterId, id);
+      const row = stepButton(id), group = row.locator('xpath=ancestor::details');
+      if (!(await group.evaluate(element => element.open))) await group.locator('summary').click();
+      await row.click();
+      await page.locator('body[data-course-view="practice"]').waitFor();
+      if (index + 1 < order.length) {
+        const next = page.locator('#course-continue');
+        assert.equal(await next.innerText(), '次のステップへ', id);
+        await next.click({ timeout: 5000 });
+        assert.equal(await stepButton(order[index + 1]).getAttribute('aria-current'), 'true', id);
+      }
+    }
     console.log(unit.id, counts.join('/'), '両方の表示を確認');
   }
   const addition = await openPractice('py11', 'demo-py11-step-4e55b703');

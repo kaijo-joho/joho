@@ -79,6 +79,37 @@ test('配付された読む例題は、Cだけの単元でも練習の一覧に�
   assert.equal(unitPractice(unit,[],[]).some(candidate => candidate.id === item.id), false);
 });
 
+test('関連する演習の版が複数あっても、例題は指定の位置に一度だけ入る', () => {
+  for (const [id, anchor, before] of [
+    ['py23-4','py23b_2-02'], ['py24-2','py24a_1-03'], ['py25-2','py25b_4-01'],
+    ['py31-2','py31b_3-01',true], ['py41-2','py41a_1-01'], ['py44-2','py44a_2-01']
+  ]) {
+    const unit = productionTestUnits.find(u => u.id === id.slice(0,4));
+    const sets = unit.exercises.map(setId => ({ setId, questions:anchor.startsWith(setId)
+      ? [{questionId:'first'}, {questionId:anchor,version:'1'}, {questionId:anchor,version:'2'}, {questionId:'last'}]
+      : [{questionId:'other'}] }));
+    const initial = structuredClone(sets);
+    const item = {id,kind:'exercise',code:'',choices:[]};
+    let available = sets, authorized = [item];
+    const course = Object.assign(Object.create(ProductionCourse.prototype), {
+      unit, host:{sets:() => available}, activities:{items:() => unitPractice(unit,authorized,[])}
+    });
+    const ordered = () => course.exerciseLists.flatMap(s => course.steps(s).map(q => q.questionId));
+    const extra = 'practice-' + id;
+    const owner = sets.find(s => anchor.startsWith(s.setId));
+    assert.deepEqual(course.steps(owner).map(q => q.questionId), ['first',
+      ...(before ? [extra,anchor,anchor] : [anchor,anchor,extra]), 'last']);
+    assert.equal(ordered().filter(q => q === extra).length,1);
+    assert.deepEqual(sets,initial);
+    if (owner !== sets[0]) {
+      available = [sets[0]];
+      assert.deepEqual(ordered(),['other',extra]);
+    }
+    authorized = [];
+    assert.equal(ordered().includes(extra),false);
+  }
+});
+
 const run = (programStdout, rest = {}) => ({
   outcome:'success', truncated:false, code:'', inputs:[], programStdout, ...rest
 });
@@ -192,7 +223,7 @@ test('配付された辞書の比較は入力コードと出力の両方を照�
   const code = 'd = {1: 7}\nprint(d.get(2, 42))\nprint(2 in d)\nprint(d.setdefault(2, 42))\nprint(2 in d)\nprint(d[1])';
   const review = {id:'py34-3',kind:'review',access:'lesson',code,choices:['yes','False・True・7'],answer:1,why:'説明'};
   const item = unitPractice(unit,[review],[]).find(x=>x.id===review.id);
-  assert.equal(item.afterId,'demo-py34-step-03996988');
+  assert.equal(item.afterId,'demo-py34-step-f7db356c');
   const [check] = practiceSteps(item);
   const stdout = '42\nFalse\n42\nTrue\n7\n';
   assert.ok(matchesPracticeStep(check,run(stdout,{code})));

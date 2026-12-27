@@ -1,6 +1,6 @@
 import { hasPreviousExerciseSet, productionTestExerciseRevision, productionTestLessonPage, productionTestLocation,
   productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=checks-1226';
-import { CourseActivities, lessonReviewParent } from './course-activities.mjs?v=checks-1226';
+import { CourseActivities, lessonReviewParent } from './course-activities.mjs?v=sequence-1227';
 import { courseStepId, referenceParent, createCourseStepBadge } from './course-lesson.mjs?v=inline-1226';
 import { questionKey } from './core.mjs';
 
@@ -11,6 +11,16 @@ const exerciseTitle = id => ({ a: 'A 基本問題', b: 'B 応用問題', c: 'C �
 const quizPoints = score => score.score + '/' + score.maxScore + '点';
 const matchesQuestion = (q, target) => (!target.question || q.questionId === target.question) &&
   (!target.version || q.version === target.version);
+
+// 配付された例題の表示位置。採点・提出用の設問一覧は変更しない。
+const exercisePlacement = new Map([
+  ['py23-4', { after: 'py23b_2-02' }],
+  ['py24-2', { after: 'py24a_1-03' }],
+  ['py25-2', { after: 'py25b_4-01' }],
+  ['py31-2', { before: 'py31b_3-01' }],
+  ['py41-2', { after: 'py41a_1-01' }],
+  ['py44-2', { after: 'py44a_2-01' }]
+]);
 
 export function isLegacyColabGrade(grade, now = Date.now()) {
   if (!Number.isInteger(grade) || grade < 4 || grade > 6) return false;
@@ -320,20 +330,43 @@ export class ProductionCourse {
 
   extraSteps(set) {
     const lesson = set.setId === this.lessonId;
-    if (!lesson && set.setId !== this.practiceExerciseSet?.setId) return [];
-    return this.activities.items().filter(item => item.kind === (lesson ? 'example' : 'exercise')).map(activity => ({
-      questionId: 'practice-' + activity.id, title: activity.title, activity,
-      after: lesson ? activity.afterId ?? (set.questions[activity.step - 1] ?? set.questions.at(-1))?.questionId : undefined
-    }));
+    const extras = [];
+    for (const activity of this.activities.items()) {
+      if (activity.kind !== (lesson ? 'example' : 'exercise')) continue;
+      const location = lesson ? { after: activity.afterId } : exercisePlacement.get(activity.id);
+      const anchor = location?.before || location?.after;
+      if (!lesson) {
+        // 対応する設問が未配付なら、従来どおり開けるセットの末尾に置く。
+        const owner = this.exercises.find(s => s.questions.some(q => q.questionId === anchor));
+        if (set.setId !== (owner ?? this.practiceExerciseSet)?.setId) continue;
+      }
+      // 同じ設問の複数の版があるときも、例題は一度だけ表示する。
+      const parent = location?.before
+        ? set.questions.find(q => q.questionId === anchor)
+        : set.questions.findLast(q => q.questionId === anchor);
+      if (lesson && !parent) continue;
+      extras.push({ questionId: 'practice-' + activity.id, title: activity.title, activity,
+        parent, before: !!location?.before });
+    }
+    return extras;
+  }
+
+  // 左の一覧・進捗一覧・前後移動で同じ順序を使う。
+  insertExamples(items, extras, questionOf = item => item) {
+    if (!extras.length) return items;
+    return items.flatMap(item => {
+      const related = extras.filter(extra => questionOf(extra).parent === questionOf(item));
+      return [...related.filter(extra => questionOf(extra).before), item,
+        ...related.filter(extra => !questionOf(extra).before)];
+    });
   }
 
   steps(set, { includeReferences = false } = {}) {
     if (!set) return [];
     const extras = this.extraSteps(set);
-    return set.setId === this.lessonId
-      ? set.questions.filter(q => includeReferences || !referenceParent(q.questionId))
-        .flatMap(question => [question, ...extras.filter(step => step.after === question.questionId)])
-      : [...set.questions, ...extras];
+    const questions = set.setId === this.lessonId && !includeReferences
+      ? set.questions.filter(q => !referenceParent(q.questionId)) : set.questions;
+    return [...this.insertExamples(questions, extras), ...extras.filter(q => !q.parent)];
   }
 
   makeTabs() {
@@ -502,11 +535,15 @@ export class ProductionCourse {
       const sets = tab === 'lesson' ? [this.lesson].filter(Boolean) : this.exerciseLists;
       const remembered = this.host.position(tab) || this.host.position();
       const wanted = target.set || (!target.question && remembered?.set);
-      const set = sets.find(item => item.setId === wanted) ||
+      // 移動前のリンク・前回位置も例題IDで解決する。セットを明示したタブ操作は優先する。
+      const requested = target.question || (target.set ? undefined : remembered?.question);
+      const practiceSet = tab === 'exercises' && requested?.startsWith('practice-') &&
+        sets.find(item => this.extraSteps(item).some(step => step.questionId === requested));
+      const set = practiceSet || sets.find(item => item.setId === wanted) ||
         (!target.set && sets.find(item => target.question && this.steps(item).some(q => q.questionId === target.question))) ||
         (!target.set && sets[0]);
       if (set) {
-        const position = target.question || target.version ? target :
+        const position = practiceSet ? { question: requested } : target.question || target.version ? target :
           this.host.position(set.setId) || (remembered?.set === set.setId ? remembered : {});
         const steps = this.steps(set, { includeReferences: true });
         const resolved = tab === 'lesson' ? { ...position, question: courseStepId(position.question) } : position;
@@ -581,19 +618,19 @@ export class ProductionCourse {
     if (this.tab === 'exercises') this.host.position(set.setId, target);
     if (updateURL) this.updateURL(target);
 
-    const lastStep = steps.at(-1);
-    const last = lastStep && matchesQuestion(lastStep, target);
+    const index = steps.findIndex(q => matchesQuestion(q, target));
+    const next = index >= 0 ? steps[index + 1] : undefined;
+    const last = index >= 0 && !next;
     const nextSet = this.exercises.find(item => this.unit.exercises.indexOf(item.setId) > this.unit.exercises.indexOf(set.setId));
     const nextTab = this.tab === 'lesson' && (this.unit.exercises.length || this.practiceExerciseSet)
       ? 'exercises' : this.unit.quizzes.length ? 'quiz' : null;
     const nextExercise = this.tab === 'exercises' && nextSet;
     const continueButton = $('course-continue');
     continueButton.classList.remove('primary');
-    if (step.activity?.afterId && !last) {
-      const next = steps[steps.findIndex(q => q.questionId === step.questionId) + 1];
+    if (next && (step.activity || (this.tab === 'exercises' && next.activity))) {
       $('course-next-activity').hidden = false;
-      continueButton.textContent = '次のステップへ';
-      continueButton.onclick = () => this.open('lesson', { set: set.setId, question: next.questionId });
+      continueButton.textContent = this.tab === 'lesson' ? '次のステップへ' : next.activity ? '次の例題へ' : '次の問題へ';
+      continueButton.onclick = () => this.open(this.tab, { set: set.setId, question: next.questionId, version: next.version });
       return;
     }
     $('course-next-activity').hidden = !last || !(nextExercise || nextTab);

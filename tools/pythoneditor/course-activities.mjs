@@ -1,4 +1,4 @@
-import { exampleActivities } from './course-activities-data.mjs?v=checks-1226';
+import { exampleActivities } from './course-activities-data.mjs?v=sequence-1227';
 import { createSandbox } from './course-sandbox.mjs?v=checks-1226';
 import { allowCheckPreview, bindCheckKeys, matchesPracticeStep, practiceQuestions, practiceSteps } from './course-practice-checks.mjs?v=checks-1226';
 import { highlightPythonExample } from './python-syntax.mjs?v=20261218-lesson-code1';
@@ -18,7 +18,7 @@ function button(label, click) {
 }
 
 const reviewPlacement = new Map([
-  ['py34-3', 'demo-py34-step-03996988'],
+  ['py34-3', 'demo-py34-step-f7db356c'],
   ['py46-3', 'demo-py46-step-4b157297']
 ]);
 export function lessonReviewParent(unitId, questionId) {
@@ -68,7 +68,7 @@ export function unitPractice(unit, authorized, quizzes) {
   }
   // 同じ位置に並ぶ例題では、最初の分割を読んでから比較回数を調べる。
   return items.sort((a, b) => Number(b.id === 'py46-3') - Number(a.id === 'py46-3') ||
-    Number(a.optional) - Number(b.optional) || (a.step ?? 0) - (b.step ?? 0));
+    Number(!!a.optional) - Number(!!b.optional));
 }
 
 function appendTrial(history, result, number) {

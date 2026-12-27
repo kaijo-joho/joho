@@ -1651,12 +1651,11 @@ function selectSet(set, selected, preserveCurrent=false) {
       lesson ? py21LessonGroups(set.questions) : questionGroups(set.questions);
   const extras = (productionCourse?.extraSteps(set) ?? []).map(question => ({ question, title: question.title }));
   for (const group of groups) {
-    const items = lesson && extras.length ? group.items.flatMap(item => [
-      item, ...extras.filter(extra => extra.question.after === item.question.questionId)
-    ]) : group.items;
+    const items = extras.length ? productionCourse.insertExamples(group.items, extras, item => item.question) : group.items;
     $('question-list').append(buildQuestionGroup({ ...group, items }, 3, !!productionCourse && lesson));
   }
-  if (!lesson && extras.length) $('question-list').append(buildQuestionGroup({ title: '例題', items: extras }));
+  const standalone = extras.filter(item => !item.question.parent);
+  if (standalone.length) $('question-list').append(buildQuestionGroup({ title: '例題', items: standalone }));
   if (preserveCurrent) { updateProgress(); cloudPanel?.render(); }
   else {
     const first = lesson ? set.questions.find(q => !isOptionalLessonStep(q) &&
@@ -3217,7 +3216,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry, assessment] = await Promise.all([
-        import('./production-course.mjs?v=checks-1226'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
+        import('./production-course.mjs?v=sequence-1227'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
         import('./local-assessment.mjs?v=intro-1226')
       ]);
       studyResults = assessment.studyResults;

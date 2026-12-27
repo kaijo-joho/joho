@@ -2,7 +2,7 @@
 export const exampleActivities = {
   "py11": [
     {
-      "step": 16,
+      "afterId": "demo-py11-step-8102612a",
       "task": "括弧の中の商と余りを先に求め、4 × 商 + 余りで元の数に戻るか確かめましょう。",
       "code": "4 * (-9 // 4) + (-9 % 4)",
       "id": "py11-1",
@@ -71,7 +71,7 @@ export const exampleActivities = {
   ],
   "py21": [
     {
-      "step": 7,
+      "afterId": "demo-py21-greater",
       "task": "合言葉は半角小文字の blue です。変数 word の値を変え、角括弧の中の文字列と判定結果を比べましょう。",
       "code": "word = \"blue\"\nprint(\"[\" + word + \"]\")\nif word == \"blue\":\n    print(\"はい\")\nelse:\n    print(\"いいえ\")",
       "why": "== は文字列が同じとき、!= は違うときに真になります。大文字と小文字や、末尾の半角スペースも区別します。",
@@ -120,7 +120,7 @@ export const exampleActivities = {
       ]
     },
     {
-      "step": 13,
+      "afterId": "demo-py21-and",
       "task": "and でつないだ13歳以上と20歳未満の条件を読み、どちらも満たす年齢を考えましょう。",
       "code": "age = 13\nprint(age >= 13 and age < 20)",
       "id": "py21-4",
@@ -152,7 +152,7 @@ export const exampleActivities = {
       ]
     },
     {
-      "step": 8,
+      "afterId": "demo-py21-elif",
       "task": "if と elif を上からどの順で調べるかを読み、1から10までの整数が色ごとに何個に分かれるか考えましょう。",
       "code": "n = 2\nif n <= 2:\n    print(\"赤\")\nelif n <= 5:\n    print(\"青\")\nelse:\n    print(\"緑\")",
       "id": "py21-5",
@@ -187,7 +187,7 @@ export const exampleActivities = {
   ],
   "py22": [
     {
-      "step": 2,
+      "afterId": "demo-py22-loop-counter",
       "task": "見本のコードを読み、初期値ごとに画面に表示される内容を選びましょう。",
       "code": "i = 10\nwhile i <= 5:\n    print(i)\n    i = i + 1\nprint(\"終了\", i)",
       "id": "py22-1",
@@ -221,7 +221,7 @@ export const exampleActivities = {
   ],
   "py23": [
     {
-      "step": 4,
+      "afterId": "demo-py23-step-3c7ff495",
       "task": "空行を境に上半分と下半分のコードを比べ、a を表示する前後のどちらで条件を調べているか追いましょう。",
       "code": "a = 101\nwhile a <= 100:\n    print(a, end=\" \")\n    a = a * 2 + 1\nprint(a)\n\na = 101\nwhile True:\n    print(a, end=\" \")\n    a = a * 2 + 1\n    if a > 100:\n        break\nprint(a)",
       "id": "py23-1",
@@ -255,7 +255,7 @@ export const exampleActivities = {
   ],
   "py24": [
     {
-      "step": 7,
+      "afterId": "demo-py24-step-7c65e471",
       "task": "range の始点・終了値・刻みを読み、ループの中と外の表示を区別しましょう。",
       "code": "for i in range(5, 1, 1):\n    print(i)\nprint(\"終了\")",
       "id": "py24-1",
@@ -289,7 +289,7 @@ export const exampleActivities = {
   ],
   "py25": [
     {
-      "step": 2,
+      "afterId": "demo-py25-step-24b86247",
       "task": "外側の i が変わると内側の繰り返し回数がどうなるか、print の位置と合わせて考えましょう。",
       "code": "for i in range(1, 6):\n    for j in range(i):\n        print(\"*\", end=\"\")\n    print()",
       "id": "py25-1",
@@ -323,7 +323,7 @@ export const exampleActivities = {
   ],
   "py31": [
     {
-      "step": 14,
+      "afterId": "demo-py31-step-0435b9d8",
       "task": "同じ得点から始める2つのループを読み、どこに値を代入しているか比べましょう。",
       "code": "scores = [82, 64, 91, 70]\nfor x in scores:\n    x = x + 5\nprint(scores)\n\nscores = [82, 64, 91, 70]\nfor i in range(len(scores)):\n    scores[i] = scores[i] + 5\nprint(scores)",
       "id": "py31-1",
@@ -357,7 +357,7 @@ export const exampleActivities = {
   ],
   "py32": [
     {
-      "step": 5,
+      "afterId": "demo-py32-step-66735364",
       "task": "関数の中で表示した数と、呼び出し元に戻って次の計算に使える値を見分けましょう。",
       "code": "def show_area(base, height):\n    print(base * height / 2)\n\ndef area(base, height):\n    return base * height / 2\n\na = show_area(8, 3)\nb = area(8, 3)\nprint(b)\nprint(a, b)",
       "id": "py32-1",
@@ -391,7 +391,7 @@ export const exampleActivities = {
   ],
   "py33": [
     {
-      "step": 9,
+      "afterId": "demo-py33-step-2181de84",
       "task": "内側のループがどの行の長さを調べているかに注目し、表示される値の個数を考えましょう。",
       "code": "rows = [[8], [6, 3], [5, 4, 2]]\nfor i in range(len(rows)):\n    print(i + 1, \"行目\", end=\" \")\n    for j in range(len(rows[i])):\n        print(rows[i][j], end=\" \")\n    print()",
       "id": "py33-1",
@@ -425,8 +425,8 @@ export const exampleActivities = {
   ],
   "py34": [
     {
-      "step": 19,
-      "task": "土日の料金を基に、平日を2割引にします。辞書から区分と料金を取り出す処理を読みましょう。",
+      "afterId": "demo-py34-step-950709b0",
+      "task": "土日の料金を基に、平日を2割引にします。prices.items() を使うと、キーと値を組にして順に取り出せます。for 文で name に区分、price に料金が入ることに注目しましょう。",
       "code": "prices = {\"幼児\": 0, \"小人\": 5000, \"中人\": 7000, \"一般\": 8400}\nprint(prices.items())\nfor name, price in prices.items():\n    print(name, int(price * 0.8), price)",
       "id": "py34-1",
       "kind": "example",
@@ -459,7 +459,7 @@ export const exampleActivities = {
   ],
   "py41": [
     {
-      "step": 4,
+      "afterId": "demo-py41-step-fbdf499a",
       "task": "先頭から探すコードを読み、一致した位置の添字と、そこまでに調べた回数を区別しましょう。",
       "code": "values = [8, 11, 4, 13, 7]\ntarget = 4\nindex = -1\ncount = 0\nfor i in range(len(values)):\n    count += 1\n    if values[i] == target:\n        index = i\n        break\nprint(index, count)",
       "id": "py41-1",
@@ -493,7 +493,7 @@ export const exampleActivities = {
   ],
   "py42": [
     {
-      "step": 5,
+      "afterId": "demo-py42-step-bebfc663",
       "task": "昇順と降順で、中央の値を見た後に右側と左側のどちらを残すか考えましょう。",
       "code": "data = [2, 5, 9, 14, 20, 27, 35]\ntarget = 18\nleft = 0\nright = len(data) - 1\nwhile left <= right:\n    mid = (left + right) // 2\n    print(left, mid, right, data[mid])\n    if data[mid] == target:\n        break\n    if data[mid] < target:\n        left = mid + 1\n    else:\n        right = mid - 1\nprint(\"終了時の両端\", left, right)",
       "id": "py42-1",
@@ -527,7 +527,7 @@ export const exampleActivities = {
   ],
   "py43": [
     {
-      "step": 10,
+      "afterId": "demo-py43-step-6388aec5",
       "title": "1周で交換がなければ終了",
       "task": "末尾から左へ比較し、1周で一度も交換しなければ終了します。比較と交換を別々に数えます。",
       "code": "a = [1, 2, 3, 4, 5, 6, 7, 8]\nearly = True\nchecks = 0\nswaps = 0\nfor i in range(len(a) - 1):\n    changed = False\n    for j in range(len(a) - 1, i, -1):\n        checks += 1\n        if a[j - 1] > a[j]:\n            a[j - 1], a[j] = a[j], a[j - 1]\n            swaps += 1\n            changed = True\n    if early and not changed:\n        break\nprint(a, checks, swaps)",
@@ -593,7 +593,7 @@ export const exampleActivities = {
   ],
   "py44": [
     {
-      "step": 5,
+      "afterId": "demo-py44-step-b3d7e4ac",
       "task": "選択ソートの各周で、最小値の位置が変わるかを追い、比較と交換を分けて数えましょう。",
       "code": "a = [4, 2, 4, 1, 2]\nchecks = 0\nswaps = 0\nfor i in range(len(a) - 1):\n    pos = i\n    for j in range(i + 1, len(a)):\n        checks += 1\n        if a[j] < a[pos]:\n            pos = j\n    if pos != i:\n        a[i], a[pos] = a[pos], a[i]\n        swaps += 1\n    print(i, pos, pos != i, a)\nprint(\"比較・交換\", checks, swaps)",
       "id": "py44-1",
@@ -627,7 +627,7 @@ export const exampleActivities = {
   ],
   "py45": [
     {
-      "step": 6,
+      "afterId": "demo-py45-step-effd8840",
       "task": "最初の4をA、後の4をBとして区別します。挿入ソートで同点の順と、要素を右へずらす回数を追いましょう。",
       "code": "a = [2, 4, 1, 4, 3]\nmoves = 0\nfor i in range(1, len(a)):\n    value = a[i]\n    j = i - 1\n    while j >= 0 and a[j] > value:\n        a[j + 1] = a[j]\n        moves += 1\n        j -= 1\n    a[j + 1] = value\n    print(i, a, moves)",
       "id": "py45-1",
@@ -661,7 +661,7 @@ export const exampleActivities = {
   ],
   "py46": [
     {
-      "step": 5,
+      "afterId": "demo-py46-step-4b157297",
       "title": "ピボットとの比較を数える",
       "task": "位置交換版で値とピボットを比べる回数を数えます。左と右の走査が止まる比較も含め、添字同士の比較は除きます。",
       "code": "def sort_count(a, start, end):\n    if start >= end:\n        return 0\n    pivot = a[(start + end) // 2]\n    left = start\n    right = end\n    count = 0\n    while left <= right:\n        while True:\n            count += 1\n            if a[left] >= pivot:\n                break\n            left += 1\n        while True:\n            count += 1\n            if a[right] <= pivot:\n                break\n            right -= 1\n        if left <= right:\n            a[left], a[right] = a[right], a[left]\n            left += 1\n            right -= 1\n    count += sort_count(a, start, right)\n    count += sort_count(a, left, end)\n    return count\n\ndata = [5, 5]\nchecks = sort_count(data, 0, len(data) - 1)\nprint(data, checks)",
@@ -705,7 +705,7 @@ export const exampleActivities = {
   ],
   "py51": [
     {
-      "step": 11,
+      "afterId": "demo-py51-step-9e1dc0fd",
       "title": "0から1までを何点に分けるか",
       "task": "刻み幅を指定する arange と、点の個数を指定する linspace を比べます。各行に個数、末尾、配列全体を表示します。",
       "code": "import numpy as np\n\na = np.arange(0, 1, 0.1)\nb = np.linspace(0, 1, 11)\nprint(len(a), a[-1], a)\nprint(len(b), b[-1], b)\n\nc = np.arange(0.1, 0.4, 0.1)\nprint(len(c), c[-1], c)",
@@ -737,7 +737,7 @@ export const exampleActivities = {
   ],
   "py52": [
     {
-      "step": 5,
+      "afterId": "demo-py52-step-2c4a816e",
       "title": "時刻5を何歩で計算するか",
       "task": "一次反応で最初の量を100、単位時間あたりの減少割合を0.4とします。時刻5での基準値は式から直接求めた約13.5335です。",
       "code": "import math\n\nk = 0.4\nreference = 100 * math.exp(-k * 5)\nprint(\"基準値\", round(reference, 4))\nfor dt in [1, 0.5, 0.2]:\n    amount = 100\n    steps = round(5 / dt)\n    for i in range(steps):\n        amount -= k * amount * dt\n    print(dt, steps, round(amount, 4), round(abs(amount - reference), 4))",
@@ -769,7 +769,7 @@ export const exampleActivities = {
   ],
   "py53": [
     {
-      "step": 5,
+      "afterId": "demo-py53-step-23470b8c",
       "title": "円周率の推定値のばらつき",
       "task": "同じ点数で3回ずつ推定します。1回ごとに新しい点を打ち、点数、3つの推定値、最大値と最小値の差を記録しましょう。",
       "code": "import random\n\nfor n in [100, 1000, 10000]:\n    results = []\n    for trial in range(3):\n        inside = 0\n        for i in range(n):\n            x = random.random()\n            y = random.random()\n            if x * x + y * y <= 1:\n                inside += 1\n        results.append(4 * inside / n)\n    print(n, results, round(max(results) - min(results), 4))",
