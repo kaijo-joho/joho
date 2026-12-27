@@ -18,7 +18,7 @@ const earnedStar = page.locator('#course-example-check .py21-check-star[data-com
 const markedSteps = {
   py12: { counts: [13, 0], id: 'e603fd45', label: '応用' },
   py13: { counts: [6, 4], id: '4d7bc64b', label: '発展' },
-  py31: { counts: [1, 0], id: '7ee31666', label: '応用' }
+  py31: { counts: [1, 1], id: '7ee31666', label: '応用' }
 };
 async function openPractice(unit, id) {
   await page.goto(site.url + 'production-test-' + unit + '.html?question=' + id);
@@ -165,6 +165,17 @@ try {
       assert.match(await material.locator('pre.python code').first().textContent(), /print\(bmi\)/);
     }
     const marked = markedSteps[unit.id];
+    if (unit.id === 'py31') {
+      assert.deepEqual(counts, [3, 15, 12]);
+      assert.ok(titles.includes('リストを作成して表示する'));
+      assert.ok(!titles.includes('リストの定義') && !titles.includes('リストとfor文'));
+      await chooseStep('demo-py31-step-6240abea');
+      const labels = await material.locator('svg text').allTextContents();
+      assert.ok(labels.includes('numbers = [24, 83, 64, 37, 19]') && labels.includes('number = 24'));
+      assert.deepEqual(labels.slice(-5), ['[0]', '[1]', '[2]', '[3]', '[4]']);
+      await openPractice('py31', 'demo-py31-step-a9b16c9d');
+      assert.equal(await page.locator('#question-title .course-step-badge').textContent(), '発展');
+    }
     const badges = page.locator('#question-list .course-step-badge');
     assert.deepEqual(await badges.evaluateAll(nodes => [
       nodes.filter(node => node.textContent === '応用').length,

@@ -1,7 +1,7 @@
 import { hasPreviousExerciseSet, productionTestExerciseRevision, productionTestLessonPage, productionTestLocation,
-  productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=py25-1227';
+  productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=py31-1227';
 import { CourseActivities, lessonReviewParent } from './course-activities.mjs?v=loops-1227';
-import { courseStepId, referenceParent, createCourseStepBadge } from './course-lesson.mjs?v=py25-1227';
+import { courseStepId, referenceParent, createCourseStepBadge } from './course-lesson.mjs?v=py31-1227';
 import { questionKey } from './core.mjs';
 
 const $ = id => document.getElementById(id);
@@ -541,6 +541,14 @@ export class ProductionCourse {
       if (tab === 'exercises' && ['py24', 'py25'].includes(this.unit.id) && requested === 'practice-' + this.unit.id + '-2') {
         const set = sets.find(item => item.setId === this.unit.id + 'c');
         const question = set?.questions.find(q => q.questionId === set.setId + '_1-01');
+        if (question) {
+          this.host.openQuestion(set, question);
+          return;
+        }
+      }
+      if (tab === 'exercises' && this.unit.id === 'py31' && requested === 'practice-py31-2') {
+        const set = sets.find(item => item.setId === 'py31b');
+        const question = set?.questions.find(q => q.questionId === 'py31b_3-count');
         if (question) {
           this.host.openQuestion(set, question);
           return;

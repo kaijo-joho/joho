@@ -6,6 +6,9 @@ const isId = value => typeof value === 'string' && /^[0-9a-f]{32}$/.test(value);
 const byTime = (a,b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id);
 const byScore = (a,b) => b.score - a.score || byTime(a,b);
 const invalid = () => new Error('採点履歴を照合できません。控えを残しているので、再接続してください。');
+// 同じ設問・教材版で明示された旧採点だけ、未送信の再試行と履歴の照会に使える。
+const matchesPolicy = (policy, hash) => typeof hash === 'string' &&
+  (policy?.policyHash === hash || policy?.study?.compatiblePolicyHashes?.includes(hash));
 const hasPoints = policy => policy?.checks.some(check => check.points > 0);
 export const gradedQuestions = (set, client) => set.questions.filter(q => q.kind !== 'observation' && hasPoints(client.policy(q)));
 
@@ -75,7 +78,7 @@ export class ExerciseGrades {
       if (!isId(answer?.requestId) || key !== prefix + answer.requestId || answer.scopeId !== this.client.session.scopeId) throw invalid();
       const q = this.sets.get(setId).questions.find(q => questionKey(q) === questionKey(answer));
       // Keep other editions' unsent attempts in their original workspace.
-      if (!q || this.client.policy(q)?.policyHash !== answer.policyHash) continue;
+      if (!q || !matchesPolicy(this.client.policy(q), answer.policyHash)) continue;
       const result = await this.rpc(setId, 'grade', {answer, workVersion});
       if (result.id !== answer.requestId || storage.getItem(key) !== body) throw invalid();
       storage.removeItem(key);
@@ -88,7 +91,7 @@ export class ExerciseGrades {
     if (!Array.isArray(rows)) throw invalid();
     for (const row of rows) {
       const q = this.sets.get(setId).questions.find(q => questionKey(q) === questionKey(row));
-      if (!q || !isId(row.id) || seen.has(row.id) || this.client.policy(q)?.policyHash !== row.policyHash ||
+      if (!q || !isId(row.id) || seen.has(row.id) || !matchesPolicy(this.client.policy(q), row.policyHash) ||
           !Number.isFinite(row.score) || row.score < 0 || row.score > 1 || !Number.isFinite(row.earned) ||
           !Number.isFinite(row.total) || row.earned < 0 || row.total < row.earned || typeof row.submitted !== 'boolean' ||
           !Number.isInteger(row.starEarned) || row.starEarned < 0 || row.starEarned > row.starTotal ||

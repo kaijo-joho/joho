@@ -557,3 +557,31 @@ test('複数行の動作確認は先頭から最終行までを照合し、同�
   const excess = {runs:[{inputs:['0'],lines:['x',...samples[0]]}]};
   assert.throws(()=>evaluateAssessment(policy,input(code,'',{evidence:excess})));
 });
+
+test('all-output は同じコードで全入力が正しいときだけ出力点を付ける', () => {
+  const policy = compileAssessment(snapshot(['exact-output: 10'], {target:'output'}));
+  const code = 'print(int(input()) * 2)';
+  const cases = [5,2,3,4].map(value => ({id:'n'+value, value, label:String(value),
+    lines:[[studyOutputHash(String(2*value))]]}));
+  const credit = [{id:policy.checks[1].id,mode:'all-output',cases:cases.map(c=>c.id)}];
+  const seal = p => {
+    delete p.policyHash;
+    p.policyHash = assessmentCodeHash(assessmentCanonical(p));
+    return validateAssessmentPolicy(p);
+  };
+  policy.study = {cases,credit,compatiblePolicyHashes:[policy.policyHash]};
+  seal(policy);
+  const runs = cases.map(({value}) => ({code, outcome:'success', truncated:false,
+    inputs:[{value:String(value)}], stdout:String(2*value)}));
+  for (const [trials, expected] of [[[],false], [runs.slice(0,1),false],
+    [[...runs.slice(0,3),runs[0]],false], [[...runs.slice(0,3),{...runs[3],code:code+' '}],false],
+    [[...runs.slice(0,3),{...runs[3],stdout:'10'}],false], [runs.toReversed(),true]]) {
+    const {evidence} = studyResults(policy.study,trials,code);
+    const request = input(code,'10',{evidence});
+    const result = evaluateAssessment(policy,request);
+    assert.equal(result.checks[1].passed,expected);
+    assert.deepEqual(plain(ctx.PythonEditorLocalAssessment.evaluate(policy,request)),result);
+  }
+  assert.throws(()=>seal({...policy, study:{...policy.study,compatiblePolicyHashes:['invalid']}}));
+  assert.throws(()=>seal({...policy, study:{...policy.study,credit:[{...credit[0],id:policy.checks[0].id}]}}));
+});

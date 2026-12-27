@@ -68,3 +68,16 @@ test('2-5 の修正後の採点は3件。雛形の確認を含む評価設定は
   assert.ok(!guidedInputs(q, {cases: cases.toReversed()}));
   assert.ok(!guidedInputs({...q, version:'v0'}, {cases}));
 });
+
+test('3-1は出力を4件で採点する探索と、3件の集計だけを入力タブにする', () => {
+  const search = {setId:'py31a', questionId:'py31a_2-03', version:'py31-review-20261219-v1'};
+  const cases = [55,58,87,99].map(value => ({value}));
+  const credit = [{mode:'all-output'}];
+  assert.ok(guidedInputs(search, {cases, credit}));
+  assert.ok(!guidedInputs(search, {cases, credit:[]}));
+  assert.ok(!guidedInputs(search, {cases:cases.slice(0,3), credit}));
+  const count = {setId:'py31b', questionId:'py31b_3-count', version:'py31b-count-20261227-v1'};
+  const lists = ['mixed','empty','repeated'].map((id, i) => ({id, inputs:[String(i+1)]}));
+  assert.ok(guidedInputs(count, {cases:lists}));
+  assert.ok(!guidedInputs({...count,questionId:'py31b_3-01'}, {cases:lists}));
+});

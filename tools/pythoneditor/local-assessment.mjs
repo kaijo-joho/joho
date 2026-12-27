@@ -607,7 +607,11 @@ function matchingStudyInput(item, run) {
 const maxStudyLines = 6;
 
 function validateStudy(study, checks) {
-  only(study, ['cases', 'credit', 'starter']);
+  only(study, ['cases', 'credit', 'starter', 'compatiblePolicyHashes']);
+  const hashes = study.compatiblePolicyHashes;
+  need(hashes === undefined || (Array.isArray(hashes) && hashes.length > 0 && hashes.length <= 16 &&
+    new Set(hashes).size === hashes.length && hashes.every(hash => typeof hash === 'string' && HASH.test(hash))),
+    '旧採点基準の設定を確認してください。');
   need(study.starter === undefined || typeof study.starter === 'string' && HASH.test(study.starter), '雛形の設定を確認してください。');
   need(Array.isArray(study.cases) && study.cases.length > 0 && study.cases.length <= 16 &&
     Array.isArray(study.credit) && study.credit.length <= checks.length, '動作確認の設定を確認してください。');
@@ -635,8 +639,8 @@ function validateStudy(study, checks) {
   for (const rule of study.credit) {
     only(rule, ['id', 'mode', 'cases', 'label']);
     const check = checks.find(check => check.id === rule.id);
-    need(check && !credited.has(rule.id) && ['any-output', 'all-alternative', 'all-results'].includes(rule.mode) &&
-      (rule.mode === 'any-output' ? check.kind === 'output' : ['code','line'].includes(check.kind)) &&
+    need(check && !credited.has(rule.id) && ['any-output', 'all-output', 'all-alternative', 'all-results'].includes(rule.mode) &&
+      (['any-output', 'all-output'].includes(rule.mode) ? check.kind === 'output' : ['code','line'].includes(check.kind)) &&
       (rule.label === undefined || boundedText(rule.label, 100).trim().length) &&
       Array.isArray(rule.cases) && rule.cases.length > 0 && new Set(rule.cases).size === rule.cases.length &&
       rule.cases.every(id => ids.has(id) && !practiceOnly.has(id)), '動作確認と配点の対応を確認してください。');

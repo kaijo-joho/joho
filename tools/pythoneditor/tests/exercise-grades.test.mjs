@@ -112,3 +112,21 @@ test('単一式に移行したセットでは採点履歴の照会も版別に�
     await new ExerciseGrades(fake,()=>true).load(setId);
   }
 });
+
+test('carry only the declared prior grading policy through retry and set history', async () => {
+  const c = client(), book = new ExerciseGrades(c,()=>true);
+  c.call = async () => { throw new Error('offline'); };
+  await assert.rejects(book.record(q,{version:'retry'},{...q,code:'x'}),/offline/);
+  c.policy = () => ({...policy(),policyHash:'current',study:{compatiblePolicyHashes:['rules']}});
+  const old = grade(9,3);
+  c.call = async (_,body) => {
+    if (body.op === 'list') return {...response,rows:[old,grade(10,2,{policyHash:'current'})]};
+    assert.equal(body.answer.policyHash,'rules');
+    return {...response,id:key(9)};
+  };
+  const plan = await book.sync(q.setId);
+  assert.equal(plan.targets[0].best.id,old.id);
+  assert.equal(c.storage.keys().length,0);
+  c.call = async () => ({...response,rows:[grade(11,3,{policyHash:'other'})]});
+  await assert.rejects(book.load(q.setId),/照合/);
+});

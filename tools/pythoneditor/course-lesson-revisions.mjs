@@ -662,13 +662,54 @@ const reviseUnit = {
     const introduction = step('6240abea');
     blockMatching(introduction, 'p', node => text(node).startsWith('リストとは'))?.replaceChildren(
       'リストは、複数の値を順序付きでまとめられる Python のデータ型です。中に入っている値を要素と呼びます。');
+    const diagram = blockMatching(introduction, 'figure')?.querySelector('svg');
+    const numbers = [24, 83, 64, 37, 19];
+    const labels = [...(diagram?.querySelectorAll('text') ?? [])];
+    const label = value => labels.find(node => text(node) === value);
+    const cells = numbers.map((_, i) => label('値' + (i + 1)));
+    const caption = diagram?.querySelector('text[y="320"]');
+    const single = label('1つの値'), note = label('仕切りのない箱');
+    if (single && note && caption && cells.every(Boolean)) {
+      diagram.querySelector('desc')?.replaceChildren(
+        'number の値は整数の24です。numbers は左から24、83、64、37、19を格納したリストで、インデックスは順に0、1、2、3、4です。');
+      single.textContent = '24';
+      note.textContent = '整数';
+      caption.textContent = 'numbers = [24, 83, 64, 37, 19]';
+      const left = caption.cloneNode(false);
+      left.setAttribute('x', '220');
+      left.textContent = 'number = 24';
+      diagram.append(left);
+      cells.forEach((cell, index) => {
+        const subscript = cell.cloneNode(false);
+        cell.setAttribute('y', '158');
+        cell.setAttribute('class', 'concept-diagram__text concept-diagram__text--large');
+        cell.textContent = String(numbers[index]);
+        subscript.setAttribute('y', '228');
+        subscript.setAttribute('class', 'concept-diagram__text concept-diagram__text--small concept-diagram__muted');
+        subscript.textContent = '[' + index + ']';
+        diagram.append(subscript);
+      });
+    }
     blockMatching(introduction, 'p', node => text(node).startsWith('int型やbool型'))?.replaceChildren(
-      '図の仕切りには、左から要素が入ります。「値1」は先頭の要素で、指定するときのインデックスは0です。');
-    blockMatching(step('10b970de'), 'p')?.replaceChildren(
-      '要素をカンマで区切り、角括弧 ', inline('[ ]'), ' で囲みます。', inline('[]'),
-      ' は要素が0個の空のリストです。');
+      '左の ', inline('number'), ' には整数の24を、右の ', inline('numbers'), ' には5個の整数をまとめたリストを代入しています。',
+      '各要素の下の番号は、位置を表すインデックスです。先頭の24が0番、末尾の19が4番です。');
+    const display = step('1b683054');
+    if (display) {
+      display.question.title = 'リストを作成して表示する';
+      blockMatching(display, 'p')?.replaceChildren(
+        '要素をカンマで区切り、角括弧 ', inline('[ ]'), ' で囲むとリストを作れます。', inline('[]'),
+        ' は要素が0個の空のリストです。');
+      display.blocks.splice(display.blocks.indexOf(display.sample), 0, element('p',
+        '図と同じ5個の整数をリストにして ', inline('numbers'), ' に代入し、',
+        inline('print(numbers)'), ' でリスト全体を表示してみましょう。'));
+    }
 
     const positive = step('9f991c55'), negative = step('a9b16c9d');
+    if (positive) positive.question.title = 'インデックスを指定して要素を取得する';
+    if (negative) {
+      negative.question.title = '負のインデックスで要素を取得する';
+      negative.difficulty = 'extension';
+    }
     const negativeIntro = blockMatching(positive, 'p', node => text(node).startsWith('インデックス番号に'));
     if (negative && negativeIntro) {
       positive.blocks.splice(positive.blocks.indexOf(negativeIntro), 1);

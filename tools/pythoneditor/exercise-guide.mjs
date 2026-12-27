@@ -72,8 +72,17 @@ export function createBlankGuide(box, textarea) {
 }
 
 export function guidedInputs(question, study) {
+  if (question.setId === 'py31a' && question.questionId === 'py31a_2-03') {
+    return question.version === 'py31-review-20261219-v1' &&
+      study?.cases?.map(item => item.value).join() === '55,58,87,99' &&
+      study.credit?.some(rule => rule.mode === 'all-output') === true;
+  }
   if (!study?.cases?.every(item => item.inputs?.length)) return false;
   const cases = study.cases.map(item => item.id).join();
+  if (question.setId === 'py31b' && question.questionId === 'py31b_3-count') {
+    return question.version === 'py31b-count-20261227-v1' && cases === 'mixed,empty,repeated' &&
+      study.cases.map(item => item.inputs.join()).join() === '1,2,3';
+  }
   if (question.setId === 'py25c' && question.questionId === 'py25c_1-01') {
     return question.version === 'py25c-1-20261227-v1' && cases === 'square,multiple,prime' &&
       study.cases.map(item => item.inputs.join()).join() === '25,27,29';
@@ -94,7 +103,7 @@ export function createInputChecks(tabs, panel, star, onSelect) {
   summary.textContent = '修正前の27の出力を見る（採点外）';
   const trace = document.createElement('pre');
   comparison.append(summary, trace);
-  const labels = ['①', '②', '③', '自由入力'];
+  let labels = [];
   bindCheckKeys(tabs);
   function paint() {
     for (const tab of tabs.children) {
@@ -120,7 +129,8 @@ export function createInputChecks(tabs, panel, star, onSelect) {
     } else if (preparation?.starter) {
       text = labels[active] + ' 入力 ' + item.inputs[0] + '　雛形のままでは★は付きません。コードを修正して実行しましょう。';
     } else {
-      text = labels[active] + ' ▶で「' + item.inputs.join(' → ') + '」を自動入力します。' +
+      text = labels[active] + ' ' + (item.label?.startsWith('data = ') ? item.label + '　' : '') +
+        '▶で「' + item.inputs.join(' → ') + '」を自動入力します。' +
         (item.passed ? ' 確認済み' : item.attempted ? ' 出力を確認しましょう。' : '');
     }
     if (panel.firstChild.textContent !== text) panel.firstChild.textContent = text;
@@ -143,8 +153,11 @@ export function createInputChecks(tabs, panel, star, onSelect) {
       if (!comparison.isConnected) panel.append(comparison);
     } else comparison.remove();
     // 「修正前」は雛形でのみ使う。編集後は同じ下書きで①〜③を試し、元の出力は比較用に残す。
-    checks = prep?.starter ? [...cases, null, before] : cases;
+    // 数値の動作確認は従来の記録形式を保ち、実行用の入力だけ文字列にする。
+    const inputs = cases.map(item => item.inputs ? item : {...item, inputs:[String(item.value)]});
+    checks = prep?.starter ? [...inputs, null, before] : inputs;
     if (changed || switched) {
+      labels = [...cases.map((_, i) => String.fromCodePoint(0x2460 + i)), '自由入力'];
       work = key;
       if (prep?.starter) active = labels.length;
       else if (changed || active === labels.length) active = Math.max(0, cases.findIndex(item => !item.passed));
