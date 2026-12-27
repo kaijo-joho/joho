@@ -60,22 +60,29 @@ function matchesCode(code, expected) {
   });
 }
 
-function matchesPiEstimates(rows) {
-  const counts = [100, 1000, 10000];
+export const piSampleCounts = Object.freeze([100, 1000, 10000]);
+
+// 判定と「まとめ」で、実行時の表示値を共通の形式で取り出す。
+export function piEstimateRows(output) {
+  const rows = outputLines(output);
+  if (rows.length !== piSampleCounts.length) return;
+  const samples = [];
   const numeric = /^\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i;
-  return rows.length === counts.length && counts.every((count, index) => {
+  for (const [index, count] of piSampleCounts.entries()) {
     const parts = /^(\d+) \[([^\]]+)\] (\S+)$/.exec(rows[index]);
-    if (!parts || Number(parts[1]) !== count || !numeric.test(parts[3])) return false;
+    if (!parts || Number(parts[1]) !== count || !numeric.test(parts[3])) return;
     const estimates = parts[2].split(',').map(value => value.trim());
-    if (estimates.length !== 3 || !estimates.every(value => numeric.test(value))) return false;
+    if (estimates.length !== 3 || !estimates.every(value => numeric.test(value))) return;
     const values = estimates.map(Number);
     const validSamples = values.every(value => {
       const hits = value * count / 4;
       return value <= 4 && Math.abs(hits - Math.round(hits)) < 1e-8;
     });
     const spread = Math.max(...values) - Math.min(...values);
-    return validSamples && Math.abs(spread - Number(parts[3])) <= 0.0000501;
-  });
+    if (!validSamples || Math.abs(spread - Number(parts[3])) > 0.0000501) return;
+    samples.push({ count, estimates, spread: parts[3] });
+  }
+  return samples;
 }
 
 // 「文字列の一致」では引用符の中の半角スペースも検証の対象。
@@ -94,8 +101,8 @@ export function matchesPracticeStep(step, result) {
       !inputs.every((value, index) => !result.inputs[index].eof && result.inputs[index].value === value)) return false;
   if (step.word !== undefined) return matchesWordComparison(step, result);
   if (step.codeLines && !matchesCode(result.code, step.codeLines)) return false;
+  if (step.statistic === 'pi-estimates') return !!piEstimateRows(result.programStdout);
   const actual = outputLines(result.programStdout);
-  if (step.statistic === 'pi-estimates') return matchesPiEstimates(actual);
   const expected = outputLines(step.output);
   const lines = step.tail ? actual.slice(-expected.length) : step.head ? actual.slice(0, expected.length) : actual;
   return lines.length === expected.length && expected.every((text, index) => lines[index] === text);

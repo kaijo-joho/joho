@@ -777,7 +777,7 @@ export const exampleActivities = {
     {
       "afterId": "demo-py53-step-23470b8c",
       "title": "円周率の推定値のばらつき",
-      "task": "同じ点数で3回ずつ推定します。1回ごとに新しい点を打ち、点数、3つの推定値、最大値と最小値の差を記録しましょう。",
+      "task": "点の数を変え、円周率を3回ずつ推定します。出力は左から、点の数、3つの推定値、最大値と最小値の差です。差が小さいほど、3つの値は近くに集まっています。",
       "code": "import random\n\nfor n in [100, 1000, 10000]:\n    results = []\n    for trial in range(3):\n        inside = 0\n        for i in range(n):\n            x = random.random()\n            y = random.random()\n            if x * x + y * y <= 1:\n                inside = inside + 1\n        results.append(4 * inside / n)\n    print(n, results, round(max(results) - min(results), 4))",
       "predict": "点数が10倍になったら、推定値は毎回必ず前より円周率に近づくでしょうか。",
       "compare": "9個の推定値と点数ごとの差を記録します。もう一度実行して、差の大小関係が同じになるか確かめましょう。",
@@ -788,18 +788,18 @@ export const exampleActivities = {
         "円周率に最も近い1回だけを残す"
       ],
       "answer": 0,
-      "why": "点数が増えると一般にばらつきは小さくなりますが、少数回の結果は偶然に左右されます。3回の差から言えることと、回数を増やして確かめたいことを分けましょう。",
+      "why": "毎回、乱数で点の位置を決め直すため、同じ数の点を打っても結果は変わります。偶然、同じ値になることもあります。点の数が多いほど推定値は一般にばらつきにくくなりますが、3回だけの比較では、差が大きくなる場合もあります。",
       "id": "py53-1",
       "kind": "example",
       "minutes": 8,
       "optional": false,
       "steps": [
         {
-          "label": "見本を実行し、点数ごとの3つの推定値と差を確かめる。",
+          "label": "見本を実行しましょう。点の数が 100、1000、10000 のとき、3つの推定値はどれくらいばらついていますか？",
           "statistic": "pi-estimates"
         },
         {
-          "label": "もう一度実行し、点数ごとの差を前の実行と比べる。",
+          "label": "コードを変えずにもう一度実行しましょう。同じ数の点を打っても、①と同じ結果になるでしょうか？",
           "statistic": "pi-estimates"
         }
       ]

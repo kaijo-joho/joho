@@ -537,11 +537,16 @@ body[data-production-course] #problem-cell .problem-meta { display: none; }
 .practice-check-panel .prompt table { margin-block: .75em; }
 .practice-check-panel .prompt th { text-align: start; }
 .practice-check-panel :is(.practice-bubble-comparison, .practice-recursion-comparison) { font-variant-numeric: tabular-nums; }
-.practice-check-panel .practice-time-comparison {
+.practice-check-panel .practice-pi-comparison caption {
+  text-align: start;
+  font-weight: 650;
+  padding-block-end: .4em;
+}
+.practice-check-panel :is(.practice-time-comparison, .practice-pi-comparison) {
   font-variant-numeric: tabular-nums;
   border-collapse: collapse;
 }
-.practice-check-panel .practice-time-comparison :is(th, td) {
+.practice-check-panel :is(.practice-time-comparison, .practice-pi-comparison) :is(th, td) {
   text-align: end;
   padding: .4em .55em;
 }
@@ -731,6 +736,22 @@ body[data-production-course] #problem-cell .problem-meta { display: none; }
   color: var(--muted);
   background-image: var(--lesson-line-gutter);
   text-align: end;
+}
+/* 入力範囲を見本の本文と行番号に示す。区間番号はコピーするコードに含めない。 */
+.lesson-input-lines {
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+.lesson-input-lines .lesson-line-number::before {
+  color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset -3px 0 var(--accent);
+  font-weight: 650;
+}
+.lesson-line-number[data-entry]::after {
+  content: attr(data-entry);
+  position: absolute;
+  inset-inline-start: calc(4px - var(--lesson-code-inset));
+  color: var(--accent);
 }
 #course-question-work-row:not([hidden]) { display: contents; }
 body[data-production-course] #execution { --course-practice-inset: 20px; }

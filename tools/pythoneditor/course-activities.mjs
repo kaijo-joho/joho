@@ -1,7 +1,7 @@
-import { exampleActivities } from './course-activities-data.mjs?v=models-1228';
+import { exampleActivities } from './course-activities-data.mjs?v=ranges-1228';
 import { addPracticeTips } from './course-lesson-display.mjs?v=models-1228';
 import { createSandbox } from './course-sandbox.mjs?v=graphs-1227';
-import { allowCheckPreview, bindCheckKeys, matchesPracticeStep, practiceQuestions, practiceSteps } from './course-practice-checks.mjs?v=sort-1227';
+import { allowCheckPreview, bindCheckKeys, matchesPracticeStep, piEstimateRows, piSampleCounts, practiceQuestions, practiceSteps } from './course-practice-checks.mjs?v=ranges-1228';
 import { highlightPythonExample } from './python-syntax.mjs?v=20261218-lesson-code1';
 
 const $ = id => document.getElementById(id);
@@ -324,20 +324,55 @@ function timeStepComparison(checked) {
   return table;
 }
 
+function piComparison(checked) {
+  const runs = [0, 1].map(i => checked.has(i) ? piEstimateRows(checked.get(i)) : undefined);
+  const table = el('table', '', 'practice-pi-comparison');
+  table.createCaption().textContent = '推定値の最大値と最小値の差';
+  const header = table.createTHead().insertRow();
+  for (const label of ['点の数', '①の差', '②の差']) {
+    const th = el('th', label);
+    th.scope = 'col';
+    header.append(th);
+  }
+  const body = table.createTBody();
+  const details = el('details');
+  details.append(el('summary', '各回の推定値を見る'));
+  for (const [index, count] of piSampleCounts.entries()) {
+    const row = body.insertRow();
+    const th = el('th', String(count));
+    th.scope = 'row';
+    row.append(th);
+    const values = el('p');
+    values.append(el('strong', count + '点'));
+    runs.forEach((run, i) => {
+      const sample = run?.[index];
+      row.insertCell().textContent = sample?.spread ?? '未確認';
+      if (sample) values.append(el('br'), checkNumber(i) + ' ', el('code', sample.estimates.join(', ')));
+    });
+    details.append(values);
+  }
+  const fragment = document.createDocumentFragment();
+  fragment.append(table);
+  if (checked.size) fragment.append(details);
+  return fragment;
+}
+
 // 通常の例文練習と同じ順序で進める。例題では★を増やさず確認印を使う。
 function buildGuidedChecks(item, steps, completed, pastRuns, history, notes, memo, intro) {
   const bubble = item.id === 'py43-1';
   const recursion = item.id === 'py46-2';
   const points = item.id === 'py51-1';
   const timeSteps = item.id === 'py52-1';
-  const terms = recursion ? /(\[[\d, ]*\]|\b(?:small|large|equal|sort_three|return)\b)/
+  const pi = item.id === 'py53-1';
+  const terms = pi ? /\b(100|1000|10000)\b/
+    : recursion ? /(\[[\d, ]*\]|\b(?:small|large|equal|sort_three|return)\b)/
     : timeSteps ? /\b(dt|0\.[12])\b/
     : points ? /\b(arange|linspace|11|10)\b/
     : bubble ? /(\[[\d, ]+\]|early = (?:True|False))/ : /(word = "[^"]*"|==|!=)/;
   const root = el('div', '', 'practice-body');
   const group = el('div', '', 'practice-check-tabs');
   group.setAttribute('role', 'tablist');
-  group.setAttribute('aria-label', timeSteps ? '刻み幅と誤差の確認' : points ? '点の数と区間の確認'
+  group.setAttribute('aria-label', pi ? '円周率の推定値のばらつきの確認' : timeSteps ? '刻み幅と誤差の確認' : points ? '点の数と区間の確認'
     : recursion ? '分割と再帰の確認' : bubble ? '比較回数と交換回数の確認' : '文字列の一致の確認');
   const panel = el('div', '', 'practice-check-panel');
   panel.id = 'practice-panel-' + item.id;
@@ -374,7 +409,9 @@ function buildGuidedChecks(item, steps, completed, pastRuns, history, notes, mem
         status.dataset.tone = 'success';
         if (checked.size === steps.length) completed();
       } else {
-        status.textContent = timeSteps
+        status.textContent = pi
+          ? '100点、1000点、10000点の順に、3つの推定値とその最大値・最小値の差を1行ずつ表示しましょう。'
+          : timeSteps
           ? (index ? '元の3つの値を残し、リストの最後に 0.1 を加えましょう。基準値の下に4行表示されます。'
             : '刻み幅のリストを [1, 0.5, 0.2] にして、基準値と3通りの計算結果を表示しましょう。')
           : points ? (index ? 'b の点数だけを11から10に変え、3つの配列を表示しましょう。' : '見本の3つの配列の個数、最後の値、配列全体を順に表示しましょう。')
@@ -426,6 +463,10 @@ function buildGuidedChecks(item, steps, completed, pastRuns, history, notes, mem
       parts.forEach((part, i) => instruction.append(i % 2 ? el('code', part) : part));
       status.textContent = checked.has(index) ? '✓ 確認済み' : '';
       status.dataset.tone = 'success';
+    } else if (pi) {
+      instruction.textContent = '点の数を増やすと、差はどう変わりましたか？ 同じ行の①と②も見比べましょう。';
+      summary.replaceChildren(piComparison(checked));
+      if (checked.size === steps.length) summary.append(el('p', item.why));
     } else if (timeSteps) {
       instruction.textContent = '同じ時刻5の量を比べます。刻み幅を0.2から0.1にすると、計算回数は何倍になり、誤差はどれくらいになりましたか？';
       summary.replaceChildren(timeStepComparison(checked));
@@ -479,11 +520,12 @@ function buildInlinePractice(item, completed, explain) {
   const memo = el('textarea');
   memo.rows = 2;
   reflection.append(memo);
-  if (['py46-2', 'py51-1', 'py52-1'].includes(item.id)) notes.append(el('summary', '振り返りメモ'), reflection);
+  const compareRuns = ['py46-2', 'py51-1', 'py52-1', 'py53-1'].includes(item.id);
+  if (compareRuns) notes.append(el('summary', '振り返りメモ'), reflection);
   else notes.append(el('summary', '解説・振り返り'), el('p', item.why), reflection);
   notes.hidden = true;
 
-  if (['py21-1', 'py43-1', 'py46-2', 'py51-1', 'py52-1'].includes(item.id) && steps.length)
+  if ((compareRuns || ['py21-1', 'py43-1'].includes(item.id)) && steps.length)
     return buildGuidedChecks(item, steps, completed, pastRuns, history, notes, memo, intro);
 
   const checks = el('ol', '', 'practice-steps');

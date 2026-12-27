@@ -5,7 +5,7 @@ import { unitPractice } from '../course-activities.mjs';
 import { ProductionCourse, isLegacyColabGrade, legacyLinks } from '../production-course.mjs';
 import { exampleActivities } from '../course-activities-data.mjs';
 import { productionTestUnits } from '../production-test.mjs';
-import { allowCheckPreview, matchesPracticeStep, practiceQuestions, practiceSteps } from '../course-practice-checks.mjs';
+import { allowCheckPreview, matchesPracticeStep, piEstimateRows, practiceQuestions, practiceSteps } from '../course-practice-checks.mjs';
 
 test('旧版は公開中の同一単元の配付先だけを使う', () => {
   const nb = {id:'py21nb', fileName:'sample.ipynb', release:true,
@@ -231,6 +231,21 @@ test('乱数の確認は個数、推定値の範囲と実際の差を使う', ()
   assert.equal(matchesPracticeStep(step,run(valid.replace(' 0.0008',' 0.001'))), false);
   assert.equal(matchesPracticeStep(step,run(valid.replace('3.2', '4.2'))), false);
   assert.equal(matchesPracticeStep(step,run(valid.replace('3.2', '3.201'))), false);
+});
+
+test('円周率の2回の確認で同じ結果や差の増加も受け入れ、比較には出力どおりの値を使う', () => {
+  const steps = practiceSteps(exampleActivities.py53[0]);
+  assert.equal(steps.length, 2);
+  const output = '100 [3.2, 3.2, 3.2] 0.0\n1000 [3.12, 3.14, 3.16] 0.04\n10000 [3.1404, 3.14, 3.1408] 0.0008';
+  for (const step of steps) {
+    assert.ok(matchesPracticeStep(step, run(output)));
+    assert.ok(!matchesPracticeStep(step, run(output, {truncated:true})));
+    assert.ok(!matchesPracticeStep(step, run('')));
+  }
+  const rows = piEstimateRows(output);
+  assert.deepEqual(rows.map(r => r.spread), ['0.0', '0.04', '0.0008']);
+  assert.deepEqual(rows[2].estimates, ['3.1404', '3.14', '3.1408']);
+  assert.equal(piEstimateRows(output.replace('1000 ', '500 ')), undefined);
 });
 
 test('無配点の復習は学校接続の単元を照合し、既存テストの採点後に案内する', () => {

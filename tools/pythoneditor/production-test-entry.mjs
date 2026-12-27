@@ -1,4 +1,4 @@
-import { productionTestEditorURL } from './production-test.mjs?v=models-1228';
+import { productionTestEditorURL } from './production-test.mjs?v=ranges-1228';
 
 try {
   location.replace(productionTestEditorURL(location.href));

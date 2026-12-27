@@ -959,9 +959,9 @@ const reviseUnit = {
       const item = step(id);
       const prefix = item?.modelCode?.match(/^(?:#[^\n]*\n)*prices = \{[^\n]+\}\n/)?.[0];
       if (!prefix) continue;
-      item.question.templateCode = prefix;
-      item.startAfterTemplate = true;
-      item.question.prompt = '辞書 `prices` の定義は入力済みです。見本の続きを入力して実行し、出力を確かめましょう。';
+      const lines = item.modelCode.split('\n');
+      applyStarter(item, inputStarter(lines, [[prefix.split('\n').length - 1, lines.length]],
+        '辞書 `prices` の定義は入力済みです。'));
     }
     amendText(step('80cbba7e'), '小人(小学生以下)', '小人（4歳から小学生まで）');
     amendText(step('950709b0'), '小人(小学生以下)', '小人（4歳から小学生まで）');
@@ -1730,31 +1730,58 @@ const reviseUnit = {
   }
 };
 
-// 最終的な見本から準備と描画だけを取り出す。保存済みの下書きは変更しない。
+// 見本の行と入力欄の区切りを同じ範囲から作る。下書きや見本そのものは書き換えない。
+function inputStarter(lines, sections, introduction) {
+  const template = [], ranges = [];
+  let previous = 0, line;
+  for (let [start, end] of sections) {
+    // 両端の空行や説明コメントは入力済みに残す。内側の改行・字下げは見本のまま。
+    while (start < end && /^(?:\s*#|\s*$)/.test(lines[start])) start++;
+    while (end > start && /^(?:\s*#|\s*$)/.test(lines[end - 1])) end--;
+    if (start >= end || start < previous) return;
+    const label = sections.length === 1 ? '' : ['① ', '② '][ranges.length];
+    template.push(...lines.slice(previous, start), '#### ' + label + '続きのプログラムを書きなさい ####');
+    line ??= template.length;
+    template.push('', '#### ' + label + 'ここまで ####');
+    ranges.push({ from: start + 1, to: end, label: label.trim() });
+    previous = end;
+  }
+  template.push(...lines.slice(previous));
+  const where = ranges.map(({ from, to, label }) => {
+    const rows = from + (from === to ? '' : '〜' + to) + '行目';
+    return label ? label + '（' + rows + '）' : rows;
+  }).join('、');
+  const prompt = introduction + '見本の' + where + 'を、' + (ranges.length > 1 ? 'それぞれ同じ番号の' : '') +
+    '「続きのプログラムを書きなさい」と「ここまで」の間に入力して実行しましょう。';
+  const draftPrompt = '見本の' + where + 'が入力範囲です。区切りのない下書きも、そのまま編集して実行できます。';
+  return { code: template.join('\n'), line, ranges, prompt, draftPrompt };
+}
+
+function applyStarter(item, starter) {
+  if (!starter) return;
+  item.question.templateCode = starter.code;
+  item.question.prompt = starter.prompt;
+  item.startLine = starter.line;
+  item.inputRanges = starter.ranges;
+  item.draftPrompt = starter.draftPrompt;
+}
+
 export function graphStarter(id, source) {
   if (!source?.includes('import matplotlib.pyplot as plt')) return;
   const lines = source.split('\n');
-  const imports = lines.filter(line => /^(?:from |import )/.test(line));
+  const start = lines.findIndex(line => !/^(?:from |import )/.test(line));
   const plot = lines.findIndex(line => line.startsWith('plt.'));
-  if (!imports.length || plot < 0) return;
-  const prefix = imports.join('\n') + '\n\n';
-  const line = imports.length + 1;
+  if (start < 1 || plot <= start) return;
   if (['demo-py51-step-afc1f2ea', 'demo-py51-step-5ac641db'].includes(id)) {
-    return { code: prefix, line, prompt: '先頭の2行は入力済みです。見本のデータとグラフを描く処理を続けて入力し、実行しましょう。' };
+    return inputStarter(lines, [[start, lines.length]], '先頭の2行は入力済みです。データの準備からグラフの表示までを試します。');
   }
-  // 描画用のループと複数行の呼び出しをまとめて残す。天気の日数の集計は生徒が行う。
-  const weather = id === 'demo-py53-step-bbcc25b6';
-  let drawing = lines.slice(plot).join('\n');
-  if (weather) {
-    const count = /for i in range\(len\(weather_labels\)\):\n    weather_counts\[i\] = weather_list\.count\(i\)/;
-    if (!count.test(drawing)) return;
-    drawing = drawing.replace(count, '# ② ここに各天気の日数を数える処理を入力\n');
+  if (id === 'demo-py53-step-bbcc25b6') {
+    const count = lines.indexOf('for i in range(len(weather_labels)):', plot);
+    if (count < 0 || lines[count + 1] !== '    weather_counts[i] = weather_list.count(i)') return;
+    return inputStarter(lines, [[start, plot], [count, count + 2]],
+      '①は天気のシミュレーション、②は天気ごとの日数の集計です。2つのグラフを描く処理は入力済みです。');
   }
-  const marker = weather ? '# ① ここに天気をシミュレーションする処理を入力' : '# ここに見本の計算やデータを入力';
-  const prompt = weather
-    ? 'import文とグラフを描く処理は入力済みです。①に天気のシミュレーション、②に日数の集計を入力し、2つのグラフを確認しましょう。'
-    : 'import文とグラフを描く処理は入力済みです。間の空行に見本の計算やデータを入力して、グラフを確かめましょう。';
-  return { code: prefix + marker + '\n\n\n' + drawing, line: line + 1, prompt };
+  return inputStarter(lines, [[start, plot]], 'import文とグラフを描く処理は入力済みです。');
 }
 
 export function reviseCourseLesson(unitId, steps) {
@@ -1775,11 +1802,7 @@ export function reviseCourseLesson(unitId, steps) {
   reviseUnit[unitId]?.(id => byId.get(prefix + id) ?? byId.get(prefix + 'step-' + id), entries);
   if (['py51', 'py52', 'py53'].includes(unitId)) {
     for (const item of entries) {
-      const starter = graphStarter(item.question.questionId, item.modelCode);
-      if (!starter) continue;
-      item.question.templateCode = starter.code;
-      item.question.prompt = starter.prompt;
-      item.startLine = starter.line;
+      applyStarter(item, graphStarter(item.question.questionId, item.modelCode));
     }
   }
 }

@@ -1,5 +1,5 @@
 import { gradeSummary } from './exercise-grades.mjs?v=search-1227';
-import { allowCheckPreview, bindCheckKeys } from './course-practice-checks.mjs?v=sort-1227';
+import { allowCheckPreview, bindCheckKeys } from './course-practice-checks.mjs?v=ranges-1228';
 import { createBlankGuide, createInputChecks, guidedInputs } from './exercise-guide.mjs?v=math-1227';
 import { allowTabFocusWithEscape, preventCodePaste } from './code-keyboard.mjs?v=practice-input1';
 import { LIMITS, APP, FORMAT, DRAFT_FILE_LIMITS, questionKey, validId, validateCatalog, validateDraft, stdinLines, readWorkVersion, newWorkVersion } from './core.mjs?v=20261220-work-history-fixes';
@@ -23,9 +23,9 @@ import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAG
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { previousExerciseSet, hasPreviousExerciseSet, productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
-  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=models-1228';
+  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=ranges-1228';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=models-1228';
+import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=ranges-1228';
 import { operatorSpacingTip } from './example-spacing.mjs?v=practice-input1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
@@ -425,7 +425,6 @@ function setCode(value, q) {
       if (value === q.templateCode) {
         const step = sourceLesson?.step(q);
         if (Number.isInteger(step?.startLine)) doc.setCursor(step.startLine, 0);
-        else if (step?.startAfterTemplate) doc.setCursor(doc.lastLine(), 0);
       }
       docs.set(key, doc);
     }
@@ -924,7 +923,7 @@ function renderExplanationAction(next) {
   else if (isExampleStep(next)) button.textContent = read ? '練習の続きへ' : '確認して練習の続きへ';
   else button.textContent = read ? '次のステップへ' : '確認して次へ';
 }
-function numberLessonLines(block) {
+function numberLessonLines(block, step) {
   const code = block.querySelector(':scope > code') ?? block;
   const length = code.textContent.length;
   if (!length) return;
@@ -951,6 +950,21 @@ function numberLessonLines(block) {
     node.splitText(offset).before(number(index + 2));
   }
   code.prepend(number(1));
+  if (step?.inputRanges && code.textContent === step.modelCode) {
+    // 行番号を境にまとめて囲む。見本の文字列と、補足ボタンのイベントはそのまま。
+    const markers = code.querySelectorAll('.lesson-line-number');
+    for (const { from, to, label } of step.inputRanges) {
+      const range = document.createRange();
+      range.setStartBefore(markers[from - 1]);
+      if (markers[to]) range.setEndBefore(markers[to]);
+      else range.setEnd(code, code.childNodes.length);
+      const region = document.createElement('span');
+      region.className = 'lesson-input-lines';
+      if (label) markers[from - 1].dataset.entry = label;
+      region.append(range.extractContents());
+      range.insertNode(region);
+    }
+  }
   block.classList.add('lesson-numbered');
 }
 // 解説内の試行は設問の答案と区別する。タブ・利用者・単元・版ごとに持ち、送信しない。
@@ -989,7 +1003,7 @@ function renderLessonMaterial() {
   const content = sourceLesson?.step(question) ? sourceLesson.material(question) : demoMaterial?.get(reference?.questionId)?.cloneNode(true);
   if (productionCourse && step && content) {
     prepareLessonDisplay(content, question.questionId, courseSenpai?.explainCode);
-    for (const block of content.querySelectorAll('pre.python:not(.result, .lesson-syntax, .lesson-example-output pre)')) numberLessonLines(block);
+    for (const block of content.querySelectorAll('pre.python:not(.result, .lesson-syntax, .lesson-example-output pre)')) numberLessonLines(block, step);
   }
   $('py21-lesson-material').hidden = !step || !content;
   $('py21-lesson-material').replaceChildren(...(step && content ? [content] : []));
@@ -1572,7 +1586,7 @@ function selectQuestion(q, updateURL = true) {
   if (practice) {
     prompt.replaceChildren();
     delete instruction.dataset.check;
-    if (!guidedPracticeSteps(q).length) renderPrompt(instruction, view.prompt);
+    if (!guidedPracticeSteps(q).length && !lesson?.inputRanges) renderPrompt(instruction, view.prompt);
   } else {
     renderPrompt(prompt, view.prompt);
     if (productionTest?.exercises.includes(q.setId)) typesetProblemMath(prompt);
@@ -1611,7 +1625,13 @@ function loadCodeEditor(q) {
   $('setup').hidden = !setupCode; $('setup-code').textContent = setupCode;
   $('observation-note').hidden = q.kind !== 'observation';
   if (q.kind === 'observation') $('observation-note').textContent = 'この問題は確認用です。前の問題のコードを実行します。';
-  setCode(effectiveCode(q), q);
+  const code = effectiveCode(q);
+  const lesson = lessonStep(q);
+  if (lesson?.inputRanges) {
+    const bounded = code.includes('続きのプログラムを書きなさい ####') && code.includes('ここまで ####');
+    renderPrompt($('py21-practice-instruction'), bounded ? q.prompt : lesson.draftPrompt);
+  }
+  setCode(code, q);
   $('stdin').value = e.stdin;
   $('interactive-input').hidden = true;
   $('input-line').value = '';
@@ -3392,7 +3412,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry, assessment] = await Promise.all([
-        import('./production-course.mjs?v=models-1228'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
+        import('./production-course.mjs?v=ranges-1228'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
         import('./local-assessment.mjs?v=graphs-1227')
       ]);
       studyResults = assessment.studyResults;
