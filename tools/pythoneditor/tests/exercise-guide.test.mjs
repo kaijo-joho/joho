@@ -36,3 +36,13 @@ test('同じコードの入力切り替えを他の演習、旧版、異なる�
   assert.ok(!guidedInputs({...q,version:'old'},{cases}));
   assert.ok(!guidedInputs({...q,setId:'another'},{cases}));
 });
+
+test('2-4の演習Cは指定の3入力を同じコード欄で切り替える', () => {
+  const q = {setId:'py24c', questionId:'py24c_1-01', version:'py24c-1-20261227-v1'};
+  const cases = ['five','one','zero'].map((id, i) => ({id, inputs:[['5','1','0'][i]]}));
+  assert.ok(guidedInputs(q, {cases}));
+  assert.ok(!guidedInputs(q, {cases:cases.toReversed()}));
+  assert.ok(!guidedInputs({...q,version:'old'}, {cases}));
+  assert.ok(!guidedInputs({...q,setId:'py24a'}, {cases}));
+  assert.ok(!guidedInputs(q, {cases:[cases[0], cases[1], {id:'zero'}]}));
+});

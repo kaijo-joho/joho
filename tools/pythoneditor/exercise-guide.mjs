@@ -58,10 +58,13 @@ export function createBlankGuide(box, textarea) {
 }
 
 export function guidedInputs(question, study) {
+  if (!study?.cases?.every(item => item.inputs?.length)) return false;
+  const cases = study.cases.map(item => item.id).join();
+  if (question.setId === 'py24c' && question.questionId === 'py24c_1-01') {
+    return question.version === 'py24c-1-20261227-v1' && cases === 'five,one,zero';
+  }
   return question.setId === 'py22c' && question.questionId === 'py22c_1-01' &&
-    question.version === 'py22c-1-20261221-v1' &&
-    study?.cases.map(item => item.id).join() === 'mixed,empty,cancel' &&
-    study.cases.every(item => item.inputs?.length);
+    question.version === 'py22c-1-20261221-v1' && cases === 'mixed,empty,cancel';
 }
 
 // 同じ下書きを使い、実行時に渡す入力だけを変える。確認状態は毎回その版の記録から求める。

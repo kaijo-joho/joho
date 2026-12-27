@@ -525,3 +525,35 @@ test('整数式は対象の数、各演算子と実際の出力を照合し、�
   assert.throws(()=>validateAssessmentPolicy({...policy,study:{}}));
   assert.throws(()=>validateAssessmentPolicy({...policy,integerExpression:{...policy.integerExpression,operators:['//','//']}}));
 });
+
+test('複数行の動作確認は先頭から最終行までを照合し、同じコードの各入力を1回ずつ評価する', () => {
+  const code = 'print(input())';
+  const samples = [['a','b','c','d','e','end'], ['e','end'], ['end']];
+  const cases = samples.map((lines,i) => ({
+    id:'case'+i, label:'条件'+i, inputs:[String(i)], spacing:'lines',
+    lines:lines.map(t=>[studyOutputHash(t,{spacing:'lines'})])
+  }));
+  const checks = cases.map(({id})=>({id,kind:'code',points:1}));
+  const credit = checks.map(({id})=>({id,label:id,mode:'all-results',cases:[id]}));
+  const policy = {schema:1,engineVersion:LOCAL_ASSESSMENT_ENGINE,rubricVersion:'sample',
+    version:'sample',questionId:'multi',kind:'code',ranges:[],checks,study:{cases,credit}};
+  policy.policyHash = assessmentCodeHash(assessmentCanonical(policy));
+  const trial = (i,stdout=samples[i].join('\r\n')+'\r\n') =>
+    ({inputs:[{value:String(i)}],stdout,code,outcome:'success',truncated:false});
+  function score(trials) {
+    const {evidence} = studyResults(policy.study,trials,code);
+    const data = input(code,'',{evidence});
+    const result = evaluateAssessment(policy,data);
+    assert.deepEqual(plain(ctx.PythonEditorLocalAssessment.evaluate(plain(policy),plain(data))),result);
+    return [result.starEarned,result.earned];
+  }
+  for (const wrong of ['e\nend', 'a\nb\nd\nc\ne\nend', 'a\nb\n\nd\ne\nend',
+    'x\na\nb\nc\nd\ne\nend', 'a\nb\nc\nd\ne\nend\n\n', 'a\nb\nc\nd\ne\nend!']) {
+    assert.deepEqual(score([trial(0,wrong)]),[0,0]);
+  }
+  assert.deepEqual(score([trial(0),trial(0),{...trial(1),code:'old'},trial(2,'end\nend')]),[1,1]);
+  assert.deepEqual(score([trial(1),trial(2),{...trial(0),truncated:true}]),[2,2]);
+  assert.deepEqual(score([trial(0),trial(1),trial(2)]),[3,3]);
+  const excess = {runs:[{inputs:['0'],lines:['x',...samples[0]]}]};
+  assert.throws(()=>evaluateAssessment(policy,input(code,'',{evidence:excess})));
+});

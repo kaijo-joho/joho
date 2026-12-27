@@ -1,4 +1,4 @@
-import { lessonTips, lessonTipOffsets } from './course-lesson-tips.mjs?v=lesson-tips2';
+import { lessonTips, lessonTipOffsets } from './course-lesson-tips.mjs?v=py24-1227';
 import { lessonKeyboardControls } from './course-keyboard.mjs?v=lesson-tips2';
 
 // 教材を表示する時だけ加工する。実行結果・コード判定・演習・テストには適用しない。

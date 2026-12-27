@@ -603,6 +603,9 @@ function matchingStudyInput(item, run) {
   return Array.isArray(run.values) && item.values.every((value, index) => value === run.values[index]);
 }
 
+// 全行を照合する設問だけ、末尾2行を超える実行記録を保持する。
+const maxStudyLines = 6;
+
 function validateStudy(study, checks) {
   only(study, ['cases', 'credit', 'starter']);
   need(study.starter === undefined || typeof study.starter === 'string' && HASH.test(study.starter), '雛形の設定を確認してください。');
@@ -614,13 +617,14 @@ function validateStudy(study, checks) {
     safeId(item.id);
     need(!ids.has(item.id) && validStudyInput(item) && boundedText(item.label, 180).length &&
       (item.seed === undefined || item.values === undefined && item.inputs === undefined && Number.isInteger(item.seed) && item.seed >= 0 && item.seed <= 10000) &&
-      (item.spacing === undefined || ['spaces', 'single-space'].includes(item.spacing) &&
-        item.preservePunctuation === undefined && item.stdoutLine === undefined && item.seed === undefined &&
-        Array.isArray(item.lines) && item.lines.length === 1) &&
+      (item.spacing === undefined || ['spaces', 'single-space', 'lines'].includes(item.spacing) &&
+        item.preservePunctuation === undefined && item.stdoutLine === undefined && item.seed === undefined) &&
       (item.preservePunctuation === undefined || item.preservePunctuation === true) &&
       (item.stdoutLine === undefined || item.seed === undefined && Number.isInteger(item.stdoutLine) &&
         item.stdoutLine >= 1 && item.stdoutLine <= 100) &&
-      Array.isArray(item.lines) && (item.lines.length === 2 || item.seed === undefined && item.lines.length === 1) &&
+      Array.isArray(item.lines) && (item.spacing === 'lines'
+        ? item.inputs !== undefined && item.lines.length >= 1 && item.lines.length <= maxStudyLines
+        : (item.lines.length === 2 && !item.spacing) || (item.seed === undefined && item.lines.length === 1)) &&
       (item.stdoutLine === undefined || item.lines.length === 1) &&
       item.lines.every(line => Array.isArray(line) && line.length > 0 && line.length <= 40 && line.every(hash => typeof hash === 'string' && HASH.test(hash))),
       '動作確認の入力と出力の設定を確認してください。');
@@ -653,7 +657,7 @@ export function studyOutputHash(value, {preservePunctuation = false, spacing} = 
 }
 
 function studyMatches(item, run) {
-  if (item.spacing && run.lines.length !== 1) return false;
+  if (item.spacing && run.lines.length !== item.lines.length) return false;
   const tail = run.lines.slice(-item.lines.length);
   return matchingStudyInput(item, run) && tail.length === item.lines.length &&
     item.lines.every((expected, index) => expected.includes(studyOutputHash(tail[index],item)));
@@ -683,6 +687,18 @@ export function studyResults(study, trials, code) {
     for (const [index, item] of study.cases.entries()) {
       const run = item.inputs === undefined ? numberRun : textRun;
       if (!run || !matchingStudyInput(item, run) || cases[index].passed) continue;
+      if (item.spacing === 'lines') {
+        // print の最後の改行だけ取り除き、先頭の余分な行、途中の空行も判定する。
+        cases[index].attempted = true;
+        const all = trial.stdout.replace(/\r?\n$/, '').split(/\r?\n/, maxStudyLines + 1);
+        if (all.length !== item.lines.length || all.some(line => line.length > 500)) continue;
+        const full = {inputs, lines:all};
+        if (studyMatches(item, full)) {
+          cases[index].passed = true;
+          matchedRuns.add(full);
+        }
+        continue;
+      }
       if (item.stdoutLine !== undefined) {
         // 指定行だけの確認は画面の練習用。提出の配点は通常の実行結果で照合する。
         cases[index].attempted = true;
@@ -708,7 +724,9 @@ function passedStudyCases(study, evidence) {
   need(Array.isArray(evidence.runs) && evidence.runs.length <= study.cases.length, '提出する動作確認の件数を確認してください。');
   for (const run of evidence.runs) {
     only(run, ['value', 'values', 'inputs', 'lines']);
-    need(validStudyInput(run) && Array.isArray(run.lines) && run.lines.length <= 2 &&
+    const valid = validStudyInput(run) && Array.isArray(run.lines);
+    need(valid && (run.lines.length <= 2 || study.cases.some(item =>
+      item.spacing === 'lines' && matchingStudyInput(item, run) && item.lines.length === run.lines.length)) &&
       run.lines.every(line => typeof line === 'string' && line.length <= 500), '提出する動作確認の内容を確認してください。');
   }
   return new Set(study.cases.filter(item => evidence.runs.some(run => studyMatches(item, run))).map(item => item.id));

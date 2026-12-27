@@ -584,6 +584,12 @@ const reviseUnit = {
     }
 
     const first = step('7d20dec9'), second = step('7c65e471');
+    // 降順はこの単元の基本。元の見出しで生成したIDは変えない。
+    for (const loop of [first, second]) {
+      if (!loop) continue;
+      loop.difficulty = '';
+      loop.question.title = loop.question.title.replace('†', '');
+    }
     blockMatching(first, 'p', node => text(node).startsWith('ステップには'))?.replaceChildren(
       'ステップを ', inline('-1'), ' にすると、値が1ずつ減ります。繰り返すのは終了値より大きい間です。');
     blockMatching(first, 'p', node => text(node).startsWith('range(5, 0, -1)'))?.replaceChildren(

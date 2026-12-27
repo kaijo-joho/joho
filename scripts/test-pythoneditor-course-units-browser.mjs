@@ -18,7 +18,6 @@ const earnedStar = page.locator('#course-example-check .py21-check-star[data-com
 const markedSteps = {
   py12: { counts: [13, 0], id: 'e603fd45', label: '応用' },
   py13: { counts: [6, 4], id: '4d7bc64b', label: '発展' },
-  py24: { counts: [2, 0], id: '7d20dec9', label: '応用' },
   py31: { counts: [1, 0], id: '7ee31666', label: '応用' }
 };
 async function openPractice(unit, id) {
@@ -105,6 +104,13 @@ try {
     assert.equal(await page.getByRole('tab').count(), (unit.id === 'py47' ? 1 : 1 + Math.max(1, unit.exercises.length)) + unit.quizzes.length);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await checkLessonTips(unit.id);
+    if (unit.id === 'py24') {
+      for (const id of ['7d20dec9', '7c65e471']) {
+        await chooseStep('demo-py24-step-' + id);
+        assert.equal(await page.locator('#question-title .course-step-badge').count(), 0);
+        assert.doesNotMatch(await page.locator('#question-title').innerText(), /†|応用/);
+      }
+    }
     if (unit.id === 'py22' || unit.id === 'py21') {
       const practice = unit.id === 'py22' ? 'loop-counter' : 'if';
       await page.goto(site.url + 'production-test-' + unit.id + '.html?tab=lesson&question=demo-' + unit.id + '-' + practice + '&version=demo-' + unit.id + '-v1');

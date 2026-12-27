@@ -1,7 +1,7 @@
 import { hasPreviousExerciseSet, productionTestExerciseRevision, productionTestLessonPage, productionTestLocation,
-  productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=checks-1226';
+  productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=py24-1227';
 import { CourseActivities, lessonReviewParent } from './course-activities.mjs?v=loops-1227';
-import { courseStepId, referenceParent, createCourseStepBadge } from './course-lesson.mjs?v=loops-1227';
+import { courseStepId, referenceParent, createCourseStepBadge } from './course-lesson.mjs?v=py24-1227';
 import { questionKey } from './core.mjs';
 
 const $ = id => document.getElementById(id);
@@ -537,6 +537,15 @@ export class ProductionCourse {
       const wanted = target.set || (!target.question && remembered?.set);
       // 移動前のリンク・前回位置も例題IDで解決する。セットを明示したタブ操作は優先する。
       const requested = target.question || (target.set ? undefined : remembered?.question);
+      // 旧例題へのリンクや再開位置は、演習Cが配付された場合だけ新しい設問へ案内する。
+      if (tab === 'exercises' && requested === 'practice-py24-2' && this.unit.id === 'py24') {
+        const set = sets.find(item => item.setId === 'py24c');
+        const question = set?.questions.find(q => q.questionId === 'py24c_1-01');
+        if (question) {
+          this.host.openQuestion(set, question);
+          return;
+        }
+      }
       const practiceSet = tab === 'exercises' && requested?.startsWith('practice-') &&
         sets.find(item => this.extraSteps(item).some(step => step.questionId === requested));
       const set = practiceSet || sets.find(item => item.setId === wanted) ||
