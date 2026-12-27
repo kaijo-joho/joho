@@ -1616,9 +1616,9 @@ const reviseUnit = {
     const reactionExample = step('2c4a816e');
     explainExample(reactionExample,
       element('p', '単位時間あたりのAの減少割合を ', formula('k'), '、1ステップの時間幅を ', formula('Δt'), '（', inline('dt'), '）',
-        ' とします。更新前のAの量から、この間の変化を近似します。'),
-      element('ul', element('li', formula('ΔA ≈ −k × A × Δt'), '（Aの符号付き変化量）'),
-        element('li', formula('ΔB ≈ −ΔA'), '（Bの増加量）')),
+        ' とします。このシミュレーションでは、更新前のAの量を使って、1ステップの変化量を次の式で近似計算します。'),
+      element('ul', element('li', formula('ΔA = −k × A × Δt'), '（Aの符号付き変化量）'),
+        element('li', formula('ΔB = −ΔA'), '（Bの増加量）')),
       element('p', 'コードの ', inline('dA = k * nA * dt'), ' はAから引く量を正の値で求めます。',
         '見本では ', inline('k = 0.40'), '、', inline('dt = 0.2'), ' なので、最初にAから8を引き、Bに8を足します。'));
 
@@ -1629,8 +1629,9 @@ const reviseUnit = {
       element('p', '人口予測の例では、個体数に対する増加の割合を一定としました。ロジスティック成長では、資源に限りがある環境を表すため、個体数 ',
         formula('N'), ' が増えるにつれ、1個体あたりの増加率 ', formula('r × (1 − N/K)'), ' を下げます。'),
       element('p', formula('r'), ' は個体数が少ないときの増加率の目安です。', formula('K'), ' は環境収容力で、このモデルで増加が止まる個体数です。'),
-      element('p', '1ステップの増加量 ', formula('ΔN ≈ r × N × (1 − N/K) × Δt'), ' を、コードでは ',
-        inline('dN'), ' として計算します。個体数が少ないときやKに近いときは増加量が小さく、同じ時間幅ではKの半分で最大になります。'),
+      element('p', 'このシミュレーションでは、更新前の個体数を使って1ステップの増加量を次の式で近似計算します。'),
+      element('p', formula('ΔN = r × N × (1 − N/K) × Δt')),
+      element('p', 'コードの ', inline('dN'), ' がこの増加量です。個体数が少ないときやKに近いときは増加量が小さく、同じ時間幅ではKの半分で最大になります。'),
       element('p', '見本ではKは1,000です。更新前の時刻460.5で個体数が約500になり、次の1ステップでの増加量は約1.25で最大になります。'));
 
     reviseExampleCode(growth, code => code.replace('増加率（1単位時間あたりの個体数の増加割合）', '個体数が少ないときの1単位時間あたりの増加率の目安'));
@@ -1643,11 +1644,11 @@ const reviseUnit = {
         element('li', formula('R'), ' は回復して免疫を持つ人の割合です。')),
       element('p', '最初は ', inline('S = 0.999'), '、', inline('I = 0.001'), '、', inline('R = 0'),
         ' とします。モデル内で人が同じ集団の中を移るため、', formula('S + I + R = 1'), ' です。'),
-      element('p', '時間幅 ', formula('Δt'), ' ごとの変化を、', formula('β'), '（感染率の係数）と ', formula('γ'),
-        '（回復率の係数）を使って次のように近似します。'),
-      element('ul', element('li', formula('ΔS ≈ −β × S × I × Δt')),
-        element('li', formula('ΔI ≈ (β × S × I − γ × I) × Δt')),
-        element('li', formula('ΔR ≈ γ × I × Δt'))),
+      element('p', '感染率の係数を ', formula('β'), '、回復率の係数を ', formula('γ'), ' とします。このシミュレーションでは、時間幅 ',
+        formula('Δt'), ' ごとの変化量を次の式で近似計算します。'),
+      element('ul', element('li', formula('ΔS = −β × S × I × Δt')),
+        element('li', formula('ΔI = (β × S × I − γ × I) × Δt')),
+        element('li', formula('ΔR = γ × I × Δt'))),
       element('p', 'コードは ', inline('dS'), '、', inline('dI'), '、', inline('dR'),
         ' をすべて更新前の割合から求めてから、それぞれの値に足します。グラフの縦軸は人口に占める割合です。'));
     reviseExampleCode(sir, code => code.replace('除去率（回復率）', '回復率')

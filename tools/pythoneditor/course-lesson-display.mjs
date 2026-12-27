@@ -1,4 +1,4 @@
-import { lessonTips, lessonTipOffsets } from './course-lesson-tips.mjs?v=search-1227';
+import { lessonTips, lessonTipOffsets, practiceTips } from './course-lesson-tips.mjs?v=models-1228';
 import { lessonKeyboardControls } from './course-keyboard.mjs?v=lesson-tips2';
 
 // 教材を表示する時だけ加工する。実行結果・コード判定・演習・テストには適用しない。
@@ -66,19 +66,16 @@ function markPhrase(code, tip, makeButton) {
   return ranges.length;
 }
 
-function addLessonTip(content, questionId, explain) {
-  const tips = lessonTips[questionId];
-  if (!tips) return;
-  const code = content.querySelector('pre.python:not(.example,.error) > code');
+function tipButtons(explain) {
   let note;
-  function makeButton(tip) {
+  return tip => {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'lesson-code-tip';
     button.dataset.tip = 'パイソン先輩に ' + tip.phrase + ' の意味を聞く';
     button.setAttribute('aria-label', button.dataset.tip);
     button.addEventListener('click', () => {
-      const keyboard = lessonKeyboardControls(tip.keys);
+      const keyboard = lessonKeyboardControls(tip.keys ?? []);
       note?.remove();
       if (explain?.(button, tip.text, keyboard)) return;
       // 小窓が開いている間も、対象の見本や段落の直後で説明を読める。
@@ -90,7 +87,31 @@ function addLessonTip(content, questionId, explain) {
       if (keyboard) note.append(keyboard);
     });
     return button;
+  };
+}
+
+export function addPracticeTips(intro, item, explain) {
+  const tips = practiceTips[item.id];
+  if (!tips || item.kind !== 'example') return;
+  const row = document.createElement('p');
+  row.className = 'practice-function-tips';
+  const label = document.createElement('span');
+  label.textContent = 'パイソン先輩に聞く';
+  row.append(label);
+  const makeButton = tipButtons(explain);
+  for (const tip of tips) {
+    const button = makeButton(tip);
+    button.textContent = tip.phrase;
+    row.append(button);
   }
+  intro.append(row);
+}
+
+function addLessonTip(content, questionId, explain) {
+  const tips = lessonTips[questionId];
+  if (!tips) return;
+  const code = content.querySelector('pre.python:not(.example,.error) > code');
+  const makeButton = tipButtons(explain);
   let count = 0;
   for (const tip of [tips].flat()) {
     if (tip.prose) {

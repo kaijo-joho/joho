@@ -174,8 +174,16 @@ test('見本の補足は各対象行の最初だけ。別の行や改訂で消�
   assert.deepEqual(lessonTipOffsets('x\n%\n%', both), [4]);
 });
 
-test('見本32か所と本文1か所の補足を保持し、記号はJIS案内があるものに限定する', () => {
-  assert.equal(Object.values(lessonTips).flat().flatMap(tip => tip.lines ?? []).length, 32);
+test('5-3の割合を丸める補足は天気の見本の該当行だけに付く', () => {
+  const tip = lessonTips['demo-py53-step-bbcc25b6'];
+  const line = '    ratio = round(weather_counts[i] / (days + 1) * 100, 1)';
+  const code = [line, ...Array(55).fill(''), line].join('\n');
+  assert.deepEqual(lessonTipOffsets(code, tip), [code.lastIndexOf('round')]);
+  assert.match(tip.text, /百分率.*第1位/);
+});
+
+test('見本33か所と本文1か所の補足を保持し、記号はJIS案内があるものに限定する', () => {
+  assert.equal(Object.values(lessonTips).flat().flatMap(tip => tip.lines ?? []).length, 33);
   assert.deepEqual(Object.values(lessonTips).flat().filter(tip => tip.prose).map(tip => tip.phrase), ['フラグを立てる']);
   for (const { phrase, keys } of Object.values(lessonTips).flat()) {
     assert.ok(phrase && !phrase.includes('\n'));

@@ -23,13 +23,13 @@ import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAG
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { previousExerciseSet, hasPreviousExerciseSet, productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
-  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=graphs-1227';
+  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=models-1228';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=graphs-1227';
+import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=models-1228';
 import { operatorSpacingTip } from './example-spacing.mjs?v=practice-input1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
-import { prepareLessonDisplay } from './course-lesson-display.mjs?v=search-1227';
+import { prepareLessonDisplay } from './course-lesson-display.mjs?v=models-1228';
 import { studyGuidance } from './course-study-guidance.mjs?v=senpai-symbol-tips1';
 import { studyKeyboardSymbol } from './course-keyboard.mjs?v=lesson-tips2';
 const $ = id => document.getElementById(id);
@@ -3392,7 +3392,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry, assessment] = await Promise.all([
-        import('./production-course.mjs?v=graphs-1227'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
+        import('./production-course.mjs?v=models-1228'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
         import('./local-assessment.mjs?v=graphs-1227')
       ]);
       studyResults = assessment.studyResults;
@@ -3411,6 +3411,7 @@ async function init() {
       const publicStore = store;
       productionCourse = new ProductionCourse(productionTest, {
         hideTooltip: tooltip?.hide,
+        explainCode: (...args) => courseSenpai?.explainCode(...args),
         sets: () => catalog?.sets ?? [], pastExercise,
         quizzes: () => productionPanel?.quizzesWithProgress() ?? [],
         practice: () => !trialSuspended && cloudPanel.connected ? productionPanel?.practice ?? [] : [],

@@ -52,6 +52,7 @@ export function productionTestExerciseRevision(unitId) {
 // 公開レッスンだけの更新では、学校向けの演習版や保存キーを変更しない。
 export function productionTestEditorRevision(unitId) {
   if (unitId === 'py47') return 'sort-1227';
+  if (unitId === 'py52' || unitId === 'py53') return 'models-1228';
   return productionTestUnit(unitId) ? 'graphs-1227' : undefined;
 }
 

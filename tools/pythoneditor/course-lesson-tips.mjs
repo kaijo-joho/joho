@@ -6,6 +6,20 @@ function tip(line, phrase, text, keys = []) {
   return { lines: Array.isArray(line) ? line : [line], phrase, text, keys };
 }
 
+const roundDigits = 'round(値, 桁数) は、小数点以下を指定した桁数に丸めた値を返すよ。';
+
+// 例題の編集欄にはボタンを埋め込まず、用意したコードに対応する補足を設問の近くに置く。
+export const practiceTips = {
+  'py52-1': [
+    { phrase: 'math.exp()', text: 'math.exp(x) は、自然対数の底 e（約2.718）を x 乗する math モジュールの関数だよ。ここでは時刻5の量を式から直接求めて、繰り返し計算の結果と比べる基準にしているよ。' },
+    { phrase: 'round()', text: 'round(5 / dt) は、5 ÷ dt に最も近い整数を返すよ。これを繰り返す回数に使うんだ。' + roundDigits + ' ここでは表示するときだけ小数第4位まで丸めるよ。途中の amount はそのままだよ。' },
+    { phrase: 'abs()', text: 'abs() は絶対値を返すよ。基準値より大きくても小さくても、abs(amount - reference) で差の大きさを比べられるよ。' }
+  ],
+  'py53-1': [
+    { phrase: 'round()', text: roundDigits + ' ここでは3つの推定値の最大値と最小値の差を、小数第4位まで丸めて表示するよ。リスト内の推定値は変わらないよ。' }
+  ]
+};
+
 export const lessonTips = {
   'demo-py11-step-8ffcd4f8': tip(1, '#',
     '英数で Shift を押しながら数字の 3 を押すと # が打てるよ。この行では、そこから行末までがコメントだよ。', ['#']),
@@ -75,6 +89,8 @@ export const lessonTips = {
     'ここでは整数の刻みが15だよ。2-4の range と同じように終了値の手前で止まるね。360を含めるのに、なぜ361を指定したのかな。'),
   'demo-py52-step-eaf6d0a1': tip(21, '\\t',
     '1-2で使った \\t は、年と金額の表示をそろえるためのタブだよ。利息の計算とは分けて追ってみよう。', ['\\']),
+  'demo-py53-step-bbcc25b6': tip(57, 'round',
+    roundDigits + ' ここでは天気ごとの日数の割合を百分率に直して、小数第1位まで丸めているよ。日数は変わらないよ。'),
   'demo-py53-step-a73aad20': tip(15, 'counts[roll - 1]',
     '出目は1から、3-1で学んだリストの添字は0からだよ。出目と記録する場所を一つずつ対応させてみよう。', ['[', ']'])
 };

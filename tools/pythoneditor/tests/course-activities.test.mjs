@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { practiceTips } from '../course-lesson-tips.mjs';
 import { unitPractice } from '../course-activities.mjs';
 import { ProductionCourse, isLegacyColabGrade, legacyLinks } from '../production-course.mjs';
 import { exampleActivities } from '../course-activities-data.mjs';
@@ -118,6 +119,32 @@ test('関連する演習の版が複数あっても、例題は指定の位置�
 
 const run = (programStdout, rest = {}) => ({
   outcome:'success', truncated:false, code:'', inputs:[], programStdout, ...rest
+});
+
+test('5-2の時刻5の例題は3通りと4通りの結果を区別し、誤差や計算回数を確認する', () => {
+  const item = exampleActivities.py52.find(entry => entry.id === 'py52-1');
+  const [first, second] = practiceSteps(item);
+  const original = '基準値 13.5335\n1 5 7.776 5.7575\n0.5 10 10.7374 2.7961\n0.2 25 12.4364 1.0971';
+  const added = original + '\n0.1 50 12.9886 0.5449';
+  assert.equal(matchesPracticeStep(first, run(original)), true);
+  assert.equal(matchesPracticeStep(first, run(added)), false);
+  assert.equal(matchesPracticeStep(second, run(original)), false);
+  assert.equal(matchesPracticeStep(second, run(added)), true);
+  for (const output of ['', added.replace('0.5449', '0.545'), added.replace('0.1 50', '0.1 25')])
+    assert.equal(matchesPracticeStep(second, run(output)), false);
+  assert.equal(matchesPracticeStep(second, run(added, { truncated:true })), false);
+});
+
+test('関数の補足は5-2と5-3の例題に出てくる呼び出しだけに対応する', () => {
+  for (const unit of ['py52', 'py53']) {
+    const item = exampleActivities[unit][0];
+    const tips = practiceTips[item.id];
+    assert.deepEqual(tips.map(t => t.phrase), unit === 'py52' ? ['math.exp()', 'round()', 'abs()'] : ['round()']);
+    for (const tip of tips) assert.ok(item.code.includes(tip.phrase.slice(0, -1)));
+    const round = tips.find(t => t.phrase === 'round()');
+    assert.match(round.text, /第4位/);
+    assert.ok(round.text.includes('5 / dt') === (unit === 'py52'));
+  }
 });
 
 test('条件に合う出力と入力でだけ手順を確認し、途中停止や近い値は受け入れない', () => {
