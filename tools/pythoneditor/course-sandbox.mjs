@@ -1,5 +1,5 @@
 import { allowTabFocusWithEscape, preventCodePaste } from './code-keyboard.mjs?v=practice-input1';
-import { PythonRunner } from './runner.mjs?v=loops-1227';
+import { PythonRunner } from './runner.mjs?v=graphs-1227';
 import { LIMITS } from './core.mjs';
 
 let hintNumber = 0;

@@ -1,3 +1,4 @@
+import { gradeSummary } from './exercise-grades.mjs?v=search-1227';
 import { allowCheckPreview, bindCheckKeys } from './course-practice-checks.mjs?v=sort-1227';
 import { createBlankGuide, createInputChecks, guidedInputs } from './exercise-guide.mjs?v=math-1227';
 import { allowTabFocusWithEscape, preventCodePaste } from './code-keyboard.mjs?v=practice-input1';
@@ -7,8 +8,8 @@ import { PY21_DEMO_SET, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks,
   py21PracticeSteps, py21PracticeParent, py21PracticeRef, py21PracticeTrialIndex } from './demo-py21.mjs?v=example-spacing1';
 import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=checks-1226';
 import { DraftStore, draftFileParts } from './storage.mjs?v=astra-max-fixes1';
-import { PythonRunner } from './runner.mjs?v=loops-1227';
-import { createSandbox } from './course-sandbox.mjs?v=loops-1227';
+import { PythonRunner } from './runner.mjs?v=graphs-1227';
+import { createSandbox } from './course-sandbox.mjs?v=graphs-1227';
 import { classifyPythonError, errorFollowUps, errorHints } from './diagnostics.mjs?v=senpai-follow-up1';
 import { ErrorHistoryStore } from './error-history.mjs?v=20261218-error-history1';
 import { typesetProblemMath } from './course-math.mjs?v=math-1227';
@@ -22,9 +23,9 @@ import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAG
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { previousExerciseSet, hasPreviousExerciseSet, productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
-  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=math-1227';
+  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=graphs-1227';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=math-1227';
+import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=graphs-1227';
 import { operatorSpacingTip } from './example-spacing.mjs?v=practice-input1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
@@ -421,7 +422,11 @@ function setCode(value, q) {
     const key = draftKey(q);
     if (!docs.has(key)) {
       const doc = new CodeMirror.Doc(value, 'python');
-      if (value === q.templateCode && sourceLesson?.step(q)?.startAfterTemplate) doc.setCursor(doc.lastLine(), 0);
+      if (value === q.templateCode) {
+        const step = sourceLesson?.step(q);
+        if (Number.isInteger(step?.startLine)) doc.setCursor(step.startLine, 0);
+        else if (step?.startAfterTemplate) doc.setCursor(doc.lastLine(), 0);
+      }
       docs.set(key, doc);
     }
     if (cm.getDoc() !== docs.get(key)) cm.swapDoc(docs.get(key));
@@ -1295,6 +1300,66 @@ async function openHistoryVersion(view, { ref }) {
     }
   }
 }
+// 取り下げた演習は進捗一覧で参照だけできる。表示中の作業版や保存先は切り替えない。
+function pastExercise(root) {
+  const exercise = cloudPanel?.exercise, client = cloudPanel?.drafts?.client;
+  const q = exercise?.client.session.stage.pastExercise;
+  if (!q || !client || !exercise.active()) return;
+  const panel = document.createElement('details');
+  const append = (parent, tag, text) => {
+    const el = document.createElement(tag);
+    el.textContent = text;
+    parent.append(el);
+    return el;
+  };
+  append(panel, 'summary', '以前の演習問題C（記録のみ）');
+  root.append(panel);
+  $('py21-progress-dialog').addEventListener('close', () => panel.remove(), { once: true });
+  const active = () => panel.isConnected && cloudPanel?.connected && cloudPanel.drafts?.client === client && cloudPanel.exercise === exercise;
+  const matches = ref => ref.questionId === q.questionId && (readWorkVersion(ref.version)?.materialVersion ?? ref.version) === q.version;
+  const code = (parent, draft) => append(parent, 'pre', draft.code);
+  panel.addEventListener('toggle', async () => {
+    if (!panel.open || !active()) return;
+    append(panel, 'p', q.title);
+    const scores = append(panel, 'p', '採点履歴を確認しています…');
+    const local = [q, ...workReferences().filter(matches)].filter(localDraftExists);
+    for (const ref of local) {
+      const row = document.createElement('details');
+      panel.append(row);
+      append(row, 'summary', 'ブラウザ　' + workVersionLabel(ref));
+      try { code(row, entries.get(questionKey(ref)) ?? store.readRecord(ref).entry); }
+      catch { append(row, 'p', '下書きを読み込めませんでした。'); }
+    }
+    try {
+      const { rows } = await exercise.book.rpc(q.setId, 'list');
+      if (!active()) return;
+      const { best, attempts, stars } = gradeSummary(rows, q);
+      const points = row => row.earned + ' / ' + row.total + '点';
+      scores.textContent = best ? '★' + stars + '　最高 ' + points(best) : '採点履歴はありません。';
+      for (const row of attempts) append(panel, 'p', new Date(row.at).toLocaleString('ja-JP') + '　' + points(row) + (row.submitted ? '　提出済み' : '　未提出'));
+    } catch { scores.textContent = '採点履歴を確認できませんでした。'; }
+    if (!active()) return;
+    try {
+      const { drafts } = await client.call('listDrafts', {});
+      if (!active()) return;
+      for (const ref of drafts.filter(matches)) {
+        const row = document.createElement('details');
+        panel.append(row);
+        append(row, 'summary', 'クラウド　' + workVersionLabel(ref));
+        row.addEventListener('toggle', async () => {
+          if (!row.open || !active()) return;
+          const text = append(row, 'pre', '読み込み中…');
+          try {
+            const { draft } = await client.call('getDraft', { questionId: q.questionId, version: ref.version });
+            if (!active()) return;
+            if (!draft || questionKey(draft) !== questionKey(ref)) throw new Error();
+            text.textContent = validateDraft({ app: APP, version: FORMAT, entries: [draft] }).entries[0].code;
+          } catch { text.textContent = '下書きを読み込めませんでした。'; }
+        }, { once: true });
+      }
+    } catch { if (active()) append(panel, 'p', 'クラウドの履歴を確認できませんでした。'); }
+  }, { once: true });
+}
 async function openWorkHistory() {
   const q = question;
   if (!productionCourse?.canEdit || !canVersionDraft(q) || trialSuspended || runner.active || cloudPanel?.working) return;
@@ -1831,7 +1896,30 @@ function renderOutput() {
   const diagnosis = diagnosticRun();
   const review = $('find-errors');
   const reviewingOutput = diagnosis?.outcome === 'success';
-  review.textContent = reviewingOutput ? '出力を見直す' : 'エラーを探す';
+  const label = reviewingOutput ? '出力を見直す' : 'エラーを探す';
+  review.textContent = label;
+  if (document.body.hasAttribute('data-course-run-tools')) {
+    $('output-placeholder').textContent = runner.active ? result?.status || '実行中' : '出力';
+    review.title = label;
+    review.setAttribute('aria-label', label);
+    if (globalThis.JohoIcons) {
+      if (reviewingOutput) review.replaceChildren(JohoIcons.create('view', { className: 'tool-icon' }));
+      else {
+        const ns = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('class', 'tool-icon');
+        svg.setAttribute('aria-hidden', 'true');
+        path.setAttribute('d', 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6');
+        svg.append(path);
+        review.replaceChildren(svg);
+      }
+      const text = document.createElement('span');
+      text.className = 'sr-only';
+      text.textContent = label;
+      review.append(text);
+    }
+  }
   if (courseSenpai) review.setAttribute('aria-controls', reviewingOutput ? courseSenpai.root.id : 'code-cell');
   review.hidden = !diagnosis;
   $('output-status').textContent = changed ? 'コードまたは入力を変更しました。下は変更前の実行結果です。' : result?.status || (prepared ? '確認用の入力値を使用します（設定から変更できます）。' : 'ここに実行結果が表示されます。');
@@ -2983,7 +3071,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=sort-1227')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=graphs-1227')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     renderCourseWork: () => {
       renderCourseQuestionWork();
@@ -3164,7 +3252,11 @@ async function init() {
     const shortcut = $('output-cell').querySelector('.key-hint');
     shortcut.classList.remove('sr-only');
     shortcut.setAttribute('aria-hidden', 'true');
-    tools.append(shortcut, $('find-errors'), $('error-line-hint'));
+    if (productionTest.id !== 'py47') {
+      document.body.dataset.courseRunTools = '';
+      $('run').after($('find-errors'));
+      tools.append(shortcut, $('error-line-hint'));
+    } else tools.append(shortcut, $('find-errors'), $('error-line-hint'));
     tools.hidden = false;
     $('workspace').addEventListener('click', event => {
       const icon = event.target.closest('.course-state-icon');
@@ -3300,8 +3392,8 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry, assessment] = await Promise.all([
-        import('./production-course.mjs?v=math-1227'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
-        import('./local-assessment.mjs?v=sort-1227')
+        import('./production-course.mjs?v=graphs-1227'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
+        import('./local-assessment.mjs?v=graphs-1227')
       ]);
       studyResults = assessment.studyResults;
       isStudyStarter = assessment.isStudyStarter;
@@ -3319,7 +3411,7 @@ async function init() {
       const publicStore = store;
       productionCourse = new ProductionCourse(productionTest, {
         hideTooltip: tooltip?.hide,
-        sets: () => catalog?.sets ?? [],
+        sets: () => catalog?.sets ?? [], pastExercise,
         quizzes: () => productionPanel?.quizzesWithProgress() ?? [],
         practice: () => !trialSuspended && cloudPanel.connected ? productionPanel?.practice ?? [] : [],
         schoolStudentGrade: () => {
@@ -3372,6 +3464,16 @@ async function init() {
       const target = Object.fromEntries(Object.entries(requested).filter(([, value]) => validId(value)));
       pendingRequested = false;
       productionCourse.start(target, params.get('tab'), productionTest.quizzes.find(id => id === params.get('quiz')));
+      if (/^py5[123]$/.test(productionTest.id)) {
+        const warm = () => {
+          if (document.hidden) return;
+          document.removeEventListener('visibilitychange', warm);
+          if (window.requestIdleCallback) window.requestIdleCallback(() => runner.preloadGraphs(), { timeout: 1200 });
+          else setTimeout(() => runner.preloadGraphs(), 100);
+        };
+        document.addEventListener('visibilitychange', warm);
+        warm();
+      }
       cloudPanel.render();
       showNotice(productionTestSchool ? '学校アカウントに接続すると、学習結果をクラウドに保存し、配付された演習や確認テストを開けます。' :
         'この単元の練習結果はこのブラウザに保存します。学校アカウントとの連携は準備中です。', 'info', false, { preserveAlert: true });

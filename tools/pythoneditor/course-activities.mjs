@@ -1,5 +1,5 @@
 import { exampleActivities } from './course-activities-data.mjs?v=sort-1227';
-import { createSandbox } from './course-sandbox.mjs?v=loops-1227';
+import { createSandbox } from './course-sandbox.mjs?v=graphs-1227';
 import { allowCheckPreview, bindCheckKeys, matchesPracticeStep, practiceQuestions, practiceSteps } from './course-practice-checks.mjs?v=sort-1227';
 import { highlightPythonExample } from './python-syntax.mjs?v=20261218-lesson-code1';
 
@@ -268,16 +268,44 @@ function recursionComparison(checked) {
   return table;
 }
 
+const checkNumber = i => String.fromCodePoint(0x2460 + i);
+// NumPyが途中で折り返した配列からも、実行時の個数と末尾を取り出す。
+function pointComparison(checked) {
+  const table = el('table');
+  const header = table.createTHead().insertRow();
+  for (const label of ['確認', '配列', '点の数', '区間の数', '最後の値']) {
+    const th = el('th', label);
+    th.scope = 'col';
+    header.append(th);
+  }
+  const body = table.createTBody();
+  for (const index of [0, 1]) {
+    const lines = [...(checked.get(index) ?? '').matchAll(/^(\d+)\s+(\S+)\s+\[/gm)];
+    for (const [i, label] of ['a（arange）', 'b（linspace）', 'c（arange）'].entries()) {
+      const row = body.insertRow();
+      const th = el('th', checkNumber(index));
+      th.scope = 'row';
+      row.append(th);
+      const values = lines[i];
+      for (const value of [label, values?.[1] ?? '未確認', values ? String(Number(values[1]) - 1) : '—', values?.[2] ?? '—'])
+        row.insertCell().textContent = value;
+    }
+  }
+  return table;
+}
+
 // 通常の例文練習と同じ順序で進める。例題では★を増やさず確認印を使う。
 function buildGuidedChecks(item, steps, completed, pastRuns, history, notes, memo) {
   const bubble = item.id === 'py43-1';
   const recursion = item.id === 'py46-2';
+  const points = item.id === 'py51-1';
   const terms = recursion ? /(\[[\d, ]*\]|\b(?:small|large|equal|sort_three|return)\b)/
+    : points ? /\b(arange|linspace|11|10)\b/
     : bubble ? /(\[[\d, ]+\]|early = (?:True|False))/ : /(word = "[^"]*"|==|!=)/;
   const root = el('div', '', 'practice-body');
   const group = el('div', '', 'practice-check-tabs');
   group.setAttribute('role', 'tablist');
-  group.setAttribute('aria-label', recursion ? '分割と再帰の確認' : bubble ? '比較回数と交換回数の確認' : '文字列の一致の確認');
+  group.setAttribute('aria-label', points ? '点の数と区間の確認' : recursion ? '分割と再帰の確認' : bubble ? '比較回数と交換回数の確認' : '文字列の一致の確認');
   const panel = el('div', '', 'practice-check-panel');
   panel.id = 'practice-panel-' + item.id;
   panel.setAttribute('role', 'tabpanel');
@@ -288,11 +316,10 @@ function buildGuidedChecks(item, steps, completed, pastRuns, history, notes, mem
   status.setAttribute('role', 'status');
   const next = button('', () => select(index + 1, true));
   const summary = el('div', '', 'prompt');
-  const number = i => String.fromCodePoint(0x2460 + i);
   const checked = new Map(), drafts = new Map();
   let index = 0, runs = 0, running = false;
   const tabs = [...steps, null].map((step, i) => {
-    const tab = button(step ? number(i) : 'まとめ', () => select(i));
+    const tab = button(step ? checkNumber(i) : 'まとめ', () => select(i));
     tab.id = panel.id + '-' + i;
     tab.setAttribute('role', 'tab');
     tab.setAttribute('aria-controls', panel.id);
@@ -314,7 +341,9 @@ function buildGuidedChecks(item, steps, completed, pastRuns, history, notes, mem
         status.dataset.tone = 'success';
         if (checked.size === steps.length) completed();
       } else {
-        status.textContent = recursion ? [
+        status.textContent = points
+          ? (index ? 'b の点数だけを11から10に変え、3つの配列を表示しましょう。' : '見本の3つの配列の個数、最後の値、配列全体を順に表示しましょう。')
+          : recursion ? [
           'まず修正前のコードをそのまま実行し、2つのリストの分割を確かめましょう。',
           '同じ値を振り分ける条件を見直しましょう。呼び出しは①と同じ2件のままです。',
           '指定の順に5件を表示しましたか。最後の2件は、小さい側と大きい側のそれぞれで、分割した要素数と並びを確認しましょう。'
@@ -334,11 +363,11 @@ function buildGuidedChecks(item, steps, completed, pastRuns, history, notes, mem
       tab.tabIndex = i === index ? 0 : -1;
       if (i === steps.length) return;
       tab.dataset.complete = String(done);
-      tab.textContent = number(i) + (done ? ' ✓' : '');
+      tab.textContent = checkNumber(i) + (done ? ' ✓' : '');
       tab.setAttribute('aria-label', '確認' + (i + 1) + (done ? ' 確認済み' : ' 未確認'));
     });
     next.disabled = !tabs[index + 1] || tabs[index + 1].disabled;
-    next.textContent = index + 1 < steps.length ? number(index + 1) + 'の確認へ' : 'まとめへ';
+    next.textContent = index + 1 < steps.length ? checkNumber(index + 1) + 'の確認へ' : 'まとめへ';
     next.classList.toggle('primary', checked.has(index));
   }
   function select(i, focus = false) {
@@ -357,11 +386,15 @@ function buildGuidedChecks(item, steps, completed, pastRuns, history, notes, mem
     notes.hidden = !!step || checked.size !== steps.length;
     if (step) {
       sandbox.switchCheck(index, drafts.get(index - 1) ?? item.code);
-      instruction.replaceChildren(number(index) + ' ');
+      instruction.replaceChildren(checkNumber(index) + ' ');
       const parts = step.label.split(terms);
       parts.forEach((part, i) => instruction.append(i % 2 ? el('code', part) : part));
       status.textContent = checked.has(index) ? '✓ 確認済み' : '';
       status.dataset.tone = 'success';
+    } else if (points) {
+      instruction.textContent = 'a と b が同じ点の数のとき、最後の値はどう違いますか。c にも注目しましょう。';
+      summary.replaceChildren(pointComparison(checked));
+      if (checked.size === steps.length) summary.append(el('p', item.why));
     } else if (recursion) {
       instruction.textContent = '①と②で同じ値をどこに分けたかを比べましょう。③の最後の2件では、それぞれどちらの側でもう一度分割しましたか。';
       summary.replaceChildren(recursionComparison(checked));
@@ -376,7 +409,7 @@ function buildGuidedChecks(item, steps, completed, pastRuns, history, notes, mem
       for (const label of ['確認', '条件式', '実際の出力']) head.append(el('th', label));
       steps.forEach((entry, i) => {
         const row = table.insertRow();
-        row.append(el('th', number(i)));
+        row.append(el('th', checkNumber(i)));
         row.insertCell().append(el('code', 'word ' + entry.operator + ' "blue"'));
         row.insertCell().append(el('code', checked.get(i) ?? '未確認'));
       });
@@ -405,11 +438,11 @@ function buildInlinePractice(item, completed) {
   const memo = el('textarea');
   memo.rows = 2;
   reflection.append(memo);
-  if (item.id === 'py46-2') notes.append(el('summary', '振り返りメモ'), reflection);
+  if (item.id === 'py46-2' || item.id === 'py51-1') notes.append(el('summary', '振り返りメモ'), reflection);
   else notes.append(el('summary', '解説・振り返り'), el('p', item.why), reflection);
   notes.hidden = true;
 
-  if (['py21-1', 'py43-1', 'py46-2'].includes(item.id) && steps.length)
+  if (['py21-1', 'py43-1', 'py46-2', 'py51-1'].includes(item.id) && steps.length)
     return buildGuidedChecks(item, steps, completed, pastRuns, history, notes, memo);
 
   const checks = el('ol', '', 'practice-steps');

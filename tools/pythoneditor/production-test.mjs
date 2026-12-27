@@ -1,6 +1,6 @@
 import { validId, validateCatalog } from './core.mjs';
 
-import { productionTestUnitGroups, productionTestUnits } from './course-units.mjs?v=search-1227';
+import { productionTestUnitGroups, productionTestUnits } from './course-units.mjs?v=graphs-1227';
 
 export { productionTestUnitGroups, productionTestUnits };
 
@@ -52,7 +52,7 @@ export function productionTestExerciseRevision(unitId) {
 // 公開レッスンだけの更新では、学校向けの演習版や保存キーを変更しない。
 export function productionTestEditorRevision(unitId) {
   if (unitId === 'py47') return 'sort-1227';
-  return productionTestUnit(unitId) ? 'math-1227' : undefined;
+  return productionTestUnit(unitId) ? 'graphs-1227' : undefined;
 }
 
 export const productionTestTabs = Object.freeze(['lesson', 'exercises', 'quiz']);

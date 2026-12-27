@@ -1061,6 +1061,29 @@ body[data-production-course] .output-content:not(:has(
   margin-inline-start: auto;
 }
 #course-output-tools .key-hint { margin: 0; }
+/* 出力の横幅は結果に使う。停止と見直しの操作は行番号と同じ列に収める。 */
+body[data-course-run-tools] .output-gutter { flex-direction: column; align-items: center; justify-content: flex-start; }
+body[data-course-run-tools] #find-errors {
+  display: grid; place-items: center; padding: 0; width: 44px; height: 44px;
+  background: transparent; color: var(--accent); border: none; font-size: .8em;
+}
+body[data-course-run-tools] #find-errors[hidden] { display: none; }
+body[data-course-run-tools] #find-errors:hover { background: var(--accent-soft); }
+body[data-course-run-tools] #find-errors svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
+body[data-course-run-tools] .output-content { flex: 1 1 100%; }
+body[data-course-run-tools] #course-output-tools { min-block-size: 0; padding-block-end: .3em; }
+body[data-course-run-tools] .output-strip:has(#output:not(:empty), #figures:not(:empty), #error:not([hidden]), #interactive-input:not([hidden])) .key-hint { display: none; }
+body[data-course-run-tools] :is(#run,.practice-run)[data-state="stop"] { position: relative; }
+body[data-course-run-tools] :is(#run,.practice-run)[data-state="stop"]::after {
+  content: ""; position: absolute; inset: 2px; border: 2px solid var(--accent);
+  border-right-color: transparent; border-radius: 50%; pointer-events: none;
+  animation: course-running .85s linear infinite;
+}
+body[data-course-run-tools] .practice-run[data-state="stop"]::after { border-color: currentColor; border-right-color: transparent; }
+@keyframes course-running { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+  body[data-course-run-tools] :is(#run,.practice-run)[data-state="stop"]::after { animation: none; }
+}
 #course-output-tools:has(button:not([hidden])) .key-hint { display: none; }
 #course-output-tools button { min-block-size: 44px; }
 #code-keyboard-hint { display: none; font-size: .8em; }

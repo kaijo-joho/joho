@@ -5,11 +5,22 @@ import { loopPolicy } from './loop-guard.mjs?v=loops-1227';
 export class PythonRunner {
   constructor(onEvent, options = {}) {
     this.onEvent = onEvent;
-    this.makeWorker = options.makeWorker || (() => new Worker(new URL('./worker.mjs?v=loops-1227', import.meta.url), { type: 'module' }));
+    this.makeWorker = options.makeWorker || (() => new Worker(new URL('./worker.mjs?v=graphs-1227', import.meta.url), { type: 'module' }));
     this.runMs = options.runMs || LIMITS.runMs;
     this.generation = 0;
     this.worker = null;
     this.active = false;
+  }
+  preloadGraphs() {
+    if (this.active || this.worker) return;
+    try {
+      const worker = this.worker = this.makeWorker();
+      // 先読みだけの失敗なら、次の実行で通常どおり作り直す。
+      worker.onerror = () => {
+        if (worker === this.worker && !this.active) this.dispose();
+      };
+      worker.postMessage({ type: 'preload-graphs' });
+    } catch { this.dispose(); }
   }
   run(request) {
     if (this.active) throw new Error('実行中です。停止してから再実行してください。');

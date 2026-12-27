@@ -871,6 +871,9 @@ export function studyStarterHash(code) {
 export function isStudyStarter(study, code, questionId) {
   if (!study?.starter) return false;
   if (study.starter === studyStarterHash(code)) return true;
+  // 天気の表示用ループ。旧版の雛形と同じく、集計部分の編集前は未記入。
+  if (questionId === 'py53c_1-01' && study.starter === '17a756a1005f801f4609302e4b8c7ea3afe3facc56fb688a391cc4c82e75d661')
+    return studyStarterHash(code) === '7145e1e819f8bcbe47ea197375dbe5579b4ee3657e247e1d28e0043e90860afc';
   if (questionId !== 'py23c_1-01' && questionId !== 'py45c_1-01') return false;
   const lines = answerLines(code).join('\n');
   const prior = lines.replace(/^( *)([a-z]+) = \2 ([-+]) (1|[a-z]+)$/gm, '$1$2 $3= $4');

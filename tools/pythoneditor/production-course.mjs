@@ -1,7 +1,7 @@
 import { previousExerciseSet, hasPreviousExerciseSet, productionTestExerciseRevision, productionTestLessonPage, productionTestLocation,
-  productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=math-1227';
-import { CourseActivities, lessonReviewParent } from './course-activities.mjs?v=math-1227';
-import { courseStepId, referenceParent, createCourseStepBadge } from './course-lesson.mjs?v=math-1227';
+  productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=graphs-1227';
+import { CourseActivities, lessonReviewParent } from './course-activities.mjs?v=graphs-1227';
+import { courseStepId, referenceParent, createCourseStepBadge } from './course-lesson.mjs?v=graphs-1227';
 import { questionKey } from './core.mjs';
 
 const $ = id => document.getElementById(id);
@@ -435,6 +435,7 @@ export class ProductionCourse {
   start(request, tab, quiz) {
     const linked = request.set || request.question || request.version;
     const linksToExercise = this.unit.exercises.includes(request.set) || request.set === 'practice-' + this.unit.id ||
+      (this.unit.id === 'py51' && request.set === 'py51c') ||
       (!request.set && request.question && !lessonReviewParent(this.unit.id, request.question) &&
         !this.steps(this.lesson, { includeReferences: true }).some(q => q.questionId === courseStepId(request.question)));
     const remembered = this.host.position('tab')?.tab;
@@ -531,6 +532,15 @@ export class ProductionCourse {
       const wanted = target.set || (!target.question && remembered?.set);
       // 移動前のリンク・前回位置も例題IDで解決する。セットを明示したタブ操作は優先する。
       const requested = target.question || (target.set ? undefined : remembered?.question);
+      if (tab === 'exercises' && this.unit.id === 'py51' && (wanted === 'py51c' || requested === 'py51c_1-01')) {
+        const active = sets.find(set => set.setId === 'py51a');
+        if (active?.questions.length) {
+          const position = this.host.position(active.setId);
+          this.host.openQuestion(active, active.questions.find(q => q.questionId === position?.question) || active.questions[0]);
+          this.host.notice('以前の演習問題Cの下書きと採点・提出記録は「進捗一覧」から確認できます。', 'info');
+          return;
+        }
+      }
       // 旧リンクと保存済みの再開位置に限り、配付済みの移設先へ。Aタブの明示選択は優先する。
       if (tab === 'exercises' && ['py32', 'py42'].includes(this.unit.id) && requested) {
         const position = target.question ? target : remembered;
@@ -907,6 +917,7 @@ export class ProductionCourse {
       section(labels.exercises, [{ label: labels.exercises, status: unavailable,
         current: this.tab === 'exercises', open: () => this.open('exercises') }], labels.exercises);
     }
+    if (this.unit.id === 'py51') this.host.pastExercise(root);
     if (this.unit.quizzes.length) {
       const quizzes = this.host.quizzes();
       const rows = this.tabs.filter(tab => tab.dataset.tab === 'quiz').map(tab => {

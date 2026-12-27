@@ -1,10 +1,10 @@
 import { LIMITS, questionKey, validId, validateCatalog } from './core.mjs';
 import { CloudError, codeHash, canonicalEvidence } from './cloud.mjs?v=20261215-py21-live1';
 import { validateConnection, TOOLS_CONNECTION_CACHE } from './tools-store.mjs?v=20261215-py21-live1';
-import { validateAssessmentPolicy } from './local-assessment.mjs?v=sort-1227';
+import { validateAssessmentPolicy } from './local-assessment.mjs?v=graphs-1227';
 import { PY21_ENGINE, PY21_VERSION, PY21_SET_IDS, validatePy21Policy } from './py21-assessment.mjs?v=20261215-py21-live1';
 
-import { productionTestExerciseRevision } from './production-test.mjs?v=sort-1227';
+import { productionTestExerciseRevision } from './production-test.mjs?v=graphs-1227';
 
 export const TRIAL_SCOPE = 'pythoneditor-school-trial-v1';
 export const TRIAL_PROTOCOL = 'python-editor-trial-rpc-v1';
@@ -97,6 +97,9 @@ export async function validateTrialSession(raw, { validatePolicy = validateAsses
         stage.canCollect && raw.viewerRole !== 'teacherTrial' || !Array.isArray(quizIds) || new Set(quizIds).size !== quizIds.length ||
         stage.quizzes.some(quiz => !stageUnit.quizzes.includes(quiz.id) || typeof quiz.title !== 'string' || !quiz.title || quiz.title.length > 300) ||
         catalog.sets.some(set => !stageUnit.exercises.includes(set.setId)) ||
+        stage.pastExercise !== undefined && !(stageUnit.id === 'py51' && stage.pastExercise?.setId === 'py51c' &&
+          stage.pastExercise.questionId === 'py51c_1-01' && stage.pastExercise.version === 'py51c-1-20261221-v1' &&
+          typeof stage.pastExercise.title === 'string' && stage.pastExercise.title.length <= 300) ||
         (stage.canCollect ? !/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[A-Za-z0-9_-]+\/edit$/.test(stage.reportURL) : stage.reportURL !== null))
       throw invalid();
   }

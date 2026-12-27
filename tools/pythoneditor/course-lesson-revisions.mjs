@@ -22,11 +22,6 @@ function moveIntroduction(previous, next, label) {
   if (heading && next) next.blocks.unshift(...previous.blocks.splice(previous.blocks.indexOf(heading)));
 }
 
-function prependColabNote(step, message) {
-  if (!step) return;
-  const colab = element('details', element('summary', 'Colabで実習する場合'), ...step.blocks);
-  step.blocks = [element('p', message), colab];
-}
 
 function amendText(step, before, after) {
   for (const block of (step?.blocks ?? []).filter(isElement)) {
@@ -1441,6 +1436,7 @@ const reviseUnit = {
     }
 
     const comprehension = step('0e6bf431');
+    if (comprehension) comprehension.difficulty = 'extension';
     comprehension?.blocks.unshift(
       element('p', inline('[x for x in arr if x < pivot]'), ' は、条件を満たす要素を集めたリストを作る内包表記です。',
         '小さい値の ', inline('left'), ' と同様に、等しい値を ', inline('middle'), '、大きい値を ', inline('right'), ' に集めます。',
@@ -1472,13 +1468,20 @@ const reviseUnit = {
     moveIntroduction(step('0a44bfe5'), step('65983157'), '三角関数');
     moveIntroduction(step('6e53e98a'), step('bdccd974'), '実習2 サインカーブ');
     moveIntroduction(step('95a77fa8'), step('6b822679'), '実習5 リサジュー曲線');
-    const install = step('c7109666');
-    if (install) install.question.title = 'グラフで日本語を使う';
-    prependColabNote(install,
-      'Python講座ではグラフの実行時に日本語化ライブラリを用意します。次のステップの見本にある import 文をコードの先頭に書きます。');
-    prependColabNote(step('173ea24e'), 'グラフを表示したら、出力欄のグラフの下にある「ファイルに保存」を押すと、画像をPNGで保存できます。');
-
+    const intro = step('8a6f185c');
+    if (intro) {
+      intro.question.title = 'グラフを描く準備';
+      const example = element('pre', element('code', 'import matplotlib.pyplot as plt\nimport japanize_matplotlib'));
+      example.className = 'python example';
+      intro.blocks = [
+        element('p', 'グラフを描くには、Matplotlib の ', inline('pyplot'), ' モジュールを使います。次の2行はグラフの例文練習に入力済みです。'),
+        example,
+        element('p', '1行目で ', inline('pyplot'), ' を ', inline('plt'), ' という名前で使えるようにします。2行目で、グラフに日本語のタイトルや軸の名前を表示できるようにします。'),
+        element('p', 'この単元を開くとライブラリと日本語フォントの準備が始まります。準備中でも実行ボタンを押せます。')
+      ];
+    }
     const line = step('afc1f2ea');
+    line?.blocks.push(element('p', '表示したグラフは、画像の下の「ファイルに保存」でPNG画像として保存できます。'));
     blockMatching(line, 'p', node => text(node).startsWith('$x$座標と$y$座標'))?.replaceChildren(
       inline('x'), ' 座標と ', inline('y'), ' 座標の値を別々の配列に入れます。同じ添字の値が1組の座標です。',
       inline('plt.plot(x, y)'), ' で点を順に結び、', inline('plt.show()'), ' で表示します。');
@@ -1508,7 +1511,7 @@ const reviseUnit = {
     blockMatching(step('d570da7d'), 'p', node => text(node).startsWith('NumPy配列'))?.replaceChildren(
       'NumPy配列では ', inline('3 * x'), ' で各要素を3倍できます。', inline('3 * np.array([1, 2])'), ' の値は ', inline('[3, 6]'), ' です。',
       'Pythonのリストの ', inline('3 * [1, 2]'), ' は要素の並びを繰り返し、', inline('[1, 2, 1, 2, 1, 2]'), ' になります。',
-      'リストの要素を一つずつ計算するときは、for文やリスト内包表記を使えます。');
+      'リストの要素を一つずつ計算するときは、for文を使います。');
     blockMatching(step('0a44bfe5'), 'p', node => text(node).startsWith('np.log10(x)'))?.replaceChildren(
       '正の値 ', inline('x'), ' の常用対数（底10）を ', inline('np.log10(x)'), ' で求めます。',
       inline('np.log2(x)'), ' は底2、', inline('np.log(x)'), ' は自然対数です。');
@@ -1726,6 +1729,33 @@ const reviseUnit = {
   }
 };
 
+// 最終的な見本から準備と描画だけを取り出す。保存済みの下書きは変更しない。
+export function graphStarter(id, source) {
+  if (!source?.includes('import matplotlib.pyplot as plt')) return;
+  const lines = source.split('\n');
+  const imports = lines.filter(line => /^(?:from |import )/.test(line));
+  const plot = lines.findIndex(line => line.startsWith('plt.'));
+  if (!imports.length || plot < 0) return;
+  const prefix = imports.join('\n') + '\n\n';
+  const line = imports.length + 1;
+  if (['demo-py51-step-afc1f2ea', 'demo-py51-step-5ac641db'].includes(id)) {
+    return { code: prefix, line, prompt: '先頭の2行は入力済みです。見本のデータとグラフを描く処理を続けて入力し、実行しましょう。' };
+  }
+  // 描画用のループと複数行の呼び出しをまとめて残す。天気の日数の集計は生徒が行う。
+  const weather = id === 'demo-py53-step-bbcc25b6';
+  let drawing = lines.slice(plot).join('\n');
+  if (weather) {
+    const count = /for i in range\(len\(weather_labels\)\):\n    weather_counts\[i\] = weather_list\.count\(i\)/;
+    if (!count.test(drawing)) return;
+    drawing = drawing.replace(count, '# ② ここに各天気の日数を数える処理を入力\n');
+  }
+  const marker = weather ? '# ① ここに天気をシミュレーションする処理を入力' : '# ここに見本の計算やデータを入力';
+  const prompt = weather
+    ? 'import文とグラフを描く処理は入力済みです。①に天気のシミュレーション、②に日数の集計を入力し、2つのグラフを確認しましょう。'
+    : 'import文とグラフを描く処理は入力済みです。間の空行に見本の計算やデータを入力して、グラフを確かめましょう。';
+  return { code: prefix + marker + '\n\n\n' + drawing, line: line + 1, prompt };
+}
+
 export function reviseCourseLesson(unitId, steps) {
   const entries = [...steps.values()];
   for (const step of entries) {
@@ -1742,4 +1772,13 @@ export function reviseCourseLesson(unitId, steps) {
   const byId = new Map(entries.map(step => [step.question.questionId, step]));
   const prefix = 'demo-' + unitId + '-';
   reviseUnit[unitId]?.(id => byId.get(prefix + id) ?? byId.get(prefix + 'step-' + id), entries);
+  if (['py51', 'py52', 'py53'].includes(unitId)) {
+    for (const item of entries) {
+      const starter = graphStarter(item.question.questionId, item.modelCode);
+      if (!starter) continue;
+      item.question.templateCode = starter.code;
+      item.question.prompt = starter.prompt;
+      item.startLine = starter.line;
+    }
+  }
 }

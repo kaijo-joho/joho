@@ -58,7 +58,12 @@ globalThis._pythonEditorFile = (name, data) => {
   if (++figures > LIMITS.figures) throw new Error('出力ファイルの数が上限を超えました。');
   flush(); send('file', { name, data });
 };
-async function prepare(code) {
+let warming, stage;
+function progress(text) {
+  stage = text;
+  if (current) send('status', { text });
+}
+async function loadResources(code) {
   if (!pyodide) {
     const { loadPyodide } = await import(PYODIDE_URL + 'pyodide.mjs');
     pyodide = await loadPyodide({ indexURL: PYODIDE_URL });
@@ -66,12 +71,12 @@ async function prepare(code) {
   pyodide.runPython("import sys; sys.path.insert(0, '/home/pyodide') if '/home/pyodide' not in sys.path else None");
   const plot = /\b(matplotlib|japanize_matplotlib|japanize-matplotlib)\b/.test(code);
   if (plot) {
-    send('status', { text: 'グラフのライブラリを準備しています…' });
+    progress('グラフのライブラリを準備しています…');
     await pyodide.loadPackage(['numpy', 'matplotlib']);
   } else if (/\bnumpy\b/.test(code)) await pyodide.loadPackage('numpy');
   if (/\bjapanize_matplotlib\b|japanize-matplotlib/.test(code)) {
     if (!pyodide.runPython("import importlib.util; importlib.util.find_spec('japanize_matplotlib') is not None")) {
-      send('status', { text: '日本語フォントを準備しています…' });
+      progress('日本語フォントを準備しています…');
       const directory = '/home/pyodide/japanize_matplotlib';
       pyodide.FS.mkdirTree(directory + '/fonts');
       for (const path of ['__init__.py', 'japanize_matplotlib.py', 'fonts/ipaexg.ttf']) {
@@ -88,6 +93,10 @@ async function prepare(code) {
       }
     }
   }
+  return plot;
+}
+async function prepare(code) {
+  const plot = await loadResources(code);
   pyodide.runPython(PYTHON_DIAGNOSTICS, { filename: '<エディタ内部>' });
   pyodide.runPython(PYTHON_BRIDGE, { filename: '<エディタ内部>' });
   pyodide.runPython('_editor_reset_files()');
@@ -95,6 +104,19 @@ async function prepare(code) {
   return plot;
 }
 self.onmessage = async ({ data }) => {
+  if (data.type === 'preload-graphs') {
+    if (warming || current || pyodide) return;
+    stage = 'Pythonを準備しています…';
+    // 教材や下書きは実行しない。初回実行が途中で届いたら同じ準備を待つ。
+    warming = loadResources('matplotlib japanize_matplotlib').then(() => {
+      pyodide.runPython("import matplotlib; matplotlib.use('agg', force=True); import matplotlib.pyplot; import japanize_matplotlib");
+    }).catch(() => {
+      // フォントが部分的に書かれた環境も破棄する。
+      pyodide = null;
+      progress('Pythonを準備しています…');
+    }).finally(() => { warming = null; });
+    return;
+  }
   if (data.type === 'input') {
     if (pendingInput && data.generation === generation && data.inputId === pendingInput.id) {
       const { resolve } = pendingInput; pendingInput = null;
@@ -109,6 +131,7 @@ self.onmessage = async ({ data }) => {
   let globals, prepared = false;
   try {
     const setup = adaptColab(data.setupCode || ''), code = adaptColab(data.code || '');
+    if (warming) { progress(stage); await warming; }
     const plot = await prepare(setup + '\n' + code);
     prepared = true;
     const lines = [...(data.stdin || [])];

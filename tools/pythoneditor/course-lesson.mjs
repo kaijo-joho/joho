@@ -2,7 +2,7 @@ import { questionKey } from './core.mjs';
 import { exampleLayout } from './example-spacing.mjs?v=practice-input1';
 import { lessonCode, renderLessonBlocks } from './py21-lesson.mjs?v=20261220-stage2';
 import { typesetLessonMath } from './course-math.mjs?v=math-1227';
-import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=math-1227';
+import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=graphs-1227';
 
 const py22Examples = new Map([
   ['while文の例（ループ変数）', 'loop-counter'],
@@ -43,7 +43,11 @@ const integratedReadings = new Map([
   ['demo-py43-step-5c426f39', 'demo-py43-step-d8b433e9'],
   ['demo-py44-step-68e65620', 'demo-py44-step-79f76620'],
   ['demo-py45-step-c4cd70a4', 'demo-py45-step-923a37b8'],
-  ['demo-py46-step-8feddf2f', 'demo-py46-step-dc4e1fd3']
+  ['demo-py46-step-8feddf2f', 'demo-py46-step-dc4e1fd3'],
+  ['demo-py51-step-4301ec02', 'demo-py51-step-8a6f185c'],
+  ['demo-py51-step-c7109666', 'demo-py51-step-8a6f185c'],
+  ['demo-py51-step-ec2d256a', 'demo-py51-step-8a6f185c'],
+  ['demo-py51-step-173ea24e', 'demo-py51-step-afc1f2ea']
 ]);
 export const courseStepId = id => integratedReadings.get(id) ?? id;
 
