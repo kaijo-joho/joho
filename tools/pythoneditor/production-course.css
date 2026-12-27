@@ -600,6 +600,29 @@ body[data-production-course] #py21-practice-editor:has(> #lesson-practice:not([h
   display: flex;
   flex-wrap: wrap;
 }
+#exercise-input-tabs:not([hidden]), #exercise-blanks:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+#exercise-input-note, #exercise-blanks {
+  padding: .55rem var(--course-practice-inset, 14px);
+  border-block-end: 1px solid var(--line);
+  line-height: 1.65;
+}
+#exercise-blanks {
+  gap: .25rem .5rem;
+}
+#exercise-blanks button, .CodeMirror .exercise-blank {
+  color: var(--warning-text);
+  background-color: var(--warning-bg);
+  border-color: var(--warning-line);
+  font-weight: bold;
+}
+.CodeMirror .exercise-blank {
+  border-radius: 3px;
+  box-shadow: inset 0 -2px var(--warning-line);
+}
 .py21-practice-toolbar > #course-save-controls { grid-column: 2; }
 .py21-practice-toolbar:has(> #py21-practice-steps[hidden]) > #course-save-controls { margin-block: .25rem; }
 #lesson-practice-heading:has(> #course-save-controls:not([hidden])) {

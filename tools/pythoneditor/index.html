@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Mono:ital,wght@0,100..700&amp;display=swap">
   <link rel="stylesheet" href="editor.css?v=senpai-history-fixes1">
   <link rel="stylesheet" href="py21.css?v=20261224-quiz-icons">
-  <link rel="stylesheet" href="production-course.css?v=intro-1226">
+  <link rel="stylesheet" href="production-course.css?v=py22-1227">
   <link rel="stylesheet" href="course-activities.css?v=astra-max-fixes1">
   <link rel="stylesheet" href="advice.css?v=20261217-error-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
@@ -34,7 +34,7 @@
   <script defer src="vendor/auto-render.min.js"></script>
   <script defer src="../../js/display_settings.js?v=display-settings-20261026-r1" integrity="sha384-mjOLf/HR609aWS9h46tGYa59S393hVpH432c5YV8/BhhXQcm1ic9yMwLAmcsLuA/" crossorigin="anonymous"></script>
   <script defer src="../../js/display_settings_ui.js?v=display-settings-20261026-r1" integrity="sha384-029272WHNXJuqSrj5agqjjZseUCfJCU6a3fm4BZjN5XxnTN6yYLGL6c8oVNWZsOc" crossorigin="anonymous"></script>
-  <script type="module" src="editor.mjs?v=sequence-1227"></script>
+  <script type="module" src="editor.mjs?v=py22-1227"></script>
 </head>
 <body>
   <div id="editor-header">
@@ -327,6 +327,7 @@
       </section>
       <div class="execution-cell" id="execution">
         <div id="course-save-toolbar" class="py21-practice-toolbar">
+          <div id="exercise-input-tabs" class="practice-check-tabs" role="tablist" aria-label="動作確認の入力" hidden></div>
           <div id="py21-practice-steps" role="tablist" aria-label="確認とまとめ" hidden></div>
           <div id="course-save-controls" role="group" aria-label="保存・読み込み" hidden>
             <button id="course-save-browser-toggle" class="course-save-toggle" type="button" aria-label="ブラウザの保存・読み込み" aria-expanded="false" aria-controls="course-save-browser">
@@ -365,6 +366,8 @@
           <div id="py21-practice-instruction" class="prompt" tabindex="-1"></div>
         </div>
       </section>
+      <div id="exercise-blanks" hidden></div>
+      <div id="exercise-input-note" role="tabpanel" hidden><span role="status"></span></div>
       <div class="editor-console">
         <section class="cell" id="code-cell" aria-label="Pythonコード">
           <div id="observation-note" class="notice" hidden></div>

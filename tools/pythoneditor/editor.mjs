@@ -1,4 +1,5 @@
 import { allowCheckPreview, bindCheckKeys } from './course-practice-checks.mjs?v=checks-1226';
+import { createBlankGuide, createInputChecks, guidedInputs } from './exercise-guide.mjs?v=py22-1227';
 import { allowTabFocusWithEscape, preventCodePaste } from './code-keyboard.mjs?v=practice-input1';
 import { LIMITS, APP, FORMAT, DRAFT_FILE_LIMITS, questionKey, validId, validateCatalog, validateDraft, stdinLines, readWorkVersion, newWorkVersion } from './core.mjs?v=20261220-work-history-fixes';
 import { demoCatalog } from './demo.mjs?v=20261218-lesson-code1';
@@ -55,6 +56,7 @@ let runGeneration=0;
 let catalogGeneration=0;
 let showDemoRatings=false;
 let exerciseCheckKey = '';
+let showExerciseBlanks, inputChecks, studyStarterHash;
 const params = document.body.hasAttribute('data-course-unit-page')
   ? productionTestEditorURL(restoreProductionTestLocation(location.href, history.state)).searchParams
   : new URLSearchParams(location.search);
@@ -591,6 +593,7 @@ function exerciseStudy(q) {
 }
 function renderExerciseChecks() {
   if (!productionTest) return;
+  showExerciseBlanks(question, cm);
   const stage = cloudPanel?.activeSession?.stage;
   const edition = $('course-exercise-edition');
   if (!productionCourse?.legacyExercises) {
@@ -602,12 +605,14 @@ function renderExerciseChecks() {
   }
   const study = exerciseStudy(question);
   const panel = $('course-exercise-check'), list = $('course-exercise-cases');
-  panel.hidden = !study;
+  const grouped = guidedInputs(question, study);
+  if (!grouped) inputChecks.reset();
+  panel.hidden = !study || grouped;
   if (!study) { exerciseCheckKey = ''; list.replaceChildren(); return; }
   const key = questionKey(question);
   if (exerciseCheckKey !== key) {
     exerciseCheckKey = key;
-    list.replaceChildren(...study.cases.map(item => {
+    list.replaceChildren(...(grouped ? [] : study.cases).map(item => {
       const row = document.createElement('li'), button = document.createElement('button'), state = document.createElement('span');
       button.type = 'button';
       const action = item.label.replace(/を入力(?:する)?(?=$|[（(])/, 'で実行');
@@ -619,11 +624,19 @@ function renderExerciseChecks() {
     }));
   }
   for (const button of list.querySelectorAll('button')) button.disabled = runner.active || trialSuspended;
-  if (runner.active) return;
-  const { cases } = studyResults(study, workTrials(question), effectiveCode(question));
+  if (runner.active) { inputChecks.lock(true); return; }
+  const code = effectiveCode(question);
+  // 旧版の雛形が残っているときも、採点と同じ未記入扱いにする。
+  const empty = grouped && (!code.trim() || study.starter === studyStarterHash(code));
+  const { cases } = studyResults(study, empty ? [] : workTrials(question), code);
   const passed = cases.filter(item => item.passed).length;
   const label = readWorkVersion(draftQuestion(question).version) ? '今回の作業版　' : '';
   setStatusText($('course-exercise-check-count'), `${label}${passed} / ${cases.length} 確認済み`, passed === cases.length ? 'success' : 'info');
+  if (grouped) {
+    inputChecks.render(draftKey(question), cases);
+    inputChecks.lock(trialSuspended);
+    return;
+  }
   for (const [index, item] of cases.entries()) {
     const state = list.children[index].lastElementChild;
     const label = item.passed ? '確認済み' : item.attempted ? '出力を確認' : '未確認';
@@ -1752,8 +1765,10 @@ function renderOutput() {
   $('error').hidden = !result?.error; $('error').textContent = result?.error || '';
   const changed = result && (result.code !== effectiveCode(question) ||
     result.setupCode !== (effectiveSetupCode(question) || '') || result.stdin !== stdin);
-  $('result-note').hidden = !changed;
-  $('result-note').textContent = changed ? '表示中の出力は変更前の結果です。' : '';
+  const otherInput = result?.inputLabel && result.inputLabel !== inputChecks?.label;
+  $('result-note').hidden = !changed && !otherInput;
+  $('result-note').textContent = changed ? '表示中の出力は変更前の結果です。'
+    : otherInput ? '表示中の出力は' + result.inputLabel + 'の実行結果です。' : '';
   courseSenpai?.update();
   const workRun = $('course-work-run');
   workRun.hidden = !canVersionDraft(question) || isExampleStep(question) || !!exerciseStudy(question) || runner.active || !!changed;
@@ -2229,6 +2244,7 @@ function run(studyCase) {
   if (trialSuspended || !question || question.kind === 'explanation' || runner.active || practiceSummaryKey ||
       productionCourse && !productionCourse.canEdit) return;
   const code = effectiveCode(question), stdin = currentEntry().stdin;
+  if (inputChecks?.selected) studyCase = inputChecks.selected;
   if (code.length > LIMITS.code || stdin.length > LIMITS.code) return showNotice('コードまたは入力値が長すぎます。', true);
   clearErrorMarkers();
   const source = effectiveSource(question);
@@ -2245,6 +2261,7 @@ function run(studyCase) {
     reference: { setId: question.setId, questionId: question.questionId, version: question.version } };
   const result = { code, setupCode, runId, stdin, text: '', stdout: '', programStdout: '', inputs: [], inputEcho: '',
     stderr: '', error: '', outcome: 'not_run', truncated: false, status: '準備中', files: [] };
+  if (inputChecks?.label) result.inputLabel = inputChecks.label;
   runSnapshot = { key: draftKey(question), code, stdin, runId, setupCode, result,
     source: { questionId: source.questionId, version: source.version }, recordTrial: record && setupCode === (source.setupCode || ''),
     journal: currentJournalStore(source), lessonQuestion: example && !py21Mode ? source : null,
@@ -3220,6 +3237,9 @@ async function init() {
         import('./local-assessment.mjs?v=intro-1226')
       ]);
       studyResults = assessment.studyResults;
+      studyStarterHash = assessment.studyStarterHash;
+      showExerciseBlanks = createBlankGuide($('exercise-blanks'), $('code'));
+      inputChecks = createInputChecks($('exercise-input-tabs'), $('exercise-input-note'), checkStar, renderOutput);
       setupCourseRetry(retry);
       const { py21ValidationLessonSet } = productionTest.id === 'py21'
         ? await import('./py21-lesson.mjs?v=checks-1226') : {};

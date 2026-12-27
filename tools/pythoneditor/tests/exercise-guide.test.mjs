@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { guidedInputs, templateBlanks } from '../exercise-guide.mjs';
+
+const templateCode = 'a = 初期値\nwhile 条件式:\n    a = 式';
+const question = {setId: 'py22a', version: 'py22-review-20261219-v1', questionId: 'py22a_1-02', templateCode};
+
+test('書き換えの案内は現行の対象5問に限定し、空白や追記したコメントは選択しない', () => {
+  for (const key of ['1-01','1-02','2-01','2-02','2-03']) {
+    const q = {...question, questionId: 'py22a_' + key};
+    const lines = ['# a = 初期値', 'a=初期値', 'while 条件式 : # 条件式', '    a= 式  # 式'];
+    const slots = templateBlanks(q, lines.join('\n'));
+    assert.deepEqual(slots.map(s => s.word), ['初期値','条件式','式']);
+    for (const {word, from, to} of slots) {
+      assert.equal(from.line, to.line);
+      assert.equal(lines[from.line].slice(from.ch, to.ch), word);
+    }
+  }
+  for (const difference of [{setId: 'py22b'}, {questionId: 'py22a_4-01'}, {version: 'old'}]) {
+    assert.deepEqual(templateBlanks({...question,...difference}, templateCode), []);
+  }
+});
+
+test('書き換え済みの行、別の式や識別子、コメント、文字列を空欄に戻さない', () => {
+  const text = 'a = 0 # 初期値\nwhile 条件式:\n  a = 式 + 1\n  print("条件式")\na=式名\nn=式';
+  assert.deepEqual(templateBlanks(question, text).map(s => s.word), ['条件式']);
+  assert.deepEqual(templateBlanks(question, text.replace('条件式', 'a < 2')), []);
+});
+
+test('同じコードの入力切り替えを他の演習、旧版、異なるケースには適用しない', () => {
+  const q = {setId: 'py22c', questionId: 'py22c_1-01', version: 'py22c-1-20261221-v1'};
+  const cases = ['mixed','empty','cancel'].map(id => ({id, inputs: ['0']}));
+  assert.ok(guidedInputs(q,{cases}));
+  assert.ok(!guidedInputs(q));
+  assert.ok(!guidedInputs(q,{cases: cases.toReversed()}));
+  assert.ok(!guidedInputs({...q,version:'old'},{cases}));
+  assert.ok(!guidedInputs({...q,setId:'another'},{cases}));
+});
