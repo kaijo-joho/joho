@@ -1,6 +1,6 @@
 import { validId, validateCatalog } from './core.mjs';
 
-import { productionTestUnitGroups, productionTestUnits } from './course-units.mjs?v=py25-1227';
+import { productionTestUnitGroups, productionTestUnits } from './course-units.mjs?v=py32-1227';
 
 export { productionTestUnitGroups, productionTestUnits };
 
@@ -34,7 +34,13 @@ const reviewedExerciseVersions = new Map([
 ]);
 
 export function hasPreviousExerciseSet(setId) {
-  return setId === 'py11c' || !setId?.endsWith('c');
+  return setId === 'py11c' || (setId !== 'py32b' && !setId?.endsWith('c'));
+}
+
+// 旧Aの設問IDと教材版を保ったままBへ移した5問。旧Colab版はAのまま扱う。
+const py32MovedQuestions = new Set(['py32a_2-01', 'py32a_2-02', 'py32a_2-03', 'py32a_3-01', 'py32a_4-01']);
+export function previousExerciseSet(q) {
+  if (q.setId === 'py32b' && q.version === 'py32-review-20261219-v1' && py32MovedQuestions.has(q.questionId)) return 'py32a';
 }
 
 export function productionTestExerciseRevision(unitId) {
@@ -43,6 +49,7 @@ export function productionTestExerciseRevision(unitId) {
 
 // 公開レッスンだけの更新では、学校向けの演習版や保存キーを変更しない。
 export function productionTestEditorRevision(unitId) {
+  if (unitId === 'py32') return 'py32-1227';
   if (unitId === 'py31') return 'py31-1227';
   if (unitId === 'py25') return 'py25-1227';
   if (unitId === 'py24') return 'py24-1227';

@@ -1,5 +1,5 @@
 import { allowCheckPreview, bindCheckKeys } from './course-practice-checks.mjs?v=checks-1226';
-import { createBlankGuide, createInputChecks, guidedInputs } from './exercise-guide.mjs?v=py31-1227';
+import { createBlankGuide, createInputChecks, guidedInputs } from './exercise-guide.mjs?v=py32-1227';
 import { allowTabFocusWithEscape, preventCodePaste } from './code-keyboard.mjs?v=practice-input1';
 import { LIMITS, APP, FORMAT, DRAFT_FILE_LIMITS, questionKey, validId, validateCatalog, validateDraft, stdinLines, readWorkVersion, newWorkVersion } from './core.mjs?v=20261220-work-history-fixes';
 import { demoCatalog } from './demo.mjs?v=20261218-lesson-code1';
@@ -20,10 +20,10 @@ import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no
 import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=astra-max-fixes1';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
-import { hasPreviousExerciseSet, productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
-  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=py31-1227';
+import { previousExerciseSet, hasPreviousExerciseSet, productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
+  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=py32-1227';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=py31-1227';
+import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=py32-1227';
 import { operatorSpacingTip } from './example-spacing.mjs?v=practice-input1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
@@ -599,7 +599,9 @@ function renderExerciseChecks() {
   const stage = cloudPanel?.activeSession?.stage;
   const edition = $('course-exercise-edition');
   if (!productionCourse?.legacyExercises) {
-    edition.hidden = !stage?.exerciseArchive || !productionTest.exercises.includes(question.setId) || !hasPreviousExerciseSet(question.setId);
+    const originalSet = previousExerciseSet(question) || question.setId;
+    edition.hidden = !stage?.exerciseArchive || !productionTest.exercises.includes(question.setId) ||
+      !hasPreviousExerciseSet(originalSet) || question.version === 'py32a-functions-20261227-v1';
     if (!edition.hidden) {
       $('course-exercise-edition-link').textContent = '旧版の下書き・提出を開く';
       productionCourse?.updateExerciseEditionLink();
@@ -2974,7 +2976,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=py31-1227')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=py32-1227')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     renderCourseWork: () => {
       renderCourseQuestionWork();
@@ -3291,7 +3293,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry, assessment] = await Promise.all([
-        import('./production-course.mjs?v=py31-1227'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
+        import('./production-course.mjs?v=py32-1227'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
         import('./local-assessment.mjs?v=py31-1227')
       ]);
       studyResults = assessment.studyResults;

@@ -1,3 +1,4 @@
+import { previousExerciseSet } from './production-test.mjs?v=py32-1227';
 import { questionKey } from './core.mjs';
 import { codeHash } from './cloud.mjs?v=20261215-py21-live1';
 
@@ -71,12 +72,17 @@ export class ExerciseGrades {
   }
   async flush(setId) {
     const {storage} = this.client;
-    const prefix = this.prefix + setId + '.';
-    for (const key of storage.keys().filter(key => key.startsWith(prefix))) {
+    const questions = this.sets.get(setId).questions;
+    const sources = [...new Set([setId, ...questions.map(previousExerciseSet).filter(Boolean)])];
+    for (const key of storage.keys()) {
+      const source = sources.find(id => key.startsWith(this.prefix + id + '.'));
+      if (!source) continue;
       const body = storage.getItem(key);
       const {answer, workVersion} = JSON.parse(body);
-      if (!isId(answer?.requestId) || key !== prefix + answer.requestId || answer.scopeId !== this.client.session.scopeId) throw invalid();
-      const q = this.sets.get(setId).questions.find(q => questionKey(q) === questionKey(answer));
+      if (!isId(answer?.requestId) || key !== this.prefix + source + '.' + answer.requestId ||
+          answer.scopeId !== this.client.session.scopeId) throw invalid();
+      const q = questions.find(q => questionKey(q) === questionKey(answer));
+      if (source !== setId && (!q || previousExerciseSet(q) !== source)) continue;
       // Keep other editions' unsent attempts in their original workspace.
       if (!q || !matchesPolicy(this.client.policy(q), answer.policyHash)) continue;
       const result = await this.rpc(setId, 'grade', {answer, workVersion});

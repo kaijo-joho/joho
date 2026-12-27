@@ -130,3 +130,27 @@ test('carry only the declared prior grading policy through retry and set history
   c.call = async () => ({...response,rows:[grade(11,3,{policyHash:'other'})]});
   await assert.rejects(book.load(q.setId),/照合/);
 });
+
+test('3-2 retries a moved grade from A under B without moving other drafts or prior editions', async () => {
+  const c = client();
+  const moved = {...q,setId:'py32b',questionId:'py32a_2-01',version:'py32-review-20261219-v1'};
+  c.session.stage.subject = 'py32';
+  c.session.catalog.sets = [{setId:'py32b',questions:[moved]}];
+  const book = new ExerciseGrades(c,()=>true);
+  for (const [i,item] of [moved,{...moved,questionId:'py32a_1-01'},{...moved,version:'colab-import-20261014-v1'}].entries()) {
+    c.storage.setItem(book.prefix+'py32a.'+key(i),JSON.stringify({workVersion:item.version,
+      answer:{questionId:item.questionId,version:item.version,scopeId:'test',policyHash:'rules',requestId:key(i)}}));
+  }
+  const calls = [];
+  c.call = async (_,body) => {
+    assert.equal(body.setId,'py32b');
+    calls.push(body.op);
+    if (body.op === 'list') return {...response,setId:'py32b',rows:[]};
+    assert.equal(body.answer.requestId,key(0));
+    return {...response,setId:'py32b',id:key(0)};
+  };
+  await book.sync('py32b');
+  await book.sync('py32b');
+  assert.deepEqual(calls,['grade','list','list']);
+  assert.deepEqual(c.storage.keys(),[1,2].map(i=>book.prefix+'py32a.'+key(i)));
+});

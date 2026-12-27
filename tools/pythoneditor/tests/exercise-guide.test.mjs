@@ -81,3 +81,17 @@ test('3-1は出力を4件で採点する探索と、3件の集計だけを入力
   assert.ok(guidedInputs(count, {cases:lists}));
   assert.ok(!guidedInputs({...count,questionId:'py31b_3-01'}, {cases:lists}));
 });
+
+test('3-2 groups each function and all three shopping input triples in order', () => {
+  for (const [questionId,values] of [['py32a_2-double',[5,0,-3]],['py32a_3-even',[8,7,0]],['py32a_4-count',[1,2,3]]]) {
+    const q = {setId:'py32a',questionId,version:'py32a-functions-20261227-v1'};
+    const cases = ['first','second','third'].map((id,i)=>({id,inputs:[String(values[i])]}));
+    assert.ok(guidedInputs(q,{cases}));
+    assert.ok(!guidedInputs({...q,version:'colab-import-20261014-v1'},{cases}));
+    assert.ok(!guidedInputs(q,{cases:cases.slice(1)}));
+  }
+  const q = {setId:'py32c',questionId:'py32c_1-01',version:'py32c-1-20261221-v1'};
+  const cases = [{id:'standard',inputs:['3','2','80']},{id:'none',inputs:['0','2','80']},{id:'price',inputs:['3','2','50']}];
+  assert.ok(guidedInputs(q,{cases}));
+  assert.ok(!guidedInputs(q,{cases:cases.slice().reverse()}));
+});

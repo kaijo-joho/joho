@@ -1,7 +1,7 @@
-import { hasPreviousExerciseSet, productionTestExerciseRevision, productionTestLessonPage, productionTestLocation,
-  productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=py31-1227';
+import { previousExerciseSet, hasPreviousExerciseSet, productionTestExerciseRevision, productionTestLessonPage, productionTestLocation,
+  productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=py32-1227';
 import { CourseActivities, lessonReviewParent } from './course-activities.mjs?v=loops-1227';
-import { courseStepId, referenceParent, createCourseStepBadge } from './course-lesson.mjs?v=py31-1227';
+import { courseStepId, referenceParent, createCourseStepBadge } from './course-lesson.mjs?v=py32-1227';
 import { questionKey } from './core.mjs';
 
 const $ = id => document.getElementById(id);
@@ -537,6 +537,18 @@ export class ProductionCourse {
       const wanted = target.set || (!target.question && remembered?.set);
       // 移動前のリンク・前回位置も例題IDで解決する。セットを明示したタブ操作は優先する。
       const requested = target.question || (target.set ? undefined : remembered?.question);
+      // 旧リンクと保存済みの再開位置に限り、配付済みの移設先へ。Aタブの明示選択は優先する。
+      if (tab === 'exercises' && this.unit.id === 'py32' && requested) {
+        const position = target.question ? target : remembered;
+        for (const set of sets) {
+          const moved = set.questions.find(q => matchesQuestion(q, position));
+          const previous = moved && previousExerciseSet(moved);
+          if (previous && (!wanted || wanted === previous)) {
+            this.host.openQuestion(set, moved);
+            return;
+          }
+        }
+      }
       // 旧例題へのリンクや再開位置は、演習Cが配付された場合だけ新しい設問へ案内する。
       if (tab === 'exercises' && ['py24', 'py25'].includes(this.unit.id) && requested === 'practice-' + this.unit.id + '-2') {
         const set = sets.find(item => item.setId === this.unit.id + 'c');
@@ -782,7 +794,11 @@ export class ProductionCourse {
     const target = new URL(url);
     target.searchParams.delete('version');
     if (this.legacyExercises) target.searchParams.delete('legacy');
-    else target.searchParams.set('legacy', '1');
+    else {
+      target.searchParams.set('legacy', '1');
+      // 3-2の旧版にはBがない。移設前のAを同じ設問IDで開く。
+      if (this.unit.id === 'py32' && target.searchParams.get('set') === 'py32b') target.searchParams.set('set', 'py32a');
+    }
     $('course-exercise-edition-link').href = target.href;
   }
 

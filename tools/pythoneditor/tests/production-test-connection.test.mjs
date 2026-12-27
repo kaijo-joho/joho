@@ -237,3 +237,26 @@ test('expired or malformed tab data does not enable automatic connection', async
   assert.equal(initial.bridge.readResume(onExpired), null);
   assert.equal(expirations, 1);
 });
+
+test('3-2 restores old A links and the previous position in B, but respects an explicit A tab and the Colab edition', async () => {
+  const {ProductionCourse} = await import('../production-course.mjs');
+  const version = 'py32-review-20261219-v1', question = 'py32a_2-01';
+  const prior = {set:'py32a',question,version};
+  const moved = {setId:'py32b',questionId:question,version};
+  const first = {...moved,setId:'py32a',questionId:'py32a_1-01'};
+  const original = {...first,questionId:question,version:'colab-import-20261014-v1'};
+  let shown;
+  const view = {
+    unit:productionTestUnit('py32'), tabs:[{dataset:{tab:'exercises'}}], closeNarrowList() {},
+    host:{position:()=>prior,openQuestion:(_,q)=>{shown=q;}},
+    exerciseLists:[{setId:'py32a',questions:[first]},{setId:'py32b',questions:[moved]}],
+    steps:set=>set.questions
+  };
+  const open = target => { shown=undefined; ProductionCourse.prototype.open.call(view,'exercises',target); return shown; };
+  assert.equal(open(prior),moved);
+  assert.equal(open({set:'py32a',question}),moved);
+  assert.equal(open({}),moved);
+  assert.equal(open({set:'py32a'}),first);
+  view.exerciseLists=[{setId:'py32a',questions:[first,original]}];
+  assert.equal(open({...prior,version:original.version}),original);
+});

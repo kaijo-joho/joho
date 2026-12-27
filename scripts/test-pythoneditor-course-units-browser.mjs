@@ -176,6 +176,13 @@ try {
       await openPractice('py31', 'demo-py31-step-a9b16c9d');
       assert.equal(await page.locator('#question-title .course-step-badge').textContent(), '発展');
     }
+    if (unit.id === 'py32') {
+      assert.deepEqual(counts, [2, 5, 3]);
+      assert.equal(titles[0], '関数の定義と呼び出し');
+      await chooseStep('demo-py32-step-25c9ff7e');
+      assert.equal(await material.locator('pre.python').count(), 1);
+      assert.match(await material.innerText(), /仮引数[\s\S]*実引数[\s\S]*None/);
+    }
     const badges = page.locator('#question-list .course-step-badge');
     assert.deepEqual(await badges.evaluateAll(nodes => [
       nodes.filter(node => node.textContent === '応用').length,

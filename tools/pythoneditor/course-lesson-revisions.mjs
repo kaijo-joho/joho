@@ -767,29 +767,26 @@ const reviseUnit = {
       '各回で要素を1つ足し、すべての要素を処理し終えたところで合計を表示します。');
   },
   py32(step) {
-    const definition = step('9af055f4');
-    blockMatching(definition, 'p')?.replaceChildren(
-      inline('def 関数名(仮引数1, 仮引数2):'), ' のように関数を定義します。',
-      '行末に半角コロンを付け、関数の中の処理を半角スペース4つ分だけ字下げします。',
-      '括弧の中に書く、値を受け取るための変数を仮引数と呼びます。');
-    blockMatching(definition, 'p', node => text(node).startsWith('def文の最後'))?.replaceChildren(
-      inline('return'), ' が実行されると、その時点で関数の処理が終わり、指定した値が呼び出し元へ返ります。',
-      inline('print()'), ' は画面に表示します。計算した値を呼び出し元で使うには、',
-      inline('return'), ' で返します。値を指定せずに関数の実行が終わると ', inline('None'), ' が返ります。');
-    const calling = step('4682cb2c');
-    blockMatching(calling, 'p')?.replaceChildren(
-      '関数を呼び出すときに渡す値を実引数と呼びます。この単元では、書いた位置の順に実引数が仮引数へ渡ります。',
-      '戻り値は、代入してから利用できます。');
-    const structure = step('b5f1ac7c');
-    blockMatching(structure, 'p')?.replaceChildren('関数は、呼び出される前に定義しておきます。',
-      '字下げが戻ったところからが関数の外側の処理です。関数の定義の後に空行を2行置くと、呼び出す箇所を見つけやすくなります。');
-    for (const [entry,source] of [
-      [definition, 'def 関数名(仮引数1, 仮引数2):\n    # 関数で行う処理\n    return 戻り値'],
-      [calling, '変数 = 関数名(実引数1, 実引数2)'],
-      [structure, 'def 関数名(仮引数1, 仮引数2):\n    # 呼び出されたときに行う処理\n    return 戻り値\n\n\n変数 = 関数名(実引数1, 実引数2)']
-    ]) {
-      const syntax = blockMatching(entry, 'pre.python.example')?.querySelector('code');
-      if (syntax) syntax.textContent = source;
+    const introduction = step('25c9ff7e');
+    if (introduction) {
+      introduction.question.title = '関数の定義と呼び出し';
+      const syntax = blockMatching(step('b5f1ac7c'), 'pre.python.example') ?? element('pre', element('code'));
+      syntax.className = 'python example';
+      syntax.querySelector('code').textContent =
+        'def 関数名(仮引数1, 仮引数2):\n    # 呼び出されたときに行う処理\n    return 戻り値\n\n\n変数 = 関数名(実引数1, 実引数2)';
+      const review = blockMatching(introduction, 'p', node => node.querySelector('a'))?.querySelector('a');
+      introduction.blocks = [
+        element('p', '関数は、一連の処理をひとまとめにしたものです。', review ?? '1-3. 関数',
+          ' で使った組み込み関数のほかに、', inline('def'), ' 文を使って自分で関数を定義できます。'),
+        syntax,
+        element('p', element('strong', '定義する　'), '関数名の後の括弧には、値を受け取る変数（仮引数）を書きます。',
+          '行末に半角のコロンを付け、関数内の処理は半角スペース4つ分字下げします。ここで作った変数は関数内で使います。'),
+        element('p', element('strong', '呼び出す　'), '字下げが戻ったところからは関数の外です。最後の行で関数を呼び出すと、',
+          '指定した値（実引数）が左から順に仮引数に渡り、関数内の処理が始まります。'),
+        element('p', element('strong', '値を返す　'), inline('return'), ' を実行すると、そこで関数の処理が終わります。',
+          '返された値（戻り値）は、呼び出し元で変数に代入できます。', inline('print()'), ' は画面に表示するための関数です。',
+          '表示だけを行い、値を返さずに関数の処理が終わると、戻り値は ', inline('None'), ' になります。')
+      ];
     }
     const triangle = step('66735364');
     blockMatching(triangle, 'p')?.replaceChildren(
