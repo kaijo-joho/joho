@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { practiceTips } from '../course-lesson-tips.mjs';
-import { unitPractice } from '../course-activities.mjs';
+import { CourseActivities, unitPractice } from '../course-activities.mjs';
 import { ProductionCourse, isLegacyColabGrade, legacyLinks } from '../production-course.mjs';
 import { exampleActivities } from '../course-activities-data.mjs';
 import { productionTestUnits } from '../production-test.mjs';
@@ -298,4 +298,25 @@ test('配付された辞書の比較は入力コードと出力の両方を照�
   assert.ok(!matchesPracticeStep(check,run(stdout,{code:'print(42)'})));
   assert.ok(!matchesPracticeStep(check,run(stdout.replace('True','False'),{code})));
   assert.ok(!matchesPracticeStep(check,run(stdout,{code,truncated:true})));
+});
+
+test('実行型例題は保存済みの手順だけを復元し、配付分は本人の領域で確認する', () => {
+  let scope = 'first';
+  const room = new CourseActivities({ host: {
+    readingCheck: (item, index) => item.access === 'lesson' ? scope === 'first' : index === 0
+  } });
+  for (const unit of ['py21', 'py43', 'py51', 'py52', 'py53']) {
+    const item = exampleActivities[unit].find(x => x.id === unit + '-1');
+    assert.deepEqual([...room.practiceChecks(item)], [0]);
+    assert.match(room.status(item), /未確認/);
+    for (const i of practiceSteps(item).keys()) room.practiceChecks(item).add(i);
+    assert.match(room.status(item), /確認済み/);
+  }
+  const practice = { id: 'py46-2', kind: 'exercise', access: 'lesson', steps: [{label:'test', output:'1'}] };
+  room.useWorkspace(scope);
+  assert.match(room.status(practice), /確認済み/);
+  room.useWorkspace(scope = 'second');
+  assert.match(room.status(practice), /未確認/);
+  room.useWorkspace(scope = 'first');
+  assert.match(room.status(practice), /確認済み/);
 });

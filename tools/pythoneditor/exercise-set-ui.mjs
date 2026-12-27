@@ -28,6 +28,7 @@ export class ExerciseSetPanel {
     this.changed = new Map();
     this.messages = new Map();
     this.lastRead = new Map();
+    this.previewRequest = null;
   }
   active() {
     return this.panel.client === this.client && this.panel.connected && this.panel.drafts?.connected;
@@ -69,17 +70,26 @@ export class ExerciseSetPanel {
           }
         }).catch(() => {});
       }
-      if (item.edited) return ['変更後未採点','warning'];
+      if (item.edited) return [pending.length ? '未提出・変更後未採点' : '提出済み・変更後未採点','warning'];
     }
     if (!last && attempts.length && (ref.version !== q.version || attempts.some(a => !a.legacy))) return ['この版は未採点','info'];
     if (pending.length) return [attempts.length === pending.length ? '採点済み・未提出' : '再採点済み・未提出','info'];
     if (last) return ['提出済み','success'];
     return null;
   }
+  cancelPreview() {
+    if (!this.previewRequest) return;
+    this.previewRequest = null;
+    const feedback = $('exercise-set-feedback');
+    feedback.textContent = '';
+    feedback.hidden = true;
+  }
   render(q, busy) {
     const set = this.active() && this.set(q);
     const questions = set && gradedQuestions(set,this.client);
     const available = !!questions?.length;
+    // 別セットへ移動した時点で無効にする。取得中に元のセットへ戻っても再開しない。
+    if (!available || this.previewRequest?.setId !== set.setId) this.cancelPreview();
     for (const key of ['exercise-set-open','exercise-set-end']) {
       const button = $(key);
       button.hidden = !available || key === 'exercise-set-end' && questionKey(q) !== questionKey(questions.at(-1));
@@ -98,10 +108,12 @@ export class ExerciseSetPanel {
     const rating = this.panel.rating(q);
     stars($('exercise-grade-stars'), rating?.earned ?? 0, rating?.total ?? 0);
     const latest = attempts.find(a => !a.legacy);
+    const unmet = latest?.checks.some(check => check.eligible !== false && !check.passed);
     const notes = [];
     if (best && best !== previousBest) notes.push('最高 ' + points(best));
     if (previousBest) notes.push('旧基準の最高 ' + points(previousBest));
     if (best) notes.push('記録 ' + attempts.length + '回');
+    if (unmet) notes.push('今回は未達成の条件があります。');
     const label = notes.join('　');
     const result = $('exercise-grade-result');
     if (result.textContent !== label) result.textContent = label;
@@ -109,7 +121,7 @@ export class ExerciseSetPanel {
     detail.hidden = !latest;
     if (latest && detail.dataset.id !== latest.id) {
       detail.dataset.id = latest.id;
-      detail.open = false;
+      detail.open = unmet;
       const list = detail.querySelector('ul');
       list.replaceChildren();
       const counts = {line:0,code:0,output:0};
@@ -130,7 +142,8 @@ export class ExerciseSetPanel {
       }
     }
     const feedback = $('exercise-set-feedback');
-    const message = this.book.issues.get(set.setId) || this.messages.get(set.setId) || '';
+    const message = this.previewRequest ? '提出できる採点記録を確認しています。'
+      : this.book.issues.get(set.setId) || this.messages.get(set.setId) || '';
     if (feedback.textContent !== message) feedback.textContent = message;
     feedback.hidden = !message;
   }
@@ -149,11 +162,16 @@ export class ExerciseSetPanel {
     const q = this.host.question(), set = this.set(q);
     if (!this.active() || !set) return;
     this.host.closeMenus();
-    this.messages.set(q.setId,'提出できる採点記録を確認しています。');
+    const request = { setId: set.setId };
+    this.previewRequest = request;
+    const current = () => this.previewRequest === request && this.active() && this.host.question()?.setId === set.setId;
+    this.messages.delete(set.setId);
     try {
+      this.render(q,true);
       await this.host.pendingRecords?.();
+      if (!current()) return;
       const plan = await this.book.sync(set.setId);
-      if (!this.active() || this.host.question()?.setId !== set.setId) return;
+      if (!current()) return;
       const changed = new Set();
       await Promise.all(plan.items.map(async ({q,attempts}) => {
         if (!attempts.length || q.kind !== 'code') return;
@@ -163,8 +181,7 @@ export class ExerciseSetPanel {
           changed.add(questionKey(q));
         }
       }));
-      if (!this.active() || this.host.question()?.setId !== set.setId) return;
-      this.plan = plan;
+      if (!current()) return;
       this.opener = opener;
       const list = $('exercise-set-items');
       list.replaceChildren();
@@ -176,7 +193,7 @@ export class ExerciseSetPanel {
         const info = document.createElement('span');
         let state = pending.length ? '提出対象' : best ? '提出済み' : '未採点';
         if (!best) missing++;
-        if (this.client.pending(q)) throw new Error('以前の提出の控えがあります。該当の設問で受付を確認してください。');
+        if (this.client.pending(q)) throw new Error('「' + q.title + '」に以前の提出の控えがあります。この設問で受付を確認してください。');
         if (changed.has(questionKey(q))) {
           state += '（変更分は対象外）';
           edited++;
@@ -199,12 +216,15 @@ export class ExerciseSetPanel {
         ? '今回の対象は' + plan.targets.length + '問です。各問の最高点の答案と、不正解を含む未提出の採点履歴' + count + '件（コード・入力・実行結果・判定）を先生に送ります。'
         : '新しく提出できる採点記録はありません。';
       $('exercise-set-confirm').disabled = !count;
-      this.messages.delete(q.setId);
+      this.plan = plan;
       $('exercise-set-dialog').showModal();
       $('exercise-set-title').focus();
     } catch (error) {
+      if (!current()) return;
       this.messages.set(q.setId,error.message);
       throw error;
+    } finally {
+      if (this.previewRequest === request) this.cancelPreview();
     }
   }
   async submit() {

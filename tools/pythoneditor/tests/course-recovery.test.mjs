@@ -203,3 +203,23 @@ test('会話を最後のやり取りで並べ、保存期間は開始日時か�
   assert.deepEqual((await archive.list('')).conversations, [updated, oldFormat]);
   assert.equal(mergeConversation(updated, { ...updated, lastActivityAt: now - 500 }).lastActivityAt, now);
 });
+
+test('期限切れの案内は新しい受験が空欄になることを伝え、開始前は旧回答に触れない', async t => {
+  const before = globalThis.document;
+  globalThis.document = { getElementById: () => null };
+  t.after(() => { if (before === undefined) delete globalThis.document; else globalThis.document = before; });
+  for (const code of [null, 'quiz_attempt_expired', 'quiz_attempt_invalid']) {
+    const { panel, draft, state } = quizWithStorageFailure(false);
+    Object.assign(panel, { attemptHistory:true, renderFields() {}, renderHistory() {}, async saveAnswers() {} });
+    panel.client.call = async (_, args) => {
+      assert.equal(args.start, undefined);
+      if (code) throw Object.assign(new Error('受験番号を確認できません。'), { code });
+      return { expired:true, quiz:null, result:null };
+    };
+    await panel.load();
+    assert.equal(panel.expired, true);
+    assert.match(state().message, /前の回答は引き継がれず、空欄/);
+    assert.deepEqual(state().saved, draft);
+    assert.deepEqual(panel.draft.answers, { 'q-1-1':1 });
+  }
+});

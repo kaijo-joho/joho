@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ExerciseSetPanel } from '../exercise-set-ui.mjs';
 import { TrialPanel } from '../trial-ui.mjs';
 import { compileAssessment, evaluateAssessment } from '../local-assessment.mjs';
 import { setRating } from '../navigation.mjs';
 const q = { questionId: 'q1', version: 'v1', setId: 'test', title: '問1', kind: 'code' };
 function policy() { return compileAssessment({ schema: 1, question: q, gradingVersion: 'grade-v1', graded: true, ranges: [{ regionId: 'whole', scoringId: 'q1', startMarker: null, endMarker: null }], rules: { q1: { schemaVersion: 2, minLines: 1, rules: [{ ruleId: 'print', target: 'code', ruleType: 'match', stepNo: 1, stepMode: 'single', keyword: 'print', points: 1, enabled: true }] } } }); }
 class Element {
-  textContent = ''; hidden = false; disabled = false; open = false; children = []; attributes = {}; listeners = new Map(); classList = { toggle() {} };
+  dataset = {}; textContent = ''; hidden = false; disabled = false; open = false; children = []; attributes = {}; listeners = new Map(); classList = { toggle() {} };
   addEventListener(type, fn) { this.listeners.set(type, fn); }
   setAttribute(key, value) { this.attributes[key] = value; }
   replaceChildren(...children) { this.children = children; }
@@ -81,4 +82,59 @@ test('未入力の案内はメニューを閉じるクリックの後に残し�
   p.host.question = () => null;
   await new Promise(resolve => setTimeout(resolve, 5));
   assert.equal(notices.length, 1);
+}));
+
+function exercisePanel(element) {
+  const trial = panel({ drafts: {connected:true}, rating: () => null, draftQuestion: question => question });
+  const set = { setId:q.setId, questions:[q] };
+  trial.client.session = { stage:{subject:'fixture'}, catalog:{sets:[set]} };
+  element('exercise-grade-detail').querySelector = () => element('list');
+  return new ExerciseSetPanel(trial, trial.client);
+}
+
+test('未達成の再採点で内訳を開き、最高点と編集前の提出状態を残す', () => dom(element => {
+  const ui = exercisePanel(element);
+  const best = { ...q, id:'first', score:1, earned:1, total:1, at:'2026-01-01', checks:[], submitted:true };
+  const last = { ...best, id:'second', score:0, earned:0, at:'2026-01-02', workVersion:q.version,
+    submitted:false, checks:[{passed:false}] };
+  ui.book.rows.set(q.setId,[best,last]);
+  const detail = element('exercise-grade-detail');
+  ui.render(q,false);
+  assert.match(element('exercise-grade-result').textContent,/最高 1 .*今回は未達成/);
+  assert.equal(detail.open,true);
+  detail.open = false;
+  ui.render(q,false);
+  assert.equal(detail.open,false);
+  ui.changed.set('v1/q1',{...ui.host.entry(q),last:last.id,edited:true});
+  assert.equal(ui.status(q)[0],'未提出・変更後未採点');
+  last.submitted = true;
+  assert.equal(ui.status(q)[0],'提出済み・変更後未採点');
+  ui.book.rows.set(q.setId,[{...best,checks:[{eligible:false,passed:false}]}]);
+  ui.render(q,false);
+  assert.doesNotMatch(element('exercise-grade-result').textContent,/未達成/);
+  assert.equal(detail.open,false);
+}));
+
+test('提出準備中の移動は古い照会を無効にし、次の案内と受付未確認の設問名を残す', async () => dom(async element => {
+  const ui = exercisePanel(element), waits = [];
+  ui.book.sync = () => new Promise(resolve => waits.push(resolve));
+  ui.client.pending = () => true;
+  const plan = { items: [{q,attempts:[],pending:[]}], targets:[] };
+  const feedback = element('exercise-set-feedback');
+  const first = ui.preview();
+  await Promise.resolve();
+  ui.render(null, true);
+  ui.render(q, true);
+  assert.equal(feedback.hidden,true);
+  const second = ui.preview();
+  await Promise.resolve();
+  waits[0](plan);
+  await first;
+  ui.render(q,true);
+  assert.match(feedback.textContent,/確認しています/);
+  waits[1](plan);
+  await assert.rejects(second, /問1.*受付を確認/);
+  ui.render(q,false);
+  assert.match(feedback.textContent,/問1.*受付を確認/);
+  assert.equal(element('exercise-set-dialog').open,false);
 }));

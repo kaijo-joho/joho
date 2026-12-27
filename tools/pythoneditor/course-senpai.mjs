@@ -507,7 +507,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, hideToolt
     callout.toggleAttribute('data-compact-callout', !expanded);
   }
 
-  const protectedControls = '.lesson-code-tip, .lesson-output-toggle, #formal-submit, #exercise-set-end, #exercise-set-open, #course-exercise-results-open, #find-errors, #error-line-hint, #interactive-input, #run, #py21-quiz-submit, .practice-run, .course-sandbox form, .p47-form, .p47-methods, .p47-mode, .p47-controls, .p47-chart button, .p47-message, .algorithm-study :is(button,input), .bubble-demo :is(button,input)';
+  const protectedControls = '.course-save-toggle, .lesson-code-tip, .lesson-output-toggle, #formal-submit, #exercise-set-end, #exercise-set-open, #course-exercise-results-open, #find-errors, #error-line-hint, #interactive-input, #run, #py21-quiz-submit, .practice-run, .course-sandbox form, .p47-form, .p47-methods, .p47-mode, .p47-controls, .p47-chart button, .p47-message, .algorithm-study :is(button,input), .bubble-demo :is(button,input)';
   const protectedEditor = '#code-cell .CodeMirror, .practice-sandbox .CodeMirror, #output-cell, .p47-lab, .algorithm-study, .bubble-demo';
   let placementFrame, requestedExpansion = false;
   function placeResident() {

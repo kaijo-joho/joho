@@ -2,6 +2,8 @@ import { typesetProblemMath } from './course-math.mjs?v=math-1227';
 import { joinExampleOutput } from './prompt.mjs?v=20261218-lesson-flow1';
 import { highlightPythonExample } from './python-syntax.mjs?v=20261218-lesson-code1';
 
+const NEW_ATTEMPT_NOTE = '新しく受験すると、前の回答は引き継がれず、空欄から始まります。';
+const EXPIRED_NOTE = '受験の有効期限が切れました。' + NEW_ATTEMPT_NOTE;
 const DRAFT = 'py21-pilot-v1/quiz-draft';
 const BLANK_LABEL = /\[([ア-ン])\]|［([ア-ン])］/g;
 const LEGACY_BLANK_LABELS = 'アイウエオカキクケコサシスセソタチツテト';
@@ -571,16 +573,19 @@ export class Py21QuizPanel {
       this.renderFields();
       const pending = !this.finished && this.draft?.pending;
       const tone = value.expired || pending ? 'warning' : this.finished ? 'success' : 'info';
-      this.note(edit.conflict?.message ?? (value.expired ? '受験の有効期限が切れました。新しく受験できます。'
+      this.note(edit.conflict?.message ?? (value.expired ? EXPIRED_NOTE
         : this.finished ? '採点結果を保存しました。'
           : pending ? '提出結果を照会できます。同じ回答での再送もできます。'
             : value.attempt && !start ? '保存していた回答から再開しました。' : ''), edit.conflict ? 'warning' : tone);
     } catch (error) {
       if (client !== this.client) return;
-      if (error.code === 'quiz_attempt_invalid') this.expired = true;
+      if (error.code === 'quiz_attempt_invalid' || error.code === 'quiz_attempt_expired') this.expired = true;
       if (!this.showConflict(error)) {
         this.unavailable = true;
-        this.note(error.message || '問題の取得を確認できません。', this.expired ? 'warning' : 'error');
+        const message = error.message || '問題の取得を確認できません。';
+        this.note(error.code === 'quiz_attempt_expired' ? EXPIRED_NOTE : this.expired
+          ? message + ' ' + NEW_ATTEMPT_NOTE
+          : message, this.expired ? 'warning' : 'error');
       }
     } finally {
       if (client === this.client) {
@@ -834,7 +839,7 @@ export class Py21QuizPanel {
     } catch (error) {
       if (edit === this.edit && client === this.client && !this.showConflict(error)) {
         if (error.code === 'quiz_attempt_expired') this.expired = true;
-        this.note(!mayHaveSent
+        this.note(this.expired ? EXPIRED_NOTE : !mayHaveSent
           ? '回答をブラウザへ保存できなかったため、送信していません。回答を残したまま、もう一度提出できます。'
           : error.message || '採点結果を確認できません。', this.expired ? 'warning' : 'error');
       }

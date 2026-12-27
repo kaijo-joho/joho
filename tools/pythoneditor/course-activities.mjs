@@ -199,7 +199,11 @@ function showKeyComparison(results, result, item) {
   results.append(comparison);
 }
 
-function bubbleComparison(checked) {
+// 実行型は読解型と同じ確認印だけを保存する。以前の出力を推測して表に埋めない。
+const guidedIds = new Set(['py21-1', 'py43-1', 'py46-2', 'py51-1', 'py52-1', 'py53-1']);
+const missingOutput = (confirmed, index) => confirmed.has(index) ? '出力未保存' : '未確認';
+
+function bubbleComparison(checked, confirmed) {
   const table = el('table', '', 'practice-bubble-comparison');
   const head = table.createTHead().insertRow();
   for (const label of ['最初の並び', '早期終了あり', '早期終了なし']) {
@@ -216,7 +220,7 @@ function bubbleComparison(checked) {
     for (const i of [pair * 2, pair * 2 + 1]) {
       const cell = row.insertCell();
       if (!checked.has(i)) {
-        cell.textContent = '未確認';
+        cell.textContent = missingOutput(confirmed, i);
         continue;
       }
       const [checks, swaps] = checked.get(i).trim().split(/\s+/).slice(-2);
@@ -227,7 +231,7 @@ function bubbleComparison(checked) {
 }
 
 // 確認できた実行だけを読み取る。分割時の4個の要素数を、最後に表示したリストごとにまとめる。
-function recursionComparison(checked) {
+function recursionComparison(checked, confirmed) {
   const table = el('table', '', 'practice-recursion-comparison');
   const head = table.createTHead().insertRow();
   for (const label of ['確認', '分割前 → 小・同値・大', '実際の出力（リスト）']) {
@@ -255,7 +259,7 @@ function recursionComparison(checked) {
       }
       if (parts.length) {
         for (const [total, ...groups] of parts) sizes.append(el('div', total + ' → ' + groups.join('・')));
-      } else sizes.textContent = result ? '分割せずに終了' : '未確認';
+      } else sizes.textContent = result ? '分割せずに終了' : missingOutput(confirmed, index);
       row.insertCell().append(el('code', result ?? '—'));
       parts.length = 0;
     };
@@ -271,7 +275,7 @@ function recursionComparison(checked) {
 
 const checkNumber = i => String.fromCodePoint(0x2460 + i);
 // NumPyが途中で折り返した配列からも、実行時の個数と末尾を取り出す。
-function pointComparison(checked) {
+function pointComparison(checked, confirmed) {
   const table = el('table');
   const header = table.createTHead().insertRow();
   for (const label of ['確認', '配列', '点の数', '区間の数', '最後の値']) {
@@ -288,7 +292,7 @@ function pointComparison(checked) {
       th.scope = 'row';
       row.append(th);
       const values = lines[i];
-      for (const value of [label, values?.[1] ?? '未確認', values ? String(Number(values[1]) - 1) : '—', values?.[2] ?? '—'])
+      for (const value of [label, values?.[1] ?? missingOutput(confirmed, index), values ? String(Number(values[1]) - 1) : '—', values?.[2] ?? '—'])
         row.insertCell().textContent = value;
     }
   }
@@ -296,7 +300,7 @@ function pointComparison(checked) {
 }
 
 // 先頭は基準値。②の出力には①の3通りも含まれるので、追加した条件だけを②から取る。
-function timeStepComparison(checked) {
+function timeStepComparison(checked, confirmed) {
   const table = el('table', '', 'practice-time-comparison');
   const header = table.createTHead().insertRow();
   for (const label of ['刻み幅 dt', '計算回数', '時刻5の量', '絶対誤差']) {
@@ -316,7 +320,7 @@ function timeStepComparison(checked) {
     if (!line) {
       const pending = row.insertCell();
       pending.colSpan = 3;
-      pending.textContent = '未確認';
+      pending.textContent = missingOutput(confirmed, index < 3 ? 0 : 1);
       continue;
     }
     for (const value of line.trim().split(/\s+/).slice(1)) row.insertCell().textContent = value;
@@ -324,7 +328,7 @@ function timeStepComparison(checked) {
   return table;
 }
 
-function piComparison(checked) {
+function piComparison(checked, confirmed) {
   const runs = [0, 1].map(i => checked.has(i) ? piEstimateRows(checked.get(i)) : undefined);
   const table = el('table', '', 'practice-pi-comparison');
   table.createCaption().textContent = '推定値の最大値と最小値の差';
@@ -346,7 +350,7 @@ function piComparison(checked) {
     values.append(el('strong', count + '点'));
     runs.forEach((run, i) => {
       const sample = run?.[index];
-      row.insertCell().textContent = sample?.spread ?? '未確認';
+      row.insertCell().textContent = sample?.spread ?? missingOutput(confirmed, i);
       if (sample) values.append(el('br'), checkNumber(i) + ' ', el('code', sample.estimates.join(', ')));
     });
     details.append(values);
@@ -358,7 +362,7 @@ function piComparison(checked) {
 }
 
 // 通常の例文練習と同じ順序で進める。例題では★を増やさず確認印を使う。
-function buildGuidedChecks(item, steps, completed, pastRuns, history, notes, memo, intro) {
+function buildGuidedChecks(item, steps, completed, pastRuns, history, notes, memo, intro, confirmed, saveCheck, note) {
   const bubble = item.id === 'py43-1';
   const recursion = item.id === 'py46-2';
   const points = item.id === 'py51-1';
@@ -384,7 +388,7 @@ function buildGuidedChecks(item, steps, completed, pastRuns, history, notes, mem
   status.setAttribute('role', 'status');
   const next = button('', () => select(index + 1, true));
   const summary = el('div', '', 'prompt');
-  const checked = new Map(), drafts = new Map();
+  const outputs = new Map(), drafts = new Map();
   let index = 0, runs = 0, running = false;
   const tabs = [...steps, null].map((step, i) => {
     const tab = button(step ? checkNumber(i) : 'まとめ', () => select(i));
@@ -404,10 +408,14 @@ function buildGuidedChecks(item, steps, completed, pastRuns, history, notes, mem
       pastRuns.hidden = false;
       if (result.code !== sandbox.getCode()) return;
       if (matchesPracticeStep(steps[index], result)) {
-        checked.set(index, result.programStdout.trimEnd());
+        outputs.set(index, result.programStdout.trimEnd());
+        confirmed.add(index);
+        if (!saveCheck(index)) {
+          note.textContent = practiceNote(item, '確認印を保存できませんでした。今回の作業はページを開いている間だけ保持します。');
+        }
         status.textContent = '✓ 確認済み';
         status.dataset.tone = 'success';
-        if (checked.size === steps.length) completed();
+        if (confirmed.size === steps.length) completed();
       } else {
         status.textContent = pi
           ? '100点、1000点、10000点の順に、3つの推定値とその最大値・最小値の差を1行ずつ表示しましょう。'
@@ -429,8 +437,8 @@ function buildGuidedChecks(item, steps, completed, pastRuns, history, notes, mem
   });
   function renderTabs() {
     tabs.forEach((tab, i) => {
-      const done = checked.has(i);
-      tab.disabled = running || (!allowCheckPreview && i > 0 && !checked.has(i - 1));
+      const done = confirmed.has(i);
+      tab.disabled = running || (!allowCheckPreview && i > 0 && !confirmed.has(i - 1));
       tab.setAttribute('aria-selected', String(i === index));
       tab.tabIndex = i === index ? 0 : -1;
       if (i === steps.length) return;
@@ -440,7 +448,7 @@ function buildGuidedChecks(item, steps, completed, pastRuns, history, notes, mem
     });
     next.disabled = !tabs[index + 1] || tabs[index + 1].disabled;
     next.textContent = index + 1 < steps.length ? checkNumber(index + 1) + 'の確認へ' : 'まとめへ';
-    next.classList.toggle('primary', checked.has(index));
+    next.classList.toggle('primary', confirmed.has(index));
   }
   function select(i, focus = false) {
     if (running || !tabs[i] || tabs[i].disabled) return;
@@ -455,33 +463,33 @@ function buildGuidedChecks(item, steps, completed, pastRuns, history, notes, mem
     renderTabs();
     area.hidden = status.hidden = next.hidden = !step;
     summary.hidden = !!step;
-    notes.hidden = !!step || checked.size !== steps.length;
+    notes.hidden = !!step || outputs.size !== steps.length;
     if (step) {
       sandbox.switchCheck(index, drafts.get(index - 1) ?? item.code);
       instruction.replaceChildren(checkNumber(index) + ' ');
       const parts = step.label.split(terms);
       parts.forEach((part, i) => instruction.append(i % 2 ? el('code', part) : part));
-      status.textContent = checked.has(index) ? '✓ 確認済み' : '';
+      status.textContent = confirmed.has(index) ? '✓ 確認済み' : '';
       status.dataset.tone = 'success';
     } else if (pi) {
       instruction.textContent = '点の数を増やすと、差はどう変わりましたか？ 同じ行の①と②も見比べましょう。';
-      summary.replaceChildren(piComparison(checked));
-      if (checked.size === steps.length) summary.append(el('p', item.why));
+      summary.replaceChildren(piComparison(outputs, confirmed));
+      if (confirmed.size === steps.length) summary.append(el('p', item.why));
     } else if (timeSteps) {
       instruction.textContent = '同じ時刻5の量を比べます。刻み幅を0.2から0.1にすると、計算回数は何倍になり、誤差はどれくらいになりましたか？';
-      summary.replaceChildren(timeStepComparison(checked));
-      if (checked.size === steps.length) summary.append(el('p', item.why));
+      summary.replaceChildren(timeStepComparison(outputs, confirmed));
+      if (confirmed.size === steps.length) summary.append(el('p', item.why));
     } else if (points) {
       instruction.textContent = 'a と b が同じ点の数のとき、最後の値はどう違いますか。c にも注目しましょう。';
-      summary.replaceChildren(pointComparison(checked));
-      if (checked.size === steps.length) summary.append(el('p', item.why));
+      summary.replaceChildren(pointComparison(outputs, confirmed));
+      if (confirmed.size === steps.length) summary.append(el('p', item.why));
     } else if (recursion) {
       instruction.textContent = '①と②で同じ値をどこに分けたかを比べましょう。③の最後の2件では、それぞれどちらの側でもう一度分割しましたか。';
-      summary.replaceChildren(recursionComparison(checked));
-      if (checked.size === steps.length) summary.append(el('p', item.why));
+      summary.replaceChildren(recursionComparison(outputs, confirmed));
+      if (confirmed.size === steps.length) summary.append(el('p', item.why));
     } else if (bubble) {
       instruction.textContent = '早期終了で比較回数が減ったのはどの並びですか。交換回数にも違いがあるか比べましょう。';
-      summary.replaceChildren(bubbleComparison(checked));
+      summary.replaceChildren(bubbleComparison(outputs, confirmed));
     } else {
       instruction.textContent = '確認した文字列と出力を見比べましょう。';
       const table = el('table');
@@ -491,9 +499,12 @@ function buildGuidedChecks(item, steps, completed, pastRuns, history, notes, mem
         const row = table.insertRow();
         row.append(el('th', checkNumber(i)));
         row.insertCell().append(el('code', 'word ' + entry.operator + ' "blue"'));
-        row.insertCell().append(el('code', checked.get(i) ?? '未確認'));
+        row.insertCell().append(el('code', outputs.get(i) ?? missingOutput(confirmed, i)));
       });
       summary.replaceChildren(table);
+    }
+    if (!step && outputs.size < confirmed.size) {
+      summary.prepend(el('p', '確認済みの印を復元しました。出力未保存の手順は、もう一度実行すると結果を見比べられます。', 'muted'));
     }
   }
   panel.append(instruction, area, status, next, summary);
@@ -501,13 +512,16 @@ function buildGuidedChecks(item, steps, completed, pastRuns, history, notes, mem
   render();
   const edited = () => sandbox.getCode() !== item.code || [...drafts.values()].some(code => code !== item.code);
   return { root, edited: () => edited() || runs > 0 || !!memo.value.trim(),
-    dirty: () => (checked.size < steps.length && edited()) || !!memo.value.trim(),
+    dirty: () => (outputs.size < steps.length && edited()) || !!memo.value.trim(),
     refresh: sandbox.refresh, stop: sandbox.stop, dispose: sandbox.dispose };
 }
 
-function buildInlinePractice(item, completed, explain) {
+function buildInlinePractice(item, completed, explain, confirmed, saveCheck) {
   const intro = document.createDocumentFragment();
-  intro.append(el('p', practiceNote(item, '作業はページを開いている間だけ保持します。'), 'muted'), el('p', item.task));
+  const note = el('p', practiceNote(item, confirmed
+    ? '確認済みの印はこのブラウザに保存します。コード・出力・メモはページを開いている間だけ保持します。'
+    : '作業はページを開いている間だけ保持します。'), 'muted');
+  intro.append(note, el('p', item.task));
   addPracticeTips(intro, item, explain);
   const root = el('div', '', 'practice-body');
   const steps = practiceSteps(item);
@@ -525,8 +539,8 @@ function buildInlinePractice(item, completed, explain) {
   else notes.append(el('summary', '解説・振り返り'), el('p', item.why), reflection);
   notes.hidden = true;
 
-  if ((compareRuns || ['py21-1', 'py43-1'].includes(item.id)) && steps.length)
-    return buildGuidedChecks(item, steps, completed, pastRuns, history, notes, memo, intro);
+  if (confirmed && steps.length)
+    return buildGuidedChecks(item, steps, completed, pastRuns, history, notes, memo, intro, confirmed, saveCheck, note);
 
   const checks = el('ol', '', 'practice-steps');
   const states = steps.map(step => {
@@ -678,17 +692,20 @@ export class CourseActivities {
   }
 
   status(item) {
-    const checked = this.readingChecks(item);
-    const complete = this.finished.has(item.id) || (checked?.size > 0 && checked.size === item.questions.length);
+    const checked = this.practiceChecks(item);
+    const total = item.questions?.length ?? item.steps?.length;
+    const complete = this.finished.has(item.id) || (checked?.size > 0 && checked.size === total);
     return ['例題', item.optional === true ? '任意' : '', complete ? '確認済み' : '未確認'].filter(Boolean).join('・');
   }
 
-  readingChecks(item) {
-    if (item.kind !== 'example' || !Array.isArray(item.questions)) return undefined;
+  practiceChecks(item) {
+    const guided = guidedIds.has(item.id) && item.questions === undefined;
+    if (!guided && (item.kind !== 'example' || !Array.isArray(item.questions))) return undefined;
     const records = item.access === 'lesson' ? this.workspaces.get(this.scope).reading : this.publicReading;
     if (!records.has(item.id)) {
       const checked = new Set();
-      for (const [index] of practiceQuestions(item).entries()) {
+      const steps = guided ? practiceSteps(item) : practiceQuestions(item);
+      for (const [index] of steps.entries()) {
         if (this.course.host.readingCheck(item, index)) checked.add(index);
       }
       records.set(item.id, checked);
@@ -737,10 +754,10 @@ export class CourseActivities {
           if (button.dataset.practice === item.id) button.querySelector('.question-item-state').textContent = this.status(item);
         }
       };
-      const checked = this.readingChecks(item);
-      const work = item.questions === undefined ? buildInlinePractice(item, completed, this.course.host.explainCode)
-        : buildReadingPractice(item, completed, checked,
-          checked ? index => this.course.host.readingCheck(item, index, true) : undefined);
+      const checked = this.practiceChecks(item);
+      const saveCheck = checked ? index => this.course.host.readingCheck(item, index, true) : undefined;
+      const work = item.questions === undefined ? buildInlinePractice(item, completed, this.course.host.explainCode, checked, saveCheck)
+        : buildReadingPractice(item, completed, checked, saveCheck);
       this.inline.set(item.id, work);
     }
     const work = this.current = this.inline.get(item.id);
