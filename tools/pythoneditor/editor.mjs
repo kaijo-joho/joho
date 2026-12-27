@@ -7,7 +7,8 @@ import { PY21_DEMO_SET, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks,
   py21PracticeSteps, py21PracticeParent, py21PracticeRef, py21PracticeTrialIndex } from './demo-py21.mjs?v=example-spacing1';
 import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=checks-1226';
 import { DraftStore, draftFileParts } from './storage.mjs?v=astra-max-fixes1';
-import { PythonRunner } from './runner.mjs?v=20261220-stage2';
+import { PythonRunner } from './runner.mjs?v=loops-1227';
+import { createSandbox } from './course-sandbox.mjs?v=loops-1227';
 import { classifyPythonError, errorFollowUps, errorHints } from './diagnostics.mjs?v=senpai-follow-up1';
 import { ErrorHistoryStore } from './error-history.mjs?v=20261218-error-history1';
 import { renderPrompt } from './prompt.mjs?v=20261218-lesson-flow1';
@@ -22,7 +23,7 @@ import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { hasPreviousExerciseSet, productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
   productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=checks-1226';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=inline-1226';
+import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=loops-1227';
 import { operatorSpacingTip } from './example-spacing.mjs?v=practice-input1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
@@ -931,7 +932,38 @@ function numberLessonLines(block) {
   code.prepend(number(1));
   block.classList.add('lesson-numbered');
 }
+// 解説内の試行は設問の答案と区別する。タブ・利用者・単元・版ごとに持ち、送信しない。
+let loopPractice;
+const pendingLoopDrafts = new Map();
+function mountLoopPractice(content, example) {
+  const key = tabSelectionKey(question) + '.loop';
+  const note = document.createElement('p');
+  note.className = 'muted';
+  function saved() { note.textContent = 'この練習のコードはこのタブ内だけに保存します。提出は不要です。'; }
+  saved();
+  let code = pendingLoopDrafts.get(key) ?? example;
+  if (!pendingLoopDrafts.has(key)) {
+    try { code = sessionStorage.getItem(key) ?? example; }
+    catch { note.textContent = 'このタブの下書きを読み込めませんでした。'; }
+  }
+  loopPractice = createSandbox(content, {
+    code, inline: true,
+    onChange(value) {
+      try {
+        sessionStorage.setItem(key, value);
+        pendingLoopDrafts.delete(key);
+        saved();
+      } catch {
+        pendingLoopDrafts.set(key, value);
+        note.textContent = '保存できませんでした。再読み込みの前にコードを控えてください。';
+      }
+    }
+  });
+  content.append(note);
+}
 function renderLessonMaterial() {
+  loopPractice?.dispose();
+  loopPractice = null;
   const reference = lessonReference(question), step = lessonStep(question);
   const content = sourceLesson?.step(question) ? sourceLesson.material(question) : demoMaterial?.get(reference?.questionId)?.cloneNode(true);
   if (productionCourse && step && content) {
@@ -940,6 +972,9 @@ function renderLessonMaterial() {
   }
   $('py21-lesson-material').hidden = !step || !content;
   $('py21-lesson-material').replaceChildren(...(step && content ? [content] : []));
+  if (productionCourse && step?.loopExample && content) {
+    mountLoopPractice($('py21-lesson-material'), step.loopExample);
+  }
   $('py21-lesson-loading').hidden = !step || !!content;
   if (!step || content) return;
   $('py21-lesson-recovery').hidden = !demoMaterialFailed;
@@ -1765,6 +1800,9 @@ function renderOutput() {
   $('error').hidden = !result?.error; $('error').textContent = result?.error || '';
   const changed = result && (result.code !== effectiveCode(question) ||
     result.setupCode !== (effectiveSetupCode(question) || '') || result.stdin !== stdin);
+  const stopNotice = $('run-stop-notice');
+  stopNotice.hidden = !result?.autoStopped || !!changed;
+  stopNotice.textContent = stopNotice.hidden ? '' : result.status;
   const otherInput = result?.inputLabel && result.inputLabel !== inputChecks?.label;
   $('result-note').hidden = !changed && !otherInput;
   $('result-note').textContent = changed ? '表示中の出力は変更前の結果です。'
@@ -1895,6 +1933,7 @@ function courseSenpaiGuide() {
   }
   if (!question || !course.canEdit) return null;
   if (question.kind === 'explanation') {
+    if (loopPractice) return action('loop-example', '同じ数が表示され続けるときと、1から5までで終わるときの違いを見てみよう。');
     return study(control('read', '解説を読んだら、次へ進もう。', 'py21-mark-read', '確認ボタンへ', 'normal', true), 'read');
   }
   if (runner.active) {
@@ -2229,7 +2268,13 @@ const runner = new PythonRunner(event => {
     }
   }
   if (event.type === 'error') { result.error = event.error; result.diagnostics = event.diagnostics; result.status = 'エラーで終了しました';result.outcome=event.outcome || 'error';result.truncated=event.error.includes('出力が上限'); }
-  if (event.type === 'stopped') {result.status = event.text;result.outcome='stopped';if(event.text.includes('上限'))showNotice(event.text,true);}
+  if (event.type === 'stopped') {
+    result.status = event.text;
+    result.outcome = 'stopped';
+    result.truncated = event.truncated;
+    result.autoStopped = event.automatic;
+    if (event.text.includes('上限')) showNotice(event.text, true);
+  }
   if (event.type === 'error') recordPythonError(runSnapshot, result);
   if (['done', 'error', 'stopped'].includes(event.type)) {
     $('interactive-input').hidden = true;
@@ -2267,7 +2312,7 @@ function run(studyCase) {
     journal: currentJournalStore(source), lessonQuestion: example && !py21Mode ? source : null,
     lessonExample: sourceLesson?.step(source), exampleCheckIndex, workId: draftWorkId(source), errorContext };
   outputs.set(runSnapshot.key, result);
-  runner.run({ code, setupCode, stdin: studyCase ? (studyCase.inputs ?? (studyCase.values ?? [studyCase.value]).map(String)) : stdinLines(stdin),
+  runner.run({ code, setupCode, guardLoops: !!productionTest, stdin: studyCase ? (studyCase.inputs ?? (studyCase.values ?? [studyCase.value]).map(String)) : stdinLines(stdin),
     ...(studyCase?.seed === undefined ? {} : { seed: studyCase.seed }) });
   if (steps.length) {
     const next = adjacentQuestion(1);
@@ -2725,6 +2770,7 @@ function suspendTrialWorkspace() {
   renderErrorSearchRecord();
   py21Quiz?.reset();
   productionCourse?.activities.suspend();
+  loopPractice?.stop();
   productionPanel?.reset();
   if (runner.active) runner.stop('試用アカウントの接続を確認するため停止しました。');
   for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
@@ -2737,6 +2783,8 @@ function useTrialStorage(scoped) {
   confirmationStore = new ConfirmationStore(scoped, { includesVersion });
   trialStoragePrefix = scoped.prefix;
   productionCourse?.activities.useWorkspace(trialStoragePrefix);
+  loopPractice?.dispose();
+  loopPractice = null;
   catalog = null; selectedSet = null; question = null;
   entries.clear(); docs.clear(); outputs.clear(); selectedDraftVersions.clear(); practicePositions.clear(); questionGroupTitles.clear();
   practiceComparisonRows = '';
@@ -2808,6 +2856,7 @@ function courseExerciseEvaluation(q, rating) {
   return graded ? '' : '評価対象外';
 }
 function leaveCourseQuestion() {
+  loopPractice?.stop();
   if (runner.active) runner.stop('学習内容を切り替えたため停止しました。');
   if (question) {
     const ref = draftQuestion(question);
@@ -3200,7 +3249,7 @@ async function init() {
   addEventListener('beforeunload', e => {
     const demoPending = demoConfirmationStore?.pending.size ||
       (demoConfirmationStore?.lastError && (Object.keys(demoRead).length || demoConfirmationStore.snapshot().trials.length));
-    if (courseRetry?.unsaved() || productionCourse?.activities.hasUnsaved() || py21Quiz?.hasUnsaved() || productionPanel?.quiz.hasUnsaved() || unpersistedDrafts.size || trialWrites.size || trialRecordFailures.size || confirmationStore.pending.size ||
+    if (pendingLoopDrafts.size || courseRetry?.unsaved() || productionCourse?.activities.hasUnsaved() || py21Quiz?.hasUnsaved() || productionPanel?.quiz.hasUnsaved() || unpersistedDrafts.size || trialWrites.size || trialRecordFailures.size || confirmationStore.pending.size ||
         confirmationStore.hasUnpersistedChanges() || demoPending || confirmationPanel.unrecorded() || cloudPanel?.unsaved()) {
       e.preventDefault();
       e.returnValue = '';
@@ -3208,6 +3257,7 @@ async function init() {
   });
   addEventListener('pagehide', event => {
     courseRetry?.close();
+    loopPractice?.stop();
     if (event.persisted) productionCourse?.activities.suspend();
     else productionCourse?.activities.dispose();
     runner.dispose();
@@ -3233,7 +3283,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry, assessment] = await Promise.all([
-        import('./production-course.mjs?v=sequence-1227'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
+        import('./production-course.mjs?v=loops-1227'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
         import('./local-assessment.mjs?v=intro-1226')
       ]);
       studyResults = assessment.studyResults;

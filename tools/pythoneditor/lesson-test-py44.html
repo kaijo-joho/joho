@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Mono:ital,wght@0,100..700&amp;display=swap">
   <link rel="stylesheet" href="editor.css?v=senpai-history-fixes1">
   <link rel="stylesheet" href="py21.css?v=20261224-quiz-icons">
-  <link rel="stylesheet" href="production-course.css?v=py22-1227">
+  <link rel="stylesheet" href="production-course.css?v=loops-1227">
   <link rel="stylesheet" href="course-activities.css?v=astra-max-fixes1">
   <link rel="stylesheet" href="advice.css?v=20261217-error-advice1">
   <link rel="stylesheet" href="../shared/ui-kit.css">
@@ -35,7 +35,7 @@
   <script defer src="vendor/auto-render.min.js"></script>
   <script defer src="../../js/display_settings.js?v=display-settings-20261026-r1" integrity="sha384-mjOLf/HR609aWS9h46tGYa59S393hVpH432c5YV8/BhhXQcm1ic9yMwLAmcsLuA/" crossorigin="anonymous"></script>
   <script defer src="../../js/display_settings_ui.js?v=display-settings-20261026-r1" integrity="sha384-029272WHNXJuqSrj5agqjjZseUCfJCU6a3fm4BZjN5XxnTN6yYLGL6c8oVNWZsOc" crossorigin="anonymous"></script>
-  <script type="module" src="editor.mjs?v=py22-1227"></script>
+  <script type="module" src="editor.mjs?v=loops-1227"></script>
 </head>
 <body data-course-unit-page>
   <div id="editor-header">
@@ -384,6 +384,7 @@
           <div class="output-transcript"><span id="output-placeholder" aria-hidden="true">出力</span><pre id="output" tabindex="0" aria-label="実行出力"></pre><form id="interactive-input" hidden><label class="sr-only" for="input-line">実行中の入力</label><input id="input-line" autocomplete="off" spellcheck="false" placeholder="値を入力してEnter"><button type="submit" aria-label="入力を送る" title="入力を送る（Enter）">↵</button><button id="input-eof" type="button" aria-label="入力を終了（EOF）" title="入力を終了（EOF）"><span aria-hidden="true">⏏</span></button></form></div>
           <details id="stderr-section" hidden><summary>標準エラー・ライブラリの警告</summary><pre id="stderr" tabindex="0"></pre></details>
           <pre id="error" class="error" tabindex="0" hidden></pre><div id="figures"></div>
+          <p id="run-stop-notice" class="notice" data-tone="warning" hidden></p>
           <p id="course-example-feedback" class="status-text" role="status" hidden></p>
           </div>
           <div id="course-output-tools" hidden><span id="code-keyboard-hint" class="muted">EscのあとにTab／Shift+Tabで移動</span></div>
@@ -642,7 +643,7 @@
       <p>パイソン先輩の吹き出しは「→」で次の案内に進みます。「キーの位置を見る」が出たときは、そこで使う記号をJISキーボードの図で確認できます。</p>
       <p>演習問題タブの★はセット全体の合計です。採点後は確認テストタブで得点を確認できます。</p>
     </section>
-    <section data-help-topic="run" data-help-title="実行する"><h3>実行する</h3><ol><li>問題を選び、コードを入力します。</li><li>出力セル左の▶または⌘Enterで実行します。</li><li>input()で止まったら出力欄へ入力し、Enterで続けます。</li></ol><details><summary>停止と再実行</summary><p>実行中は同じ位置の■で計算を終了します。コードは残ります。再実行は共通の準備コードと現在の問題を新しい変数で実行します。</p></details><details><summary>入力を待っているとき</summary><p>Google Chromeでは、出力欄から1回ずつ入力を続けられます。⏏は入力終了（EOF）を渡します。逐次入力が使えない環境や、同じ値で繰り返し確認する場合は、設定の「確認用の入力値」を使用できます。</p></details></section>
+    <section data-help-topic="run" data-help-title="実行する"><h3>実行する</h3><ol><li>問題を選び、コードを入力します。</li><li>出力セル左の▶または⌘Enterで実行します。</li><li>input()で止まったら出力欄へ入力し、Enterで続けます。</li></ol><details><summary>停止と再実行</summary><p>実行中は同じ位置の■で計算を終了します。コードは残ります。再実行は共通の準備コードと現在の問題を新しい変数で実行します。</p><p>Python講座では、無限ループを検出した場合も約2秒間は実行します。それ以外でも約5秒で処理が終わらない場合は自動停止します。入力待ちやライブラリの準備時間は含みません。自動停止しても、入力したコードは残ります。</p></details><details><summary>入力を待っているとき</summary><p>Google Chromeでは、出力欄から1回ずつ入力を続けられます。⏏は入力終了（EOF）を渡します。逐次入力が使えない環境や、同じ値で繰り返し確認する場合は、設定の「確認用の入力値」を使用できます。</p></details></section>
     <section data-help-topic="save" data-help-title="保存と復元"><h3>保存と復元</h3>
       <p><strong id="save-help-file">作業の区切りと終了前に「ファイル → ファイルに保存」（⌘S）で、このMacへ保存してください。</strong>再編集できるJSONファイルを作ります。ダウンロード先を確認し、続きは「ファイルから開く」で取り込みます。</p>
       <p>入力したコードは問題・版ごとにブラウザへ自動保存します。同じブラウザで再開するための控えです。<span id="save-help-browser">自動保存と、ファイルメニューの「ブラウザに保存」は別に保持します。</span></p>

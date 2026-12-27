@@ -1,7 +1,7 @@
 import { hasPreviousExerciseSet, productionTestExerciseRevision, productionTestLessonPage, productionTestLocation,
   productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=checks-1226';
-import { CourseActivities, lessonReviewParent } from './course-activities.mjs?v=sequence-1227';
-import { courseStepId, referenceParent, createCourseStepBadge } from './course-lesson.mjs?v=inline-1226';
+import { CourseActivities, lessonReviewParent } from './course-activities.mjs?v=loops-1227';
+import { courseStepId, referenceParent, createCourseStepBadge } from './course-lesson.mjs?v=loops-1227';
 import { questionKey } from './core.mjs';
 
 const $ = id => document.getElementById(id);

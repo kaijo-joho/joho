@@ -1,5 +1,5 @@
 import { exampleActivities } from './course-activities-data.mjs?v=sequence-1227';
-import { createSandbox } from './course-sandbox.mjs?v=checks-1226';
+import { createSandbox } from './course-sandbox.mjs?v=loops-1227';
 import { allowCheckPreview, bindCheckKeys, matchesPracticeStep, practiceQuestions, practiceSteps } from './course-practice-checks.mjs?v=checks-1226';
 import { highlightPythonExample } from './python-syntax.mjs?v=20261218-lesson-code1';
 

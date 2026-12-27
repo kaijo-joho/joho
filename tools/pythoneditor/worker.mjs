@@ -1,9 +1,12 @@
 import { LIMITS, PYODIDE_URL } from './core.mjs';
 import { adaptColab, PYTHON_BRIDGE } from './runtime.mjs?v=20261220-stage2';
 import { PYTHON_DIAGNOSTICS } from './diagnostics.mjs?v=20261217-quote-input1';
+import { LOOP_CHECK, loopPolicy, previewLength } from './loop-guard.mjs?v=loops-1227';
+let preview, deferred, overflow;
+const outputLimitMessage = '出力が上限を超えたため停止しました。';
 let pyodide, generation, count, figures, current;
 let inputSequence = 0, pendingInput, inputPrompt = '', inputPromptActive = false;
-globalThis._pythonEditorInputPrompt = (value, active) => { flush(); inputPrompt = String(value); inputPromptActive = !!active; };
+globalThis._pythonEditorInputPrompt = (value, active) => { finishOutput(); inputPrompt = String(value); inputPromptActive = !!active; };
 function consumedInput(value) {
   flush(); send('consumed-input', { prompt: inputPrompt, value: value ?? '', eof: value === null });
   inputPromptActive = false;
@@ -15,12 +18,37 @@ function flush() {
     send('text', { stream, text: pending[stream], ...(stream === 'stdout' && inputPromptActive ? { inputPrompt: true } : {}) });
     pending[stream] = '';
   }
+  if (deferred && !overflow) { deferred = false; send('deferred-output', { pending: false }); }
+}
+function finishOutput() {
+  if (overflow) {
+    pending = { stdout: '', stderr: '' };
+    throw new Error(outputLimitMessage);
+  }
+  flush();
 }
 globalThis._pythonEditorText = (stream, value) => {
+  if (!value || overflow) return;
   count += value.length;
-  if (count > LIMITS.output) { flush(); throw new Error('出力が上限を超えたため停止しました。'); }
-  pending[stream] += value;
-  if (pending[stream].length >= 1000 || value.includes('\n')) flush();
+  if (!preview) {
+    if (count > LIMITS.output) { flush(); throw new Error(outputLimitMessage); }
+    pending[stream] += value;
+    if (pending[stream].length >= 1000 || value.includes('\n')) flush();
+    return;
+  }
+  const end = previewLength(value, preview);
+  if (end) {
+    pending[stream] += value.slice(0, end);
+    if (!preview.lines || !preview.chars || pending[stream].length >= 1000 || value.includes('\n')) flush();
+  }
+  if (end < value.length) {
+    if (!deferred) { deferred = true; send('deferred-output', { pending: true }); }
+    // 出力が速くても途中で例外にせず、停止時刻まで実行する。保持量は従来の上限内。
+    if (count > LIMITS.output) {
+      overflow = true;
+      pending = { stdout: '', stderr: '' };
+    } else pending[stream] += value.slice(end);
+  }
 };
 globalThis._pythonEditorFigure = data => {
   if (++figures > LIMITS.figures || data.length > LIMITS.figureBytes * 1.4) throw new Error('グラフの数または大きさが上限を超えました。');
@@ -75,6 +103,7 @@ self.onmessage = async ({ data }) => {
     return;
   }
   if (data.type !== 'run' || current) return;
+  preview = null; deferred = overflow = false;
   current = true; generation = data.generation; count = 0; figures = 0; inputPrompt = ''; inputPromptActive = false;
   pending = { stdout: '', stderr: '' };
   let globals, prepared = false;
@@ -121,6 +150,11 @@ self.onmessage = async ({ data }) => {
     pyodide.globals.set('_editor_namespace', globals);
     pyodide.globals.set('_editor_setup', setup);
     pyodide.globals.set('_editor_code', code);
+    if (data.guardLoops) {
+      const loopLine = code.includes('while') ? pyodide.runPython(LOOP_CHECK, { filename: '<エディタ内部>' }) : 0;
+      preview = loopPolicy(loopLine);
+      send('execution-start', { loopLine });
+    }
     send('status', { text: '実行中' });
     // Catch in Python before the JS bridge logs an uncaught exception to stderr.
     const errorJSON = await pyodide.runPythonAsync(`
@@ -152,7 +186,7 @@ finally:
         _editor_restore_random(_editor_random_state)
 _editor_error_json
 `, { filename: '<エディタ実行>' });
-    flush();
+    finishOutput();
     if (errorJSON) send('error', JSON.parse(errorJSON));
     else send('done', { figures });
   } catch (e) {

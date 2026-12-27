@@ -902,11 +902,17 @@ body[data-production-course] .output-strip {
   min-block-size: 44px;
 }
 body[data-production-course] .output-content { flex: 1 1 12em; min-inline-size: 0; padding-block: .55em; }
+/* 解説に埋め込んだ実行ボタンは教材図の SVG 表示指定より優先する。 */
+#py21-lesson-material .practice-run[data-state="run"] .stop-icon,
+#py21-lesson-material .practice-run[data-state="stop"] .play-icon { display: none; }
+#py21-lesson-material .sandbox-actions [role="status"] { flex: 1; min-inline-size: 0; }
+#run-stop-notice { margin-block: .35em 0; }
 #output-placeholder { display: none; color: var(--muted); }
 body[data-production-course] .output-content:not(:has(
   #output:not(:empty),
   #interactive-input:not([hidden]),
   #error:not([hidden]),
+  #run-stop-notice:not([hidden]),
   #stderr-section:not([hidden]),
   #figures:not(:empty)
 )) #output-placeholder { display: inline; }

@@ -1,10 +1,11 @@
 import { LIMITS } from './core.mjs';
+import { loopPolicy } from './loop-guard.mjs?v=loops-1227';
 
 // Workerを捨てればSharedArrayBufferがない環境でも確実に停止できる。
 export class PythonRunner {
   constructor(onEvent, options = {}) {
     this.onEvent = onEvent;
-    this.makeWorker = options.makeWorker || (() => new Worker(new URL('./worker.mjs?v=20261220-stage2', import.meta.url), { type: 'module' }));
+    this.makeWorker = options.makeWorker || (() => new Worker(new URL('./worker.mjs?v=loops-1227', import.meta.url), { type: 'module' }));
     this.runMs = options.runMs || LIMITS.runMs;
     this.generation = 0;
     this.worker = null;
@@ -13,12 +14,28 @@ export class PythonRunner {
   run(request) {
     if (this.active) throw new Error('実行中です。停止してから再実行してください。');
     this.active = true;
+    this.autoStop = null;
+    this.deferredOutput = false;
     const generation = ++this.generation;
     try {
       this.worker ||= this.makeWorker();
       this.inputBuffer = typeof WebAssembly.Suspending !== 'function' && globalThis.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined' ? new SharedArrayBuffer(65536) : null;
       this.worker.onmessage = ({ data }) => {
         if (!this.active || generation !== this.generation || data.generation !== generation) return;
+        if (data.type === 'execution-start') {
+          this.pauseClock();
+          const { loopLine } = data;
+          const { ms } = loopPolicy(loopLine);
+          if (ms < this.remainingMs) {
+            this.autoStop = loopLine
+              ? loopLine + '行目で無限ループを検出したため、約' + ms / 1000 + '秒で自動停止しました。'
+              : '実行が約' + ms / 1000 + '秒続いたため、自動停止しました。無限ループになっていないか確認しましょう。';
+            this.remainingMs = ms;
+          }
+          this.resumeClock();
+          return;
+        }
+        if (data.type === 'deferred-output') { this.deferredOutput = data.pending; return; }
         if (['done', 'error'].includes(data.type)) {
           this.active = false;
           clearTimeout(this.timer);
@@ -41,7 +58,13 @@ export class PythonRunner {
   }
   resumeClock() {
     this.startedAt = performance.now();
-    this.timer = setTimeout(() => this.stop('実行時間の上限で停止しました。'), this.remainingMs);
+    const generation = this.generation;
+    this.timer = setTimeout(() => {
+      if (!this.active || this.waiting || generation !== this.generation) return;
+      if (!this.autoStop) return this.stop('実行時間の上限で停止しました。');
+      const note = this.deferredOutput ? '出力は先頭の一部だけを表示しています。' : '';
+      this.stop(this.autoStop + note, true);
+    }, this.remainingMs);
   }
   fail(message, generation) {
     this.dispose();
@@ -67,11 +90,11 @@ export class PythonRunner {
     this.resumeClock();
     return true;
   }
-  stop(reason = '実行を停止しました。') {
+  stop(reason = '実行を停止しました。', automatic = false) {
     const generation = this.generation;
     this.dispose();
     ++this.generation;
-    this.onEvent({ type: 'stopped', generation, text: reason });
+    this.onEvent({ type: 'stopped', generation, text: reason, automatic, truncated: this.deferredOutput });
   }
   dispose() {
     clearTimeout(this.timer);

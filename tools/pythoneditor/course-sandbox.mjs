@@ -1,5 +1,5 @@
 import { allowTabFocusWithEscape, preventCodePaste } from './code-keyboard.mjs?v=practice-input1';
-import { PythonRunner } from './runner.mjs?v=20261220-stage2';
+import { PythonRunner } from './runner.mjs?v=loops-1227';
 import { LIMITS } from './core.mjs';
 
 let hintNumber = 0;
@@ -10,7 +10,7 @@ export function createSandbox(container, { code, setupCode = '', onFinish, onCha
   root.className = 'course-sandbox';
   root.innerHTML = `
     <textarea aria-label="練習用のコード" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
-    <div class="sandbox-actions"><button type="button" class="primary">実行</button><span role="status"></span></div>
+    <div class="sandbox-actions"><button type="button" class="primary">実行</button><span class="status-text" role="status"></span></div>
     <pre class="sandbox-output" aria-label="実行結果" tabindex="0" hidden></pre>
     <form hidden><input type="text" aria-label="プログラムへの入力" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="値を入力してEnter"><button>入力</button></form>
     <div class="sandbox-graphs"></div>`;
@@ -72,7 +72,10 @@ export function createSandbox(container, { code, setupCode = '', onFinish, onCha
   });
   const getCode = () => editor?.getValue() ?? field.value;
   const changed = () => {
-    if (!runner.active && result) status.textContent = '変更後のコードは未実行です。';
+    if (!runner.active && result) {
+      delete status.dataset.tone;
+      status.textContent = '変更後のコードは未実行です。';
+    }
     onChange?.(getCode());
   };
   editor?.on('change', changed);
@@ -112,6 +115,10 @@ export function createSandbox(container, { code, setupCode = '', onFinish, onCha
     setRunning(false);
     onRunning?.(false);
     result.outcome = e.type === 'done' ? 'success' : e.outcome || e.type;
+    if (e.type === 'stopped') {
+      result.truncated = e.truncated;
+      if (e.automatic) status.dataset.tone = 'warning';
+    }
     if (e.type === 'error') {
       output.hidden = false;
       result.error = String(e.error);
@@ -135,12 +142,13 @@ export function createSandbox(container, { code, setupCode = '', onFinish, onCha
       return;
     }
     result = { code:current, setupCode, inputs:[], text:'', stdout:'', programStdout:'', stderr:'', error:'', truncated:false };
+    delete status.dataset.tone;
     graphs.replaceChildren();
     output.replaceChildren();
     output.hidden = true;
     setRunning(true);
     onRunning?.(true);
-    runner.run({ code:current, setupCode, stdin:stdin.map(String), seed });
+    runner.run({ code:current, setupCode, guardLoops: true, stdin:stdin.map(String), seed });
   }
   // 同じ実行環境を使い、チェックごとに入力・Undo履歴・表示中の結果を分ける。
   const drafts = new Map();
@@ -148,13 +156,15 @@ export function createSandbox(container, { code, setupCode = '', onFinish, onCha
   function switchCheck(index, seed) {
     if (ended || runner.active || currentCheck === index) return;
     drafts.set(currentCheck, { code: getCode(), doc: editor?.getDoc(), result,
-      status: status.textContent, output: [...output.childNodes], graphs: [...graphs.childNodes] });
+      status: status.textContent, tone: status.dataset.tone, output: [...output.childNodes], graphs: [...graphs.childNodes] });
     currentCheck = index;
     const saved = drafts.get(index);
     if (editor) editor.swapDoc(saved?.doc ?? new globalThis.CodeMirror.Doc(seed, 'python'));
     else field.value = saved?.code ?? seed;
     result = saved?.result;
     status.textContent = saved?.status ?? '';
+    if (saved?.tone) status.dataset.tone = saved.tone;
+    else delete status.dataset.tone;
     output.replaceChildren(...(saved?.output ?? []));
     output.hidden = !output.hasChildNodes();
     graphs.replaceChildren(...(saved?.graphs ?? []));

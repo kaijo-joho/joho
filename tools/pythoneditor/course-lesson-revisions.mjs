@@ -481,7 +481,16 @@ const reviseUnit = {
     blockMatching(infinite, 'p', node => text(node).startsWith('例えば、ループ変数'))?.replaceChildren(
       '条件がいつまでも真になるときは、ループ変数の更新を書き忘れていないか、更新行を字下げしたか、値が終了条件に近づく向きに変わるかを確認します。');
     blockMatching(infinite, 'p', node => text(node).startsWith('万が一、無限ループ'))?.replaceChildren(
-      '止まらなくなったら、出力欄の左にある停止ボタン（■）を押します。コードを直し、実行し直しましょう。');
+      '無限ループを検出したときも、まず約2秒間実行してから自動停止します。事前に判定できずに処理が続いた場合も、約5秒で停止します。入力待ちは含みません。途中で止めるには■を押します。');
+    if (infinite) {
+      // 説明の中で停止と修正を試す。既存の確認ボタン・進捗はそのまま使う。
+      infinite.loopExample = 'i = 1\nwhile i <= 5:\n    print(i)';
+      infinite.blocks.push(
+        element('h4', '無限ループを試してみよう'),
+        element('p', '① 最初の3行を実行して、同じ数が何度も表示されることと、自動で止まることを確認しましょう。'),
+        element('p', '② ', inline('print(i)'), ' の次の行に、同じ深さで ', inline('i = i + 1'),
+          ' を書き足して実行しましょう。1から5まで表示して、繰り返しが終わりますか？'));
+    }
   },
   py23(step) {
     const branching = step('74e98efd');
