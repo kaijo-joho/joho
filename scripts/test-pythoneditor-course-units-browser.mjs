@@ -85,11 +85,20 @@ async function runModel(id) {
 try {
   await page.goto(site.url + 'lesson-test.html');
   const index = page.locator('.course-layout-comparison');
-  assert.deepEqual(await index.locator('section').evaluateAll(nodes => nodes.map(node => node.querySelectorAll('li').length)),
+  assert.deepEqual(await index.locator('section[aria-labelledby^="course-index-"]').evaluateAll(nodes => nodes.map(node => node.querySelectorAll('li').length)),
     [3, 5, 4, 7, 3]);
-  assert.deepEqual(await index.getByRole('link').evaluateAll(links =>
+  assert.deepEqual(await index.locator('.course-layout-units a').evaluateAll(links =>
     links.map(link => [link.textContent, link.getAttribute('href')])),
   productionTestUnits.map(unit => [unit.title, 'lesson-test-' + unit.id + '.html']));
+  await index.getByRole('link', { name: 'エラー早見表', exact: true }).click();
+  const reference = index.locator('#course-error-reference');
+  const searchErrors = reference.getByRole('searchbox');
+  await searchErrors.waitFor();
+  assert.equal(await reference.locator('.error-guide-entry').count(), 11);
+  await searchErrors.fill('全角スペース');
+  assert.match(await reference.locator('.error-guide-entry[open] .error-guide-message').first().textContent(), /U\+3000/);
+  await searchErrors.press('Escape');
+  assert.equal(await reference.locator('.error-guide-entry').count(), 11);
   for (const unit of productionTestUnits) {
     await page.goto(site.url + 'production-test-' + unit.id + '.html');
     await page.locator('body[data-course-view="question"]').waitFor({ timeout: 8000 });

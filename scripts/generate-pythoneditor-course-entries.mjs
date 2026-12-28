@@ -79,13 +79,25 @@ await output('lesson-test.html', `<!doctype html>
   <meta name="robots" content="noindex">
   <title>Python講座の目次</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  ${cssTag.join('\n  ').replace(/production-course\.css[^"]*/, 'production-course.css?v=course-toc-links1')}
+  ${cssTag.join('\n  ').replace(/production-course\.css[^"]*/, 'production-course.css?v=error-guide-1228')}
+  <link rel="stylesheet" href="../shared/ui-kit.css">
   ${themeScript}
+  <script type="module">
+    import { renderErrorGuide } from './course-error-guide.mjs?v=error-guide-1228';
+    renderErrorGuide(document.getElementById('course-error-reference'));
+  </script>
 </head>
 <body>
   <main class="course-layout-comparison">
-    <h1>Python講座の目次</h1>
+    <div class="course-index-heading">
+      <h1>Python講座の目次</h1>
+      <a class="course-format-link" href="#errors">エラー早見表</a>
+    </div>
 ${groups}
+    <section class="course-index-errors" aria-labelledby="errors">
+      <h2 id="errors" tabindex="-1">エラー早見表</h2>
+      <div id="course-error-reference"><a href="../../py91.html">従来のエラー処理のページを開く</a></div>
+    </section>
   </main>
 </body>
 </html>

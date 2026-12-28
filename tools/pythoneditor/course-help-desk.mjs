@@ -36,7 +36,7 @@ export function schoolConsultationsLink() {
   return chatLink('先生への相談履歴を開く', deskCasesUrl());
 }
 
-export function createCourseHelpDesk({ append, remember, writeReply, showReplyChoices, removeChoices, present, isActive, activeConversation, exerciseMode = () => false }) {
+export function createCourseHelpDesk({ errorGuideButton, append, remember, writeReply, showReplyChoices, removeChoices, present, isActive, activeConversation, exerciseMode = () => false }) {
   const input = chatElement('input');
   input.type = 'search';
   input.placeholder = '例 保存したコードを開く';
@@ -73,6 +73,7 @@ export function createCourseHelpDesk({ append, remember, writeReply, showReplyCh
       group.append(connections);
     }
     latest = group;
+    return actions;
   }
 
   function entry(body, fromSenpai = false) {
@@ -251,10 +252,11 @@ export function createCourseHelpDesk({ append, remember, writeReply, showReplyCh
       if (busy) return;
       advance('', body => {
         body.append(chatElement('p', '', '何を確認したいですか？'));
-        menu(body, [
+        const actions = menu(body, [
           [keyboardQuestion, keyboardMenu, 'senpai'],
           ['ヘルプデスクで使い方を調べたい', entry]
         ]);
+        if (errorGuideButton) actions?.prepend(errorGuideButton());
       }, 'senpai');
     },
     open(fromSenpai = false, label = '') {

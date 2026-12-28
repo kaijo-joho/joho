@@ -23,7 +23,7 @@ import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAG
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { previousExerciseSet, hasPreviousExerciseSet, productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
-  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=study-1228';
+  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=error-guide-1228';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
 import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=study-1228';
 import { operatorSpacingTip } from './example-spacing.mjs?v=practice-input1';
@@ -2165,6 +2165,7 @@ function showErrorHint(location, opener = document.activeElement, newConversatio
       runId: result.runId, title: question.title, heading, error: result.error, errorName, newConversation,
       line: location?.line, locationSource: location?.source,
       code: location?.source === 'setup' ? result.setupCode : result.code, output: result.text,
+      diagnostic: !environmentError && result.error ? location || result.diagnostics : null,
       hint, followUps, consultation, source: opener
     });
     return;
@@ -3178,9 +3179,10 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=study-1228');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=error-guide-1228');
       courseSenpai = createCourseSenpai({
         ...helpOptions, closeMenus, hideTooltip: tooltip?.hide, guide: courseSenpaiGuide, exerciseMode, currentRun: () => diagnosticRun()?.runId,
+        canReadErrors: () => productionTest.id !== 'py47' && productionCourse?.tab === 'lesson' && !exerciseMode(),
         refreshEditor: () => cm?.refresh(), unitTitle: productionTest.title,
         getConversationOwner: () => {
           if (!productionTestSchool) return '';

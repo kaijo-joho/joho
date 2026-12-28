@@ -1363,3 +1363,87 @@ dialog.course-retry {
   .course-retry > header { position: static; }
   .course-retry { scroll-padding-block-start: .6rem; }
 }
+/* 目次と相談の小窓で、同じ一覧と例を表示する。 */
+.course-index-heading { display: flex; flex-wrap: wrap; gap: .75em; align-items: center; justify-content: space-between; }
+.course-index-heading a { background: var(--panel); }
+.course-layout-comparison .course-index-errors { margin-top: 2.3em; border-top: 1px solid var(--line); }
+.course-index-errors h2 { scroll-margin-top: 1em; width: fit-content; }
+.senpai-window:not([data-can-read-errors]) .senpai-guide-link { display: none !important; }
+.senpai-window[data-topic="error-guide"] .senpai-window-title { flex-basis: max-content; }
+.course-error-guide {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+  min-inline-size: 0;
+  padding-block-end: 1rem;
+}
+.course-error-guide p.error-guide-intro { margin: .2em 0 .6em; }
+.course-error-guide .error-guide-search { width: 100%; padding: .6em .75em; background: var(--panel); color: var(--text); }
+.course-error-guide .error-guide-all { margin-bottom: .6em; color: var(--accent); }
+.course-error-guide p.error-guide-status { color: var(--muted); margin: .4em 0 0; font-size: .92em; }
+.course-error-guide p.error-guide-status:empty { margin: 0; }
+.course-error-guide h3.error-guide-group { margin: 1em 0 .4em; font-size: 1em; }
+.course-error-guide details:is(.error-guide-reading, .error-guide-more) { border: 0; margin: 0; }
+.course-error-guide details > summary {
+  margin: 0;
+  padding: .65em .1em;
+  min-height: 44px;
+  color: var(--accent);
+  cursor: pointer;
+  line-height: 1.5;
+}
+.course-error-guide details.error-guide-entry {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  margin-block: .4em;
+}
+.course-error-guide .error-guide-entry > summary {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) 1em;
+  gap: .125em .6em;
+  list-style: none;
+  color: var(--text);
+  padding: .65em .85em;
+  border-radius: 8px;
+}
+.course-error-guide .error-guide-entry > summary::-webkit-details-marker { display: none; }
+.course-error-guide .error-guide-entry > summary::after {
+  content: "";
+  grid-area: 1 / -2 / span 2 / -1;
+  width: .48em;
+  height: .48em;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-.15em) rotate(45deg);
+}
+.course-error-guide .error-guide-entry[open] > summary::after { transform: translateY(.15em) rotate(225deg); }
+.course-error-guide .error-guide-entry > summary:hover { background: var(--hover); }
+.course-error-guide .error-guide-entry[open] > summary { background: var(--accent-soft); }
+.course-error-guide .error-guide-entry > summary code { color: var(--accent); font-size: .98em; font-weight: 600; }
+.course-error-guide .error-guide-entry > summary span { font-size: .95em; }
+.course-error-guide .error-guide-body { padding: .75em .85em .2em; }
+.course-error-guide .error-guide-body p, .course-error-guide .error-guide-reading p { margin: 0 0 .7em; }
+.course-error-guide .error-guide-example pre, .course-error-guide .error-guide-reading pre {
+  font: .93em/1.65 var(--font-code);
+  margin: .4em 0;
+  padding: .65em .8em;
+  background: var(--bg);
+  color: var(--text);
+  border-radius: 7px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.course-error-guide .error-guide-example .error-guide-code { border-radius: 7px 7px 0 0; margin-bottom: 0; }
+.course-error-guide .error-guide-example .error-guide-message {
+  border-radius: 0 0 7px 7px;
+  margin: 0 0 .7em;
+  border-top: 1px solid var(--line);
+  color: var(--danger);
+}
+.course-error-guide details.error-guide-more { border-top: 1px solid var(--line); }
+.course-error-guide :is(summary, input, button):focus-visible { outline-offset: -3px; }
+@container (min-width: 36em) {
+  .course-error-guide .error-guide-entry > summary { grid-template-columns: 14em minmax(0, 1fr) 1em; }
+  .course-error-guide .error-guide-entry > summary::after { grid-row: 1; }
+}

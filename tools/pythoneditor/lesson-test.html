@@ -8,12 +8,20 @@
   <title>Python講座の目次</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="editor.css?v=senpai-history-fixes1">
-  <link rel="stylesheet" href="production-course.css?v=course-toc-links1">
+  <link rel="stylesheet" href="production-course.css?v=error-guide-1228">
+  <link rel="stylesheet" href="../shared/ui-kit.css">
   <script defer src="../../js/display_settings.js?v=display-settings-20261026-r1" integrity="sha384-mjOLf/HR609aWS9h46tGYa59S393hVpH432c5YV8/BhhXQcm1ic9yMwLAmcsLuA/" crossorigin="anonymous"></script>
+  <script type="module">
+    import { renderErrorGuide } from './course-error-guide.mjs?v=error-guide-1228';
+    renderErrorGuide(document.getElementById('course-error-reference'));
+  </script>
 </head>
 <body>
   <main class="course-layout-comparison">
-    <h1>Python講座の目次</h1>
+    <div class="course-index-heading">
+      <h1>Python講座の目次</h1>
+      <a class="course-format-link" href="#errors">エラー早見表</a>
+    </div>
     <section aria-labelledby="course-index-py1">
       <h2 id="course-index-py1">基礎編1　数値・変数・関数</h2>
       <ul class="course-layout-units">
@@ -60,6 +68,10 @@
         <li><a href="lesson-test-py52.html">5-2. 確定モデル</a></li>
         <li><a href="lesson-test-py53.html">5-3. 確率モデル</a></li>
       </ul>
+    </section>
+    <section class="course-index-errors" aria-labelledby="errors">
+      <h2 id="errors" tabindex="-1">エラー早見表</h2>
+      <div id="course-error-reference"><a href="../../py91.html">従来のエラー処理のページを開く</a></div>
     </section>
   </main>
 </body>

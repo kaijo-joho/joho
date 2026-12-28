@@ -1,6 +1,7 @@
 import { helpChatChoices, helpChatTyping } from '../shared/help-chat.mjs?v=1';
 import { CourseChatArchive, conversationActivity, conversationWithinRetention, mergeConversation } from './course-chat-archive.mjs?v=senpai-history-fixes2';
-import { courseHelpURL, createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=lesson-tips2';
+import { guideForError, guideHint, renderErrorGuide } from './course-error-guide.mjs?v=error-guide-1228';
+import { courseHelpURL, createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=error-guide-1228';
 import { chatAvatar as avatar, chatButton as button, chatElement as element, archiveChatMessage, chatLink, chatMessage, codeSnapshot, replyDelay, setChatFace as setFace, showArchivedChatMessage, typeChatReply } from './course-chat.mjs?v=senpai-history-fixes1';
 import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=senpai-history-fixes2';
 import { keyboardQuestion, keyboardTipText, loadKeyboardLayout, restoreArchivedKeyboard } from './course-keyboard.mjs?v=lesson-tips2';
@@ -52,12 +53,14 @@ function readDock() {
 }
 
 export function createCourseSenpai({ root, opener, bounds, closeMenus, hideTooltip, refreshEditor, currentRun, guide, exerciseMode = () => false,
-  unitTitle, getConversationOwner, privateAdviceConnection, connectSchoolAccount, privateAdviceFailure, privateAdviceProblemTitle, openAdviceAuthorization }) {
+  canReadErrors = () => false, unitTitle, getConversationOwner, privateAdviceConnection, connectSchoolAccount, privateAdviceFailure, privateAdviceProblemTitle, openAdviceAuthorization }) {
   const documentRoot = document.body;
   const conversation = topic('conversation', '会話');
   conversation.id = 'senpai-conversation';
   const history = topic('ai-history', '会話履歴');
   history.id = 'senpai-history';
+  const errorGuide = topic('error-guide', 'エラー早見表');
+  errorGuide.id = 'senpai-error-guide';
   const profile = topic('profile', 'プロフィール');
   profile.id = 'senpai-profile';
   profile.className = 'senpai-profile';
@@ -116,7 +119,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, hideToolt
     element('p', '', '学校のMacのGoogle Chromeを推奨します。Pythonはブラウザ内で実行します。'),
     element('p', '', '作業はブラウザに保存します。学校アカウントへの接続中は、教材に応じてクラウドへの保存と試用提出が使えます。学校への相談はヘルプデスクの相談フォームから送信します。')
   );
-  root.prepend(conversation, history, profile);
+  root.prepend(conversation, history, profile, errorGuide);
   root.classList.add('senpai-window');
 
   const resident = element('aside', 'senpai-resident');
@@ -240,7 +243,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, hideToolt
   divider.dataset.tip = '矢印キーまたはドラッグで幅を変更';
   divider.hidden = true;
   const backButton = button('', () => {
-    if (root.dataset.topic === 'profile') returnToConversation();
+    if (['profile', 'error-guide'].includes(root.dataset.topic)) returnToConversation();
     else openHistory();
   });
   backButton.classList.add('senpai-window-back');
@@ -311,7 +314,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, hideToolt
   const composer = element('div', 'senpai-composer');
   content.after(composer);
   const desk = createCourseHelpDesk({
-    exerciseMode,
+    exerciseMode, errorGuideButton,
     append: appendMessage, remember: rememberMessage, writeReply, showReplyChoices, removeChoices,
     activeConversation: () => {
       renewExpiredConversation(beginConversation);
@@ -334,15 +337,17 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, hideToolt
       actions: [['使い方を調べる', desk.openGuide], ['先生への相談方法', desk.openTeacherGuide]]
     }
   };
-  for (const id of ['ai-history', 'profile']) root.querySelector('option[value="' + id + '"]').hidden = true;
+  for (const id of ['ai-history', 'profile', 'error-guide']) root.querySelector('option[value="' + id + '"]').hidden = true;
   root.addEventListener('focusin', event => {
     if (conversationVisible() && (content.contains(event.target) || composer.contains(event.target))) {
       lastConversationFocus = event.target;
     }
   });
   root.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || event.isComposing || !['ai-history', 'profile'].includes(root.dataset.topic) ||
-        event.target.closest('details[open]')) return;
+    if (event.key !== 'Escape' || event.isComposing || !['ai-history', 'profile', 'error-guide'].includes(root.dataset.topic)) return;
+    if (root.dataset.topic === 'error-guide') {
+      if (event.target.matches('input[type="search"]') && event.target.value) return;
+    } else if (event.target.closest('details[open]')) return;
     event.preventDefault();
     event.stopPropagation();
     returnToConversation();
@@ -664,7 +669,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, hideToolt
     }
 
     if (choices !== transcript.lastElementChild) return;
-    const first = choices.querySelector('button:not(:disabled):not([hidden]), a[href]:not([hidden]), summary');
+    const first = [...choices.querySelectorAll('button:not(:disabled), a[href], summary')].find(item => item.getClientRects().length);
     if (revealMessage(row, choices) && first && moveFocus && document.activeElement === row) {
       first.focus({ preventScroll: true });
     }
@@ -1027,22 +1032,24 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, hideToolt
 
   function syncTopic() {
     const id = root.querySelector('.tool-help__topics').value;
+    if (root.dataset.topic === 'error-guide' && id !== 'error-guide') errorGuide.replaceChildren();
     root.dataset.topic = id;
     lastScrollTop = content.scrollTop;
     scrollTarget = undefined;
     const chat = id === 'conversation';
     const readingHistory = id === 'ai-history';
-    const readingProfile = id === 'profile';
-    heading.textContent = readingProfile ? 'プロフィール' : readingHistory ? '会話履歴' : chat ? '相談' : '学習のヘルプ';
+    const fromChat = id === 'profile' || id === 'error-guide';
+    heading.textContent = fromChat ? root.querySelector('.tool-help__topics').selectedOptions[0].textContent
+      : readingHistory ? '会話履歴' : chat ? '相談' : '学習のヘルプ';
     headingElement.setAttribute('aria-label', chat ? 'Python講座の相談' : heading.textContent);
-    topicLabel.hidden = chat || readingHistory || readingProfile;
-    about.hidden = standaloneHelp.hidden = readingProfile;
+    topicLabel.hidden = chat || readingHistory || fromChat;
+    about.hidden = standaloneHelp.hidden = fromChat;
     content.setAttribute('aria-label', chat ? '相談の会話' : topicLabel.hidden ? heading.textContent : '選択した項目の説明');
-    backButton.hidden = !chat && !readingProfile;
-    const backLabel = readingProfile ? '会話に戻る' : '会話履歴に戻る';
+    backButton.hidden = !chat && !fromChat;
+    const backLabel = fromChat ? '会話に戻る' : '会話履歴に戻る';
     backButton.setAttribute('aria-label', backLabel);
     setWorkTooltip(backButton, backLabel);
-    backButton.setAttribute('aria-controls', readingProfile ? conversation.id : history.id);
+    backButton.setAttribute('aria-controls', fromChat ? conversation.id : history.id);
     if (readingHistory) {
       showArchiveList();
       privateAdvice.showHistory();
@@ -1131,6 +1138,24 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, hideToolt
     if (currentConversation === conversation) desk.open(true);
   }
 
+  // 早見表は会話に発言を加えずに開く。元の選択肢や相談文、実習の状態はそのまま残す。
+  function errorGuideButton(selected = null) {
+    const label = selected ? selected.entry.name + ' の例を見る' : 'エラー早見表を開く';
+    const control = button(label, () => {
+      if (!canReadErrors()) return;
+      if (conversationVisible()) lastConversationFocus = control;
+      const target = renderErrorGuide(errorGuide, selected);
+      open('error-guide');
+      if (root.dataset.topic !== 'error-guide') return;
+      target.focus({ preventScroll: true });
+      content.scrollTop = 0;
+      requestAnimationFrame(() => { if (root.dataset.topic === 'error-guide') content.scrollTop = 0; });
+    });
+    control.className = 'senpai-guide-link';
+    control.setAttribute('aria-controls', errorGuide.id);
+    return control;
+  }
+
   function openProfile(source) {
     if (!conversationVisible()) return;
     lastConversationFocus = source;
@@ -1153,6 +1178,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, hideToolt
       returnToConversation();
       if (conversationVisible()) choose();
     })));
+    if (speaker === 'senpai') actions.prepend(errorGuideButton());
     profile.replaceChildren(avatar(character.face), name, element('p', 'senpai-profile-message', character.message),
       element('p', 'senpai-profile-description', exerciseMode() && speaker === 'senpai'
         ? '演習ではキーボードの記号の場所を案内します。' : character.description), actions, notice);
@@ -1270,6 +1296,9 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, hideToolt
 
   let frame, limited = false;
   function update() {
+    const showGuide = canReadErrors();
+    root.toggleAttribute('data-can-read-errors', !!showGuide);
+    if (!showGuide && !root.hidden && root.dataset.topic === 'error-guide') returnToConversation();
     if (limited !== exerciseMode()) {
       limited = exerciseMode();
       if (limited && (currentDiagnosis || mode === 'ai' || root.dataset.topic === 'profile')) {
@@ -1337,7 +1366,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, hideToolt
       showFollowUps(reply.row, diagnosis, conversation, questions.filter(question => question !== item), deskAvailable);
       update();
     })));
-    options.append(button(keyboardQuestion, desk.openKeyboard));
+    options.append(errorGuideButton(diagnosis.guide), button(keyboardQuestion, desk.openKeyboard));
     if (deskAvailable) options.append(button('ヘルプデスクで調べる', () => openDeskInConversation(conversation)));
     showReplyChoices(row, group);
   }
@@ -1349,13 +1378,15 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, hideToolt
     }, options.source, { replayAcrossAccounts: false });
   }
 
-  async function renderLocalHint({ runId, title, heading, error, errorName, line, locationSource, code, output, hint, followUps, consultation, newConversation }) {
+  async function renderLocalHint({ runId, title, heading, error, errorName, line, locationSource, code, output, diagnostic, hint, followUps, consultation, newConversation }) {
     if (!newConversation && currentDiagnosis?.runId === runId &&
         currentDiagnosis.line === line && currentDiagnosis.locationSource === locationSource) return;
 
     beginConversation(title, error ? errorName || '実行エラーの確認' : '出力の見直し');
     const conversation = currentConversation;
-    const diagnosis = { runId, line, locationSource };
+    const guide = diagnostic && canReadErrors() ? guideForError(errorName, diagnostic.message, diagnostic.quoteDelimiters) : null;
+    const diagnosis = { runId, line, locationSource, guide };
+    hint = guideHint(guide, hint);
     currentDiagnosis = diagnosis;
     await replyDelay();
     if (currentDiagnosis !== diagnosis) return;
@@ -1415,6 +1446,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, hideToolt
       diagnosis.ask = ask;
       options.append(ask);
       if (error) {
+        options.prepend(errorGuideButton(guide));
         options.append(button(keyboardQuestion, desk.openKeyboard));
         const destination = { preview: '検証用のAI相談', openai: 'OpenAIのAI相談' }[agreedMode];
         const notice = element('p', 'senpai-advice-notice', destination
