@@ -1,5 +1,10 @@
 @charset "UTF-8";
 
+.dr-supplement-link[data-lesson-supplement-open="cp-formats-dialog"]:hover {
+  background: var(--dr-info-soft);
+  color: var(--dr-info);
+}
+
 .cp-widget { margin: 1em 0; padding: clamp(12px, 2vw, 24px); border: 1px solid var(--dr-border); border-radius: 12px; background: var(--dr-panel); color: var(--dr-text); }
 .cp-widget > :first-child { margin-top: 0; }
 .cp-widget > :last-child { margin-bottom: 0; }

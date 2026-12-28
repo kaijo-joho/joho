@@ -24,7 +24,10 @@
 .cp-frequency-lane + .cp-frequency-lane { margin-top: 1em; }
 .cp-frequency-lane h4 { display: flex; align-items: baseline; flex-wrap: wrap; gap: .4em 1em; margin: 0 0 .35em; color: var(--dr-text); }
 .cp-frequency-lane h4 > span { font-weight: 600; }
-.cp-frequency-lane h4 strong { font-variant-numeric: tabular-nums; }
+.cp-frequency-lane h4 strong {
+  color: var(--dr-error);
+  font-variant-numeric: tabular-nums;
+}
 .cp-frequency-lane__description { margin: .5em 0 .8em; line-height: 1.7; }
 /* Keep explanations readable while both code tracks share the horizontal scroll. */
 .cp-frequency-lane :is(h4, .cp-frequency-lane__description) { position: sticky; left: 0; max-width: min(100%, calc(100cqw - 2 * var(--cp-panel-padding) - 4px)); }
