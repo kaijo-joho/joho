@@ -247,9 +247,9 @@ try {
     for (let i = 0; seen.size < size && i < 60; i += 1) {
       const id = await fillCorrect(selector);
       seen.add(id);
-      if (id === 'cd-full-binary') {
+      if (id === 'cd-full-binary' || id === 'high-resolution-binary') {
         await expect(page.locator(`${selector} [data-calculation-prompt]`)).toContainText('整数で答えてください');
-        await page.locator(`${selector} [data-formula-answer]`).fill('754');
+        await page.locator(`${selector} [data-formula-answer]`).fill(id === 'cd-full-binary' ? '754' : '281');
       }
       if (id === 'bits-17levels') {
         // 不等式の型と結論欄を最初から示す。＝操作は不要。
@@ -271,6 +271,15 @@ try {
       await (await judgeFor(page.locator(selector))).click();
       attempts += 1;
       await expect(page.locator(`${selector} [data-sound-formula-score]`)).toHaveText(`解答 ${attempts}問 ／ 立式正解 ${attempts}問 ／ 答え正解 ${attempts - 1}問`);
+      if (id === 'high-resolution-binary') {
+        const host = page.locator(selector);
+        await host.locator('[data-formula-answer]').fill('281.25');
+        await (await judgeFor(host)).click();
+        await expect(host.locator('[data-calculation-feedback]')).toContainText('立式：○ 正解 ／ 答え：×');
+        await host.locator('[data-calculation-reveal]').click();
+        await expect(host.locator('[data-calculation-solution]')).toContainText('281.25MBです。最後に小数第1位を四捨五入して、約281MB');
+        await host.locator('[data-calculation-reveal]').click();
+      }
       await nextProblem(selector);
     }
     assert.equal(seen.size, size, `${pattern}: 全問題型を実UI経由で採点`);

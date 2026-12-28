@@ -116,7 +116,8 @@
         if (targetUnit === m) legacyExpression.push(op('÷'), value(base, `${k}/${m}`));
         const size = Sound.audioDataSize(p);
         const expected = targetUnit === 'B' ? size.bytes : Sound.convertBytes(size.bytes, targetUnit, base);
-        task('answer', '音声データ量', targetUnit, expected, expression, { legacyExpectedTokens: legacyExpression });
+        // 立式と途中計算は元の精度のまま、整数指定の最終回答だけを丸める。
+        task('answer', '音声データ量', targetUnit, problem.integerAnswer ? Math.round(expected) : expected, expression, { legacyExpectedTokens: legacyExpression });
       }
     } else throw new TypeError('この問題には式の組み立てを設定していません。');
     return definition;

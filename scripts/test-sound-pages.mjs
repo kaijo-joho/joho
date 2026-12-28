@@ -497,12 +497,12 @@ const highResolutionSolution = quizContext.SoundQuiz.createCalculationProblem({
   },
   prompt: '',
   answerUnit: 'MB',
-  answerDigits: 2
+  integerAnswer: true
 });
-equal(highResolutionSolution.expected, 281.25, '192kHz・24bit・ステレオ・4分16秒は281.25MB');
+equal(highResolutionSolution.expected, 281, 'ハイレゾ問題の整数回答は281MB');
 equal(highResolutionSolution.solution.steps.length, 8, '音声データ量は秒換算・立式6段階・まとめた計算で構成');
 const highResolutionFormulaSteps = highResolutionSolution.solution.steps.filter(step => step.replaceGroup === 'data-size-formula');
-equal(highResolutionFormulaSteps.length, 6, '立式は6回の「次へ」で項を追加');
+equal(highResolutionFormulaSteps.length, 6, '立式は6段階で項を追加');
 const expectedFormulas = [
   '192,000［回/秒］',
   '192,000［回/秒］ × 256［秒］',
@@ -517,6 +517,7 @@ expectedFormulas.forEach((formula, index) => {
 });
 const highResolutionFinalStep = highResolutionSolution.solution.steps[highResolutionSolution.solution.steps.length - 1];
 ok(highResolutionFinalStep.text.includes('375 × 3 ÷ 4 = 281.25MB'), '約分後の小さい数でまとめて計算');
+ok(highResolutionFinalStep.text.includes('最後に小数第1位を四捨五入して、約281MB'), '最終結果だけを整数に丸める');
 for (const selector of ['.dr-channel-figure', '.dr-channel-svg', '.dr-channel-svg__route', '.dr-channel-svg__sound-paths', '.dr-solution--standalone', '.dr-solution__steps', '.dr-solution__point', '.dr-solution__prompt', '.dr-solution__formula']) {
   ok(css.includes(selector), `dr32の追加UIスタイルに ${selector}`);
 }

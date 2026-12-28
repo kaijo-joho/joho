@@ -110,6 +110,15 @@ for (const spec of problemSpecs) {
 // 単位なしの換算数は値だけで一律に決めず、式全体と入力した結果の
 // 単位に整合する候補だけを採る。kHz/KB/MB/分秒を個別に確認する。
 const highResolution = Formulas.define(problemSpecs.find(spec => spec.id === 'high-resolution-binary'));
+const roundedHighResolution = Formulas.define({ ...problemSpecs.find(spec => spec.id === 'high-resolution-binary'), integerAnswer: true });
+for (const answer of ['281', '281.25', '280', '282']) {
+  const draft = correctDraft(roundedHighResolution);
+  draft.rows[0].result = '';
+  draft.answers.answer = answer;
+  const result = judged(roundedHighResolution, draft, 'ハイレゾの整数回答 ' + answer);
+  assert.equal(result.formulaCorrect, true);
+  assert.equal(result.answerCorrect, answer === '281');
+}
 const dataForRows = Formulas.define(problemSpecs.find(spec => spec.id === 'pdf-6000b'));
 const highRateRow = { rows: [{ id: 'row-rate', tokens: [source(highResolution, 'rate'), op('×'), value(1000)], result: '192000', resultUnit: 'Hz' }] };
 assert.equal(Formulas.gradeRow(highResolution, highRateRow, 'row-rate').rows[0].calculationCorrect, true, 'kHz × 1000をHzとして確認する');

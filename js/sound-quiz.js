@@ -215,7 +215,7 @@
         {
           label: '約分して、まとめて計算する',
           text: answerDigits === 0 && !Number.isInteger(expected)
-            ? `計算しやすい形にすると、${simplifiedDataSizeExpression(params, answerUnit)} ≈ ${calculationNumber(expected, 4)}${answerUnit}です。最後に小数第1位を四捨五入して、約${calculationNumber(expected, 0)}${answerUnit}となります。`
+            ? `計算しやすい形にすると、${simplifiedDataSizeExpression(params, answerUnit)} ${Number(expected.toFixed(4)) === expected ? '=' : '≈'} ${calculationNumber(expected, 4)}${answerUnit}です。最後に小数第1位を四捨五入して、約${calculationNumber(expected, 0)}${answerUnit}となります。`
             : `計算しやすい形にすると、${simplifiedDataSizeExpression(params, answerUnit)} = ${calculationNumber(expected, answerDigits)}${answerUnit}です。`
         }
       ];
@@ -249,14 +249,15 @@
     } else {
       throw new TypeError(`未対応の計算問題「${definition.kind}」です。`);
     }
-    const answerDigits = definition.answerDigits ?? 4;
+    const answerDigits = definition.integerAnswer ? 0 : definition.answerDigits ?? 4;
     return Object.freeze({
       id: definition.id,
       type: definition.kind,
       pattern: definition.pattern,
       level: definition.level,
       params,
-      expected,
+      expected: definition.integerAnswer ? Math.round(expected) : expected,
+      integerAnswer: Boolean(definition.integerAnswer),
       prompt: definition.prompt,
       answerUnit: definition.answerUnit,
       answerDigits,
@@ -598,8 +599,8 @@
           answerUnit: 'MB',
           base: 1024
         },
-        prompt: '192kHz、24bit、ステレオ、4分16秒の音声データは何MBですか。この問題では1KB = 1024B、1MB = 1024KBで換算します。',
-        answerUnit: 'MB', answerDigits: 2
+        prompt: '192kHz、24bit、ステレオ、4分16秒のハイレゾ音源のデータ量は約何MBですか。この問題では1KB = 1024B、1MB = 1024KBで換算し、最後に小数第1位を四捨五入して整数で答えてください。',
+        answerUnit: 'MB', integerAnswer: true
       })
     ];
 
