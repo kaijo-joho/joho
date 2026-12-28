@@ -5,7 +5,7 @@ import { allowTabFocusWithEscape, preventCodePaste } from './code-keyboard.mjs?v
 import { LIMITS, APP, FORMAT, DRAFT_FILE_LIMITS, questionKey, validId, validateCatalog, validateDraft, stdinLines, readWorkVersion, newWorkVersion } from './core.mjs?v=20261220-work-history-fixes';
 import { demoCatalog } from './demo.mjs?v=20261218-lesson-code1';
 import { PY21_DEMO_SET, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks,
-  py21PracticeSteps, py21PracticeParent, py21PracticeRef, py21PracticeTrialIndex } from './demo-py21.mjs?v=example-spacing1';
+  py21PracticeSteps, py21PracticeParent, py21PracticeRef, py21PracticeTrialIndex } from './demo-py21.mjs?v=py47-checks-1228';
 import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=checks-1226';
 import { DraftStore, draftFileParts } from './storage.mjs?v=astra-max-fixes1';
 import { PythonRunner } from './runner.mjs?v=graphs-1227';
@@ -23,13 +23,13 @@ import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAG
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { previousExerciseSet, hasPreviousExerciseSet, productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
-  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=grades-1228';
+  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=py47-checks-1228';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=grades-1228';
+import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=py47-checks-1228';
 import { operatorSpacingTip } from './example-spacing.mjs?v=practice-input1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
-import { prepareLessonDisplay } from './course-lesson-display.mjs?v=models-1228';
+import { prepareLessonDisplay } from './course-lesson-display.mjs?v=py47-checks-1228';
 import { studyGuidance } from './course-study-guidance.mjs?v=senpai-symbol-tips1';
 import { studyKeyboardSymbol } from './course-keyboard.mjs?v=lesson-tips2';
 const $ = id => document.getElementById(id);
@@ -265,8 +265,21 @@ function rememberWorkSelection(q, version) {
   selectedDraftVersions.set(questionKey(q), version);
   sessionStorage.setItem(tabSelectionKey(q), version);
 }
+// 4-7 は従来の作業版そのものを①として開き、②だけを同じ版の確認用下書きにする。
+function practiceParent(ref) {
+  const work = readWorkVersion(ref?.version);
+  if (!work) return null;
+  const practice = sourceLesson?.step({ ...ref, version: work.materialVersion })?.practice;
+  return py21PracticeParent(ref, practice?.instructions.length);
+}
+function practiceRef(work, index) {
+  if (index === 0 && productionCourse?.unit.id === 'py47') return work;
+  return py21PracticeRef(work, index);
+}
 function guidedPracticeSteps(q, work = workQuestion(q)) {
-  return productionCourse?.unit.id === 'py21' && work && py21PracticeRef(work, 0) ? py21PracticeSteps(q) : [];
+  const practice = sourceLesson?.step(q)?.practice;
+  if (practice) return practice.instructions;
+  return productionCourse?.unit.id === 'py21' && work && practiceRef(work, 0) ? py21PracticeSteps(q) : [];
 }
 function workQuestion(q = question) {
   if (!canVersionDraft(q) || readWorkVersion(q.version)) return q;
@@ -284,10 +297,14 @@ function workQuestion(q = question) {
   return version === q.version ? q : { ...q, version };
 }
 function practiceReferences(q, work) {
-  return guidedPracticeSteps(q, work).map((_, index) => py21PracticeRef(work, index));
+  return guidedPracticeSteps(q, work).map((_, index) => practiceRef(work, index));
+}
+function workDrafts(q, work) {
+  const refs = practiceReferences(q, work);
+  return refs[0] === work ? refs : [work, ...refs];
 }
 function hasWorkDraft(q, work) {
-  return [work, ...practiceReferences(q, work)].some(ref => localDraftExists(ref));
+  return workDrafts(q, work).some(ref => localDraftExists(ref));
 }
 function practicePosition(q, work = workQuestion(q), steps = guidedPracticeSteps(q, work)) {
   const key = questionKey(work);
@@ -295,10 +312,11 @@ function practicePosition(q, work = workQuestion(q), steps = guidedPracticeSteps
     let saved;
     try { saved = store?.last(undefined, 'checks.' + key); }
     catch (error) { showNotice('確認の再開位置を読み込めませんでした。' + error.message, true); }
-    const trials = workTrials(q, work);
-    const complete = py21DemoChecks(q, summarizePy21Demo(trials));
+    const paired = sourceLesson?.step(q)?.practice;
+    const trials = paired ? [] : workTrials(q, work);
+    const complete = paired ? [] : py21DemoChecks(q, summarizePy21Demo(trials));
     const firstPending = complete.findIndex(check => !check.passed);
-    const resume = firstPending === -1 ? steps.length - 1 : firstPending;
+    const resume = paired ? 0 : firstPending === -1 ? steps.length - 1 : firstPending;
     const index = Number.isInteger(saved?.index) && saved.index >= 0 && saved.index < steps.length ? saved.index : resume;
     const reached = Number.isInteger(saved?.reached) && saved.reached >= index && saved.reached < steps.length ? saved.reached : index;
     const existing = practiceReferences(q, work).reduce((last, ref, number) => localDraftExists(ref) ? number : last, -1);
@@ -315,12 +333,12 @@ function rememberPracticePosition(work, position) {
 }
 function draftQuestion(q = question) {
   const work = workQuestion(q), steps = guidedPracticeSteps(q, work);
-  return steps.length ? py21PracticeRef(work, practicePosition(q, work, steps).index) : work;
+  return steps.length ? practiceRef(work, practicePosition(q, work, steps).index) : work;
 }
 function draftKey(q = question) { return questionKey(draftQuestion(q)); }
 function materialQuestion(ref) {
   const work = readWorkVersion(ref?.version);
-  const check = py21PracticeParent(ref);
+  const check = practiceParent(ref);
   if (!work) return ref;
   return catalog?.sets.flatMap(set => set.questions)
     .find(q => canVersionDraft(q) && q.questionId === ref.questionId && q.version === work.materialVersion &&
@@ -331,10 +349,10 @@ function findDraftQuestion(ref) {
   if (!canonical) return undefined;
   const q = catalog?.sets.flatMap(set => set.questions).find(q => questionKey(q) === questionKey(canonical));
   if (!q) return;
-  const check = py21PracticeParent(ref);
+  const check = practiceParent(ref);
   const version = check?.version ?? ref.version;
   const work = q.version === version ? q : { ...q, version };
-  return check ? py21PracticeRef(work, check.index) : work;
+  return check ? practiceRef(work, check.index) : work;
 }
 function currentEntry(q = question) { return draftEntry(draftQuestion(q)); }
 function draftEntry(q) {
@@ -351,8 +369,17 @@ function preparePracticeDraft(q, inherited) {
   const steps = guidedPracticeSteps(q);
   if (!steps.length) return;
   const work = workQuestion(q), { index } = practicePosition(q, work, steps);
-  const ref = py21PracticeRef(work, index);
+  const ref = practiceRef(work, index);
   if (localDraftExists(ref)) return;
+  const practice = sourceLesson?.step(q)?.practice;
+  if (practice) {
+    if (index === 0) return;
+    const entry = draftEntry(ref);
+    entry.code = practice.inherit((inherited ?? draftEntry(work)).code);
+    entry.updatedAt = new Date().toISOString();
+    saveAuto(entry);
+    return;
+  }
   const legacy = draftEntry(work);
   const fromLegacy = legacy.updatedAt && !practiceReferences(q, work).some(localDraftExists);
   const previousTrial = !inherited && !fromLegacy
@@ -417,6 +444,33 @@ function mountCodeMirror() {
   });
   return editor;
 }
+let practiceMark;
+function highlightPracticeChange(q, reveal = false) {
+  if (!cm) return;
+  const practice = sourceLesson?.step(q)?.practice;
+  const doc = cm.getDoc();
+  const target = practice && practicePosition(q).index === 1 && practice.target(cm.getValue());
+  if (!reveal && practiceMark?.doc === doc && target && practiceMark.handle === doc.getLineHandle(target.line) &&
+      practiceMark.span.find()?.from.ch === target.from && practiceMark.span.find()?.to.ch === target.to) return;
+  if (practiceMark) {
+    const { doc, handle, span } = practiceMark;
+    span.clear();
+    doc.removeLineClass(handle, 'background', 'p47-change-line');
+    practiceMark = null;
+  }
+  if (!target) return;
+  const { line, from, to } = target;
+  const handle = doc.addLineClass(line, 'background', 'p47-change-line');
+  const span = doc.markText({ line, ch: from }, { line, ch: to }, { className: 'p47-change-value' });
+  practiceMark = { doc, handle, span };
+  if (reveal) {
+    const cursor = { line, ch: practice.name === 'hash' ? doc.getLine(line).length : from };
+    doc.setCursor(cursor);
+    requestAnimationFrame(() => {
+      if (practiceMark?.span === span && cm.getDoc() === doc && !practiceSummaryKey) cm.scrollIntoView(cursor, 48);
+    });
+  }
+}
 function setCode(value, q) {
   if (cm) {
     const key = draftKey(q);
@@ -430,6 +484,7 @@ function setCode(value, q) {
     }
     if (cm.getDoc() !== docs.get(key)) cm.swapDoc(docs.get(key));
     if (cm.getValue() !== value) cm.setValue(value);
+    highlightPracticeChange(q, true);
     cm.setOption('readOnly', q.kind === 'observation' || q.kind === 'confirmation');
     cm.refresh();
   } else { $('code').value = value; $('code').readOnly = q.kind === 'observation' || q.kind === 'confirmation'; }
@@ -452,6 +507,7 @@ function dirty() {
   editGeneration++;
   const e = currentEntry();
   if (question.kind !== 'confirmation') e.code = codeValue();
+  if (sourceLesson?.step(question)?.practice) highlightPracticeChange(question);
   e.stdin = $('stdin').value;
   e.updatedAt = new Date().toISOString(); e.practiced = false;
   saveAuto(e); updateProgress(); renderOutput();cloudPanel?.render();
@@ -492,7 +548,7 @@ function exampleKey(q, index = 1) {
   return questionKey(q) + '-practice-' + index;
 }
 function draftWorkId(q, ref = draftQuestion(q)) {
-  return canVersionDraft(q) ? readWorkVersion(py21PracticeParent(ref)?.version ?? ref.version)?.id ?? 'first' : undefined;
+  return canVersionDraft(q) ? readWorkVersion(practiceParent(ref)?.version ?? ref.version)?.id ?? 'first' : undefined;
 }
 function workTrials(q, ref = draftQuestion(q)) {
   return currentJournalStore(q).trials([q], { workId: draftWorkId(q, ref) });
@@ -500,6 +556,9 @@ function workTrials(q, ref = draftQuestion(q)) {
 function exampleWorkKey(q, workId) {
   return workId === 'first' ? questionKey(q) + '-practice-first'
     : 'work-' + workId + '/' + q.questionId + '-practice-1';
+}
+function practiceResultKey(q, workId, index) {
+  return exampleWorkKey(q, workId) + '-result-' + (index + 1);
 }
 function versionExampleChecks(q, earned) {
   const workId = draftWorkId(q);
@@ -509,7 +568,18 @@ function versionExampleChecks(q, earned) {
     const code = guidedPracticeSteps(q).length ? undefined : effectiveCode(q);
     return py21DemoChecks(q, summarizePy21Demo(workTrials(q), { includeRuns }), code);
   }
-  const passed = currentJournalStore(q).response(exampleWorkKey(q, workId))?.answer === 'passed';
+  const journal = currentJournalStore(q);
+  const passed = journal.response(exampleWorkKey(q, workId))?.answer === 'passed';
+  const practice = sourceLesson.step(q).practice;
+  if (practice) {
+    return practice.instructions.map((_, i) => {
+      const answer = journal.response(practiceResultKey(q, workId, i))?.answer;
+      const comparison = practice.comparison(i, answer);
+      const run = outputs.get(questionKey(practiceRef(workQuestion(q), i)));
+      if (comparison && run?.examplePassed === false) comparison.latestMismatch = true;
+      return { passed: !!comparison || i === 0 && passed, comparison, attempted: !!run && !runner.active };
+    });
+  }
   return [{ ...earned[0], passed, attempted: passed || !!visibleRun(q) && !runner.active }];
 }
 function exampleChecks(q, code) {
@@ -703,6 +773,7 @@ function renderGuidedPractice(steps, checks, work) {
   const q = question, { index, reached } = practicePosition(q, work, steps);
   const position = { index, reached }, key = questionKey(work);
   const group = $('py21-practice-steps'), instruction = $('py21-practice-instruction');
+  const practice = sourceLesson?.step(q)?.practice;
   if (group.dataset.work !== key || group.children.length !== steps.length + 1) {
     group.dataset.work = key;
     const tabs = steps.map((_, number) => {
@@ -712,7 +783,21 @@ function renderGuidedPractice(steps, checks, work) {
       button.dataset.check = number;
       button.setAttribute('role', 'tab');
       button.setAttribute('aria-controls', 'py21-practice-editor');
-      button.append(checkNumbers[number], checkStar(false));
+      const mark = checkStar(false);
+      if (practice) {
+        const title = document.createElement('span');
+        title.className = 'p47-tab-label';
+        title.textContent = number ? '条件を変更' : '見本の実行';
+        button.append(checkNumbers[number], title);
+        if (number === 0) {
+          const status = $('course-example-check');
+          status.replaceChildren(mark);
+          button.append(status);
+        } else {
+          mark.className = 'p47-check-mark';
+          button.append(mark);
+        }
+      } else button.append(checkNumbers[number], mark);
       return button;
     });
     const summary = document.createElement('button');
@@ -723,20 +808,25 @@ function renderGuidedPractice(steps, checks, work) {
     summary.textContent = 'まとめ';
     group.replaceChildren(...tabs, summary);
   }
-  if (instruction.dataset.check !== key + '/' + index) {
-    instruction.dataset.check = key + '/' + index;
-    renderPrompt(instruction, checkNumbers[index] + ' ' + steps[index]);
+  const change = practice && index === 1 ? practice.target(currentEntry(q).code) : null;
+  const promptKey = key + '/' + index + '/' + (change?.line ?? '');
+  if (instruction.dataset.check !== promptKey) {
+    instruction.dataset.check = promptKey;
+    const where = change ? (change.line + 1) + '行目　' : '';
+    renderPrompt(instruction, checkNumbers[index] + ' ' + where + steps[index]);
   }
   const next = practiceNext(q, checks, position), tabs = [...group.children];
   const summaryTab = tabs.pop(), showingSummary = practiceSummaryKey === key;
   const activeTab = showingSummary ? summaryTab : tabs[index];
   const focusedTab = group.contains(document.activeElement) ? document.activeElement : null;
   for (const [number, button] of tabs.entries()) {
-    const passed = checks[number]?.passed, star = button.lastElementChild;
+    const passed = checks[number]?.passed;
+    const star = button.querySelector('.py21-check-star, .p47-check-mark');
     star.dataset.complete = String(!!passed);
-    star.textContent = passed ? '★' : '☆';
+    star.textContent = practice && number ? (passed ? '✓' : '○') : (passed ? '★' : '☆');
     button.disabled = runner.active || !allowCheckPreview && number > reached && (number !== next.next || !next.allowed);
-    button.setAttribute('aria-label', '確認' + (number + 1) + '　' + (passed ? '確認済み' : '未確認'));
+    const label = practice ? (number ? '② 条件を変更' : '① 見本の実行') : '確認' + (number + 1);
+    button.setAttribute('aria-label', label + '　' + (passed ? '確認済み' : '未確認'));
   }
   summaryTab.disabled = runner.active;
   const tabStop = focusedTab && !focusedTab.disabled ? focusedTab : activeTab;
@@ -759,8 +849,8 @@ function renderGuidedPractice(steps, checks, work) {
   const panel = $('py21-practice-comparison'), comparisons = $('py21-practice-results');
   const rows = checks.flatMap((item, number) => item.comparison ? [[number, item.comparison]] : []);
   panel.hidden = !showingSummary;
-  $('py21-practice-no-results').hidden = !!rows.length;
-  const serialized = JSON.stringify(rows);
+  $('py21-practice-no-results').hidden = !!rows.length || !!practice;
+  const serialized = JSON.stringify([key, rows]);
   if (practiceComparisonRows !== serialized) {
     // 実行や保存の通知だけでは、比較欄のキーボードフォーカスを作り直さない。
     practiceComparisonRows = serialized;
@@ -770,6 +860,8 @@ function renderGuidedPractice(steps, checks, work) {
       renderExampleComparison(line, comparison);
       return line;
     }));
+    panel.querySelector('.p47-reflection')?.remove();
+    if (practice) panel.append(practice.summarize(rows));
   }
 }
 function showPracticeSummary(focusPanel = false) {
@@ -793,14 +885,14 @@ function selectPracticeCheck(index, focusInstruction = true) {
   $('py21-practice-editor').hidden = false;
   if (index !== position.index) {
     const inherited = index > position.reached ? { code: currentEntry(q).code } : undefined;
-    const target = py21PracticeRef(work, index);
+    const target = practiceRef(work, index);
     try { readLatestBrowserDraft(target); }
     catch (error) { showNotice(error.message, true); }
     rememberPracticePosition(work, { index, reached: Math.max(index, position.reached) });
     busy = true;
     try {
       preparePracticeDraft(q, inherited);
-      outputs.delete(questionKey(target));
+      if (!sourceLesson?.step(q)?.practice) outputs.delete(questionKey(target));
       clearErrorMarkers();
       loadCodeEditor(q);
       $('stderr-section').open = false;
@@ -811,6 +903,9 @@ function selectPracticeCheck(index, focusInstruction = true) {
   renderErrorSearchRecord();
   cloudPanel?.render();
   if (focusInstruction) $('py21-practice-instruction').focus();
+  if (sourceLesson?.step(q)?.practice) requestAnimationFrame(() => {
+    if (question === q && !practiceSummaryKey) $('py21-practice-steps').scrollIntoView({ block: 'nearest' });
+  });
 }
 function renderExampleFeedback(cases, work, passed) {
   const completed = work ? work.filter(test => test.passed).length : passed;
@@ -865,7 +960,13 @@ function renderExampleChecks(next, isLast) {
   panel.hidden = !example || !!steps.length || singleCheck;
   tabs.hidden = !steps.length;
   $('lesson-practice-title').hidden = !!steps.length || singleCheck;
-  $('course-example-check').hidden = !singleCheck;
+  const paired = sourceLesson?.step(question)?.practice;
+  const status = $('course-example-check');
+  if (!paired && tabs.contains(status)) {
+    $('lesson-practice-heading').prepend(status);
+    delete tabs.dataset.work;
+  }
+  status.hidden = !singleCheck && !paired;
   if (!example) $('course-example-feedback').hidden = true;
   if (!steps.length) {
     $('py21-practice-next').hidden = $('py21-practice-comparison').hidden = true;
@@ -891,10 +992,12 @@ function renderExampleChecks(next, isLast) {
   if (productionCourse) {
     const feedback = $('course-example-feedback');
     const diagnosis = diagnosticRun();
-    const exploring = lessonStep(question)?.prefilled && (work ?? cases)[0]?.passed && diagnosis?.outcome === 'success';
+    const exploring = !paired && lessonStep(question)?.prefilled && (work ?? cases)[0]?.passed && diagnosis?.outcome === 'success';
     const review = !exploring && diagnosis?.examplePassed === false && (diagnosis.outcome === 'success' || diagnosis.outcome === 'error');
     let message = '';
-    if (review) {
+    if (paired && practiceSummaryKey) {
+      message = '';
+    } else if (review) {
       const hint = diagnosis.outcome === 'success' && missingCommentHint(lessonStep(question), diagnosis.code);
       message = hint || (steps.length ? '設問の指示と、実行したコード・入力値・出力を見比べましょう。'
         : '上の見本と見比べて、コードや出力の違いを確かめましょう。');
@@ -1088,7 +1191,7 @@ function setupCourseRetry(module) {
   addEventListener('storage', onBrowserDraftChange);
 }
 function workVersionLabel(ref) {
-  const work = readWorkVersion(py21PracticeParent(ref)?.version ?? ref.version);
+  const work = readWorkVersion(practiceParent(ref)?.version ?? ref.version);
   return work ? 'やり直し ' + new Date(work.createdAt).toLocaleString('ja-JP') : '最初の版';
 }
 function freshWorkVersion(q) {
@@ -1231,7 +1334,7 @@ function historyChoices(view) {
   for (const entry of [...workReferences(), ...remote]) {
     if (questionKey(materialQuestion(entry) ?? entry) !== questionKey(q) &&
         (entry.questionId !== q.questionId || entry.version !== q.version)) continue;
-    const version = py21PracticeParent(entry)?.version ?? entry.version;
+    const version = practiceParent(entry)?.version ?? entry.version;
     if (!byVersion.has(version)) byVersion.set(version, { ref:{ ...q, version } });
   }
   const remoteKeys = new Set(remote.map(questionKey));
@@ -1242,7 +1345,7 @@ function historyChoices(view) {
   const buttons = choices.map(choice => {
     const button = document.createElement('button');
     const { ref } = choice;
-    const drafts = [ref, ...practiceReferences(q, ref)];
+    const drafts = workDrafts(q, ref);
     const known = drafts.filter(localDraftExists);
     const status = known.length ? known.map(item => browserDraftStatus(item, true)) : [browserDraftStatus(ref, true)];
     const [browser, tone] = status.find(([, level]) => level === 'error' || level === 'warning') ?? status[0];
@@ -1283,7 +1386,7 @@ async function openHistoryVersion(view, { ref }) {
   view.opening = true;
   for (const button of $('course-history-choices').querySelectorAll('button')) button.disabled = true;
   try {
-    const drafts = [ref, ...practiceReferences(q, ref)];
+    const drafts = workDrafts(q, ref);
     const refreshed = drafts.map(readLatestBrowserDraft).some(Boolean);
     const remoteKeys = new Set(view.remote.map(questionKey));
     const downloads = [];
@@ -1477,7 +1580,10 @@ function renderCourseQuestionWork() {
     const journal = currentJournalStore(q);
     const keys = example ? exampleChecks(q).map((_, i) => exampleKey(q, i + 1)) : [key];
     const workId = example && draftWorkId(q);
-    if (workId && sourceLesson?.step(q)) keys.push(exampleWorkKey(q, workId));
+    if (workId && sourceLesson?.step(q)) {
+      keys.push(exampleWorkKey(q, workId));
+      sourceLesson.step(q).practice?.instructions.forEach((_, i) => keys.push(practiceResultKey(q, workId, i)));
+    }
     const refs = example ? [q] : q.codeRefs ?? [];
     const record = journal.recordState(keys, refs);
     if (record === 'waiting' || journal.lastError) browser = ['確認記録の保存を確認', 'warning'];
@@ -2093,6 +2199,9 @@ function courseSenpaiGuide() {
     if (check?.classList.contains('primary')) {
       return study(action('checked-' + check.textContent, '確認できたね。続きへ進もう。', check, check.textContent, 'resolved'), 'reviewed');
     }
+    if (lessonStep(question)?.practice && !result && practicePosition(question).index === 1) {
+      return control('practice-change', '②の指示を読んで、強調された行を変更してみよう。', 'course-code-link', 'コード欄へ');
+    }
     if (lessonStep(question)?.prefilled && !result && !nextExample) {
       return control('prefilled', '入力済みの見本を実行してから、値を変えて試してみよう。', 'course-code-link', 'コード欄へ');
     }
@@ -2344,14 +2453,21 @@ async function recordTrial(snapshot, result) {
   const { journal, lessonQuestion, lessonExample } = snapshot;
   try {
     if (lessonExample) {
-      result.examplePassed = matchesCourseExampleRun(lessonExample, snapshot.code, result);
-      if (result.examplePassed) {
+      const { practice } = lessonExample;
+      const index = snapshot.exampleCheckIndex;
+      const answer = practice?.confirm(index, snapshot.code, result);
+      result.examplePassed = practice ? !!answer : matchesCourseExampleRun(lessonExample, snapshot.code, result);
+      if (result.examplePassed && (!practice || index === 0)) {
         const key = exampleKey(lessonQuestion);
         if (journal.response(key)?.answer !== 'passed') await journal.setResponse(key, { answer: 'passed' });
         if (snapshot.workId) {
           const workKey = exampleWorkKey(lessonQuestion, snapshot.workId);
           if (journal.response(workKey)?.answer !== 'passed') await journal.setResponse(workKey, { answer: 'passed' });
         }
+      }
+      if (answer && snapshot.workId) {
+        const key = practiceResultKey(lessonQuestion, snapshot.workId, index);
+        if (journal.response(key)?.answer !== answer) await journal.setResponse(key, { answer });
       }
     } else {
       const trial = { source: snapshot.source, code: snapshot.code, inputs: result.inputs,
@@ -2513,7 +2629,7 @@ function importCloudDraft(incoming, { keepSelection = false } = {}) {
     return;
   }
   if (runner.active) runner.stop('クラウドの下書きを取り込むため停止しました。');
-  const check = py21PracticeParent(ref);
+  const check = practiceParent(ref);
   const work = { ...q, version: check?.version ?? ref.version };
   if (canVersionDraft(q)) setWorkSelection(q, work);
   if (check) {
@@ -2849,7 +2965,7 @@ async function applyImport() {
       const e = {...incoming, updatedAt: new Date().toISOString(), practiced: false};
       entries.set(questionKey(e), e);
       docs.delete(questionKey(e));
-      const check = py21PracticeParent(e);
+      const check = practiceParent(e);
       if (check) practicePositions.delete(questionKey({ ...e, version: check.version }));
       if (check || readWorkVersion(e.version)) outputs.delete(questionKey(e));
       saveAuto(e);
@@ -2917,6 +3033,7 @@ function useTrialStorage(scoped) {
   loopPractice?.dispose();
   loopPractice = null;
   catalog = null; selectedSet = null; question = null;
+  $('lesson-practice-heading').prepend($('course-example-check'));
   entries.clear(); docs.clear(); outputs.clear(); selectedDraftVersions.clear(); practicePositions.clear(); questionGroupTitles.clear();
   practiceComparisonRows = '';
   practiceSummaryKey = '';
@@ -3418,7 +3535,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry, assessment] = await Promise.all([
-        import('./production-course.mjs?v=grades-1228'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
+        import('./production-course.mjs?v=py47-checks-1228'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
         import('./local-assessment.mjs?v=credit-1228')
       ]);
       studyResults = assessment.studyResults;

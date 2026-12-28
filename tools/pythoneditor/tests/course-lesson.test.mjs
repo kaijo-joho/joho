@@ -182,8 +182,8 @@ test('5-3の割合を丸める補足は天気の見本の該当行だけに付�
   assert.match(tip.text, /百分率.*第1位/);
 });
 
-test('見本33か所と本文1か所の補足を保持し、記号はJIS案内があるものに限定する', () => {
-  assert.equal(Object.values(lessonTips).flat().flatMap(tip => tip.lines ?? []).length, 33);
+test('見本44か所と本文1か所の補足を保持し、記号はJIS案内があるものに限定する', () => {
+  assert.equal(Object.values(lessonTips).flat().flatMap(tip => tip.lines ?? []).length, 44);
   assert.deepEqual(Object.values(lessonTips).flat().filter(tip => tip.prose).map(tip => tip.phrase), ['フラグを立てる']);
   for (const { phrase, keys } of Object.values(lessonTips).flat()) {
     assert.ok(phrase && !phrase.includes('\n'));

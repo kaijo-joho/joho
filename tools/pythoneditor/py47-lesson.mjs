@@ -1,7 +1,8 @@
 import { typesetLessonMath } from './course-math.mjs?v=py47-stage1-1228';
 import { createProcedure } from './course-procedure.mjs?v=py47-stage1-1228';
 import { questionKey } from './core.mjs';
-import { builtins, examples } from './py47-content.mjs?v=sort-1227';
+import { py47Practice } from './py47-practice.mjs?v=py47-checks-1228';
+import { builtins, examples } from './py47-content.mjs?v=py47-checks-1228';
 
 // 説明・手順・比較表にある教材の式だけを組版する。見本と標準出力は文字列のまま。
 function prose(tag, text) {
@@ -72,7 +73,7 @@ const sorts = [
 let labAssets;
 function loadLab() {
   return labAssets ??= Promise.all([
-    import('./py47-lab.mjs?v=py47-stage1-1228'),
+    import('./py47-lab.mjs?v=py47-checks-1228'),
     new Promise((resolve, reject) => {
       const link = document.createElement('link');
       link.rel = 'stylesheet';
@@ -118,10 +119,11 @@ export function createPy47Lesson(unit, renderBlocks) {
   }
 
   function add(id, title, blocks, { item, lab, name, previous } = {}) {
+    const practice = item && py47Practice(name ?? id, item);
     const question = {
       questionId: setId + '-' + id, version, title, kind: item ? 'code' : 'explanation',
       templateCode: item?.code ?? '', setupCode: '',
-      prompt: item ? '入力済みの見本をそのまま実行して★を付けましょう。その後、' + item.change : ''
+      prompt: practice?.instructions[0] ?? ''
     };
     questions.push(question);
     groups.at(-1).ids.push(question.questionId);
@@ -134,23 +136,22 @@ export function createPy47Lesson(unit, renderBlocks) {
       steps.set(questionKey(prior), { question: prior, localAlias: true });
     }
     steps.set(questionKey(question), { question, previousReadingKeys, difficulty: unit.difficulty, blocks, name, lab, prefilled: !!item,
-      modelCode: item?.code, expectedStdout: item?.output,
+      practice, modelCode: item?.code, expectedStdout: item?.output,
       // 配付済みの書き方でも見本の実行として扱う。保存コード自体は変更しない。
-      previousModelCode: item?.code.replace('j = j - gap', 'j -= gap').replace('gap = gap // 2', 'gap //= 2')
-        .replace('i = i + 1', 'i += 1').replace('j = j + 1', 'j += 1').replace('counts[x] = counts[x] + 1', 'counts[x] += 1') });
+      previousModelCode: practice?.previousModelCode });
   }
 
   for (const [name, item] of Object.entries(examples)) {
     groups.push({ title: '(' + (groups.length + 1) + ') ' + item.title, ids: [] });
     const intro = paragraphs(item.intro, item.example, item.demo);
     if (name === 'jump') {
-      intro.unshift(element('p', 'この単元はすべて発展です。興味のある手法から選べます。第6節では、同じデータで既習の手法とも比べられます。下書きと★はこのブラウザに保存します。'));
+      intro.unshift(element('p', 'この単元はすべて発展です。興味のある手法から選べます。第6節では、同じデータで既習の手法とも比べられます。例文練習は①で見本を実行すると★が付きます。②で条件を変えると、まとめで結果を比べられます。下書きと記録はこのブラウザに保存します。'));
     }
     add(name + '-intro', item.title + 'とは', intro, { lab: 'demo', name, previous: 'demo' });
     const flow = paragraphs('「次へ」で進むと、今の手順と図の処理が一緒に強調されます。ひし形では、どちらに進むかを予想してみましょう。');
     if (name === 'merge') flow.push(element('p', '左・右の整列では、同じ図の「要素が 2 個以上？」へ移ります。呼び出し元に戻ると、呼び出した処理の次から再開します。結合は下の図で追えます。'));
     add(name + '-flow', '手順とフローチャート', flow, { lab: 'flow', name, previous: 'steps' });
-    add(name + '-code', item.title + 'のプログラム', program(item), { item });
+    add(name + '-code', item.title + 'のプログラム', program(item), { item, name });
     add(name + '-feature', '特徴と考察', paragraphs(item.feature, item.contrast, item.after));
   }
   groups.push({ title: '(6) アルゴリズムの比較', ids: [] });

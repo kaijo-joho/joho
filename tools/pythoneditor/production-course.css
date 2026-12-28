@@ -912,6 +912,33 @@ body[data-production-course] #py21-practice-editor:has(> #lesson-practice:not([h
   padding: 0 var(--course-practice-inset, 14px) .65rem;
 }
 #execution:has(#py21-practice-comparison:not([hidden])) > .code-tools { display: none; }
+/* 4-7は最後の数行を編集する長い見本も、設問と変更行を同時に見られる高さに収める。 */
+#py21-practice-steps:has(.p47-tab-label) { scroll-margin-block-start: calc(var(--course-header-height, 90px) + 10px); }
+#execution:has(.p47-tab-label) #code-cell .CodeMirror-scroll { max-height: min(49dvh, 540px); }
+@media (max-width: 620px) {
+  #py21-practice-steps .p47-tab-label { display: none; }
+  #execution:has(.p47-tab-label) #code-cell .CodeMirror-scroll { max-height: 39dvh; }
+}
+.p47-check-mark { color: var(--muted); }
+.p47-check-mark[data-complete="true"] { color: var(--success-text); font-weight: 750; }
+.CodeMirror .p47-change-line {
+  background-color: var(--warning-bg);
+  box-shadow: inset 3px 0 var(--warning-line);
+}
+.CodeMirror .p47-change-value {
+  color: var(--warning-text);
+  background: color-mix(in srgb, var(--warning-line) 25%, var(--warning-bg));
+  border-radius: 3px;
+  box-shadow: inset 0 -2px var(--warning-line);
+}
+.p47-reflection { margin-top: .8rem; line-height: 1.7; }
+.p47-reflection p { margin-block: .5rem; }
+.p47-reflection summary { cursor: pointer; color: var(--accent); padding-block: .55rem; min-height: 44px; }
+.p47-reflection details p { padding: .6rem .85rem; border-inline-start: 3px solid var(--accent); }
+.p47-frequency { width: min(100%, 25rem); border-collapse: collapse; }
+.p47-frequency caption { text-align: start; margin-bottom: .3rem; font-weight: bold; }
+.p47-frequency :is(th, td) { padding: .3rem .8rem; border: 1px solid var(--line); text-align: center; }
+.p47-frequency .changed { background: var(--warning-bg); color: var(--warning-text); font-weight: bold; }
 #py21-practice-next { min-block-size: 44px; }
 #py21-practice-comparison { padding: .8rem 14px; }
 #py21-practice-comparison:focus-visible { outline-offset: -4px; }

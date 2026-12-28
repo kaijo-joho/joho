@@ -1,7 +1,7 @@
 import { createFlow, frameProcedure } from './py47-flow.mjs?v=py47-stage1-1228';
 import { highlightProcedure } from './course-procedure.mjs?v=py47-stage1-1228';
 import { trace, searchNames, sortNames } from './py47-traces.mjs?v=py47-1';
-import { examples } from './py47-content.mjs?v=sort-1227';
+import { examples } from './py47-content.mjs?v=py47-checks-1228';
 
 const samples = {
   jump: [2, 4, 7, 9, 11, 14, 18, 21, 25, 28, 31, 35],

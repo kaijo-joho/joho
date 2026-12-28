@@ -199,11 +199,11 @@ const uuidVersionIndex = 12;
 const withVersionDigit = (id, digit) => id.slice(0, uuidVersionIndex) + digit + id.slice(uuidVersionIndex + 1);
 const draftVersion = (time, id, material) => 'work-' + String(time).padStart(13, '0') + '-' + id + '.' + material;
 
-export function py21PracticeParent(ref) {
+export function py21PracticeParent(ref, checkCount) {
   const version = readWorkVersion(ref?.version);
   if (!version) return null;
   const index = checkVersionDigits.indexOf(version.id[uuidVersionIndex]);
-  if (index < 0 || index >= py21PracticeSteps({ ...ref, version: version.materialVersion }).length) return null;
+  if (index < 0 || index >= (checkCount ?? py21PracticeSteps({ ...ref, version: version.materialVersion }).length)) return null;
   const id = withVersionDigit(version.id, '4');
   const first = version.createdAt === 0 && id === firstWorkId;
   return { index, version: first ? version.materialVersion : draftVersion(version.createdAt, id, version.materialVersion) };

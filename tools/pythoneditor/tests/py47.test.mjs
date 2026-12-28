@@ -4,6 +4,8 @@ import { trace, searchNames, sortNames } from '../py47-traces.mjs';
 import { productionTestUnit } from '../production-test.mjs';
 import { productionTestConfig } from '../production-test-config.mjs';
 import { examples, builtins } from '../py47-content.mjs';
+import { py47Practice } from '../py47-practice.mjs';
+import { lessonTips, lessonTipOffsets } from '../course-lesson-tips.mjs';
 import { frameProcedure } from '../py47-flow.mjs';
 import { courseStepId, matchesCourseExampleRun } from '../course-lesson.mjs';
 
@@ -140,5 +142,62 @@ test('4-7の手順番号は成功・未発見、再帰の戻り先、個数が0�
       });
     }
     assert.equal(seen.size, item.steps.length, name);
+  }
+});
+
+test('4-7の6例文は①の実行と②を区別し、実行結果のない過去の★だけでは出力を作らない', () => {
+  let total = 0;
+  for (const [name, item] of Object.entries({ ...examples, builtins })) {
+    const key = 'demo-py47-' + name + (name === 'builtins' ? '' : '-code');
+    const checks = py47Practice(name, item);
+    const run = { outcome: 'success', programStdout: item.output + '\n' };
+    const answer = checks.confirm(0, item.code, run);
+    assert.equal(checks.comparison(0, answer).output, item.output);
+    assert.equal(checks.comparison(1, answer), undefined);
+    assert.equal(checks.comparison(0, 'passed'), undefined);
+    assert.equal(checks.confirm(0, checks.previousModelCode, run), answer);
+    assert.equal(checks.confirm(1, item.code, run), undefined);
+    assert.equal(checks.confirm(0, 'print(7)', run), undefined);
+    for (const bad of [{ outcome: 'error' }, { truncated: true }, { programStdout: '' }])
+      assert.equal(checks.confirm(0, item.code, { ...run, ...bad }), undefined);
+    assert.equal(checks.target('# memo\n' + item.code).line, checks.target(item.code).line + 1);
+    for (const tip of [lessonTips[key]].flat()) {
+      assert.equal(lessonTipOffsets(item.code, tip).length, 1);
+      total++;
+    }
+  }
+  assert.equal(total, 12);
+});
+
+test('カウントソートは3個の3のうち任意の1個だけを変更し、実際に試した配列を復元する', () => {
+  const checks = py47Practice('count', examples.count);
+  const result = { outcome: 'success', programStdout: '[0, 1, 1, 2, 3, 3]\n' };
+  const change = arr => checks.previousModelCode.replace('arr = [3, 1, 3, 0, 1, 3]', 'arr=' + JSON.stringify(arr));
+  for (const i of [0, 2, 5]) {
+    const values = [3, 1, 3, 0, 1, 3];
+    values[i] = 2;
+    const answer = checks.confirm(1, change(values), result);
+    assert.deepEqual(JSON.parse(checks.comparison(1, answer).values[0]), values);
+  }
+  assert.equal(checks.confirm(1, change([2, 1, 2, 0, 1, 3]), result), undefined);
+  assert.equal(checks.confirm(1, change([0, 1, 1, 2, 3, 3]), result), undefined);
+});
+
+test('旧シェルソート①は実際の1行出力を受理し、②へのコピーだけが移動回数を数えて返す', () => {
+  const item = examples.shell;
+  const checks = py47Practice('shell', item);
+  const sorted = '[1, 2, 3, 4, 5, 6, 7, 8]';
+  const reverse = '[8, 7, 6, 5, 4, 3, 2, 1]';
+  const run = { outcome: 'success', programStdout: sorted };
+  for (const code of [item.code, checks.previousModelCode]) {
+    const old = code.split('\n').filter(line => !line.startsWith('    moves') && !line.includes('moves + 1')
+      && !line.includes('return moves') && !line.includes('移動回数')).join('\n')
+      .replace('moves = shell_sort(arr)', 'shell_sort(arr)') + '\n# 保存済み';
+    assert.equal(checks.comparison(0, checks.confirm(0, old, run)).output, sorted);
+    assert.equal(checks.inherit(old), code + '\n# 保存済み');
+    assert.equal(checks.inherit(code), code);
+    assert.ok(checks.confirm(1, checks.inherit(old).replace(reverse, sorted), {
+      ...run, programStdout: sorted + '\n移動回数 0'
+    }));
   }
 });

@@ -217,32 +217,130 @@ try {
   await page.evaluate(() => window.siteDisplaySettings.setPreferences({ theme: 'light', textScale: 100 }, { persist: false }));
   console.log('PASS 390px、ダーク・文字150%');
 
+  const checks = {
+    jump: ['arr, 21, 3', 'arr, 20, 3', '-1', 22],
+    hash: ['table, 32))', 'table, 32))\nprint(hash_search(arr, table, 37))', '7\n-1', 19],
+    shell: ['8, 7, 6, 5, 4, 3, 2, 1', '1, 2, 3, 4, 5, 6, 7, 8', '[1, 2, 3, 4, 5, 6, 7, 8]\n移動回数 0', 16],
+    merge: ['8, 3, 6, 1', '5, 1, 3, 1, 2', '[1, 1, 2, 3, 5]', 24],
+    count: ['3, 1, 3, 0, 1, 3', '3, 1, 2, 0, 1, 3', '[0, 1, 1, 2, 3, 3]', 13],
+    builtins: ['target = 1', 'target = 2', '-1\n[1, 1, 3, 4]\n[4, 1, 3, 1]\n[1, 1, 3, 4]', 2]
+  };
+  const first = page.locator('#py21-practice-tab-1'), second = page.locator('#py21-practice-tab-2');
+  const mark = second.locator('[data-complete=true]');
+  const summary = page.locator('#py21-practice-comparison');
+  const actual = summary.locator('.course-example-comparison > div:last-child pre');
+  const getCode = () => code.evaluate(node => node.CodeMirror.getValue());
+  const setCode = text => code.evaluate((node, text) => node.CodeMirror.setValue(text), text);
+  const run = async target => {
+    await page.locator('#run').click();
+    await target.waitFor({ timeout: 60000 });
+    await page.waitForFunction(() => document.querySelector('#run').dataset.state === 'run');
+  };
+  let tips = 0;
   for (const [name, item] of Object.entries({ ...examples, builtins })) {
+    console.log('Practice', name);
     await step(name === 'builtins' ? name : name + '-code');
+    const [from, to, output, line] = checks[name];
+    const draft = item.code.replace(from, to);
     await code.waitFor();
     assert.equal(await page.locator('body[data-course-run-tools] #run + #find-errors').count(), 1);
-    assert.equal(await code.evaluate(node => node.CodeMirror.getValue()), item.code);
+    assert.equal(await getCode(), item.code);
     assert.equal(await page.locator('#py21-lesson-material pre.python code').textContent(), item.code);
     assert.equal(await page.locator('#py21-lesson-material pre.result code').textContent(), item.output);
-    await page.locator('#run').click();
-    await star.waitFor({ timeout: 60000 });
+    tips += await page.locator('.lesson-code-tip').count();
+    assert.ok(await second.isDisabled());
+    await run(star);
     assert.equal((await page.locator('#output').textContent()).trimEnd(), item.output);
+    if (name === 'merge') {
+      await page.setViewportSize({ width: 390, height: 845 });
+      await page.evaluate(() => window.siteDisplaySettings.setPreferences({ theme: 'dark', textScale: 150 }, { persist: false }));
+    }
+    await page.locator('#py21-practice-next').click();
+    await code.locator('.p47-change-value').first().waitFor();
+    assert.equal(await second.getAttribute('aria-selected'), 'true');
+    assert.match(await page.locator('#py21-practice-instruction').innerText(), new RegExp(line + '行目'));
+    assert.equal(await getCode(), item.code);
+    assert.ok(await code.evaluate(n => {
+      const line = n.querySelector('.p47-change-line').getBoundingClientRect(), box = n.getBoundingClientRect();
+      return line.bottom > box.top && line.top < box.bottom;
+    }));
+    if (process.env.PYTHONEDITOR_SHOTS && name === 'jump') {
+      await page.locator('#execution').screenshot({ path: process.env.PYTHONEDITOR_SHOTS + '/' + name + '-check.png' });
+    }
+    if (name === 'merge') {
+      await page.waitForFunction(() => {
+        const top = document.querySelector('#editor-header').getBoundingClientRect().bottom;
+        const tabs = document.querySelector('#py21-practice-steps').getBoundingClientRect();
+        const change = document.querySelector('.p47-change-value').getBoundingClientRect();
+        return tabs.top >= top && change.top >= tabs.bottom && change.bottom < innerHeight;
+      });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      if (process.env.PYTHONEDITOR_SHOTS) await page.screenshot({ path: process.env.PYTHONEDITOR_SHOTS + '/merge-check.png' });
+      await page.setViewportSize({ width: 1260, height: 850 });
+      await page.evaluate(() => window.siteDisplaySettings.setPreferences({ theme: 'light', textScale: 100 }, { persist: false }));
+    }
+    if (name === 'jump') {
+      await run(page.locator('#course-example-feedback'));
+      assert.equal(await mark.count(), 0);
+      assert.ok(await star.isVisible());
+    }
+    await setCode(draft);
+    await run(mark);
+    assert.equal((await page.locator('#output').textContent()).trimEnd(), output);
+    assert.ok(await star.isVisible());
+    assert.equal(await mark.textContent(), '✓');
+    await page.locator('#py21-practice-next').click();
+    await summary.waitFor();
+    assert.deepEqual(await actual.allTextContents(), [item.output, output]);
+    assert.equal(await page.locator('#py21-practice-editor').isVisible(), false);
+    await summary.locator('summary').click();
+    assert.ok(await summary.locator('details p').isVisible());
+    if (name === 'count') {
+      assert.deepEqual(await summary.locator('.changed td').allTextContents(), ['0個','1個','3個','2個']);
+      if (process.env.PYTHONEDITOR_SHOTS) await summary.screenshot({path:process.env.PYTHONEDITOR_SHOTS + '/count-summary.png'});
+    }
+    await first.click();
+    assert.equal(await getCode(), item.code);
+    assert.equal(await code.locator('.p47-change-line').count(), 0);
+    await second.click();
+    assert.equal(await getCode(), draft);
+    assert.ok(await mark.isVisible());
+    assert.ok(await page.locator('#course-example-feedback').isHidden());
   }
+  assert.equal(tips, 12);
   const draft = builtins.code.replace('target = 1', 'target = 2');
-  await code.evaluate((node, draft) => node.CodeMirror.setValue(draft), draft);
-  await page.locator('#run').click();
-  await page.waitForFunction(() => document.querySelector('#output').textContent.startsWith('-1') &&
-    document.querySelector('#run').dataset.state === 'run');
-  assert.ok(await star.isVisible());
-  assert.ok(await page.locator('#course-example-feedback').isHidden());
   await step('jump-intro');
   await step('builtins');
   await page.reload();
   await star.waitFor();
-  assert.equal(await code.evaluate(node => node.CodeMirror.getValue()), draft);
+  assert.equal(await getCode(), draft);
   await page.goto(editor + '?question=' + id('builtins'));
   await star.waitFor();
-  assert.equal(await code.evaluate(node => node.CodeMirror.getValue()), draft);
+  assert.equal(await getCode(), draft);
+  assert.ok(await mark.isVisible());
+  await page.locator('#py21-practice-summary-tab').click();
+  assert.deepEqual(await actual.allTextContents(), [builtins.output, checks.builtins[2]]);
+  await page.locator('#course-retry-code').click();
+  assert.equal(await getCode(), builtins.code);
+  assert.equal(await star.count(), 0);
+  assert.equal(await mark.count(), 0);
+  await run(star);
+  await second.click();
+  await setCode(draft + '\n# retry');
+  await run(mark);
+  await page.locator('#course-work-history').click();
+  const versions = page.locator('#course-history-choices button');
+  await versions.first().waitFor();
+  assert.equal(await versions.count(), 2);
+  await versions.first().click();
+  assert.equal(await getCode(), draft);
+  assert.ok(await mark.isVisible());
+  await first.click();
+  assert.equal(await getCode(), builtins.code);
+  await page.locator('#course-work-history').click();
+  await versions.last().click();
+  assert.equal(await getCode(), draft + '\n# retry');
+  console.log('PASS 6組の変更と比較、12個の補足、作業版ごとの下書きと確認');
   assert.deepEqual(errors, []);
   console.log('PASS 全6例の実行・出力・★、下書きの再読込とエディタ版への引き継ぎ');
 } finally {
