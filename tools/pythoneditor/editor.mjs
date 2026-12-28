@@ -23,7 +23,7 @@ import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAG
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { previousExerciseSet, hasPreviousExerciseSet, productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
-  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=error-guide-1228';
+  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=error-links-1228';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
 import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=study-1228';
 import { operatorSpacingTip } from './example-spacing.mjs?v=practice-input1';
@@ -1003,6 +1003,7 @@ function renderLessonMaterial() {
   const content = sourceLesson?.step(question) ? sourceLesson.material(question) : demoMaterial?.get(reference?.questionId)?.cloneNode(true);
   if (productionCourse && step && content) {
     prepareLessonDisplay(content, question.questionId, courseSenpai?.explainCode);
+    if (productionTest.id !== 'py47') courseSenpai?.prepareLessonErrors(content, question.questionId);
     for (const block of content.querySelectorAll('pre.python:not(.result, .lesson-syntax, .lesson-example-output pre)')) numberLessonLines(block, step);
   }
   $('py21-lesson-material').hidden = !step || !content;
@@ -3179,7 +3180,7 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=error-guide-1228');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=error-links-1228');
       courseSenpai = createCourseSenpai({
         ...helpOptions, closeMenus, hideTooltip: tooltip?.hide, guide: courseSenpaiGuide, exerciseMode, currentRun: () => diagnosticRun()?.runId,
         canReadErrors: () => productionTest.id !== 'py47' && productionCourse?.tab === 'lesson' && !exerciseMode(),

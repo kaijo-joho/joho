@@ -1,6 +1,6 @@
 import { helpChatChoices, helpChatTyping } from '../shared/help-chat.mjs?v=1';
 import { CourseChatArchive, conversationActivity, conversationWithinRetention, mergeConversation } from './course-chat-archive.mjs?v=senpai-history-fixes2';
-import { guideForError, guideHint, renderErrorGuide } from './course-error-guide.mjs?v=error-guide-1228';
+import { guideForError, guideHint, linkLessonErrors, renderErrorGuide } from './course-error-guide.mjs?v=error-links-1228';
 import { courseHelpURL, createCourseHelpDesk, schoolConsultationsLink } from './course-help-desk.mjs?v=error-guide-1228';
 import { chatAvatar as avatar, chatButton as button, chatElement as element, archiveChatMessage, chatLink, chatMessage, codeSnapshot, replyDelay, setChatFace as setFace, showArchivedChatMessage, typeChatReply } from './course-chat.mjs?v=senpai-history-fixes1';
 import { createCoursePrivateAdvice } from './course-private-advice.mjs?v=senpai-history-fixes2';
@@ -216,6 +216,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, hideToolt
 
   let origin = opener, currentDiagnosis = null, dockDrag, widthDrag;
   let mode = '', lastConversationFocus = null;
+  let guideReturnsToLesson = false;
   let owner = getConversationOwner() ?? '', currentConversation = null, archiveRead = 0;
   let guestTransfer;
   let checkingOwner = false, parkedConversation = null, pendingOpening = null;
@@ -1046,10 +1047,11 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, hideToolt
     about.hidden = standaloneHelp.hidden = fromChat;
     content.setAttribute('aria-label', chat ? '相談の会話' : topicLabel.hidden ? heading.textContent : '選択した項目の説明');
     backButton.hidden = !chat && !fromChat;
-    const backLabel = fromChat ? '会話に戻る' : '会話履歴に戻る';
+    if (id !== 'error-guide') guideReturnsToLesson = false;
+    const backLabel = guideReturnsToLesson ? '教材に戻る' : fromChat ? '会話に戻る' : '会話履歴に戻る';
     backButton.setAttribute('aria-label', backLabel);
     setWorkTooltip(backButton, backLabel);
-    backButton.setAttribute('aria-controls', fromChat ? conversation.id : history.id);
+    backButton.setAttribute('aria-controls', guideReturnsToLesson ? 'py21-lesson-material' : fromChat ? conversation.id : history.id);
     if (readingHistory) {
       showArchiveList();
       privateAdvice.showHistory();
@@ -1139,18 +1141,27 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, hideToolt
   }
 
   // 早見表は会話に発言を加えずに開く。元の選択肢や相談文、実習の状態はそのまま残す。
+  function openErrorGuide(selected, source) {
+    if (!canReadErrors() || !source.isConnected) return;
+    const fromLesson = !root.contains(source);
+    if (fromLesson) {
+      closeMenus();
+      hideTooltip?.();
+    } else if (conversationVisible()) lastConversationFocus = source;
+    // 教材から初めて開いたときに空の会話やヘルプデスクを作らない。
+    guideReturnsToLesson = fromLesson && (root.hidden || root.dataset.minimized === 'true' ||
+      !currentConversation || guideReturnsToLesson);
+    const target = renderErrorGuide(errorGuide, selected);
+    open('error-guide', source);
+    if (root.hidden || root.dataset.topic !== 'error-guide') return;
+    target.focus({ preventScroll: true });
+    content.scrollTop = 0;
+    requestAnimationFrame(() => { if (root.dataset.topic === 'error-guide') content.scrollTop = 0; });
+  }
+
   function errorGuideButton(selected = null) {
     const label = selected ? selected.entry.name + ' の例を見る' : 'エラー早見表を開く';
-    const control = button(label, () => {
-      if (!canReadErrors()) return;
-      if (conversationVisible()) lastConversationFocus = control;
-      const target = renderErrorGuide(errorGuide, selected);
-      open('error-guide');
-      if (root.dataset.topic !== 'error-guide') return;
-      target.focus({ preventScroll: true });
-      content.scrollTop = 0;
-      requestAnimationFrame(() => { if (root.dataset.topic === 'error-guide') content.scrollTop = 0; });
-    });
+    const control = button(label, () => openErrorGuide(selected, control));
     control.className = 'senpai-guide-link';
     control.setAttribute('aria-controls', errorGuide.id);
     return control;
@@ -1196,6 +1207,10 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, hideToolt
   }
 
   function returnToConversation() {
+    if (root.dataset.topic === 'error-guide' && guideReturnsToLesson) {
+      shell.close(false);
+      return;
+    }
     const previous = lastConversationFocus;
     if (!currentConversation) openHelp(origin);
     else {
@@ -1466,5 +1481,9 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, hideToolt
   }
 
   update();
-  return { root, openHelp, localHint, update, explainCode };
+  function prepareLessonErrors(content, questionId) {
+    linkLessonErrors(content, questionId, openErrorGuide);
+  }
+
+  return { root, openHelp, localHint, update, explainCode, prepareLessonErrors };
 }

@@ -78,11 +78,11 @@ const groups = [
       keywords: '整数 文字列 足し算 str 引数 unsupported operand',
       examples: [
         {
-          label: '文字列と数値', message: 'can only concatenate str (not "int") to str', code: 'year = 1891\nprint("創立" + year + "年")',
+          lessonId: 'demo-py12-step-2db9c2a6', label: '文字列と数値', message: 'can only concatenate str (not "int") to str', code: 'year = 1891\nprint("創立" + year + "年")',
           tip: '文字列をつなぐ + の両側には文字列が必要です。この例で年を文字列として扱うには str(year) を使います。'
         },
         {
-          label: '関数名への代入', message: "'int' object is not callable", code: 'print = 5\nprint(5)',
+          lessonId: 'demo-py12-step-b5ffb3a2', label: '関数名への代入', message: "'int' object is not callable", code: 'print = 5\nprint(5)',
           match: /object is not callable/,
           hint: ['関数のように呼び出したものが、呼び出せない値になっています。', '丸括弧の直前の名前を見てみよう。それより前に同じ名前を変数として使っていませんか？'],
           tip: 'この例の print は1行目で整数に変わっています。関数と変数の名前が重なっていないかを確認し、代入を見直してから再実行しましょう。'
@@ -205,6 +205,58 @@ function node(tag, className, text) {
   if (className) el.className = className;
   if (text) el.textContent = text;
   return el;
+}
+
+// 教材の表示用コピーだけを加工し、見本や実行ログ、採点に使う文字列は変えない。
+export function linkLessonErrors(content, questionId, open) {
+  function control(selected, name = selected?.entry.name) {
+    const link = node('button', 'lesson-error-link', name || 'エラー早見表');
+    link.type = 'button';
+    link.dataset.tip = name ? name + ' をエラー早見表で見る' : 'エラー早見表を開く';
+    link.setAttribute('aria-label', link.dataset.tip);
+    link.setAttribute('aria-controls', 'senpai-error-guide');
+    link.addEventListener('click', () => open(selected, link));
+    return link;
+  }
+
+  const examples = new Map();
+  for (const group of content.querySelectorAll('.lesson-example[data-tone="error"]')) {
+    const output = group.querySelector('.lesson-example-output pre.result > code');
+    const text = output?.textContent;
+    const match = text?.match(/([A-Za-z]+Error):[ \t]*(.*)\s*$/);
+    if (!match) continue;
+    const selected = guideForError(match[1], match[2]);
+    if (!selected) continue;
+    examples.set(match[1], selected);
+    const link = control(selected, match[1]);
+    output.replaceChildren(text.slice(0, match.index), link, text.slice(match.index + match[1].length));
+    group.classList.add('lesson-error-example');
+    group.addEventListener('click', event => {
+      if (event.target.closest('button, a, input, summary') || event.defaultPrevented) return;
+      const selection = window.getSelection();
+      if (selection && !selection.isCollapsed && selection.containsNode(group, true)) return;
+      open(selected, event.target.closest('pre') || link);
+    });
+  }
+
+  // 旧教材の参照と、本文でエラー名だけを示す箇所も同じ小窓で開く。
+  for (const word of content.querySelectorAll('h4, p a[href], p code, p tt, p span')) {
+    const reference = word.matches('a') && new URL(word.href).pathname === '/py91.html';
+    if (word.closest('pre, button') || (!reference && word.closest('a'))) continue;
+    const name = word.textContent.trim();
+    if (reference && name === 'エラー処理') {
+      word.replaceWith(control(null));
+      continue;
+    }
+    const selected = examples.get(name) || guideForError(name);
+    if (!selected) continue;
+    selected.preferred ??= selected.entry.examples.find(example => example.lessonId === questionId);
+    const link = control(selected, name);
+    if (reference) {
+      link.replaceChildren(...word.childNodes);
+      word.replaceWith(link);
+    } else word.replaceChildren(link);
+  }
 }
 
 function renderExample(example, name) {

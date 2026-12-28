@@ -568,6 +568,46 @@ try {
   await id('operation-help').waitFor();
   assert.ok(await id('operation-help').getByRole('heading', { name: 'Pythonエディタの使い方', exact: true }).count());
   assert.deepEqual(errors, []);
+  // 教材から直接参照したときは、新しい会話を作らず、読みかけの位置に戻す。
+  const lessonPage = await context.newPage();
+  lessonPage.on('pageerror', error => errors.push(error.message));
+  const material = lessonPage.locator('#py21-lesson-material');
+  const reference = lessonPage.locator('#senpai-error-guide');
+  const back = lessonPage.getByRole('button', { name: '教材に戻る', exact: true });
+  for (const [step, name, description] of [
+    ['py11-step-57e939c3', 'ZeroDivisionError', '割る数が0'],
+    ['py12-step-b5ffb3a2', 'TypeError', '関数名への代入'],
+    ['py12-step-2db9c2a6', 'TypeError', '文字列と数値'],
+    ['py13-step-6b846db0', 'ValueError', '整数に変換できない文字列'],
+    ['py31-step-a9b16c9d', 'IndexError', '末尾より一つ先の添字'],
+    ['py34-step-38e5a16a', 'KeyError', '似ているキー'],
+    ['py34-step-f7db356c', 'KeyError', '似ているキー'],
+    ['py21-errors', 'SyntaxError', '行末のコロン']
+  ]) {
+    await lessonPage.goto(base + 'lesson-test-' + step.split('-')[0] + '.html?question=demo-' + step);
+    const link = material.locator('p .lesson-error-link').first();
+    await link.press('Enter');
+    assert.equal(await reference.locator('summary code').textContent(), name);
+    assert.equal(await reference.locator('.error-guide-body > strong').textContent(), description);
+    await lessonPage.keyboard.press('Escape');
+    await lessonPage.locator('#operation-help').waitFor({ state: 'hidden' });
+    assert.equal(await isFocused(link), true);
+    assert.equal(await material.locator('a[href*="py91.html"], .lesson-example:not([data-tone="error"]) .lesson-error-link').count(), 0);
+  }
+  const examples = material.locator('.lesson-example[data-tone="error"]');
+  await examples.first().locator('pre.python').click();
+  assert.match(await reference.locator('.error-guide-message').first().textContent(), /expected ':'/);
+  await back.click();
+  await examples.last().locator('pre.result').click();
+  assert.equal(await reference.locator('summary code').textContent(), 'IndentationError');
+  await back.click();
+  await material.getByRole('button', { name: 'エラー早見表を開く' }).click();
+  assert.equal(await reference.locator('.error-guide-entry').count(), 11);
+  assert.equal(await lessonPage.locator('.senpai-reply').count(), 0);
+  assert.deepEqual(externalPosts, []);
+  assert.deepEqual(errors, []);
+  await lessonPage.close();
+  console.log('PASS lesson error examples, specific hints, list and focus return');
   console.log(mode || 'Chrome', 'verified');
 } finally {
   await browser.close();
