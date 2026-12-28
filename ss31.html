@@ -15,6 +15,14 @@
 	</style>
   <title>海城中学高等学校 情報科</title>
   <link rel="stylesheet" href="./css/css.css">
+  <style>
+    section article > details > summary { margin-block: 0; padding-block: .5em; }
+    @media (max-width: 720px) {
+      section article > details { max-width: 100%; margin-inline: 0; }
+      details table { --tbl-padding-x: .125em; padding: 0; }
+      details th { font-size: .875em; word-break: keep-all; }
+    }
+  </style>
   <script defer src="./js/main.js"></script>
 </head>
  <body>
@@ -94,9 +102,9 @@
       <pre class="example excel">=MEDIAN(範囲)</code></pre>
 
       <h3><span class="tooltip" tooltip-data="しぶんいすう">四分位数</span></h3>
-      <p>データを降順（または昇順）に並べ、データの個数を４等分したとき、25%の区切りの値を<strong>第１四分位数 $Q_1$</strong>，50%区切りの値を<strong>第２四分位数 $Q_2$</strong>（＝<b>中央値</b>），75%区切りの値を<strong>第３四分位数 $Q_3$</strong>といいます。なお、中央値と同様に四分位数が決まらない場合は、近い２つの値の平均値を四分位数とします。</p>
-      
-      <p>スプレッドシートで四分位数を求めるときは、次のように<b><span class="tooltip" tooltip-data="クォータイル">QUARTILE関数</span></b>を使います。</p>
+      <p>データを小さい順に並べ、データの個数を4等分するときの区切りとなる3つの値を<strong>四分位数</strong>といいます。</p>
+      <p>小さい方から順に、<strong>第1四分位数 $Q_1$</strong>、<strong>第2四分位数 $Q_2$</strong>（中央値）、<strong>第3四分位数 $Q_3$</strong>といいます。</p>
+      <p>四分位数にはいくつかの求め方があり、計算方法によって結果が異なる場合があります。本実習では、スプレッドシートの<b><span class="tooltip" tooltip-data="クォータイル">QUARTILE関数</span></b>を使います。</p>
 
       <pre class="example excel">=QUARTILE(範囲, 四分位数)</code></pre>
       <p>第２引数の<b>四分位数</b>は<b>0</b>〜<b>4</b>の整数を次のように指定します。</p>
@@ -260,6 +268,33 @@
           解答例を表示
         </summary>
         <img src="./img/ss31_901.png" class="screen_shot" alt="試験点数のヒストグラムの解答例" decoding="async" loading="lazy">
+      </details>
+      <details>
+        <summary>数学で求める四分位数との違い</summary>
+        <p>数学では、データを小さい順に並べ、前半と後半のそれぞれの中央値を第1四分位数、第3四分位数とする方法を学びました。</p>
+        <p>一方、QUARTILE関数では、求める位置が2つのデータの間にある場合、その位置に応じて2つの値を補間します。</p>
+        <p>例題の40人分の点数で比べてみましょう。</p>
+        <table aria-label="例題1の四分位数の比較（点）">
+          <thead>
+            <tr>
+              <th scope="col">求め方</th>
+              <th scope="col">第1<wbr>四分位数</th>
+              <th scope="col">第2<wbr>四分位数</th>
+              <th scope="col">第3<wbr>四分位数</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">前半・後半<wbr>の中央値</th>
+              <td>47.5</td><td>60</td><td>71</td>
+            </tr>
+            <tr>
+              <th scope="row">QUARTILE<wbr>関数</th>
+              <td>47.75</td><td>60</td><td>70.5</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>いずれも四分位数の求め方の一つです。</p>
       </details>
       
       
