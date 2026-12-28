@@ -1,3 +1,4 @@
+import { caseStudies, createCaseRecord } from '../py47-cases.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { experiments, setup, resultFor } from '../py47-experiments.mjs';
@@ -313,6 +314,87 @@ test('実験記録の破損・別タブの更新・容量不足でも既存の�
     assert.match(broken.warning(), /読み込めません/);
     broken.select(task, 1);
     assert.equal(data.get(notebookKey), invalid);
+  }
+  assert.equal(data.get('lesson'), '既存の記録');
+});
+
+test('ケースは第6節と同じ実測値を使い、登録は名簿ごとに一度だけ数える', () => {
+  const [search, writes, scores] = caseStudies;
+  assert.deepEqual(caseStudies.map(s => s.id), ['search', 'writes', 'scores']);
+  assert.deepEqual(search.trials.map(t => t.counts), [[8, 14], [27, 17]]);
+  assert.deepEqual(search.trials[1].runs.map(r => r.rows.hash.compare), [2, 1, 2]);
+  assert.deepEqual(writes.trials.map(t => t.counts), [[28, 8], [2, 8]]);
+  assert.deepEqual(writes.input, [1, 2, 3, 5, 4, 6, 7, 8]);
+  for (const c of [search, writes]) {
+    for (const t of c.trials) {
+      assert.equal(t.answer, t.counts.indexOf(Math.min(...t.counts)));
+      for (const run of t.runs) {
+        assert.deepEqual(run, experimentResult(run.config));
+        assert.deepEqual(run.config.input, c.input);
+      }
+    }
+  }
+  assert.deepEqual([...scores.trials, scores.example].map(t => [t.boxes, t.answer]), [[10, 1], [1000001, 0], [101, 1]]);
+  assert.ok(scores.trials.every(t => !t.runs && t.max + 1 === t.boxes));
+});
+
+test('ケースの解答・確認・選択位置を独立に復元し、既存の実験と学習状態を変更しない', () => {
+  const { store, load, data } = labStorage();
+  const run = experimentResult(setup(experiments[0], 21));
+  load().experiment(run.config, run);
+  const saved = data.get(notebookKey);
+  for (const study of caseStudies) {
+    const read = () => createCaseRecord(study, () => store);
+    assert.equal(read().progress(), 0);
+    assert.equal(read().available(1), false);
+    read().confirm(0);
+    assert.equal(read().status(), 'new');
+    study.trials.forEach((trial, i) => {
+      read().choose(i, 1 - trial.answer);
+      assert.equal(read().answer(i).checked, false);
+      assert.equal(read().progress(), i);
+      read().confirm(i);
+      assert.equal(read().available(i + 1), true);
+      read().select(i + 1);
+      assert.equal(read().selected(), i + 1);
+    });
+    read().choose(2, (study.reason.answer + 1) % 3);
+    read().confirm(2);
+    assert.equal(read().progress(), 2);
+    read().choose(2, study.reason.answer);
+    assert.equal(read().progress(), 2);
+    read().confirm(2);
+    assert.equal(read().progress(), 3);
+    read().choose(0, study.trials[0].answer);
+    assert.equal(read().progress(), 3);
+    assert.equal(read().answer(0).checked, false);
+    assert.equal(data.get(notebookKey), saved);
+    assert.equal(data.get('lesson'), '既存の記録');
+  }
+});
+
+test('別タブの更新と読取失敗を上書きせず、容量不足からケースだけ再保存できる', () => {
+  const { store, data } = labStorage();
+  const read = () => createCaseRecord(caseStudies[0], () => store);
+  const a = read(), b = read(), setItem = store.setItem;
+  store.setItem = () => { throw Error('quota'); };
+  a.choose(0, 1);
+  a.confirm(0);
+  assert.ok(a.retryable());
+  store.setItem = setItem;
+  a.retry();
+  assert.equal(read().progress(), 1);
+  b.choose(0, 0);
+  assert.equal(b.status(), 'warning');
+  assert.equal(read().answer(0).choice, 1);
+  assert.ok(!b.retryable());
+  for (const broken of ['{', '{"current":8}', data.get(a.key).replace('"choice":1', '"choice":4')]) {
+    data.set(a.key, broken);
+    const record = read();
+    assert.equal(record.status(), 'warning');
+    record.choose(0, 0);
+    record.retry();
+    assert.equal(data.get(a.key), broken);
   }
   assert.equal(data.get('lesson'), '既存の記録');
 });

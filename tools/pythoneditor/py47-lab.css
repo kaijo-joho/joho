@@ -333,3 +333,99 @@
   .p47-checks [role="tab"] { padding-inline: .45em; }
   .p47-bar-line { font-size: .9em; gap: .25em; }
 }
+
+/* 第7節。狭い教材欄では手法ごとに見出しを添えて縦に読む。 */
+.p47-case-panel, .p47-case-recap, .p47-reference {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .85em;
+}
+.p47-case-values, .p47-case-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5em;
+}
+.p47-case-values { gap: .3em; }
+.p47-case-values strong { margin-inline-end: .45em; }
+.p47-case-values span {
+  padding: .2em .45em;
+  min-width: 2.2em;
+  text-align: center;
+  font-family: var(--font-code);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: .36em;
+}
+.p47-case .p47-bar-group { display: grid; gap: .35em; }
+.p47-case .p47-hint { line-height: 1.65; }
+.p47-case .p47-case-actions:not(:empty) { margin-top: .75em; }
+.p47-case .p47-case-done { color: var(--success-text); }
+.p47-case .p47-case-results { scroll-margin-top: calc(var(--course-header-height, 90px) + .75em); }
+.p47-case .p47-case-results:focus-visible { outline: 2px solid var(--accent); outline-offset: .25em; }
+.p47-case .p47-reflection-question input { min-width: 0; }
+.p47-reference h4 { margin: 0; }
+.p47-reference :is(.p47-matrix, .p47-builtins) {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: .65em;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.p47-matrix-row, .p47-matrix-head {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr 1.2fr 1.55fr;
+  gap: .9em;
+  align-items: start;
+  padding: .8em;
+  font-size: .94em;
+}
+.p47-matrix:has(.p47-matrix-head > :nth-child(5)) > * { grid-template-columns: 1fr 1.1fr .9fr 1.4fr 1fr; }
+.p47-matrix-head { font-weight: 650; background: var(--hover); border-radius: .65em .65em 0 0; }
+.p47-matrix-row { border-top: 1px solid var(--line); }
+.p47-method { display: flex; flex-wrap: wrap; gap: 0 .9em; }
+.p47-lab .p47-jump-link {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  min-height: 44px;
+  padding: .2em;
+  border-radius: .3em;
+  background: none;
+  color: var(--accent);
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  text-align: left;
+}
+.p47-lab .p47-jump-link:hover { background: var(--hover); }
+.p47-method > :first-child { font-weight: 700; }
+.p47-method > :last-child { font-size: .9em; }
+.p47-field-title { display: block; font-size: .91em; color: var(--muted); }
+.p47-builtins { display: grid; grid-template-columns: auto 1fr; }
+.p47-builtins :is(dt, dd) { padding: .65em; margin: 0; }
+.p47-builtins dt { background: var(--hover); }
+.p47-builtins :nth-child(n+3) { border-top: 1px solid var(--line); }
+@container py47 (min-width: 61em) {
+  .p47-field-title { display: none; }
+}
+@container py47 (max-width: 61em) {
+  .p47-matrix .p47-matrix-head { display: none; }
+  .p47-matrix { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18em), 1fr)); gap: .8em; }
+  .p47-reference .p47-matrix { border: 0; }
+  .p47-reference .p47-matrix .p47-matrix-row {
+    grid-template-columns: 1fr;
+    align-content: start;
+    border: 1px solid var(--line);
+    border-radius: .65em;
+    gap: .55em;
+  }
+  .p47-method { justify-content: space-between; border-bottom: 1px solid var(--line); }
+}
+@container py47 (max-width: 32em) {
+  .p47-builtins { grid-template-columns: 1fr; }
+  .p47-lab .p47-builtins dd { border: 0; }
+  .p47-case .p47-checks [role="tab"] { text-align: left; font-size: .93em; }
+  .p47-case .p47-discussion { grid-template-columns: 1.9em minmax(0, 1fr); }
+}

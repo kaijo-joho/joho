@@ -1,6 +1,8 @@
+import { caseView } from './py47-case-view.mjs?v=py47-cases4-1228';
+import { overview } from './py47-overview.mjs?v=py47-cases4-1228';
 import { el, button, choice } from './py47-elements.mjs?v=py47-lab3-1228';
 import { condition, distributions, numbers, resultFor, searchInput, setup } from './py47-experiments.mjs?v=py47-lab3-1228';
-import { totals, summary, historyView } from './py47-report.mjs?v=py47-lab3-1228';
+import { totals, summary, historyView } from './py47-report.mjs?v=py47-cases4-1228';
 import { allowCheckPreview, bindCheckKeys } from './course-practice-checks.mjs?v=ranges-1228';
 import { createFlow, frameProcedure } from './py47-flow.mjs?v=py47-stage1-1228';
 import { highlightProcedure } from './course-procedure.mjs?v=py47-stage1-1228';
@@ -542,9 +544,11 @@ function guided(root, task, book, replay) {
   return { pause, show: update };
 }
 
-export function createLab(name, task, book, replay) {
+export function createLab({ name, task, study, record, lab }, book, replay, reference) {
   const root = el('div', 'lab');
   root.setAttribute('role', 'region');
+  if (study) return { root, ...caseView(root, study, record, replay, storageNotice(record, root)) };
+  if (lab === 'overview') return { root, ...overview(root, reference) };
   if (task) {
     root.dataset.lab = 'guided';
     root.setAttribute('aria-label', task.title);

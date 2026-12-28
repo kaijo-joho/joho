@@ -1,3 +1,4 @@
+import { caseStudies, createCaseRecord } from './py47-cases.mjs?v=py47-cases4-1228';
 import { experiments } from './py47-experiments.mjs?v=py47-lab3-1228';
 import { createNotebook } from './py47-notebook.mjs?v=py47-lab3-1228';
 import { typesetLessonMath } from './course-math.mjs?v=py47-stage1-1228';
@@ -75,11 +76,11 @@ const sorts = [
 let labAssets;
 function loadLab() {
   return labAssets ??= Promise.all([
-    import('./py47-lab.mjs?v=py47-lab3-1228'),
+    import('./py47-lab.mjs?v=py47-cases4-1228'),
     new Promise((resolve, reject) => {
       const link = document.createElement('link');
       link.rel = 'stylesheet';
-      link.href = new URL('./py47-lab.css?v=py47-lab3-1228', import.meta.url).href;
+      link.href = new URL('./py47-lab.css?v=py47-cases4-1228', import.meta.url).href;
       link.onload = resolve;
       link.onerror = reject;
       document.head.append(link);
@@ -108,14 +109,15 @@ export function createPy47Lesson(unit, renderBlocks) {
     fragment.append(host);
     loadLab().then(([module]) => {
       if (!host.isConnected) return;
-      const key = step.task?.id ?? name ?? lab;
-      const panel = panels.get(key) ?? module.createLab(name, step.task, book, config => {
+      const key = step.study ? step.question.questionId : step.task?.id ?? name ?? lab;
+      const panel = panels.get(key) ?? module.createLab(step, book, config => {
         pendingReplay = config;
         panels.get(key).root.dispatchEvent(new CustomEvent('py47-replay', { bubbles: true }));
-      });
+      }, { prose, costs: sorts });
       panels.set(key, panel);
       currentPanel = panel;
       host.replaceChildren(panel.root);
+      if (lab === 'overview') typesetLessonMath(panel.root);
       panel.show(step.procedure, lab === 'experiment' ? pendingReplay : undefined);
       if (lab === 'experiment') pendingReplay = undefined;
     }).catch(() => {
@@ -125,7 +127,8 @@ export function createPy47Lesson(unit, renderBlocks) {
     });
   }
 
-  function add(id, title, blocks, { item, lab, name, previous, task } = {}) {
+  function add(id, title, blocks, { item, lab, name, previous, task, study } = {}) {
+    const record = study && createCaseRecord(study);
     const practice = item && py47Practice(name ?? id, item);
     const question = {
       questionId: setId + '-' + id, version, title, kind: item ? 'code' : 'explanation',
@@ -143,8 +146,10 @@ export function createPy47Lesson(unit, renderBlocks) {
       steps.set(questionKey(prior), { question: prior, localAlias: true });
     }
     steps.set(questionKey(question), { question, previousReadingKeys, difficulty: unit.difficulty, blocks, name, lab, task, prefilled: !!item,
-      get experimentStatus() { return task || lab === 'experiment' ? book.status(task) : undefined; },
-      get experimentProgress() { return task ? book.progress(task) : undefined; },
+      study, record, activityLabel: study ? 'ケース' : task ? '実験' : undefined,
+      checkCount: study ? study.trials.length + 1 : task?.values.length,
+      get activityStatus() { return record ? record.status() : task || lab === 'experiment' ? book.status(task) : undefined; },
+      get activityProgress() { return record ? record.progress() : task ? book.progress(task) : undefined; },
       practice, modelCode: item?.code, expectedStdout: item?.output,
       // 配付済みの書き方でも見本の実行として扱う。保存コード自体は変更しない。
       previousModelCode: practice?.previousModelCode });
@@ -154,7 +159,7 @@ export function createPy47Lesson(unit, renderBlocks) {
     groups.push({ title: '(' + (groups.length + 1) + ') ' + item.title, ids: [] });
     const intro = paragraphs(item.intro, item.example, item.demo);
     if (name === 'jump') {
-      intro.unshift(element('p', 'この単元はすべて発展です。興味のある手法から選べます。第6節では、同じデータで既習の手法とも比べられます。実験課題の✓は★に含めません。例文練習は①で見本を実行すると★が付きます。②で条件を変えると、まとめで結果を比べられます。下書きと記録はこのブラウザに保存します。'));
+      intro.unshift(element('p', 'この単元はすべて発展です。興味のある手法から選べます。第6節では、同じデータで既習の手法とも比べられます。第7節では条件に合う手法を選びます。実験課題とケースの✓は★に含めません。例文練習は①で見本を実行すると★が付きます。②で条件を変えると、まとめで結果を比べられます。下書きと記録はこのブラウザに保存します。'));
     }
     add(name + '-intro', item.title + 'とは', intro, { lab: 'demo', name, previous: 'demo' });
     const flow = paragraphs('「次へ」で進むと、今の手順と図の処理が一緒に強調されます。ひし形では、どちらに進むかを予想してみましょう。');
@@ -186,6 +191,14 @@ export function createPy47Lesson(unit, renderBlocks) {
   addTasks('sort');
   add('experiment', '自由実験', paragraphs('手法と条件を選び、同じデータで比べましょう。最後まで進めると、実験の記録に残ります。記録を選ぶとグラフで比較でき、「再実験」で同じ配列を使えます。'), { lab: 'experiment' });
   add('builtins', builtins.title, program(builtins), { item: builtins });
+  groups.push({ title: '(7) アルゴリズムの選び方', ids: [] });
+  caseStudies.forEach((study, i) => {
+    add('case-' + study.id, 'ケース' + '①②③'[i] + ' ' + study.title,
+      paragraphs(study.prompt), { lab: 'case', study });
+  });
+  add('overview', 'サーチとソートの使い分け', paragraphs(
+    '手法名からデモ、「手順と図」からフローチャートを開けます。探す回数、減らしたい操作、使える記憶領域に注目しましょう。'
+  ), { lab: 'overview' });
   return {
     set: { setId, title: unit.title, questions }, groups, priorReadings,
     step: q => q && steps.get(questionKey(q)),

@@ -58,9 +58,9 @@ async function capture(name) {
 try {
   await page.goto(lesson + '?question=' + id('experiment'));
   await lab.locator('.p47-methods').waitFor();
-  assert.equal(await page.locator('#question-list .course-step-badge').count(), 30);
+  assert.equal(await page.locator('#question-list .course-step-badge').count(), 34);
   assert.equal(await page.locator('#course-tabs [role=tab]').count(), 1);
-  assert.equal(await page.locator('#question-list details').count(), 6);
+  assert.equal(await page.locator('#question-list details').count(), 7);
   assert.equal(await page.locator('#course-unit-menu a[aria-current=page]').getAttribute('href'), 'lesson-test-py47.html');
   await click('最後へ');
   await capture('experiment');
@@ -460,6 +460,130 @@ try {
   assert.equal(await getCode(), draft + '\n# retry');
   assert.ok(await mark.isVisible());
   console.log('PASS 20条件・考察6問の復元、記録の比較と再実験、削除後も確認状況と作業版を保持');
+
+  // 第7節は実験の完了を前提にしない。予想・理由を実験の履歴とは別に復元する。
+  const notebook = () => page.evaluate(() => localStorage.getItem('production-test.py47.experiments.v1'));
+  await page.goto(lesson + '?question=' + id('case-search'));
+  const original = await notebook();
+  const studyTabs = page.locator('.p47-case [role=tab]');
+  const choices = lab.getByRole('radio');
+  const reaction = lab.locator('.p47-discussion');
+  const outcome = lab.locator('.p47-case-results');
+  const confirm = lab.getByRole('button', { name: '解答を確認', exact: true });
+  for (const [key, answers, values] of [
+    ['search', [0, 1, 1], [[8, 14], [27, 17]]],
+    ['writes', [1, 0, 0], [[28, 8], [2, 8]]],
+    ['scores', [1, 0, 2], [10, 1000001]]
+  ]) {
+    await step('case-' + key);
+    await studyTabs.first().waitFor();
+    assert.equal(await studyTabs.count(), 3);
+    assert.ok(await studyTabs.nth(1).isDisabled());
+    assert.ok(await page.locator('#py21-mark-read').isHidden());
+    assert.equal(await page.locator('#py21-skip-step').innerText(), 'スキップして次へ');
+    for (let i = 0; i < 3; ++i) {
+      assert.ok(await confirm.isDisabled());
+      assert.equal(await studyTabs.nth(i).getAttribute('aria-selected'), 'true');
+      assert.ok(await outcome.isHidden());
+      const wrong = (answers[i] + 1) % (i === 2 ? 3 : 2);
+      await choices.nth(wrong).check();
+      assert.ok(await outcome.isHidden());
+      if (i === 0) {
+        await page.reload();
+        await choices.nth(wrong).waitFor();
+        assert.ok(await choices.nth(wrong).isChecked());
+        assert.ok(await outcome.isHidden());
+      }
+      await confirm.click();
+      assert.equal(await reaction.getAttribute('data-correct'), 'false');
+      assert.equal(await studyTabs.nth(i).getAttribute('data-done'), String(i !== 2));
+      assert.equal(await reaction.locator('strong').last().innerText(), 'パイソン先輩');
+      if (i < 2) {
+        assert.ok(await studyTabs.nth(i + 1).isEnabled());
+        if (key === 'scores') {
+          assert.ok(await outcome.locator('.p47-case-values span').count() <= 10);
+          assert.ok((await outcome.innerText()).includes(values[i].toLocaleString('ja-JP') + ' 個'));
+        } else {
+          assert.deepEqual(await outcome.locator('.p47-bar-line span:last-child:not(.p47-fill)').allTextContents(),
+            values[i].map(n => n + '回'));
+        }
+      }
+      await choices.nth(answers[i]).check();
+      assert.ok(await outcome.isHidden());
+      await confirm.click();
+      assert.equal(await reaction.getAttribute('data-correct'), 'true');
+      if (i === 1) {
+        await capture('case-' + key);
+        await fits();
+        if (key === 'scores') {
+          await page.setViewportSize({ width: 390, height: 840 });
+          await page.evaluate(() => window.siteDisplaySettings.setPreferences({ theme: 'dark', textScale: 150 }, { persist: false }));
+          await fits();
+          await capture('case-mobile');
+          await page.setViewportSize({ width: 1360, height: 940 });
+          await page.evaluate(() => window.siteDisplaySettings.setPreferences({ theme: 'light', textScale: 100 }, { persist: false }));
+        }
+      }
+      if (i === 0) {
+        await studyTabs.first().press('ArrowRight');
+        await page.keyboard.press('Enter');
+      } else if (i === 1) await lab.locator('.p47-case-actions button').first().click();
+    }
+    assert.equal(await page.locator('#py21-skip-step').innerText(), '次のステップへ');
+    await page.reload();
+    await lab.locator('.p47-case-done').waitFor();
+    if (key === 'scores') assert.match(await lab.locator('.p47-case-sample').innerText(), /101 個/);
+    assert.equal(await lab.locator('[data-done=true]').count(), 3);
+    assert.ok(await choices.nth(answers[2]).isChecked());
+    assert.equal(await notebook(), original);
+    await fits();
+  }
+  await step('overview');
+  const matrix = lab.locator('.p47-method');
+  await matrix.first().waitFor();
+  assert.equal(await matrix.count(), 11);
+  assert.equal(await matrix.locator('a').count(), 12);
+  assert.equal(await matrix.locator('button').count(), 10);
+  await lab.locator('.course-formula svg').first().waitFor();
+  await fits();
+  await capture('overview');
+  await page.setViewportSize({ width: 390, height: 840 });
+  await page.evaluate(() => window.siteDisplaySettings.setPreferences({ theme: 'dark', textScale: 150 }, { persist: false }));
+  await fits();
+  await page.setViewportSize({ width: 1360, height: 940 });
+  await page.evaluate(() => window.siteDisplaySettings.setPreferences({ theme: 'light', textScale: 100 }, { persist: false }));
+  const external = await matrix.locator('a').evaluateAll(links => links.map(a => a.href));
+  for (const [j, method] of [[2, 'jump'], [3, 'hash'], [8, 'shell'], [9, 'merge'], [10, 'count']]) {
+    for (const k of [0, 1]) {
+      await matrix.nth(j).locator('button').nth(k).click();
+      await page.waitForFunction(name => document.querySelector('#question-id').textContent === name, id(method + (k ? '-flow' : '-intro')));
+      await step('overview');
+    }
+  }
+  assert.equal(await notebook(), original);
+  await step('case-search');
+  await studyTabs.nth(1).click();
+  await click('番号25で自由実験');
+  await lab.locator('.p47-mode').waitFor();
+  assert.equal(await lab.locator('select[name=target]').inputValue(), '25');
+  assert.equal(await lab.locator('select[name=boxes]').inputValue(), '5');
+  await step('case-writes');
+  await studyTabs.first().click();
+  await click('同じ配列で自由実験');
+  await lab.locator('.p47-mode').waitFor();
+  assert.equal(await lab.locator('select[name=type]').inputValue(), 'almost');
+  assert.equal(await lab.locator('select[name=size]').inputValue(), '8');
+  for (const href of external) {
+    const question = new URL(href).searchParams.get('question');
+    await page.goto(href);
+    await page.waitForFunction(name => document.querySelector('#question-id')?.textContent === name, question);
+  }
+  await page.goto(editor + '?question=' + id('overview'));
+  await matrix.first().waitFor();
+  assert.match(await matrix.first().locator('a').last().getAttribute('href'), /production-test-py41/);
+  await matrix.first().locator('a').last().click();
+  await page.waitForFunction(() => document.querySelector('#question-id')?.textContent === 'demo-py41-step-882687aa');
+  console.log('PASS 3ケース・予想6条件と理由3問・未確認と完了の復元・再実験・総まとめ11手法と22経路');
   assert.deepEqual(errors, []);
   console.log('PASS 全6例の実行・出力・★、下書きの再読込とエディタ版への引き継ぎ');
 } finally {

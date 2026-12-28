@@ -1,4 +1,4 @@
-import { productionTestEditorURL } from './production-test.mjs?v=py47-lab3-1228';
+import { productionTestEditorURL } from './production-test.mjs?v=py47-cases4-1228';
 
 try {
   location.replace(productionTestEditorURL(location.href));

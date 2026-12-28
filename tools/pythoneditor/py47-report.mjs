@@ -44,6 +44,22 @@ export function totals(records, single = false) {
   return table;
 }
 
+export function barGroup(label, methods, counts, max = Math.max(1, ...counts), unit = '回') {
+  const group = el('div', 'bar-group');
+  group.append(el('strong', '', label));
+  methods.forEach((method, i) => {
+    const count = counts[i];
+    const line = el('div', 'bar-line'), rail = el('span', 'rail'), bar = el('span', 'fill');
+    line.dataset.method = method;
+    bar.style.width = (100 * (count ?? 0) / max) + '%';
+    rail.setAttribute('aria-hidden', 'true');
+    rail.append(bar);
+    line.append(el('span', '', names[method]), rail, el('span', '', count == null ? '―' : count + unit));
+    group.append(line);
+  });
+  return group;
+}
+
 // 全条件に同じ目盛りを使う。登録対象外の「―」はゼロと区別する。
 function comparison(records) {
   const mode = records[0].run.config.mode;
@@ -56,19 +72,8 @@ function comparison(records) {
     const max = Math.max(1, ...records.flatMap(({ run }) => run.config.methods.map(m => run.rows[m][key] ?? 0)));
     body.replaceChildren();
     for (const { run, label } of records) {
-      const group = el('div', 'bar-group');
-      group.append(el('strong', '', label));
-      for (const method of run.config.methods) {
-        const count = run.rows[method][key];
-        const line = el('div', 'bar-line'), rail = el('span', 'rail'), bar = el('span', 'fill');
-        line.dataset.method = method;
-        bar.style.width = (100 * (count ?? 0) / max) + '%';
-        rail.setAttribute('aria-hidden', 'true');
-        rail.append(bar);
-        line.append(el('span', '', names[method]), rail, el('span', '', count == null ? '―' : count + (key === 'register' ? '件' : '回')));
-        group.append(line);
-      }
-      body.append(group);
+      body.append(barGroup(label, run.config.methods, run.config.methods.map(m => run.rows[m][key]), max,
+        key === 'register' ? '件' : '回'));
     }
     note.textContent = mode === 'search'
       ? '探索は調べた要素の数です。登録は表を作る準備で、「―」は登録が不要な手法です。'
@@ -84,6 +89,16 @@ function comparison(records) {
   return block;
 }
 
+export function explain(feedback, correct, verdict, text) {
+  const avatar = el('img');
+  avatar.alt = '';
+  avatar.src = new URL('./senpai/' + (correct ? 'resolved' : 'hint') + '.png', import.meta.url);
+  const comment = el('div');
+  comment.append(el('strong', '', 'パイソン先輩'), el('p', '', text));
+  feedback.dataset.correct = String(correct);
+  feedback.replaceChildren(el('strong', 'verdict', verdict), avatar, comment);
+}
+
 function reflection(task, book, notify, rows) {
   const box = el('fieldset', 'reflection-question');
   const feedback = el('div', 'discussion');
@@ -97,14 +112,7 @@ function reflection(task, book, notify, rows) {
   }, 'next');
   function show(index) {
     const correct = index === task.answer;
-    const avatar = el('img');
-    avatar.alt = '';
-    avatar.src = new URL('./senpai/' + (correct ? 'resolved' : 'hint') + '.png', import.meta.url);
-    const comment = el('div');
-    comment.append(el('strong', '', 'パイソン先輩'), el('p', '', task.explain(rows)));
-    feedback.dataset.correct = String(correct);
-    const verdict = correct ? '正解です。' : 'もう一度考えてみましょう。';
-    feedback.replaceChildren(el('strong', 'verdict', verdict), avatar, comment);
+    explain(feedback, correct, correct ? '正解です。' : 'もう一度考えてみましょう。', task.explain(rows));
     submit.disabled = true;
   }
   const saved = book.page(task).answer;
