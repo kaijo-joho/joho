@@ -216,7 +216,7 @@ try {
     assert.deepEqual(await badges.evaluateAll(nodes => [
       nodes.filter(node => node.textContent === '応用').length,
       nodes.filter(node => node.textContent === '発展').length
-    ]), marked?.counts ?? [0, unit.id === 'py47' ? 24 : unit.id === 'py46' ? 1 : 0], unit.id);
+    ]), marked?.counts ?? [0, unit.id === 'py47' ? 30 : unit.id === 'py46' ? 1 : 0], unit.id);
     if (marked) {
       const id = 'demo-' + unit.id + '-step-' + marked.id;
       await openPractice(unit.id, id);

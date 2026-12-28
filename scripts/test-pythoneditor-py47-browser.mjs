@@ -58,7 +58,7 @@ async function capture(name) {
 try {
   await page.goto(lesson + '?question=' + id('experiment'));
   await lab.locator('.p47-methods').waitFor();
-  assert.equal(await page.locator('#question-list .course-step-badge').count(), 24);
+  assert.equal(await page.locator('#question-list .course-step-badge').count(), 30);
   assert.equal(await page.locator('#course-tabs [role=tab]').count(), 1);
   assert.equal(await page.locator('#question-list details').count(), 6);
   assert.equal(await page.locator('#course-unit-menu a[aria-current=page]').getAttribute('href'), 'lesson-test-py47.html');
@@ -341,6 +341,125 @@ try {
   await versions.last().click();
   assert.equal(await getCode(), draft + '\n# retry');
   console.log('PASS 6組の変更と比較、12個の補足、作業版ごとの下書きと確認');
+  const experiments = [
+    ['find', 'target', [21, 2, 36], 1], ['stride', 'step', [1, 3, 6, 12], 2],
+    ['buckets', 'boxes', [1, 3, 5, 7, 9], 0], ['order', 'type', ['reversed', 'almost', 'ordered'], 2],
+    ['size', 'size', [4, 8, 16], 1], ['duplicates', 'type', ['ordered', 'repeated'], 0]
+  ];
+  const guided = lab.locator('.p47-checks');
+  const tabs = guided.getByRole('tab');
+  const result = lab.locator('.p47-discussion');
+  const history = lab.locator('.p47-history');
+  for (const [key, field, values, correct] of experiments) {
+    await step('experiment-' + key);
+    await guided.waitFor();
+    assert.equal(await tabs.count(), values.length + 1);
+    assert.ok(await tabs.nth(1).isDisabled());
+    assert.ok(await page.locator('#py21-mark-read').isHidden());
+    assert.ok(await page.locator('#py21-skip-step').isVisible());
+    if (key === 'find') {
+      await tabs.first().press('End');
+      await page.keyboard.press('Enter');
+      assert.equal(await lab.locator('.p47-recap').count(), 1);
+      assert.equal(await lab.getByRole('radio').count(), 0);
+      await click('① の実験へ');
+      await click('次へ');
+      await step('searches');
+      await step('experiment-find');
+      assert.equal(await lab.locator('.p47-line input').inputValue(), '1');
+    }
+    for (const [i, value] of values.entries()) {
+      if (i) {
+        await lab.locator('.p47-proceed button').click();
+        if (i === 1) {
+          await click('最後へ');
+          assert.equal(await lab.locator('.p47-run-status').getAttribute('data-match'), 'false');
+          assert.ok(await lab.locator('.p47-proceed button').isDisabled());
+        }
+        await select(field, value);
+      }
+      assert.equal(await lab.locator('.p47-form select').inputValue(), String(value));
+      await click('最後へ');
+      assert.equal(await tabs.nth(i).getAttribute('data-done'), 'true');
+      await fits();
+      if (key === 'stride' && i === 1) {
+        await page.reload();
+        await guided.waitFor();
+        assert.equal(await tabs.nth(1).getAttribute('aria-selected'), 'true');
+        assert.equal(await lab.locator('.p47-form select').inputValue(), '3');
+        assert.equal(await lab.locator('.p47-totals tbody tr td:first-of-type').textContent(), '―');
+        assert.equal(await lab.locator('.p47-totals tbody tr td:nth-of-type(2)').textContent(), '5');
+        await capture('guided');
+      }
+    }
+    assert.equal(await page.locator('#py21-skip-step').innerText(), '次のステップへ');
+    await click('まとめへ');
+    assert.equal(await lab.locator('.p47-bar-group').count(), values.length);
+    assert.ok(await lab.getByRole('button', { name: '解答を確認' }).isDisabled());
+    const options = lab.getByRole('radio');
+    await options.nth((correct + 1) % 3).check();
+    assert.ok(await result.isHidden());
+    await click('解答を確認');
+    assert.equal(await result.getAttribute('data-correct'), 'false');
+    await options.nth(correct).check();
+    assert.ok(await result.isHidden());
+    await click('解答を確認');
+    assert.equal(await result.getAttribute('data-correct'), 'true');
+    assert.match(await result.innerText(), /パイソン先輩/);
+    await result.locator('img').evaluate(img => img.decode());
+    if (key === 'stride') {
+      assert.deepEqual(await lab.locator('.p47-bar-line > span:last-child').allTextContents(), ['8回','5回','4回','9回']);
+      await capture('recap');
+    }
+    await select('metric', ['find', 'stride', 'buckets'].includes(key) ? 'register' : 'write');
+    if (key === 'find') assert.equal(await lab.locator('.p47-bar-line > span:last-child').nth(3).textContent(), '12件');
+    if (key === 'duplicates') {
+      assert.equal(await lab.locator('.p47-bar-line > span:last-child').last().textContent(), '16回');
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.evaluate(() => window.siteDisplaySettings.setPreferences({ theme: 'dark', textScale: 150 }, { persist: false }));
+      await fits();
+      await capture('recap-narrow');
+      await page.setViewportSize({ width: 1260, height: 850 });
+      await page.evaluate(() => window.siteDisplaySettings.setPreferences({ theme: 'light', textScale: 100 }, { persist: false }));
+    }
+    console.log('PASS 実験', key, values.length);
+  }
+  await page.reload();
+  await result.waitFor();
+  assert.equal(await result.getAttribute('data-correct'), 'true');
+  await history.locator('summary').click();
+  const records = history.locator('.p47-records li');
+  await records.first().waitFor();
+  assert.equal(await history.locator('.p47-bar-group').count(), 2);
+  await records.nth(1).getByRole('checkbox').uncheck();
+  assert.equal(await history.locator('.p47-bar-group').count(), 1);
+  const random = records.filter({ hasText: 'ランダム' }).first();
+  const array = await random.locator('.p47-record-values').textContent();
+  await random.getByRole('button', { name: /再実験/ }).click();
+  await lab.locator('.p47-mode').waitFor();
+  assert.equal(await lab.locator('.p47-origin').textContent(), '入力　' + array);
+  await click('最後へ');
+  await history.locator('summary').click();
+  assert.equal(await records.first().locator('.p47-record-values').textContent(), array);
+  const size = await records.count();
+  await records.first().getByText('削除', { exact: true }).click();
+  await click('キャンセル');
+  assert.equal(await records.count(), size);
+  await records.first().getByText('削除', { exact: true }).click();
+  await click('削除する');
+  assert.equal(await records.count(), size - 1);
+  await click('ソートの記録を全消去');
+  await click('削除する');
+  assert.equal(await records.count(), 0);
+  await click('サーチ');
+  assert.doesNotMatch(await history.locator('summary').innerText(), /　サーチ 0 /);
+  await step('experiment-order');
+  await result.waitFor();
+  assert.equal(await guided.locator('[data-done=true]').count(), 3);
+  await step('builtins');
+  assert.equal(await getCode(), draft + '\n# retry');
+  assert.ok(await mark.isVisible());
+  console.log('PASS 20条件・考察6問の復元、記録の比較と再実験、削除後も確認状況と作業版を保持');
   assert.deepEqual(errors, []);
   console.log('PASS 全6例の実行・出力・★、下書きの再読込とエディタ版への引き継ぎ');
 } finally {

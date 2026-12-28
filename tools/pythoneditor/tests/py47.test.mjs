@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { experiments, setup, resultFor } from '../py47-experiments.mjs';
+import { createNotebook, notebookKey } from '../py47-notebook.mjs';
 import { trace, searchNames, sortNames } from '../py47-traces.mjs';
 import { productionTestUnit } from '../production-test.mjs';
 import { productionTestConfig } from '../production-test-config.mjs';
@@ -200,4 +202,117 @@ test('旧シェルソート①は実際の1行出力を受理し、②へのコ�
       ...run, programStdout: sorted + '\n移動回数 0'
     }));
   }
+});
+
+function experimentResult(config) {
+  const traces = config.methods.map(name => [name, trace(name, config.input, config)]);
+  return resultFor(config, traces);
+}
+
+function labStorage() {
+  const data = new Map([['lesson', '既存の記録']]);
+  const store = { getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) };
+  return { data, store, load: () => createNotebook(() => store) };
+}
+
+test('実験6課題の20条件は最終コマの実測値を比較し、考察の選択と確認を別に復元する', () => {
+  const { load, data } = labStorage();
+  const expected = [
+    [[8,4,5,2],[1,3,2,1],[12,4,4,3]], [[8],[5],[4],[9]], [[8],[3],[2],[3],[1]],
+    [[28,22],[8,18],[7,17]], [[6,10,4],[28,24,12],[120,58,32]], [[12,0],[17,0]]
+  ];
+  assert.equal(experiments.length, 6);
+  const book = load();
+  for (const [index, task] of experiments.entries()) {
+    assert.equal(book.progress(task), 0);
+    const rows = task.values.map((value, i) => {
+      const run = experimentResult(setup(task, value));
+      assert.deepEqual(task.methods.map(k => run.rows[k].compare), expected[index][i]);
+      if (run.rows.hash) assert.equal(run.rows.hash.register, 12);
+      if (run.rows.count) assert.equal(run.rows.count.write, 16);
+      assert.ok(book.attempt(task, i, value, 10, run));
+      assert.equal(load().progress(task), i + 1);
+      return run.rows;
+    });
+    assert.doesNotMatch(task.explain(rows), /undefined|NaN/);
+    assert.equal(task.answer, [1,2,0,2,1,0][index]);
+    book.select(task, task.values.length);
+    for (const checked of [false, true]) {
+      book.answer(task, task.answer, checked);
+      assert.deepEqual(load().page(task).answer, { choice: task.answer, checked });
+      assert.equal(load().page(task).index, task.values.length);
+    }
+  }
+  assert.equal(data.get('lesson'), '既存の記録');
+});
+
+test('課題の未完了・条件違いは確認に数えず、再試行でも確認済みの実測値を保持する', () => {
+  const { load } = labStorage(), book = load(), task = experiments[1];
+  const run = experimentResult(setup(task, 3));
+  assert.equal(book.attempt(task, 1, 3, 8), false);
+  assert.equal(book.history('search').length, 0);
+  assert.equal(load().page(task).checks[1].frame, 8);
+  assert.equal(book.attempt(task, 0, 3, 10, run), false);
+  assert.equal(book.attempt(task, 0, 1, 10, run), false);
+  assert.equal(book.progress(task), 0);
+  assert.ok(book.attempt(task, 1, 3, 10, run));
+  book.attempt(task, 1, 6, 0);
+  assert.equal(load().page(task).checks[1].value, 6);
+  assert.deepEqual(load().page(task).checks[1].result, run);
+  book.remove('search');
+  assert.equal(load().history('search').length, 0);
+  assert.equal(load().progress(task), 1);
+});
+
+test('サーチとソート各20件。配列を含めて重複を除き、再実験の登録・個別削除・全消去は種別ごと', () => {
+  const { load } = labStorage(), book = load();
+  for (let i = 0; i < 23; i++) {
+    const search = setup(experiments[0], i);
+    const sort = { ...setup(experiments[3], 'ordered'), type: 'random', input: [1 + i % 8, 1 + Math.floor(i / 8), 4] };
+    for (const config of [search, sort]) {
+      book.experiment(config, experimentResult(config));
+      book.experiment(config, experimentResult(config));
+    }
+  }
+  for (const mode of ['search', 'sort']) assert.equal(load().history(mode).length, 20);
+  assert.equal(book.history('search').at(-1).config.target, 3);
+  const old = book.history('sort').at(-1);
+  book.experiment(old.config);
+  assert.deepEqual(load().free('sort'), old.config);
+  assert.notDeepEqual(load().history('sort')[0], old);
+  book.experiment(old.config, old);
+  assert.deepEqual(load().history('sort')[0], old);
+  book.remove('sort', old);
+  assert.equal(load().history('sort').length, 19);
+  book.remove('search');
+  assert.equal(load().history('sort').length, 19);
+  assert.equal(load().history('search').length, 0);
+});
+
+test('実験記録の破損・別タブの更新・容量不足でも既存の記録を上書きしない', () => {
+  const { load, data, store } = labStorage();
+  const a = load(), b = load(), task = experiments[0], run = experimentResult(setup(task, 21));
+  a.attempt(task, 0, 21, 9, run);
+  const previous = data.get(notebookKey);
+  b.select(task, 1);
+  assert.match(b.warning(), /別のタブ/);
+  assert.equal(b.retryable(), false);
+  assert.equal(data.get(notebookKey), previous);
+  const write = store.setItem;
+  store.setItem = () => { throw Error('full'); };
+  a.select(task, 1);
+  assert.equal(a.retryable(), true);
+  assert.equal(data.get(notebookKey), previous);
+  store.setItem = write;
+  a.retry();
+  assert.equal(a.warning(), '');
+  assert.equal(load().page(task).index, 1);
+  for (const invalid of ['{', previous.replace('"linear"', '"other"'), previous.replace('"compare":8', '"compare":-1')]) {
+    data.set(notebookKey, invalid);
+    const broken = load();
+    assert.match(broken.warning(), /読み込めません/);
+    broken.select(task, 1);
+    assert.equal(data.get(notebookKey), invalid);
+  }
+  assert.equal(data.get('lesson'), '既存の記録');
 });

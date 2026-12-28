@@ -1,7 +1,7 @@
 import { previousExerciseSet, hasPreviousExerciseSet, productionTestExerciseRevision, productionTestLessonPage, productionTestLocation,
-  productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=py47-checks-1228';
+  productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=py47-lab3-1228';
 import { CourseActivities, lessonReviewParent } from './course-activities.mjs?v=study-1228';
-import { courseStepId, referenceParent, createCourseStepBadge } from './course-lesson.mjs?v=py47-checks-1228';
+import { courseStepId, referenceParent, createCourseStepBadge } from './course-lesson.mjs?v=py47-lab3-1228';
 import { questionKey } from './core.mjs';
 
 const $ = id => document.getElementById(id);
@@ -891,7 +891,7 @@ export class ProductionCourse {
     const items = (set, tab, steps = this.steps(set)) => steps.map(q => {
       const activity = q.activity;
       const kind = activity ? (Array.isArray(activity.questions) ? '読む例題' : '実行する例題')
-        : tab === 'lesson' ? (q.kind === 'explanation' ? '解説' : '例文練習') : '';
+        : tab === 'lesson' ? (this.host.isExperiment?.(q) ? '実験' : q.kind === 'explanation' ? '解説' : '例文練習') : '';
       return {
         label: q.title, kind,
         difficulty: tab === 'lesson' && !referenceParent(q.questionId) && this.host.lessonDifficulty(q),

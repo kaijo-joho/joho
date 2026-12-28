@@ -23,9 +23,9 @@ import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAG
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { previousExerciseSet, hasPreviousExerciseSet, productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
-  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=py47-checks-1228';
+  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=py47-lab3-1228';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=py47-checks-1228';
+import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=py47-lab3-1228';
 import { operatorSpacingTip } from './example-spacing.mjs?v=practice-input1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
@@ -598,16 +598,20 @@ function exampleCleared(q) {
 function isLessonSet(set) {
   return py21Mode || set?.setId === PY21_DEMO_SET || !!sourceLesson && set?.setId === sourceLesson.set.setId;
 }
+function isExperiment(q) { return !!sourceLesson?.step(q)?.task; }
 function explanationRead(q) {
+  const step = sourceLesson?.step(q);
+  if (step?.task) return step.experimentProgress === step.task.values.length;
   if (demoRead[questionKey(q)]?.answer === 'read') return true;
   // 4-7はブラウザ内の旧「手順」「デモ」も統合後の1項目として表示する。
-  return sourceLesson?.step(q)?.previousReadingKeys?.some(key => demoRead[key]?.answer === 'read') ?? false;
+  return step?.previousReadingKeys?.some(key => demoRead[key]?.answer === 'read') ?? false;
 }
 function demoProgressLabels(set) {
   const examples = set.questions.filter(isExampleStep);
   const practice = examples.filter(q => !referenceParent(q.questionId));
   const references = examples.filter(q => referenceParent(q.questionId));
-  const explanations = set.questions.filter(q => q.kind === 'explanation');
+  const experiments = set.questions.filter(q => isExperiment(q));
+  const explanations = set.questions.filter(q => q.kind === 'explanation' && !isExperiment(q));
   // 統合前の既読記録も保持し、教員集計と同じ単位で数える。
   const prior = (sourceLesson?.priorReadings ?? []).filter(q => !sourceLesson.step(q)?.localAlias);
   const covered = prior.filter(q => {
@@ -618,7 +622,8 @@ function demoProgressLabels(set) {
   return {
     practice: `例文練習 ${practice.filter(exampleCleared).length} / ${practice.length} クリア` +
       (references.length ? `　以前の例文 ★${references.filter(exampleCleared).length}/${references.length}` : ''),
-    reading: `解説 ${explanations.filter(explanationRead).length + covered.length} / ${explanations.length + prior.length} 確認済み`
+    reading: `解説 ${explanations.filter(explanationRead).length + covered.length} / ${explanations.length + prior.length} 確認済み` +
+      (experiments.length ? '　実験 ' + experiments.filter(explanationRead).length + ' / ' + experiments.length + ' 完了' : '')
   };
 }
 function adjacentQuestion(offset) {
@@ -649,6 +654,12 @@ function checkStar(passed) {
   return star;
 }
 function renderStepStatus(element, q) {
+  if (isExperiment(q)) {
+    const step = sourceLesson.step(q);
+    element.textContent = '実験 ' + (explanationRead(q) ? '✓ ' : '○ ') +
+      step.experimentProgress + ' / ' + step.task.values.length + ' 確認済み';
+    return;
+  }
   const explanation = q.kind === 'explanation';
   const checks = explanation ? [explanationRead(q)] : exampleChecks(q).map(test => test.passed);
   const count = checks.filter(Boolean).length;
@@ -1021,6 +1032,14 @@ function renderExplanationAction(next) {
   const button = $('py21-mark-read');
   const read = explanationRead(question);
   const skip = $('py21-skip-step');
+  const experiment = isExperiment(question);
+  button.hidden = experiment;
+  skip.textContent = experiment && read ? '次のステップへ' : 'スキップして次へ';
+  if (experiment) {
+    skip.hidden = !next;
+    skip.disabled = false;
+    return;
+  }
   skip.hidden = read || !next || !isOptionalLessonStep(question);
   skip.disabled = markingRead;
   button.disabled = !(sourceLesson || demoMaterial) || markingRead || (read && !next);
@@ -1153,7 +1172,7 @@ function moveToStep(target) {
 }
 async function markExplanationRead() {
   const step = question;
-  if (trialSuspended || markingRead || !(sourceLesson || demoMaterial) || step?.kind !== 'explanation' || !lessonStep(step)) return;
+  if (trialSuspended || markingRead || !(sourceLesson || demoMaterial) || step?.kind !== 'explanation' || isExperiment(step) || !lessonStep(step)) return;
   const journal = currentJournalStore();
   markingRead = true;
   renderExplanationAction(adjacentQuestion(1));
@@ -1595,6 +1614,9 @@ function renderCourseQuestionWork() {
       if (!code || journalOnly || (cloudState === 'saved' && state !== 'saved')) cloudState = state;
     }
   }
+  const experimentStatus = sourceLesson?.step(q)?.experimentStatus;
+  if (experimentStatus === 'warning') browser = ['実験の記録を確認', 'warning'];
+  else if (experimentStatus === 'saved' && browser[1] !== 'warning') browser = ['実験を保存済み', 'success'];
   const needsJournal = explanation || q.kind === 'confirmation' || journalOnly;
   const cloudUnavailable = connected && (!canSync && !journalOnly || needsJournal && drafts.confirmationUnavailable);
   const cloud = !productionTestSchool ? null
@@ -2169,6 +2191,7 @@ function courseSenpaiGuide() {
   }
   if (!question || !course.canEdit) return null;
   if (question.kind === 'explanation') {
+    if (isExperiment(question)) return action('experiment', '条件を一つずつ試そう。「まとめ」で実験の結果を比べられるよ。');
     if (loopPractice) return action('loop-example', '同じ数が表示され続けるときと、1から5までで終わるときの違いを見てみよう。');
     return study(control('read', '解説を読んだら、次へ進もう。', 'py21-mark-read', '確認ボタンへ', 'normal', true), 'read');
   }
@@ -3084,6 +3107,10 @@ function initDemoConfirmationStore() {
 }
 function courseQuestionProgress(q, tab) {
   if (tab === 'lesson') {
+    if (isExperiment(q)) {
+      const step = sourceLesson.step(q);
+      return step.experimentProgress + ' / ' + step.task.values.length + ' 確認済み';
+    }
     if (!isExampleStep(q)) return stateLabel(q);
     const checks = exampleChecks(q);
     return '動作確認 ★' + checks.filter(check => check.passed).length + '/' + checks.length;
@@ -3483,6 +3510,10 @@ async function init() {
     else selectPracticeCheck(next);
   });
   $('py21-mark-read').addEventListener('click', markExplanationRead);
+  $('py21-lesson-material').addEventListener('py47-progress', updateProgress);
+  $('py21-lesson-material').addEventListener('py47-replay', () => {
+    if (isExperiment(question)) moveToStep(selectedSet.questions.find(q => q.questionId === 'demo-py47-experiment'));
+  });
   $('py21-skip-step').addEventListener('click', () => moveToStep(adjacentQuestion(1)));
   $('py21-lesson-retry').addEventListener('click', requestLessonMaterial);
   $('list-toggle').addEventListener('click', () => { closeSetPicker();const hidden = !$('question-nav').hidden; $('question-nav').hidden = hidden; document.querySelector('.layout').classList.toggle('nav-hidden',hidden); $('list-toggle').setAttribute('aria-expanded',String(!hidden)); closeMenus(); });
@@ -3535,7 +3566,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry, assessment] = await Promise.all([
-        import('./production-course.mjs?v=py47-checks-1228'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
+        import('./production-course.mjs?v=py47-lab3-1228'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
         import('./local-assessment.mjs?v=credit-1228')
       ]);
       studyResults = assessment.studyResults;
@@ -3571,6 +3602,7 @@ async function init() {
         leaveQuestion: leaveCourseQuestion,
         questionProgress: courseQuestionProgress,
         lessonDifficulty: q => lessonStep(q)?.difficulty,
+        isExperiment,
         exerciseRating: set => cloudPanel.connected && !trialSuspended ? setRating(set, ratingFor) : null,
         readingCheck: (item, index, confirmed = false) => {
           // 公開例題の保存先は維持する。配付された例題の確認印は接続中の本人の領域だけに残す。

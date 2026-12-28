@@ -35,7 +35,7 @@
 .p47-choice select { width: auto; font-weight: 400; }
 .p47-controls { justify-content: center; gap: .4em; }
 .p47-controls > .flow-procedure-label { flex-basis: 100%; }
-.p47-experiment { display: grid; gap: .9em; min-width: 0; }
+.p47-experiment { min-width: 0; }
 .p47-line { flex-wrap: nowrap; width: 100%; }
 .p47-line input {
   min-width: 0;
@@ -192,10 +192,10 @@
 .p47-race .p47-vars { font-size: .9em; }
 .p47-task { color: var(--info-text); }
 .p47-results { min-width: 0; overflow: auto; }
-#py21-lesson-material .p47-totals { display: table; font-size: .94em; }
-#py21-lesson-material .p47-totals caption { text-align: left; font-weight: 650; margin-bottom: .55em; }
-#py21-lesson-material .p47-totals :is(th, td) { text-align: end; padding: .45em; white-space: nowrap; }
-#py21-lesson-material .p47-totals th:first-child { text-align: start; background: var(--hover); }
+#py21-lesson-material :is(.p47-totals,.p47-summary-table) { display: table; font-size: .94em; }
+#py21-lesson-material :is(.p47-totals,.p47-summary-table) caption { text-align: left; font-weight: 650; margin-bottom: .55em; }
+#py21-lesson-material :is(.p47-totals,.p47-summary-table) :is(th, td) { text-align: end; padding: .45em; white-space: nowrap; }
+#py21-lesson-material :is(.p47-totals,.p47-summary-table) th:first-child { text-align: start; background: var(--hover); }
 @container py47 (min-width: 735px) {
   .p47-layout:has(.p47-chart) { grid-template-columns: minmax(0, 1fr) minmax(320px, 44%); }
   .p47-layout:has(.p47-chart) .p47-screen { position: sticky; top: calc(var(--course-header-height, 90px) + 1em); }
@@ -216,4 +216,120 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .p47-node :is(rect, polygon), .p47-edge { transition: fill .15s, stroke .15s, color .15s; }
+}
+
+/* 第6節の課題、実験ノート、比較グラフ */
+.p47-lab :is([hidden], .p47-run-status:empty, .p47-discussion:empty) { display: none; }
+.p47-lab :is(.p47-checks, .p47-form) {
+  scroll-margin-block-start: calc(var(--course-header-height, 90px) + 12px);
+}
+.p47-checks {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+}
+.p47-checks [role="tab"] {
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  font-weight: 650;
+  min-height: 44px;
+}
+.p47-checks [data-done="true"] { color: var(--success-text); }
+.p47-checks [aria-selected="true"] { color: var(--info-text); border-color: var(--accent); background: var(--accent-soft); }
+.p47-experiment, .p47-recap, .p47-report, .p47-bars, .p47-history-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .85em;
+}
+.p47-lab :is(.p47-task, .p47-hint, .p47-discussion p, .p47-report h4) { margin: 0; }
+.p47-lab :is(.p47-task, .p47-run-status) { font-weight: 650; }
+.p47-edit .p47-choice, .p47-run-status[data-match="false"], .p47-storage-error {
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-line);
+  color: var(--warning-text);
+  border-radius: .55em;
+  padding: .4em .65em;
+}
+.p47-run-status { color: var(--success-text); }
+.p47-storage-error button { margin: .35em; }
+.p47-guide, .p47-history { border-top: 1px solid var(--line); }
+.p47-lab :is(.p47-guide,.p47-history) > summary { padding-block: .65em; min-height: 44px; cursor: pointer; font-weight: 650; }
+.p47-report-head, .p47-confirm { display: flex; flex-wrap: wrap; gap: .6em; align-items: center; }
+.p47-report-head { justify-content: space-between; }
+.p47-bar-group { padding: .75em; background: var(--hover); border-radius: .6em; }
+.p47-bar-group strong { display: block; margin-bottom: .3em; }
+.p47-bar-line {
+  display: grid;
+  grid-template-columns: minmax(0, 5em) minmax(0, 1fr) 4em;
+  gap: .6em;
+  align-items: center;
+  line-height: 1.75;
+}
+.p47-bar-line span:last-child { text-align: right; }
+.p47-rail, .p47-fill { display: block; height: .8em; border-radius: .22em; }
+.p47-rail { background: var(--panel); }
+.p47-fill { background: var(--accent); }
+.p47-bar-line:is([data-method="hash"], [data-method="binary"], [data-method="shell"], [data-method="count"], [data-method="quick"]) .p47-fill { background: var(--success-text); }
+.p47-reflection-question {
+  border: 1px solid var(--line);
+  border-radius: .65em;
+  min-inline-size: 0;
+  padding: .8em;
+  margin: 0;
+}
+.p47-reflection-question legend { font-weight: 650; padding: 0 .4em; }
+.p47-reflection-question label, .p47-records label {
+  display: flex;
+  gap: .7em;
+  align-items: start;
+  min-height: 44px;
+  padding: .65em;
+  cursor: pointer;
+}
+.p47-reflection-question label {
+  margin-bottom: .6em;
+  border-radius: .55em;
+  border: 1px solid var(--line);
+}
+.p47-reflection-question label:has(:checked) { background: var(--accent-soft); border-color: var(--info-line); }
+.p47-lab :is(.p47-reflection-question,.p47-records) input {
+  appearance: auto;
+  width: 1.15em;
+  height: 1.15em;
+  min-height: 0;
+  flex: none;
+  margin: .2em 0 0;
+  accent-color: var(--accent);
+}
+.p47-discussion {
+  display: grid;
+  grid-template-columns: 2.7em minmax(0, 1fr);
+  gap: .6em;
+  margin-top: .75em;
+}
+.p47-verdict { grid-column: 1 / -1; color: var(--warning-text); }
+.p47-discussion[data-correct="true"] .p47-verdict { color: var(--success-text); }
+.p47-discussion img { width: 100%; border-radius: 50%; background: var(--accent-soft); }
+.p47-discussion div { padding: .8em; border-radius: .2em .85em .85em; background: var(--hover); }
+#py21-lesson-material .p47-records { margin: 0; padding: 0; list-style: none; }
+.p47-records li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: .5em;
+  padding-block: .45em;
+  border-bottom: 1px solid var(--line);
+}
+.p47-records label > span { display: grid; gap: .1em; overflow-wrap: anywhere; }
+.p47-record-values { font: .87em/1.55 var(--font-code); color: var(--muted); }
+.p47-confirm { grid-column: 1 / -1; }
+.p47-lab .p47-confirm button:last-child { color: var(--warning-text); }
+@container py47 (max-width: 32em) {
+  .p47-records li { grid-template-columns: 1fr 1fr; }
+  .p47-records label { grid-column: 1 / -1; padding: .25em; }
+  .p47-checks [role="tab"] { padding-inline: .45em; }
+  .p47-bar-line { font-size: .9em; gap: .25em; }
 }

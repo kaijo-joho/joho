@@ -1,3 +1,5 @@
+import { experiments } from './py47-experiments.mjs?v=py47-lab3-1228';
+import { createNotebook } from './py47-notebook.mjs?v=py47-lab3-1228';
 import { typesetLessonMath } from './course-math.mjs?v=py47-stage1-1228';
 import { createProcedure } from './course-procedure.mjs?v=py47-stage1-1228';
 import { questionKey } from './core.mjs';
@@ -73,11 +75,11 @@ const sorts = [
 let labAssets;
 function loadLab() {
   return labAssets ??= Promise.all([
-    import('./py47-lab.mjs?v=py47-checks-1228'),
+    import('./py47-lab.mjs?v=py47-lab3-1228'),
     new Promise((resolve, reject) => {
       const link = document.createElement('link');
       link.rel = 'stylesheet';
-      link.href = new URL('./py47-lab.css?v=py47-stage1-1228', import.meta.url).href;
+      link.href = new URL('./py47-lab.css?v=py47-lab3-1228', import.meta.url).href;
       link.onload = resolve;
       link.onerror = reject;
       document.head.append(link);
@@ -88,7 +90,8 @@ function loadLab() {
 export function createPy47Lesson(unit, renderBlocks) {
   const setId = 'demo-py47', version = setId + '-v1';
   const questions = [], groups = [], steps = new Map(), priorReadings = [];
-  const panels = new Map();
+  const panels = new Map(), book = createNotebook();
+  let pendingReplay;
   let currentPanel;
   // 1手法につき1つの再生状態を持ち、導入とフローチャートで同じ配列・コマを使う。
   function attachLab(step, fragment) {
@@ -105,12 +108,16 @@ export function createPy47Lesson(unit, renderBlocks) {
     fragment.append(host);
     loadLab().then(([module]) => {
       if (!host.isConnected) return;
-      const key = name ?? lab;
-      const panel = panels.get(key) ?? module.createLab(name);
+      const key = step.task?.id ?? name ?? lab;
+      const panel = panels.get(key) ?? module.createLab(name, step.task, book, config => {
+        pendingReplay = config;
+        panels.get(key).root.dispatchEvent(new CustomEvent('py47-replay', { bubbles: true }));
+      });
       panels.set(key, panel);
       currentPanel = panel;
       host.replaceChildren(panel.root);
-      panel.show(step.procedure);
+      panel.show(step.procedure, lab === 'experiment' ? pendingReplay : undefined);
+      if (lab === 'experiment') pendingReplay = undefined;
     }).catch(() => {
       host.textContent = '図を読み込めませんでした。通信を確認して、このステップを開き直してください。';
       host.setAttribute('role', 'status');
@@ -118,7 +125,7 @@ export function createPy47Lesson(unit, renderBlocks) {
     });
   }
 
-  function add(id, title, blocks, { item, lab, name, previous } = {}) {
+  function add(id, title, blocks, { item, lab, name, previous, task } = {}) {
     const practice = item && py47Practice(name ?? id, item);
     const question = {
       questionId: setId + '-' + id, version, title, kind: item ? 'code' : 'explanation',
@@ -135,7 +142,9 @@ export function createPy47Lesson(unit, renderBlocks) {
       previousReadingKeys.push(questionKey(prior));
       steps.set(questionKey(prior), { question: prior, localAlias: true });
     }
-    steps.set(questionKey(question), { question, previousReadingKeys, difficulty: unit.difficulty, blocks, name, lab, prefilled: !!item,
+    steps.set(questionKey(question), { question, previousReadingKeys, difficulty: unit.difficulty, blocks, name, lab, task, prefilled: !!item,
+      get experimentStatus() { return task || lab === 'experiment' ? book.status(task) : undefined; },
+      get experimentProgress() { return task ? book.progress(task) : undefined; },
       practice, modelCode: item?.code, expectedStdout: item?.output,
       // 配付済みの書き方でも見本の実行として扱う。保存コード自体は変更しない。
       previousModelCode: practice?.previousModelCode });
@@ -145,7 +154,7 @@ export function createPy47Lesson(unit, renderBlocks) {
     groups.push({ title: '(' + (groups.length + 1) + ') ' + item.title, ids: [] });
     const intro = paragraphs(item.intro, item.example, item.demo);
     if (name === 'jump') {
-      intro.unshift(element('p', 'この単元はすべて発展です。興味のある手法から選べます。第6節では、同じデータで既習の手法とも比べられます。例文練習は①で見本を実行すると★が付きます。②で条件を変えると、まとめで結果を比べられます。下書きと記録はこのブラウザに保存します。'));
+      intro.unshift(element('p', 'この単元はすべて発展です。興味のある手法から選べます。第6節では、同じデータで既習の手法とも比べられます。実験課題の✓は★に含めません。例文練習は①で見本を実行すると★が付きます。②で条件を変えると、まとめで結果を比べられます。下書きと記録はこのブラウザに保存します。'));
     }
     add(name + '-intro', item.title + 'とは', intro, { lab: 'demo', name, previous: 'demo' });
     const flow = paragraphs('「次へ」で進むと、今の手順と図の処理が一緒に強調されます。ひし形では、どちらに進むかを予想してみましょう。');
@@ -157,16 +166,25 @@ export function createPy47Lesson(unit, renderBlocks) {
   groups.push({ title: '(6) アルゴリズムの比較', ids: [] });
   add('searches', 'サーチの比較', [
     element('p', '1回だけ調べる場合と、同じ名簿から何度も調べる場合で、先に準備に時間をかける価値はどう変わるでしょうか。'),
+    element('p', '実験①〜③では、指定された条件を一つずつ試します。最後まで進むと○が✓に変わり、「まとめ」で結果を比較できます。記録と考察の解答はこのブラウザに残り、提出や採点はありません。'),
     table(['手法', '準備', '探索の仕組み', '利用場面の例'], searches),
     element('p', '同じ値が複数あるとき、通常の二分探索で最初に見つかった位置は、最も左の位置とは限りません。比較実験では、値が重複しない昇順の配列を使います。')
   ]);
+  function addTasks(mode) {
+    experiments.forEach((task, i) => {
+      if (task.mode === mode) add('experiment-' + task.id, '実験' + '①②③④⑤⑥'[i] + ' ' + task.title,
+        paragraphs(task.prompt), { lab: 'guided', task });
+    });
+  }
+  addTasks('search');
   add('sorts', 'ソートの比較', [
     element('p', '値の並び、値の範囲、追加で使える記憶領域に注目して比べます。n は要素数、k は 0 から最大値までの種類数です。'),
     table(['手法', '着目する操作', '平均', '最悪'], sorts),
     element('p', 'O は要素数が増えたときの処理時間の増え方の目安です。平均は異なる値の並び方が等確率の場合を考えています。バブルソートは途中で打ち切らない版です。'),
     element('p', '計算量が同じでも、どのデータで何回比較し、何回書き込むかは違います。次の実験で、整列済みと逆順を比べましょう。')
   ]);
-  add('experiment', '処理回数の比較実験', paragraphs('同じデータを使って比べます。先にどの方法が少ない回数で済むか予想し、条件を変えて確かめましょう。'), { lab: 'experiment' });
+  addTasks('sort');
+  add('experiment', '自由実験', paragraphs('手法と条件を選び、同じデータで比べましょう。最後まで進めると、実験の記録に残ります。記録を選ぶとグラフで比較でき、「再実験」で同じ配列を使えます。'), { lab: 'experiment' });
   add('builtins', builtins.title, program(builtins), { item: builtins });
   return {
     set: { setId, title: unit.title, questions }, groups, priorReadings,
