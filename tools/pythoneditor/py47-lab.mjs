@@ -1,4 +1,5 @@
-import { createFlow } from './py47-flow.mjs?v=sort-1227';
+import { createFlow, frameProcedure } from './py47-flow.mjs?v=py47-stage1-1228';
+import { highlightProcedure } from './course-procedure.mjs?v=py47-stage1-1228';
 import { trace, searchNames, sortNames } from './py47-traces.mjs?v=py47-1';
 import { examples } from './py47-content.mjs?v=sort-1227';
 
@@ -9,7 +10,7 @@ const samples = {
   merge: [8, 3, 6, 1],
   count: [3, 1, 3, 0, 1, 3]
 };
-// 導入・プログラム用の短い見本も「配列」から選び直せる。
+// 最初は例文と同じ配列。従来の8要素の配列も選べる。
 const initialSort = {
   merge: [8, 3, 6, 1, 7, 4, 2, 5],
   count: [3, 1, 3, 0, 1, 3, 0, 1]
@@ -156,24 +157,6 @@ function diagram(name, s, input, compact) {
   return body;
 }
 
-function introduction(name) {
-  const input = samples[name];
-  const frames = trace(name, input, { target: name === 'hash' ? 32 : 21, boxes: 5, step: 3 });
-  const first = { jump: 'hit', hash: 'lookup', shell: 'check', merge: 'both', count: 'done' }[name];
-  const scene = frames.find(s => s.node === first && (name !== 'merge' || s.depth === 0));
-  const preview = el('div', 'preview');
-  if (name === 'jump') {
-    const visited = frames.filter(s => s.node === 'edge').map(s => s.marks.end);
-    preview.append(el('strong', 'caption', '区間の末尾を調べる　7 → 14 → 25'),
-      plot(input, 35, { active: visited, marks: { '①': 2, '②': 5, '③': 8 } }),
-      el('p', 'hint', '末尾が 25 の区間に戻る　18 → 21（添字 7）'));
-  } else {
-    const hint = name === 'hash' ? '箱には、登録した添字が指す値を表示しています。' : scene.message;
-    preview.append(diagram(name, scene, input, false), el('p', 'hint', hint));
-  }
-  return preview;
-}
-
 function player(root, draw) {
   let index = 0, end = 0, timer;
   const controls = el('div', 'controls');
@@ -204,7 +187,7 @@ function player(root, draw) {
   function paint(n) {
     index = Math.max(0, Math.min(n, end));
     progress.value = index;
-    position.textContent = (index + 1) + ' / ' + (end + 1);
+    position.textContent = (index + 1) + ' / ' + (end + 1) + ' コマ';
     progress.setAttribute('aria-valuetext', position.textContent);
     restart.disabled = back.disabled = index === 0;
     finish.disabled = next.disabled = index === end;
@@ -216,7 +199,7 @@ function player(root, draw) {
   line.append(progress, position);
   controls.append(line, restart, back, play, next, finish);
   root.append(controls);
-  return { move, reset(length) { end = length - 1; progress.max = end; move(0); } };
+  return { move, pause, redraw: () => paint(index), reset(length) { end = length - 1; progress.max = end; move(0); } };
 }
 
 function settings(form, name, update) {
@@ -228,9 +211,9 @@ function settings(form, name, update) {
     if (name === 'jump') inputs.step = select('step', '間隔', 1, 12, 3);
     if (name === 'hash') inputs.boxes = select('boxes', '箱の個数', 1, 9, 5);
   } else {
-    const presets = initialSort[name] ? { initial: '初期配列', sample: '見本（' + samples[name].length + '個）' } : { sample: '見本' };
+    const presets = initialSort[name] ? { sample: '見本（' + samples[name].length + '個）', initial: '8個の配列' } : { sample: '見本' };
     const fixed = () => ({ initial: initialSort[name], sample: samples[name] })[inputs.type.value];
-    inputs.type = choice(form, 'type', '配列', { ...presets, ...distributions }, initialSort[name] ? 'initial' : 'sample', update);
+    inputs.type = choice(form, 'type', '配列', { ...presets, ...distributions }, 'sample', update);
     inputs.size = select('size', '要素数', 2, maxSize, fixed().length);
     inputs.size.onchange = () => {
       if (fixed()) inputs.type.value = 'random';
@@ -244,24 +227,31 @@ function settings(form, name, update) {
   return () => Object.fromEntries(Object.entries(inputs).map(([key, node]) => [key, key === 'type' ? node.value : Number(node.value)]));
 }
 
-function demonstration(kind, name, root) {
+function demonstration(name, root) {
   const form = el('div', 'form');
   const content = el('div', 'layout');
   const screen = el('div', 'screen');
   const visual = el('div', 'visual');
   const note = el('div', 'message');
   note.setAttribute('role', 'status');
-  const flow = kind === 'flow' && createFlow(name);
+  const label = document.createElement('strong');
+  label.className = 'flow-procedure-label';
+  label.hidden = true;
+  label.setAttribute('role', 'status');
+  let flow, procedure;
   content.append(screen);
-  if (flow) content.append(flow.pane);
   root.append(form, content);
   let input, frames;
   const control = player(screen, n => {
     const s = frames[n];
     visual.replaceChildren(stats(name, s), diagram(name, s, input, false));
     note.textContent = s.message;
-    flow?.show?.(s, frames[n + 1]);
+    if (procedure) {
+      highlightProcedure(procedure, label, frameProcedure(name, frames, n));
+      flow.show(s, frames[n + 1]);
+    }
   });
+  screen.querySelector('.p47-controls').prepend(label);
   screen.append(visual, note);
   const read = settings(form, name, refresh);
   if (name === 'hash') form.append(button('登録後へ', () => control.move(frames.findIndex(s => s.node === 'lookup'))));
@@ -277,6 +267,22 @@ function demonstration(kind, name, root) {
     control.reset(frames.length);
   }
   refresh();
+  return {
+    pause: control.pause,
+    show(details) {
+      procedure = details;
+      root.dataset.lab = details ? 'flow' : 'demo';
+      root.setAttribute('aria-label', examples[name].title + (details ? 'のフローチャートと配列デモ' : 'の配列デモ'));
+      if (details) {
+        flow ??= createFlow(name);
+        content.append(flow.pane);
+        control.redraw();
+      } else {
+        flow?.pane.remove();
+        label.hidden = true;
+      }
+    }
+  };
 }
 
 const countGuide = '比較は整列のために値の大小を比べた回数、交換は異なる位置を入れ替えた回数、移動は挿入のために値をずらした回数です。書込は、交換の2か所、移動・挿入、結合用リストへの追加と書き戻し、個数の更新と結果への追加を数えます。初期化、最大値の確認、一時変数への代入は除きます。';
@@ -308,6 +314,29 @@ function totals(names, series, search) {
 
 function experiment(root) {
   const mode = el('div', 'mode');
+  const sortTab = button('ソート', () => select(false));
+  const searchTab = button('サーチ', () => select(true));
+  mode.append(sortTab, searchTab);
+  root.append(mode);
+  const panels = new Map();
+  let active;
+  function select(search) {
+    const panel = panels.get(search) ?? comparison(search);
+    if (panel === active) return;
+    panels.set(search, panel);
+    active?.pause();
+    active?.root.remove();
+    active = panel;
+    searchTab.setAttribute('aria-pressed', String(search));
+    sortTab.setAttribute('aria-pressed', String(!search));
+    root.append(active.root);
+  }
+  select(false);
+  return { pause: () => active.pause(), show() {} };
+}
+
+function comparison(search) {
+  const root = el('div', 'experiment');
   const form = el('div', 'form');
   const list = el('div', 'methods');
   list.setAttribute('role', 'group');
@@ -317,8 +346,9 @@ function experiment(root) {
   const origin = el('div', 'origin');
   const charts = el('div', 'charts');
   const results = el('div', 'results');
-  root.append(mode, task, form, list, origin);
-  let search = false, input, series, options, names;
+  root.append(task, form, list, origin);
+  const names = search ? searchNames : sortNames;
+  let input, series, options;
   const control = player(root, index => {
     charts.replaceChildren();
     for (const [name, frames] of series) {
@@ -333,9 +363,6 @@ function experiment(root) {
     }
     results.hidden = series.some(([, frames]) => index < frames.length - 1);
   });
-  const sortTab = button('ソート', () => setup(false));
-  const searchTab = button('サーチ', () => setup(true));
-  mode.append(sortTab, searchTab);
   root.append(charts, results, el('p', 'hint', '各手法の説明を1コマずつ進めます。コマ数は処理時間とは異なります。「最後へ」で集計表を表示します。'), guide);
   function refresh() {
     const checks = [...list.querySelectorAll('input')];
@@ -346,63 +373,53 @@ function experiment(root) {
     origin.textContent = '入力　[' + input.join(', ') + ']' + (search ? '　探索値 ' + options.target : '');
     control.reset(Math.max(...series.map(([, frames]) => frames.length)));
   }
-  function setup(isSearch) {
-    search = isSearch;
-    searchTab.setAttribute('aria-pressed', String(search));
-    sortTab.setAttribute('aria-pressed', String(!search));
-    form.replaceChildren();
-    list.replaceChildren();
-    names = search ? searchNames : sortNames;
-    for (const [key, title] of Object.entries(names)) {
-      const label = el('label'), box = el('input');
-      box.type = 'checkbox';
-      box.value = key;
-      box.checked = search || ['insertion', 'shell'].includes(key);
-      box.onchange = refresh;
-      label.append(box, title);
-      list.append(label);
-    }
-    if (search) {
-      const target = choice(form, 'target', '探索値', rangeOptions(0, 36), 21, update);
-      const step = choice(form, 'step', '間隔', rangeOptions(1, 12), 3, update);
-      const boxes = choice(form, 'boxes', '箱の個数', rangeOptions(1, 9), 5, update);
-      function update() {
-        options = { target: Number(target.value), step: Number(step.value), boxes: Number(boxes.value) };
-        input = samples.jump;
-        refresh();
-      }
-      update();
-    } else {
-      const type = choice(form, 'type', '配列', distributions, 'reversed', update);
-      const size = choice(form, 'size', '要素数', rangeOptions(2, maxSize), 8, update);
-      form.append(button('シャッフル', () => { type.value = 'random'; update(); }));
-      function update() {
-        options = {};
-        input = generate(Number(size.value), type.value);
-        refresh();
-      }
-      update();
-    }
-    task.textContent = search
-      ? '21 を探した後、先頭の 2 と、配列にない 36 を探します。調べる回数が最も少ない手法は毎回同じですか。'
-      : '「挿入」と「シェル」を選んで「最後へ」を押し、比較と移動の回数を見比べましょう。「逆順」から「整列済み」に変えると、比較が少ないのはどちらですか。';
-    guide.textContent = search ? searchGuide + registration + ' L・M・R は探索範囲の左端・中央・右端です。'
-      : countGuide + ' クイックソートは 4-6 のデモと同じく、左右が交差したら走査を止めます。';
+  for (const [key, title] of Object.entries(names)) {
+    const label = el('label'), box = el('input');
+    box.type = 'checkbox';
+    box.value = key;
+    box.checked = search || ['insertion', 'shell'].includes(key);
+    box.onchange = refresh;
+    label.append(box, title);
+    list.append(label);
   }
-  setup(false);
+  if (search) {
+    const target = choice(form, 'target', '探索値', rangeOptions(0, 36), 21, update);
+    const step = choice(form, 'step', '間隔', rangeOptions(1, 12), 3, update);
+    const boxes = choice(form, 'boxes', '箱の個数', rangeOptions(1, 9), 5, update);
+    function update() {
+      options = { target: Number(target.value), step: Number(step.value), boxes: Number(boxes.value) };
+      input = samples.jump;
+      refresh();
+    }
+    update();
+  } else {
+    const type = choice(form, 'type', '配列', distributions, 'reversed', update);
+    const size = choice(form, 'size', '要素数', rangeOptions(2, maxSize), 8, update);
+    form.append(button('シャッフル', () => { type.value = 'random'; update(); }));
+    function update() {
+      options = {};
+      input = generate(Number(size.value), type.value);
+      refresh();
+    }
+    update();
+  }
+  task.textContent = search
+    ? '21 を探した後、先頭の 2 と、配列にない 36 を探します。調べる回数が最も少ない手法は毎回同じですか。'
+    : '「挿入」と「シェル」を選んで「最後へ」を押し、比較と移動の回数を見比べましょう。「逆順」から「整列済み」に変えると、比較が少ないのはどちらですか。';
+  guide.textContent = search ? searchGuide + registration + ' L・M・R は探索範囲の左端・中央・右端です。'
+    : countGuide + ' クイックソートは 4-6 のデモと同じく、左右が交差したら走査を止めます。';
+  return { root, pause: control.pause };
 }
 
-export function createLab(kind, name) {
+export function createLab(name) {
   const root = el('div', 'lab');
-  root.dataset.lab = kind;
   root.setAttribute('role', 'region');
-  root.setAttribute('aria-label', kind === 'experiment' ? '処理回数の比較実験' :
-    examples[name].title + 'の' + ({ preview: '例', demo: '配列デモ', flow: 'フローチャートと配列デモ' })[kind]);
-  if (kind === 'preview') root.append(introduction(name));
-  else if (kind === 'experiment') experiment(root);
-  else {
-    demonstration(kind, name, root);
-    root.append(el('p', 'hint', name in searchNames ? searchGuide + (name === 'hash' ? registration : '') : countGuide));
+  if (!name) {
+    root.dataset.lab = 'experiment';
+    root.setAttribute('aria-label', '処理回数の比較実験');
+    return { root, ...experiment(root) };
   }
-  return root;
+  const controls = demonstration(name, root);
+  root.append(el('p', 'hint', name in searchNames ? searchGuide + (name === 'hash' ? registration : '') : countGuide));
+  return { root, ...controls };
 }

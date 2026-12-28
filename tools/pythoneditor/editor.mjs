@@ -23,9 +23,9 @@ import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAG
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { previousExerciseSet, hasPreviousExerciseSet, productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
-  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=flow-sync-1228';
+  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=py47-stage1-1228';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=flow-sync-1228';
+import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=py47-stage1-1228';
 import { operatorSpacingTip } from './example-spacing.mjs?v=practice-input1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
@@ -529,7 +529,9 @@ function isLessonSet(set) {
   return py21Mode || set?.setId === PY21_DEMO_SET || !!sourceLesson && set?.setId === sourceLesson.set.setId;
 }
 function explanationRead(q) {
-  return demoRead[questionKey(q)]?.answer === 'read';
+  if (demoRead[questionKey(q)]?.answer === 'read') return true;
+  // 4-7はブラウザ内の旧「手順」「デモ」も統合後の1項目として表示する。
+  return sourceLesson?.step(q)?.previousReadingKeys?.some(key => demoRead[key]?.answer === 'read') ?? false;
 }
 function demoProgressLabels(set) {
   const examples = set.questions.filter(isExampleStep);
@@ -537,7 +539,7 @@ function demoProgressLabels(set) {
   const references = examples.filter(q => referenceParent(q.questionId));
   const explanations = set.questions.filter(q => q.kind === 'explanation');
   // 統合前の既読記録も保持し、教員集計と同じ単位で数える。
-  const prior = sourceLesson?.priorReadings ?? [];
+  const prior = (sourceLesson?.priorReadings ?? []).filter(q => !sourceLesson.step(q)?.localAlias);
   const covered = prior.filter(q => {
     const current = set.questions.find(step => step.questionId === courseStepId(q.questionId));
     return current && (explanationRead(q) ||
@@ -1003,7 +1005,7 @@ function renderLessonMaterial() {
   const content = sourceLesson?.step(question) ? sourceLesson.material(question) : demoMaterial?.get(reference?.questionId)?.cloneNode(true);
   if (productionCourse && step && content) {
     prepareLessonDisplay(content, question.questionId, courseSenpai?.explainCode);
-    if (productionTest.id !== 'py47') courseSenpai?.prepareLessonErrors(content, question.questionId);
+    courseSenpai?.prepareLessonErrors(content, question.questionId);
     for (const block of content.querySelectorAll('pre.python:not(.result, .lesson-syntax, .lesson-example-output pre)')) numberLessonLines(block, step);
   }
   $('py21-lesson-material').hidden = !step || !content;
@@ -3183,7 +3185,7 @@ async function init() {
       const { createCourseSenpai } = await import('./course-senpai.mjs?v=error-links-1228');
       courseSenpai = createCourseSenpai({
         ...helpOptions, closeMenus, hideTooltip: tooltip?.hide, guide: courseSenpaiGuide, exerciseMode, currentRun: () => diagnosticRun()?.runId,
-        canReadErrors: () => productionTest.id !== 'py47' && productionCourse?.tab === 'lesson' && !exerciseMode(),
+        canReadErrors: () => productionCourse?.tab === 'lesson' && !exerciseMode(),
         refreshEditor: () => cm?.refresh(), unitTitle: productionTest.title,
         getConversationOwner: () => {
           if (!productionTestSchool) return '';
@@ -3278,11 +3280,9 @@ async function init() {
     const shortcut = $('output-cell').querySelector('.key-hint');
     shortcut.classList.remove('sr-only');
     shortcut.setAttribute('aria-hidden', 'true');
-    if (productionTest.id !== 'py47') {
-      document.body.dataset.courseRunTools = '';
-      $('run').after($('find-errors'));
-      tools.append(shortcut, $('error-line-hint'));
-    } else tools.append(shortcut, $('find-errors'), $('error-line-hint'));
+    document.body.dataset.courseRunTools = '';
+    $('run').after($('find-errors'));
+    tools.append(shortcut, $('error-line-hint'));
     tools.hidden = false;
     $('workspace').addEventListener('click', event => {
       const icon = event.target.closest('.course-state-icon');
@@ -3418,7 +3418,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry, assessment] = await Promise.all([
-        import('./production-course.mjs?v=flow-sync-1228'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
+        import('./production-course.mjs?v=py47-stage1-1228'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
         import('./local-assessment.mjs?v=credit-1228')
       ]);
       studyResults = assessment.studyResults;

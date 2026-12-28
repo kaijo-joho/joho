@@ -1,3 +1,5 @@
+@import url('./course-procedure.css?v=py47-stage1-1228');
+
 /* 図の幅はナビや相談パネルの開閉後の教材欄に合わせる。 */
 .p47-lab {
   container: py47 / inline-size;
@@ -32,8 +34,11 @@
 .p47-choice { font-weight: 600; }
 .p47-choice select { width: auto; font-weight: 400; }
 .p47-controls { justify-content: center; gap: .4em; }
+.p47-controls > .flow-procedure-label { flex-basis: 100%; }
+.p47-experiment { display: grid; gap: .9em; min-width: 0; }
 .p47-line { flex-wrap: nowrap; width: 100%; }
 .p47-line input {
+  min-width: 0;
   flex: 1;
   accent-color: var(--accent);
   cursor: pointer;
@@ -41,10 +46,10 @@
   margin: 0;
   min-height: 44px;
 }
-.p47-position { min-width: 6.5em; text-align: end; color: var(--muted); }
+.p47-position { white-space: nowrap; text-align: end; color: var(--muted); }
 .p47-hint { color: var(--muted); font-size: .92em; }
 .p47-layout { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: .8em; }
-.p47-screen, .p47-chart, .p47-preview, .p47-race {
+.p47-screen, .p47-chart, .p47-race {
   min-width: 0;
   padding: .8em;
   background: var(--hover);
@@ -52,7 +57,6 @@
   border-radius: 10px;
 }
 .p47-hint:last-child { margin-block: 0; }
-.p47-preview .p47-hint { margin-top: .65em; }
 .p47-message {
   padding: .55em .75em;
   min-height: 4.25em;
@@ -202,7 +206,7 @@
   .p47-chart-view { --p47-height: clamp(22em, 70dvh, 43em); }
 }
 @container py47 (max-width: 470px) {
-  .p47-screen, .p47-chart, .p47-preview, .p47-race { padding: .55em; }
+  .p47-screen, .p47-chart, .p47-race { padding: .55em; }
   .p47-lab button { padding-inline: .55em; }
   .p47-track { padding-top: .45em; }
   .p47-stack { height: 7em; }

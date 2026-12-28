@@ -1,3 +1,4 @@
+import { createProcedure } from './course-procedure.mjs?v=py47-stage1-1228';
 import { questionKey } from './core.mjs';
 import { exampleLayout } from './example-spacing.mjs?v=practice-input1';
 import { lessonCode, renderLessonBlocks } from './py21-lesson.mjs?v=20261220-stage2';
@@ -50,6 +51,10 @@ const integratedReadings = new Map([
   ['demo-py45-step-dac508a2', 'demo-py45-step-c3234404'],
   ['demo-py46-step-8feddf2f', 'demo-py46-step-dc4e1fd3'],
   ['demo-py46-step-8bd227a1', 'demo-py46-step-6c51db87'],
+  ...['jump', 'hash', 'shell', 'merge', 'count'].flatMap(name => [
+    ['demo-py47-' + name + '-demo', 'demo-py47-' + name + '-intro'],
+    ['demo-py47-' + name + '-steps', 'demo-py47-' + name + '-flow']
+  ]),
   ['demo-py51-step-4301ec02', 'demo-py51-step-8a6f185c'],
   ['demo-py51-step-c7109666', 'demo-py51-step-8a6f185c'],
   ['demo-py51-step-ec2d256a', 'demo-py51-step-8a6f185c'],
@@ -149,7 +154,7 @@ function loadArrayDemo(type, fallback, { arrayDemoGuide, arrayDemoFallbackGuide 
 
 export async function loadCourseLesson(unit) {
   if (unit.id === 'py47') {
-    const { createPy47Lesson } = await import('./py47-lesson.mjs?v=sort-1227');
+    const { createPy47Lesson } = await import('./py47-lesson.mjs?v=py47-stage1-1228');
     return createPy47Lesson(unit, renderLessonBlocks);
   }
   const sourceURL = new URL('../../' + unit.lesson, import.meta.url);
@@ -258,17 +263,7 @@ export async function loadCourseLesson(unit) {
       const flow = widget.interactive?.matches(flowchartDemo);
       if (step.procedureBlocks) {
         // 図と手順を対で再利用し、ステップを行き来しても強調位置と開閉状態を保つ。
-        if (!step.procedureView) {
-          const details = document.createElement('details');
-          details.className = 'flow-procedure';
-          details.open = true;
-          const summary = document.createElement('summary');
-          const label = document.createElement('strong');
-          label.textContent = '手順';
-          summary.append(label);
-          details.append(summary, renderLessonBlocks(step.procedureBlocks, sourceURL));
-          step.procedureView = details;
-        }
+        step.procedureView ??= createProcedure(renderLessonBlocks(step.procedureBlocks, sourceURL));
         const heading = document.createElement('h4');
         heading.textContent = 'フローチャート';
         fragment.prepend(step.procedureView, heading);
@@ -293,7 +288,7 @@ export async function loadCourseLesson(unit) {
             const panel = document.createElement('div');
             panel.setAttribute('aria-busy', 'true');
             widget.panel = panel;
-            import('./algorithm-study.mjs?v=flow-sync-1228')
+            import('./algorithm-study.mjs?v=py47-stage1-1228')
               .then(({ createStudyPanel }) => createStudyPanel(flow ? 'flow' : widget.studyView, widget.interactive, widget.procedureView))
               .then(view => panel.replaceChildren(view))
               .catch(() => panel.replaceChildren('教材を読み込めませんでした。', paragraph))

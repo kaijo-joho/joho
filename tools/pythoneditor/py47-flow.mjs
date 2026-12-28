@@ -1,3 +1,38 @@
+import { procedureLabel } from './course-procedure.mjs?v=py47-stage1-1228';
+
+const titles = {
+  jump: ['区間の長さを設定', '区間の末尾を決定', '末尾の値と比較', '区間内を順に探索', '探索結果を返す'],
+  hash: ['空の箱を用意', '元の添字を登録', '探索する箱を決定', '箱の中を順に探索', '探索結果を返す'],
+  shell: ['最初の間隔を設定', '挿入する値を退避', '比較と右への移動', '値を挿入', '間隔の更新と終了判定'],
+  merge: ['範囲と終了条件を確認', '左右に分割して整列', '先頭を比較して結合', '残った値を追加', '元の範囲に書き戻す'],
+  count: ['集計用リストを用意', '出現回数を集計', '個数分だけ書き出す', '個数が0の値を飛ばす']
+};
+
+// コマ番号に依存せず、分岐先・再帰から戻った範囲・個数が0の箱も区別する。
+const procedures = {
+  jump: { start: 1, more: s => s.range ? 2 : 3, edge: 3, skip: 3, probe: 4, match: 4, past: 4, hit: 5, miss: 5 },
+  hash: { start: 1, more: 2, register: 2, lookup: 3, probe: 4, match: 4, hit: 5, miss: 5 },
+  shell: { start: 1, gap: (_, next, prev) => prev?.node === 'start' ? 1 : 5, pick: 2,
+    check: (_, next) => next.node === 'shift' ? 3 : 4, shift: 3, insert: 4,
+    again: (_, next) => next.node === 'pick' ? 2 : 5, half: 5, done: 5 },
+  merge: { start: 1, base: 1, split: 2, left: 2, right: 2, join: 3,
+    both: (_, next) => next.node === 'rest' ? 4 : 3, compare: 3, takeLeft: 3, takeRight: 3,
+    rest: 4, copy: 5, return: (_, next, prev) => prev.node === 'base' ? 1 : 5, done: 5 },
+  count: { start: 1, more: 2, add: 2, next: s => s.counts[s.box] ? 3 : 4,
+    repeat: s => s.counts[s.box] ? 3 : 4, write: 3, done: 4 }
+};
+
+export function frameProcedure(name, frames, index) {
+  const frame = frames[index];
+  const rule = procedures[name][frame.node];
+  const n = typeof rule === 'function' ? rule(frame, frames[index + 1], frames[index - 1]) : rule;
+  const numbers = [n];
+  let title = titles[name][n - 1];
+  if (frame.node === 'return') title = '呼び出し元へ戻る';
+  if (frame.node === 'done' || name === 'count' && frame.node === 'next' && frame.box == null) title = '整列完了';
+  return { numbers, label: procedureLabel(numbers, title) };
+}
+
 // 行は「処理ID、ラベル、次（分岐では はい）、いいえ」。戻り線は左、飛び越す線は右。
 const hit = ['hit', '一致した添字を返す'];
 const miss = ['miss', '−1 を返す'];

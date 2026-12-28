@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { createEditorServer } from './serve-pythoneditor.mjs';
 import { examples, builtins } from '../tools/pythoneditor/py47-content.mjs';
@@ -10,7 +12,18 @@ const site = process.env.PYTHONEDITOR_PUBLIC === '1'
 const browser = process.env.PYTHONEDITOR_ENGINE === 'webkit' ? await webkit.launch()
   : await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' });
 const page = await browser.newPage({ viewport: { width: 1360, height: 940 } });
-await page.route('**/*', route => route.request().method() === 'GET' ? route.continue() : route.abort());
+await page.route('**/*', async route => {
+  if (route.request().method() !== 'GET') return route.abort();
+  const url = new URL(route.request().url());
+  const asset = /^\/pyodide\/v[^/]+\/full\/([a-zA-Z0-9_.-]+)$/.exec(url.pathname)?.[1];
+  if (process.env.PYTHONEDITOR_PYODIDE_CACHE && asset && url.hostname === 'cdn.jsdelivr.net') {
+    const body = await readFile(join(process.env.PYTHONEDITOR_PYODIDE_CACHE, asset));
+    const contentType = asset.endsWith('.wasm') ? 'application/wasm' : asset.endsWith('.json') ? 'application/json'
+      : /\.m?js$/.test(asset) ? 'text/javascript' : 'application/octet-stream';
+    return route.fulfill({ contentType, headers: { 'access-control-allow-origin': '*' }, body });
+  }
+  return route.continue();
+});
 const errors = [];
 page.on('pageerror', error => errors.push(error.message));
 page.setDefaultTimeout(15000);
@@ -29,7 +42,7 @@ async function step(suffix) {
   await page.waitForFunction(name => document.querySelector('#question-id').textContent === name, id(suffix));
   assert.equal(await page.locator('#question-title .course-step-badge').textContent(), '発展');
   assert.ok(await page.locator('#py21-practice-warning').isHidden(), suffix);
-  if (/(intro|flow|demo|experiment)$/.test(suffix)) await lab.waitFor();
+  if (/(intro|flow|experiment)$/.test(suffix)) await lab.waitFor();
 }
 async function fits() {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
@@ -45,7 +58,7 @@ async function capture(name) {
 try {
   await page.goto(lesson + '?question=' + id('experiment'));
   await lab.locator('.p47-methods').waitFor();
-  assert.equal(await page.locator('#question-list .course-step-badge').count(), 34);
+  assert.equal(await page.locator('#question-list .course-step-badge').count(), 24);
   assert.equal(await page.locator('#course-tabs [role=tab]').count(), 1);
   assert.equal(await page.locator('#question-list details').count(), 6);
   assert.equal(await page.locator('#course-unit-menu a[aria-current=page]').getAttribute('href'), 'lesson-test-py47.html');
@@ -72,6 +85,11 @@ try {
     }
     await fits();
   }
+  const prior = await lab.locator('.p47-origin').textContent();
+  await click('サーチ');
+  await click('ソート');
+  assert.equal(await lab.locator('.p47-origin').textContent(), prior);
+  assert.equal(await lab.locator('.p47-finished').count(), 7);
   await click('サーチ');
   await click('最後へ');
   assert.deepEqual(await lab.locator('.p47-answer').allTextContents(), Array(4).fill('添字 7'));
@@ -87,12 +105,22 @@ try {
   await click('戻る');
   console.log('PASS 同一の入力でソート7種類×5通り、探索4種類の成功・未発見、再生・停止');
 
+  const procedure = page.locator('#py21-lesson-material .flow-procedure');
+  const position = lab.locator('.p47-position');
   for (const name of Object.keys(examples)) {
     await step(name + '-intro');
+    assert.equal(await lab.locator('.p47-chart').count(), 0);
+    if (name === 'merge' || name === 'count') {
+      assert.equal(await lab.locator('[name=size]').inputValue(), name === 'merge' ? '4' : '6');
+    }
+    await click('次へ');
+    const second = await position.innerText();
+    assert.match(second, /^2 \/ \d+ コマ$/);
     await fits();
-    await step(name + '-steps');
-    assert.ok(await page.locator('#py21-lesson-material ol li').count() >= 4);
     await step(name + '-flow');
+    assert.equal(await position.innerText(), second);
+    assert.equal(await procedure.locator('ol > li').count(), examples[name].steps.length);
+    assert.ok(await procedure.locator('ol').isVisible());
     // すべてのコマで矢印・処理と表示範囲を検査する。
     const failures = await lab.evaluate(root => {
       const slider = root.querySelector('input[type=range]');
@@ -101,6 +129,10 @@ try {
       for (let i = 0; i <= Number(slider.max); i++) {
         slider.value = i;
         slider.dispatchEvent(new Event('input'));
+        const active = document.querySelectorAll('.flow-procedure [aria-current="step"]');
+        const number = [...document.querySelectorAll('.flow-procedure > ol > li')].indexOf(active[0]);
+        if (active.length !== 1 || number < 0 || !root.querySelector('.flow-procedure-label').innerText.startsWith(
+          '手順' + '①②③④⑤'[number])) failures.push(i + ' 手順');
         const nodes = root.querySelectorAll('.p47-node.is-current');
         if (nodes.length !== 1) { failures.push(i + ' 現在地'); continue; }
         const rect = nodes[0].getBoundingClientRect(), box = pane.getBoundingClientRect();
@@ -119,7 +151,12 @@ try {
     await click('全体図');
     await capture(name + '-full');
     await click('現在地を追う');
-    await step(name + '-demo');
+    await procedure.locator('summary').click();
+    await click('戻る');
+    assert.match(await position.innerText(), /^3 \//);
+    assert.ok(await lab.locator('.flow-procedure-label').isVisible());
+    await step(name + '-intro');
+    assert.ok(await lab.locator('.flow-procedure-label').isHidden());
     if (name === 'hash') {
       await click('登録後へ');
       assert.equal(await lab.locator('.p47-bucket.is-active span').textContent(), '7 → 12 → 32');
@@ -136,12 +173,25 @@ try {
     if (name === 'jump' || name === 'hash') assert.equal(await lab.locator('.p47-answer').textContent(), '未発見');
     await fits();
     await capture(name + '-demo');
+    const state = () => lab.evaluate(root => [root.querySelector('.p47-position').innerText,
+      root.querySelector('.p47-visual').textContent, ...[...root.querySelectorAll('select')].map(s => s.value)]);
+    const final = await state();
     await step(name + '-feature');
+    if (['jump', 'merge', 'count'].includes(name)) await page.locator('.course-formula mjx-container').first().waitFor();
+    await step(name + '-flow');
+    assert.deepEqual(await state(), final);
+    assert.ok(await procedure.locator('ol').isHidden());
+    await click('最初から');
+    assert.match(await lab.locator('.flow-procedure-label').innerText(), /^手順①/);
+    await click('自動再生');
+    await step(name + '-intro');
+    assert.ok(await lab.getByRole('button', { name: '自動再生', exact: true }).isVisible());
   }
   await step('searches');
   assert.equal(await page.locator('#py21-lesson-material tbody tr').count(), 4);
   await step('sorts');
   assert.equal(await page.locator('#py21-lesson-material tbody tr').count(), 7);
+  await page.waitForFunction(() => document.querySelectorAll('#py21-lesson-material td mjx-container').length === 12);
   console.log('PASS 5種類の導入・手順・フローチャート・デモ・考察、比較表');
 
   await page.setViewportSize({ width: 390, height: 845 });
@@ -152,7 +202,7 @@ try {
     else await click('次へ');
     await fits();
     if (name === 'jump' || name === 'shell') await capture(name + '-narrow');
-    await step(name + '-demo');
+    await step(name + '-intro');
     if (name === 'count') await select('size', 12);
     await click('最後へ');
     await fits();
@@ -170,6 +220,7 @@ try {
   for (const [name, item] of Object.entries({ ...examples, builtins })) {
     await step(name === 'builtins' ? name : name + '-code');
     await code.waitFor();
+    assert.equal(await page.locator('body[data-course-run-tools] #run + #find-errors').count(), 1);
     assert.equal(await code.evaluate(node => node.CodeMirror.getValue()), item.code);
     assert.equal(await page.locator('#py21-lesson-material pre.python code').textContent(), item.code);
     assert.equal(await page.locator('#py21-lesson-material pre.result code').textContent(), item.output);

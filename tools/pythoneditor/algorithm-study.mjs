@@ -1,3 +1,4 @@
+import { highlightProcedure, procedureLabel } from './course-procedure.mjs?v=py47-stage1-1228';
 // 4-1〜4-6の図と棒のデモは、従来教材のステップ生成処理を共有する。
 import '../../js/flowchart_demo.js?v=course-array-demos1';
 import '../../js/sort_flowchart_demo.js?v=py43-bars1';
@@ -116,7 +117,6 @@ const procedureTitles = {
   quick: ['処理する範囲の確認', 'ピボットの選択', '両端の設定', '左右から調べる', '分割と再帰処理']
 };
 const quickParts = { 'scan-left': 1, 'scan-right': 2, 'check-swap': 3, swap: 3 };
-const circled = '①②③④⑤⑥';
 
 export function flowProcedure(type, frame, next) {
   const rule = procedureNumbers[type]?.[frame.node];
@@ -128,11 +128,10 @@ export function flowProcedure(type, frame, next) {
   if (numbers.length > 1) title = 'ピボットと両端の設定';
   if (part) title = ['左から調べる', '右から調べる', '交換と添字の更新'][part - 1];
   if (frame.result === 'sorted') title = '整列完了';
-  return { numbers, part, label: '手順' + numbers.map(n => circled[n - 1]).join('〜') + '　' + title };
+  return { numbers, part, label: procedureLabel(numbers, title) };
 }
 
 function linkProcedure(root, diagram, procedure, type) {
-  const items = [...procedure.querySelectorAll(':scope > ol > li')];
   const panel = root.querySelector('.study-status');
   const progress = panel.querySelector('[data-flow-progress]');
   const label = element('strong', 'flow-procedure-label');
@@ -146,32 +145,15 @@ function linkProcedure(root, diagram, procedure, type) {
   let frames = [];
   flow.mount(root, (...args) => (frames = build(...args)));
   const update = () => {
-    for (const item of procedure.querySelectorAll('[data-flow-active]')) {
-      item.removeAttribute('data-flow-active');
-      item.removeAttribute('aria-current');
-    }
-    label.textContent = '';
-    label.hidden = true;
     const node = diagram.dataset.currentNode;
-    if (!node) return;
+    if (!node) return highlightProcedure(procedure, label, null);
     const counter = progress.textContent.match(/(\d+)\s*\/\s*(\d+)/);
-    if (!counter) return;
+    if (!counter) return highlightProcedure(procedure, label, null);
     const index = Number(counter[1]) - 1;
     const frame = frames[index];
-    if (frame?.node !== node || frames.length !== Number(counter[2])) return;
+    if (frame?.node !== node || frames.length !== Number(counter[2])) return highlightProcedure(procedure, label, null);
     const active = flowProcedure(type, frame, frames[index + 1]);
-    if (!active) return;
-    const current = items[active.numbers[0] - 1];
-    if (!current) return;
-    current.setAttribute('aria-current', 'step');
-    for (const number of active.numbers) items[number - 1]?.setAttribute('data-flow-active', '');
-    if (active.part) {
-      const part = current.querySelectorAll(':scope > ol > li')[active.part - 1];
-      part?.setAttribute('data-flow-active', '');
-      part?.setAttribute('aria-current', 'step');
-    }
-    label.hidden = false;
-    label.textContent = active.label;
+    highlightProcedure(procedure, label, active);
     progress.textContent = counter[1] + ' / ' + counter[2] + ' コマ' + progress.textContent.slice(counter.index + counter[0].length);
   };
   update();
@@ -334,7 +316,7 @@ export async function createStudyPanel(view, source, procedure) {
   ready ??= new Promise((resolve,reject)=>{
     const link=document.createElement('link');
     link.rel='stylesheet';
-    link.href=new URL('algorithm-study.css?v=flow-sync-1228',import.meta.url).href;
+    link.href=new URL('algorithm-study.css?v=py47-stage1-1228',import.meta.url).href;
     link.onload=resolve;
     link.onerror=reject;
     document.head.append(link);

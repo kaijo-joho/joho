@@ -1,7 +1,23 @@
+import { typesetLessonMath } from './course-math.mjs?v=py47-stage1-1228';
+import { createProcedure } from './course-procedure.mjs?v=py47-stage1-1228';
 import { questionKey } from './core.mjs';
 import { builtins, examples } from './py47-content.mjs?v=sort-1227';
 
-const paragraphs = (...lines) => lines.map(text => element('p', text));
+// 説明・手順・比較表にある教材の式だけを組版する。見本と標準出力は文字列のまま。
+function prose(tag, text) {
+  const node = element(tag);
+  const expressions = /O\(n(?:²| log n| \+ k)\)|log₂ n|√n|n ÷ s|s − 1|m − 1/g;
+  let offset = 0;
+  for (const match of text.matchAll(expressions)) {
+    const formula = element('span', match[0]);
+    formula.className = 'course-formula';
+    node.append(text.slice(offset, match.index), formula);
+    offset = match.index + match[0].length;
+  }
+  node.append(text.slice(offset));
+  return node;
+}
+const paragraphs = (...lines) => lines.map(text => prose('p', text));
 
 function element(tag, text = '') {
   const node = document.createElement(tag);
@@ -20,7 +36,7 @@ function table(headings, rows) {
   for (const cells of rows) {
     const row = body.insertRow();
     cells.forEach((cell, i) => {
-      const td = element(i ? 'td' : 'th', cell);
+      const td = prose(i ? 'td' : 'th', cell);
       if (!i) td.scope = 'row';
       row.append(td);
     });
@@ -54,33 +70,54 @@ const sorts = [
 ];
 
 let labAssets;
-function interactive(kind, name) {
-  const host = element('div', '図を準備しています…');
-  labAssets ??= Promise.all([
-    import('./py47-lab.mjs?v=sort-1227'),
+function loadLab() {
+  return labAssets ??= Promise.all([
+    import('./py47-lab.mjs?v=py47-stage1-1228'),
     new Promise((resolve, reject) => {
       const link = document.createElement('link');
       link.rel = 'stylesheet';
-      link.href = new URL('./py47-lab.css?v=sort-1227', import.meta.url).href;
+      link.href = new URL('./py47-lab.css?v=py47-stage1-1228', import.meta.url).href;
       link.onload = resolve;
       link.onerror = reject;
       document.head.append(link);
     })
   ]);
-  labAssets.then(([module]) => {
-    if (host.isConnected) host.replaceChildren(module.createLab(kind, name));
-  }).catch(() => {
-    host.textContent = '図を読み込めませんでした。通信を確認して、このステップを開き直してください。';
-    host.setAttribute('role', 'status');
-    labAssets = undefined;
-  });
-  return host;
 }
 
 export function createPy47Lesson(unit, renderBlocks) {
   const setId = 'demo-py47', version = setId + '-v1';
-  const questions = [], groups = [], steps = new Map();
-  function add(id, title, blocks, { item, lab, name } = {}) {
+  const questions = [], groups = [], steps = new Map(), priorReadings = [];
+  const panels = new Map();
+  let currentPanel;
+  // 1手法につき1つの再生状態を持ち、導入とフローチャートで同じ配列・コマを使う。
+  function attachLab(step, fragment) {
+    const { lab, name } = step;
+    if (lab === 'flow') {
+      if (!step.procedure) {
+        const list = element('ol');
+        for (const action of examples[name].steps) list.append(prose('li', action));
+        step.procedure = createProcedure(list);
+      }
+      fragment.prepend(step.procedure, element('h4', 'フローチャート'));
+    }
+    const host = element('div', '図を準備しています…');
+    fragment.append(host);
+    loadLab().then(([module]) => {
+      if (!host.isConnected) return;
+      const key = name ?? lab;
+      const panel = panels.get(key) ?? module.createLab(name);
+      panels.set(key, panel);
+      currentPanel = panel;
+      host.replaceChildren(panel.root);
+      panel.show(step.procedure);
+    }).catch(() => {
+      host.textContent = '図を読み込めませんでした。通信を確認して、このステップを開き直してください。';
+      host.setAttribute('role', 'status');
+      labAssets = undefined;
+    });
+  }
+
+  function add(id, title, blocks, { item, lab, name, previous } = {}) {
     const question = {
       questionId: setId + '-' + id, version, title, kind: item ? 'code' : 'explanation',
       templateCode: item?.code ?? '', setupCode: '',
@@ -88,7 +125,15 @@ export function createPy47Lesson(unit, renderBlocks) {
     };
     questions.push(question);
     groups.at(-1).ids.push(question.questionId);
-    steps.set(questionKey(question), { question, difficulty: unit.difficulty, blocks, name, lab, prefilled: !!item,
+    const previousReadingKeys = [];
+    if (previous) {
+      const prior = { ...question, questionId: setId + '-' + name + '-' + previous,
+        title: previous === 'demo' ? 'デモンストレーション' : '手順' };
+      priorReadings.push(prior);
+      previousReadingKeys.push(questionKey(prior));
+      steps.set(questionKey(prior), { question: prior, localAlias: true });
+    }
+    steps.set(questionKey(question), { question, previousReadingKeys, difficulty: unit.difficulty, blocks, name, lab, prefilled: !!item,
       modelCode: item?.code, expectedStdout: item?.output,
       // 配付済みの書き方でも見本の実行として扱う。保存コード自体は変更しない。
       previousModelCode: item?.code.replace('j = j - gap', 'j -= gap').replace('gap = gap // 2', 'gap //= 2')
@@ -97,18 +142,14 @@ export function createPy47Lesson(unit, renderBlocks) {
 
   for (const [name, item] of Object.entries(examples)) {
     groups.push({ title: '(' + (groups.length + 1) + ') ' + item.title, ids: [] });
-    const intro = paragraphs(item.intro, item.example);
+    const intro = paragraphs(item.intro, item.example, item.demo);
     if (name === 'jump') {
       intro.unshift(element('p', 'この単元はすべて発展です。興味のある手法から選べます。第6節では、同じデータで既習の手法とも比べられます。下書きと★はこのブラウザに保存します。'));
     }
-    add(name + '-intro', item.title + 'とは', intro, { lab: 'preview', name });
-    const list = element('ol');
-    for (const action of item.steps) list.append(element('li', action));
-    add(name + '-steps', '手順', [list]);
-    const flow = paragraphs('「次へ」で1つずつ進み、太い枠の処理と、次に進む矢印を追いましょう。判断のひし形では、どちらに進むかを先に考えてみてください。');
+    add(name + '-intro', item.title + 'とは', intro, { lab: 'demo', name, previous: 'demo' });
+    const flow = paragraphs('「次へ」で進むと、今の手順と図の処理が一緒に強調されます。ひし形では、どちらに進むかを予想してみましょう。');
     if (name === 'merge') flow.push(element('p', '左・右の整列では、同じ図の「要素が 2 個以上？」へ移ります。呼び出し元に戻ると、呼び出した処理の次から再開します。結合は下の図で追えます。'));
-    add(name + '-flow', 'フローチャート', flow, { lab: 'flow', name });
-    add(name + '-demo', 'デモンストレーション', paragraphs(item.demo), { lab: 'demo', name });
+    add(name + '-flow', '手順とフローチャート', flow, { lab: 'flow', name, previous: 'steps' });
     add(name + '-code', item.title + 'のプログラム', program(item), { item });
     add(name + '-feature', '特徴と考察', paragraphs(item.feature, item.contrast, item.after));
   }
@@ -127,12 +168,15 @@ export function createPy47Lesson(unit, renderBlocks) {
   add('experiment', '処理回数の比較実験', paragraphs('同じデータを使って比べます。先にどの方法が少ない回数で済むか予想し、条件を変えて確かめましょう。'), { lab: 'experiment' });
   add('builtins', builtins.title, program(builtins), { item: builtins });
   return {
-    set: { setId, title: unit.title, questions }, groups,
+    set: { setId, title: unit.title, questions }, groups, priorReadings,
     step: q => q && steps.get(questionKey(q)),
     material(q) {
       const step = steps.get(questionKey(q));
       const fragment = renderBlocks(step.blocks, new URL(import.meta.url));
-      if (step.lab) fragment.append(interactive(step.lab, step.name));
+      currentPanel?.pause();
+      currentPanel = undefined;
+      if (step.lab) attachLab(step, fragment);
+      typesetLessonMath(fragment);
       return fragment;
     }
   };

@@ -21,6 +21,8 @@ function renderer() {
 
 // 原文は代替テキストと読み込み失敗時の表示にも使う。教材から任意のTeX命令を受け取らない。
 const words = new Map([
+  ['√n', '\\sqrt{n}'],
+  ['O(n log n)', 'O(n\\log n)'],
   ['割られる数 ＝ 割る数 × 商 ＋ 余り', '\\text{割られる数}=\\text{割る数}\\times\\text{商}+\\text{余り}'],
   ['利息 = 前年の残高 × 年利', '\\text{利息}=\\text{前年の残高}\\times\\text{年利}'],
   ['新しい残高 = 前年の残高 + 利息', '\\text{新しい残高}=\\text{前年の残高}+\\text{利息}']

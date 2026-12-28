@@ -4,7 +4,8 @@ import { trace, searchNames, sortNames } from '../py47-traces.mjs';
 import { productionTestUnit } from '../production-test.mjs';
 import { productionTestConfig } from '../production-test-config.mjs';
 import { examples, builtins } from '../py47-content.mjs';
-import { matchesCourseExampleRun } from '../course-lesson.mjs';
+import { frameProcedure } from '../py47-flow.mjs';
+import { courseStepId, matchesCourseExampleRun } from '../course-lesson.mjs';
 
 test('py47は発展のみ。学校向け配付や公式教材へのリンクを増やさない', () => {
   const unit = productionTestUnit('py47');
@@ -106,5 +107,38 @@ test('比較・交換・移動・書込を個別に数え、結合の同値は�
   for (const key of ['shell', 'merge', 'count']) {
     assert.deepEqual(trace(key, []).at(-1).values, []);
     assert.deepEqual(trace(key, [0]).at(-1).values, [0]);
+  }
+});
+
+test('4-7の旧デモと手順は統合先に移り、例文と他の単元のIDは変わらない', () => {
+  for (const name of Object.keys(examples)) {
+    const prefix = 'demo-py47-' + name + '-';
+    assert.equal(courseStepId(prefix + 'steps'), prefix + 'flow');
+    assert.equal(courseStepId(prefix + 'demo'), prefix + 'intro');
+    for (const suffix of ['intro', 'flow', 'code', 'feature']) {
+      assert.equal(courseStepId(prefix + suffix), prefix + suffix);
+    }
+  }
+  assert.equal(courseStepId('demo-py47-builtins'), 'demo-py47-builtins');
+  assert.equal(courseStepId('demo-py46-jump-demo'), 'demo-py46-jump-demo');
+});
+
+test('4-7の手順番号は成功・未発見、再帰の戻り先、個数が0の箱にも対応する', () => {
+  for (const [name, item] of Object.entries(examples)) {
+    const seen = new Set();
+    for (const target of [0, 2, 3, 8]) {
+      const input = name === 'jump' ? [1, 2, 3, 5, 7] : [3, 1, 0, 3, 1];
+      const frames = trace(name, input, { step: 2, target, boxes: 5 });
+      frames.forEach((f, i) => {
+        const { numbers: [n], label } = frameProcedure(name, frames, i);
+        assert.ok(item.steps[n - 1], name + ' ' + f.node);
+        assert.ok(label.startsWith('手順' + '①②③④⑤'[n - 1]));
+        seen.add(n);
+        if (f.node === 'hit' || f.node === 'miss') assert.equal(n, 5);
+        if (name === 'merge' && f.node === 'return') assert.equal(n, frames[i - 1].node === 'base' ? 1 : 5);
+        if (name === 'count' && f.node === 'next' && f.box != null) assert.equal(n, f.box === 2 ? 4 : 3);
+      });
+    }
+    assert.equal(seen.size, item.steps.length, name);
   }
 });
