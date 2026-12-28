@@ -43,7 +43,7 @@ const goSlide = async n => {
     else await button.click();
   }
 };
-const load = async id => { await page.goto(new URL(`${id}.html`, base).href); await expect(page.locator('nav[aria-label="スライド間の移動"]')).toBeVisible(); };
+const load = async (id, query = '') => { await page.goto(new URL(`${id}.html${query}`, base).href); await expect(page.locator('nav[aria-label="スライド間の移動"]')).toBeVisible(); };
 const field = (root, key) => root.locator(`[data-cp-huffman-field="${key}"]`);
 const clone = x => JSON.parse(JSON.stringify(x));
 const assertCodecLegend = async root => {
@@ -233,7 +233,19 @@ try {
   await expect(page.locator('[data-cp-image-compare-status]')).toContainText('黒13画素・白12画素');
   await expect(page.locator('[data-cp-image-compare-results]')).toContainText('24%');
   await goSlide(6);
-  await expect(page.locator('[data-cp-string-rate-formula][data-formula-builder]')).toBeVisible();
+  const rleFormula = page.locator('[data-cp-string-rate-formula][data-formula-builder]');
+  await expect(rleFormula).toBeVisible();
+  await rleFormula.evaluate(host => {
+    const { editor, definition } = host.__compressionTest;
+    const draft = editor.getDraft();
+    const row = draft.rows.find(row => row.taskId === 'rate');
+    row.tokens = definition.tasks[0].expectedTokens;
+    draft.targets.rate = row.id;
+    draft.answers.rate = '１２０％';
+    editor.setDraft(draft);
+  });
+  await rleFormula.getByRole('button', { name: '圧縮率 を判定', exact: true }).click();
+  await expect(rleFormula).toContainText('答え：○');
   // Existing RLE fields still have an independent submit/reset cycle.
   await page.locator('[data-cp-answer="compress"]').fill('E4C2A1B1A1B1');
   await page.locator('[data-cp-answer="restore"]').fill('AAAAAAAAEFDDDD');
@@ -353,8 +365,15 @@ try {
     await question.getByRole('button', { name: '判定', exact: true }).click();
     await expect(question.locator(`[data-cp-image-solution="${key}"]`)).toBeHidden();
   }
-  await q1.locator('[data-cp-image-answer]').fill('黒6白3黒3白1黒3');
-  await q1.locator('[data-cp-image-answer]').press('Enter');
+  const imageAnswer = q1.locator('[data-cp-image-answer]');
+  await imageAnswer.fill('黒');
+  for (const imeState of [{ isComposing: true, keyCode: 13 }, { isComposing: false, keyCode: 229 }]) {
+    await imageAnswer.dispatchEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...imeState });
+    await expect(q1.locator('[data-cp-image-feedback]')).toBeEmpty();
+    await expect(q1.locator('[data-cp-image-solution]')).toBeHidden();
+  }
+  await imageAnswer.fill('黒6白3黒3白1黒3');
+  await imageAnswer.press('Enter');
   await expect(q1.locator('[data-cp-image-feedback]')).toContainText('誤答');
   await expect(q1.locator('[data-cp-image-solution]')).toContainText('黒6白3黒3白黒3');
   await expect(q2.locator('[data-cp-image-solution]')).toBeHidden();
@@ -380,10 +399,17 @@ try {
   await expect(q3.locator('[data-cp-image-rate]')).toHaveAttribute('aria-invalid', 'true');
   await expect(q3.locator('[data-cp-image-solution]')).toContainText('60%');
   await expect(q3.locator('[data-cp-image-solution]')).toContainText('白白');
-  await q3.locator('[data-cp-image-rate]').fill('６０');
-  await expect(q3.locator('[data-cp-image-solution]')).toBeHidden();
+  for (const answer of ['６０', '60%', '６０ ％']) {
+    await q3.locator('[data-cp-image-rate]').fill(answer);
+    await expect(q3.locator('[data-cp-image-solution]')).toBeHidden();
+    await q3.locator('[data-cp-image-rate]').press('Enter');
+    await expect(q3.locator('[data-cp-image-feedback]')).toContainText('正解');
+  }
+  await q3.locator('[data-cp-image-rate]').fill('60bit');
   await q3.locator('[data-cp-image-rate]').press('Enter');
-  await expect(q3.locator('[data-cp-image-feedback]')).toContainText('正解');
+  await expect(q3.locator('[data-cp-image-feedback]')).toContainText('誤答');
+  await q3.locator('[data-cp-image-rate]').fill('60%');
+  await q3.locator('[data-cp-image-rate]').press('Enter');
   await q2.getByRole('button', { name: 'この小問をリセット', exact: true }).click();
   await expect(q2.locator('input:checked')).toHaveCount(0);
   await expect(q2.locator('[data-cp-image-solution]')).toBeHidden();
@@ -843,10 +869,19 @@ try {
     const treePractice = quiz.locator('[data-cp-quiz-practice]');
     const frequencyJudge = quiz.getByRole('button', { name: '頻度を判定', exact: true });
     const fillFrequencies = async () => {
-      for (const [symbol, count] of Object.entries(fixture.frequencies)) await field(quiz, `frequency:${symbol}`).fill(String(count));
-      await field(quiz, 'frequencyTotal').fill(String(fixture.text.length));
+      for (const [symbol, count] of Object.entries(fixture.frequencies)) await field(quiz, `frequency:${symbol}`).fill(`${count}回`);
+      await field(quiz, 'frequencyTotal').fill(`${fixture.text.length} 回`);
     };
     await assertQuizNavigation(quiz, fixture);
+    const frequencyA = field(quiz, 'frequency:A');
+    await frequencyA.fill('999回');
+    await frequencyA.dispatchEvent('keydown', { key: 'Enter', keyCode: 229, isComposing: false, bubbles: true, cancelable: true });
+    await expect(quiz.locator('[data-cp-huffman-feedback]')).toBeEmpty();
+    await frequencyA.press('Enter');
+    await expect(quiz.locator('[data-cp-huffman-feedback]')).toContainText('入力欄をすべて埋めて');
+    assert.equal(await frequencyA.getAttribute('aria-invalid'), null, '列が未完成の間は誤った入力にも正解色を付けない');
+    await expect(field(quiz, 'frequency:B')).toHaveAttribute('aria-invalid', 'true');
+    await frequencyA.fill('');
     await expect(quiz.locator('[role="tablist"]')).toHaveCount(0);
     await expect(quiz.locator('thead th:visible')).toHaveCount(5);
     for (const symbol of Object.keys(fixture.frequencies)) for (const kind of ['frequency', 'code', 'length', 'bits']) await expect(field(quiz, `${kind}:${symbol}`)).toBeVisible();
@@ -878,6 +913,8 @@ try {
     await quiz.getByRole('button', { name: '符号長を判定', exact: true }).click();
     await expect(quiz.locator('[data-cp-huffman-feedback]')).toContainText('木を判定');
     const canonical = index === 0 ? [['C', 'D'], ['A', 'node:CD'], ['B', 'node:ACD']] : [['D', 'E'], ['B', 'C'], ['node:BC', 'node:DE'], ['A', 'node:BCDE']];
+    const example = quiz.locator('[data-cp-huffman-solution] li').first();
+    await expect(example).toContainText(index === 0 ? 'C3＋D1＝4、A6＋4＝10、B10＋10＝20' : 'D6＋E5＝11、B8＋C6＝14、14＋11＝25、A15＋25＝40');
     await treePractice.locator(`[data-cp-practice-node="${canonical[0][0]}"]`).press('Enter');
     assert.ok(await treePractice.locator('.is-selected circle').evaluate(e => parseFloat(getComputedStyle(e).strokeWidth) >= 5), '選択とキーボードフォーカスを太線で表示');
     assert.equal(await treePractice.locator('.is-selected rect').evaluate(e => Number(e.getAttribute('width'))), 68, '丸のタップ領域を確保');
@@ -888,14 +925,20 @@ try {
     }
     await treePractice.locator('[data-cp-practice-judge]').click();
     await expect(treePractice.locator('[data-cp-build-status]')).toContainText('正解');
-    for (const [symbol, code] of Object.entries(fixture.codes)) { await field(quiz, `code:${symbol}`).fill(code); await field(quiz, `length:${symbol}`).fill(String(code.length)); }
+    for (const [symbol, code] of Object.entries(fixture.codes)) {
+      await field(quiz, `code:${symbol}`).fill(code);
+      await field(quiz, `length:${symbol}`).fill(`${code.length} ｂｉｔ`);
+    }
     await field(quiz, 'length:A').fill('77');
     await quiz.getByRole('button', { name: '符号を判定', exact: true }).click();
     await expect(quiz.locator('[data-cp-huffman-feedback]')).toHaveAttribute('data-result', 'correct');
     await expect(field(quiz, 'length:A')).not.toHaveAttribute('aria-invalid');
     await quiz.getByRole('button', { name: '符号長を判定', exact: true }).click();
     await expect(quiz.locator('[data-cp-huffman-feedback]')).toHaveAttribute('data-result', 'incorrect');
-    await field(quiz, 'length:A').fill(String(fixture.codes.A.length));
+    await field(quiz, 'length:A').fill(`${fixture.codes.A.length}回`);
+    await quiz.getByRole('button', { name: '符号長を判定', exact: true }).click();
+    await expect(field(quiz, 'length:A')).toHaveAttribute('aria-invalid', 'true');
+    await field(quiz, 'length:A').fill(`${fixture.codes.A.length}bit`);
     await field(quiz, 'code:A').fill('111111');
     await quiz.getByRole('button', { name: '符号長を判定', exact: true }).click();
     await expect(quiz.locator('[data-cp-huffman-feedback]')).toHaveAttribute('data-result', 'correct');
@@ -911,8 +954,12 @@ try {
     const host = quiz.locator('[data-cp-huffman-formula]');
     await expect(host).toBeHidden();
     let total = 0;
-    for (const [symbol, count] of Object.entries(fixture.frequencies)) { const bits = count * fixture.codes[symbol].length; total += bits; await field(quiz, `bits:${symbol}`).fill(String(bits)); }
-    await field(quiz, 'bitsTotal').fill(String(total));
+    for (const [symbol, count] of Object.entries(fixture.frequencies)) {
+      const bits = count * fixture.codes[symbol].length;
+      total += bits;
+      await field(quiz, `bits:${symbol}`).fill(`${bits}bit`);
+    }
+    await field(quiz, 'bitsTotal').fill(`${total} bIt`);
     await quiz.getByRole('button', { name: 'bit数を判定', exact: true }).click();
     await expect(quiz.locator('[data-cp-huffman-feedback]')).toHaveAttribute('data-result', 'correct');
     assert(await quiz.locator('.cp-answer-fields').evaluate(cards => cards.previousElementSibling.matches('[data-cp-huffman-formula]')), '計算欄の後に符号化・復元をまとめる');
@@ -930,7 +977,7 @@ try {
     await host.locator('[data-formula-operator="×"]').click();
     await host.locator('[data-formula-quantity="characters"]').click();
     await host.locator('[data-formula-operator="="]').click();
-    await originalTask.locator('[data-formula-answer]').fill(String(fixture.fixedBits * fixture.text.length));
+    await originalTask.locator('[data-formula-answer]').fill(`${fixture.fixedBits * fixture.text.length}bit`);
     await rateTask.locator('[data-formula-slot]').first().click();
     await host.locator('[data-formula-quantity="compressedBits"]').click();
     await host.locator('[data-formula-operator="÷"]').click();
@@ -939,11 +986,13 @@ try {
     await host.locator('[data-formula-operator="×"]').click();
     await host.locator('[data-formula-quantity="percent"]').click();
     await host.locator('[data-formula-operator="="]').click();
-    await rateTask.locator('[data-formula-answer]').fill(String(total / (fixture.fixedBits * fixture.text.length) * 100));
+    await rateTask.locator('[data-formula-answer]').fill(`${total / (fixture.fixedBits * fixture.text.length) * 100}％`);
     await originalTask.getByRole('button', { name: '圧縮前のbit数 を判定', exact: true }).click();
     await expect(originalTask).toContainText('立式：○');
+    await expect(originalTask).toContainText('答え：○');
     await rateTask.getByRole('button', { name: '圧縮率 を判定', exact: true }).click();
     await expect(rateTask).toContainText('立式：○');
+    await expect(rateTask).toContainText('答え：○');
     await quiz.getByRole('button', { name: 'bit数を判定', exact: true }).click();
     await expect(quiz.locator('[data-cp-huffman-feedback]')).toHaveAttribute('data-result', 'correct');
     const seed = await host.evaluate(element => element.__compressionTest.editor.getDraft());
@@ -1051,17 +1100,18 @@ try {
     await expect(selectableNodes).toHaveCount(Object.keys(fixture.frequencies).length - 1);
   }
   // Verify completed widgets as well as the initial-state matrix below.
-  await load('dr52');
-  await goSlide(1);
-  await page.locator('[data-cp-frequency-source] [data-cp-frequency-column="E"]').first().hover();
-  await goSlide(2);
-  for (let i = 0; i < 15; i++) await page.locator('[data-cp-build-next]').click();
-  await goSlide(3);
-  for (let i = 0; i < 18; i++) await page.locator('[data-cp-codec="encode"] [data-cp-codec-next]').click();
-  await goSlide(4);
-  await completeSmallest(page.locator('[data-cp-huffman-practice]'));
-  await page.locator('[data-cp-huffman-practice] [data-cp-practice-judge]').click();
   for (const width of [1440, 720, 390]) {
+    // Keep each set of rapid slide and tab changes on a fresh document.
+    await load('dr52', `?completed-width=${width}`);
+    await goSlide(1);
+    await page.locator('[data-cp-frequency-source] [data-cp-frequency-column="E"]').first().hover();
+    await goSlide(2);
+    for (let i = 0; i < 15; i++) await page.locator('[data-cp-build-next]').click();
+    await goSlide(3);
+    for (let i = 0; i < 18; i++) await page.locator('[data-cp-codec="encode"] [data-cp-codec-next]').click();
+    await goSlide(4);
+    await completeSmallest(page.locator('[data-cp-huffman-practice]'));
+    await page.locator('[data-cp-huffman-practice] [data-cp-practice-judge]').click();
     await page.setViewportSize({ width, height: 1000 });
     for (const theme of ['light', 'dark', 'system']) for (const font of ['standard', 'large', 'xlarge']) {
       await page.evaluate(({ theme, font }) => { if (theme === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = theme; document.documentElement.dataset.textSize = font; }, { theme, font });
@@ -1233,5 +1283,5 @@ try {
   }
   await noScript.close();
   assert.deepEqual(errors, [], 'ページ例外・コンソールエラーなし');
-  console.log(`compression-pages-browser (${engine}): dr51保持、dr52の54/38bit帯・文字色とホバー連動・表見出し操作・A〜E色分け・キーボード/タッチ解除・3幅×3テーマ×3文字サイズ・JavaScript無効時の静的表示、説明と前後ボタン→木と表→最初からの配置・文字→頻度→結合・木の固定座標、符号化/復元、結合判定と式の途中計算を検証`);
+  console.log(`compression-pages-browser (${engine}): 単位付きの採点・空欄時の表示・変換確定キー、dr52の54/38bit帯・文字色とホバー連動・表見出し操作・A〜E色分け・キーボード/タッチ解除・3幅×3テーマ×3文字サイズ・JavaScript無効時の静的表示、説明と前後ボタン→木と表→最初からの配置・文字→頻度→結合・木の固定座標、符号化/復元、結合判定と式の途中計算を検証`);
 } finally { await browser.close(); }

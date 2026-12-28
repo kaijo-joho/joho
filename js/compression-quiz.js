@@ -17,7 +17,8 @@
     if (text !== undefined) node.textContent = text;
     return node;
   };
-  const normalize = value => Views.clean(value).replace(/％/g, '%');
+  const normalize = value => Views.clean(value);
+  const stageUnits = ['回', '', 'bit', 'bit', '', ''];
   const stageFor = key => {
     if (key.startsWith('frequency:') || key === 'frequencyTotal') return 0;
     if (key.startsWith('code:')) return 1;
@@ -43,6 +44,19 @@
       answers[`bits:${symbol}`] = fixture.frequencies[symbol] * fixture.codes[symbol].length;
     });
     return answers;
+  }
+
+  function gradeFormula(formulas, definition, { rowId, taskId, intermediate, draft }) {
+    // The builder supplies a copy of the draft. Keep the student's original text in the editor.
+    for (const row of draft.rows) {
+      row.result = Views.stripAnswerUnit(row.result, row.resultUnit);
+    }
+    for (const task of definition.tasks) {
+      if (typeof draft.answers[task.id] === 'string') {
+        draft.answers[task.id] = Views.stripAnswerUnit(draft.answers[task.id], task.answerUnit);
+      }
+    }
+    return intermediate ? formulas.gradeRow(definition, draft, rowId) : formulas.grade(definition, draft, { taskId });
   }
 
   function init(root) {
@@ -101,7 +115,11 @@
       const wrapper = input.closest('label') || input.closest('td') || input;
       const fieldStage = stageFor(key);
       input.dataset.cpQuizStage = String(fieldStage);
-      return { input, wrapper, key, stage: fieldStage, expected: answers[key], label: input.getAttribute('aria-label') || key };
+      return {
+        input, wrapper, key, stage: fieldStage, expected: answers[key],
+        unit: key === 'rate' ? '%' : stageUnits[fieldStage],
+        label: input.getAttribute('aria-label') || key
+      };
     });
 
     const valid = stages.map(() => false);
@@ -144,7 +162,7 @@
       const steps = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
       const step = steps[event.key];
       const input = event.target.closest?.('input[data-cp-huffman-field]');
-      if (!step || !input || event.isComposing || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
+      if (!step || !input || Views.isImeKey(event) || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
       const cell = input.closest('td');
       const row = cell?.parentElement;
       if (!row || row.parentElement.tagName !== 'TBODY') return;
@@ -252,9 +270,10 @@
       } finally { syncingTree = false; }
     }
     const codeReady = () => valid[0] && valid[1] && valid[2];
+    const totalField = fields.find(field => field.key === 'bitsTotal');
     const tableTotal = () => {
-      const raw = normalize(fields.find(field => field.key === 'bitsTotal').input.value);
-      return /^\d+$/.test(raw) && Number.isSafeInteger(Number(raw)) ? Number(raw) : null;
+      const total = Views.readAnswerNumber(totalField.input.value, totalField.unit);
+      return Number.isSafeInteger(total) ? total : null;
     };
     const formulaReady = () => codeReady() && tableTotal() !== null;
     const updateFormulaHost = () => {
@@ -277,7 +296,10 @@
         const current = stageFields(number);
         const complete = current.every(({ input }) => normalize(input.value) !== '');
         if (!complete) {
-          current.forEach(({ input }) => input.setAttribute('aria-invalid', String(normalize(input.value) === '')));
+          current.forEach(({ input }) => {
+            if (normalize(input.value) === '') input.setAttribute('aria-invalid', 'true');
+            else input.removeAttribute('aria-invalid');
+          });
           valid[number] = false;
           message = '入力欄をすべて埋めてから判定してください。';
         } else {
@@ -321,11 +343,9 @@
         // Show the student's table total, without supplying the correct answer.
         formulaDefinition.quantities.find(item => item.id === 'compressedBits').value = String(tableTotal());
         formulaBuilder = Builder.mount(formulaHost, formulaDefinition, {
-          onJudge({ rowId, taskId, intermediate, draft }) {
-            const judgment = intermediate
-              ? formulas.gradeRow(formulaDefinition, draft, rowId)
-              : formulas.grade(formulaDefinition, draft, { taskId });
-            formulaBuilder.setFeedback(judgment);
+          normalizeResult: Views.stripAnswerUnit,
+          onJudge(input) {
+            formulaBuilder.setFeedback(gradeFormula(formulas, formulaDefinition, input));
           }
         });
         if (pendingFormulaDraft) {
@@ -354,7 +374,7 @@
     root.addEventListener('submit', event => event.preventDefault());
     root.addEventListener('keydown', event => {
       const input = event.target.closest?.('input[data-cp-huffman-field]');
-      if (event.key !== 'Enter' || event.isComposing || !input || input.hidden) return;
+      if (event.key !== 'Enter' || Views.isImeKey(event) || !input || input.hidden) return;
       event.preventDefault();
       event.stopPropagation();
       judgeSelected(stageFor(input.dataset.cpHuffmanField));
@@ -416,10 +436,9 @@
         const definition = formulas.defineRleRate();
         let builder;
         builder = Builder.mount(host, definition, {
-          onJudge({ rowId, taskId, intermediate, draft }) {
-            builder.setFeedback(intermediate
-              ? formulas.gradeRow(definition, draft, rowId)
-              : formulas.grade(definition, draft, { taskId }));
+          normalizeResult: Views.stripAnswerUnit,
+          onJudge(input) {
+            builder.setFeedback(gradeFormula(formulas, definition, input));
           }
         });
         const form = host.closest('form');

@@ -13,6 +13,18 @@
   };
   const number = value => new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 2 }).format(value);
   const clean = value => value.normalize('NFKC').replace(/[\s・,、]/g, '').toUpperCase();
+  // Some WebKit versions report compositionend before the confirming keydown.
+  const isImeKey = event => event.isComposing || event.keyCode === 229;
+  const stripAnswerUnit = (value, unit) => {
+    const text = String(value ?? '').normalize('NFKC').trim();
+    return unit && text.toUpperCase().endsWith(unit.toUpperCase())
+      ? text.slice(0, -unit.length).trimEnd()
+      : text;
+  };
+  const readAnswerNumber = (value, unit) => {
+    const text = clean(stripAnswerUnit(value, unit));
+    return /^\d+(?:\.\d+)?$/.test(text) ? Number(text) : NaN;
+  };
   const controls = root => all(root, '.cp-enhancement').forEach(element => { element.hidden = false; });
   const rateText = result => `${result.before}文字 → ${result.after}文字：${result.after} ÷ ${result.before} × 100 ＝ ${number(Core.compressionRate(result.before, result.after))}%`;
 
@@ -148,7 +160,7 @@
 
     input.addEventListener('input', validateInput);
     input.addEventListener('keydown', event => {
-      if (event.isComposing) return;
+      if (isImeKey(event)) return;
       if (event.key === 'Enter') {
         event.preventDefault();
         applyInput();
@@ -239,9 +251,10 @@
   function gradeFields(fields, feedback) {
     let correct = 0;
     const mistakes = [];
-    fields.forEach(({ input, expected, label }) => {
-      const answer = clean(input.value);
-      const matches = typeof expected === 'number' ? answer !== '' && /^\d+(?:\.\d+)?$/.test(answer) && Number(answer) === expected : answer === expected;
+    fields.forEach(({ input, expected, label, unit }) => {
+      const matches = typeof expected === 'number'
+        ? readAnswerNumber(input.value, unit) === expected
+        : clean(input.value) === expected;
       input.setAttribute('aria-invalid', String(!matches));
       if (matches) correct += 1;
       else mistakes.push(label);
@@ -336,7 +349,7 @@
         const expectedRate = Core.compressionRate(25, shortest);
         const rateValue = clean(rate.value);
         isComplete = Boolean(selected) && rateValue !== '';
-        const validRate = /^\d+(?:\.\d+)?$/.test(rateValue) && Number(rateValue) === expectedRate;
+        const validRate = readAnswerNumber(rate.value, '%') === expectedRate;
         const validChoice = Boolean(selected) && results[Number(selected.value) - 1]?.after === shortest;
         isCorrect = isComplete && validChoice && validRate;
         one(question.container, '[data-cp-problem-figure="4"]').setAttribute('aria-invalid', String(!validChoice));
@@ -384,7 +397,7 @@
         if (event.target.matches('input[type="checkbox"], input[type="radio"]')) clearFeedback(key);
       });
       question.container.addEventListener('keydown', event => {
-        if (event.key === 'Enter' && !event.isComposing && event.target.matches('input')) {
+        if (event.key === 'Enter' && !isImeKey(event) && event.target.matches('input')) {
           event.preventDefault();
           check(key);
         }
@@ -955,7 +968,9 @@
     controls(root);
   }
 
-  window.CompressionLessonViews = Object.freeze({ renderTree, renderCodes, gradeFields, setupSteps, clean });
+  window.CompressionLessonViews = Object.freeze({
+    renderTree, renderCodes, gradeFields, setupSteps, clean, isImeKey, readAnswerNumber, stripAnswerUnit
+  });
 
   function initialize() {
     const widgets = [

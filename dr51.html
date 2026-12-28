@@ -15,10 +15,10 @@
   <script defer src="./js/compression-core.js"></script>
   <script defer src="./js/lesson-formula-core.js"></script>
   <script defer src="./js/lesson-formula-grader.js"></script>
-  <script defer src="./js/lesson-formula-builder.js"></script>
+  <script defer src="./js/lesson-formula-builder.js?v=compression-grading"></script>
   <script defer src="./js/compression-formulas.js"></script>
-  <script defer src="./js/compression-lessons.js?v=compression-lesson-review"></script>
-  <script defer src="./js/compression-quiz.js?v=compression-lesson-review"></script>
+  <script defer src="./js/compression-lessons.js?v=compression-grading"></script>
+  <script defer src="./js/compression-quiz.js?v=compression-grading"></script>
   <script defer src="./js/compression-experiments.js?v=20261001-r2"></script>
   <script defer src="./js/lesson-slide-deck.js"></script>
 </head>
@@ -186,7 +186,7 @@
         </div></div>
         <div class="dr-reference-card"><h3>ポイントまとめ</h3><div class="dr-reveal-list">
           <details class="dr-reveal-item"><summary>RLEで大切な読み方は？</summary><div class="dr-reveal-item__body">文字列は左から順に、画像は左上から右へ読み、行末の次は次の行の左端へ続けます。</div></details>
-          <details class="dr-reveal-item"><summary>回数が1のときは？</summary><div class="dr-reveal-item__body">例題・文字列演習では、回数が1でも文字と「1」を記録します。画像演習では、3個以上続く場合だけ回数を記録します。</div></details>
+          <details class="dr-reveal-item"><summary>回数が1のときは？</summary><div class="dr-reveal-item__body">3・4枚目の文字列・二値画像の例と練習、6枚目の文字列の問題では、回数が1でも「A1」「黒1」のように書きます。7枚目の二値画像の問題2では、同じ色が3個以上続くときだけ個数を付け、1・2個なら「白」「黒黒」のようにそのまま書きます。</div></details>
           <details class="dr-reveal-item"><summary>連続性が小さいと？</summary><div class="dr-reveal-item__body">同じデータの連続が短く、まとまりの数が多いと、回数を付けるための情報が増えて圧縮効率が悪くなることがあります。</div></details>
           <details class="dr-reveal-item"><summary>文字数とbit数は同じ？</summary><div class="dr-reveal-item__body">同じではありません。問題で指定された単位をそろえて圧縮率を計算します。</div></details>
         </div></div>

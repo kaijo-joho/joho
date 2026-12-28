@@ -16,13 +16,13 @@
   <script defer src="./js/compression-core.js?v=20261013-dr52"></script>
   <script defer src="./js/lesson-formula-core.js"></script>
   <script defer src="./js/lesson-formula-grader.js"></script>
-  <script defer src="./js/lesson-formula-builder.js"></script>
+  <script defer src="./js/lesson-formula-builder.js?v=compression-grading"></script>
   <script defer src="./js/compression-practice-core.js?v=20261013-dr52"></script>
   <script defer src="./js/compression-formulas.js?v=20261014-dr52-exercise"></script>
-  <script defer src="./js/compression-lessons.js?v=compression-lesson-review"></script>
+  <script defer src="./js/compression-lessons.js?v=compression-grading"></script>
   <script defer src="./js/compression-practice.js?v=20261014-dr52-exercise"></script>
   <script defer src="./js/compression-frequency.js?v=20261014-dr52-hover"></script>
-  <script defer src="./js/compression-quiz.js?v=compression-lesson-review"></script>
+  <script defer src="./js/compression-quiz.js?v=compression-grading"></script>
   <script defer src="./js/lesson-slide-deck.js"></script>
 </head>
 <body data-lesson-slide-deck>
@@ -339,7 +339,7 @@
           </section>
         </div>
         <div class="cp-controls cp-enhancement" hidden><button class="dr-button" type="reset">入力を消す</button></div><p class="cp-feedback" data-cp-huffman-feedback role="status"></p>
-        <details class="dr-reveal-item"><summary>解き方の例を確認</summary><div class="dr-reveal-item__body"><p>以下は原稿の木の例です。別の結合順や枝の向きで作った木では、符号と復元するビット列が異なります。自分の木の符号表を使って確かめてください。</p><ol data-cp-huffman-solution><li>頻度はA6回、B10回、C3回、D1回です。木の結合はD1＋C3＝4、A6＋4＝10、B10＋10＝20です。</li><li>符号はA=10、B=0、C=110、D=111、符号長は2,1,3,3です。</li><li>bit数は12,10,9,3、圧縮後34bit、圧縮前2×20=40bitです。</li><li>圧縮率は34÷40×100＝85%です。先頭ACBAは10110010です。</li><li>10110100は、A・C・A・Bへ復元されます。</li></ol><div class="cp-controls cp-enhancement" hidden><button class="dr-button" type="button" data-cp-huffman-solution-next>次へ</button><button class="dr-button" type="button" data-cp-huffman-solution-reset>最初から</button></div></div></details>
+        <details class="dr-reveal-item"><summary>解き方の例を確認</summary><div class="dr-reveal-item__body"><p>下の結合順では、「＋」の前に書いた丸を先に、後に書いた丸を次に選びます。先に選んだ丸の枝が0、後に選んだ丸の枝が1です。別解では符号や復元用のビット列が変わるので、自分の木の符号表で確かめてください。</p><ol data-cp-huffman-solution><li>頻度はA6回、B10回、C3回、D1回です。木の結合はC3＋D1＝4、A6＋4＝10、B10＋10＝20です。</li><li>符号はA=10、B=0、C=110、D=111、符号長は2,1,3,3です。</li><li>bit数は12,10,9,3、圧縮後34bit、圧縮前2×20=40bitです。</li><li>圧縮率は34÷40×100＝85%です。先頭ACBAは10110010です。</li><li>10110100は、A・C・A・Bへ復元されます。</li></ol><div class="cp-controls cp-enhancement" hidden><button class="dr-button" type="button" data-cp-huffman-solution-next>次へ</button><button class="dr-button" type="button" data-cp-huffman-solution-reset>最初から</button></div></div></details>
         <noscript><p>自動判定にはJavaScriptが必要です。「解き方を確認」から手順を読めます。</p></noscript>
       </form>
     </article>
@@ -377,7 +377,7 @@
           </section>
         </div>
         <div class="cp-controls cp-enhancement" hidden><button class="dr-button" type="reset">入力を消す</button></div><p class="cp-feedback" data-cp-huffman-feedback role="status"></p>
-        <details class="dr-reveal-item"><summary>解き方の例を確認</summary><div class="dr-reveal-item__body"><p>以下は原稿の木の例です。別の結合順や枝の向きで作った木では、符号と復元するビット列が異なります。自分の木の符号表を使って確かめてください。</p><ol data-cp-huffman-solution><li>頻度はA15回、B8回、C6回、D6回、E5回です。木の結合はD6＋E5＝11、B8＋C6＝14、11＋14＝25、A15＋25＝40です。</li><li>符号はA=0、B=100、C=101、D=110、E=111、符号長は1,3,3,3,3です。</li><li>bit数は15,24,18,18,15、圧縮後90bit、圧縮前3×40=120bitです。</li><li>圧縮率は90÷120×100＝75%です。先頭ABDAECは01001100111101です。</li><li>1000111101は、B・A・E・Cへ復元されます。</li></ol><div class="cp-controls cp-enhancement" hidden><button class="dr-button" type="button" data-cp-huffman-solution-next>次へ</button><button class="dr-button" type="button" data-cp-huffman-solution-reset>最初から</button></div></div></details>
+        <details class="dr-reveal-item"><summary>解き方の例を確認</summary><div class="dr-reveal-item__body"><p>下の結合順では、「＋」の前に書いた丸を先に、後に書いた丸を次に選びます。先に選んだ丸の枝が0、後に選んだ丸の枝が1です。別解では符号や復元用のビット列が変わるので、自分の木の符号表で確かめてください。</p><ol data-cp-huffman-solution><li>頻度はA15回、B8回、C6回、D6回、E5回です。木の結合はD6＋E5＝11、B8＋C6＝14、14＋11＝25、A15＋25＝40です。</li><li>符号はA=0、B=100、C=101、D=110、E=111、符号長は1,3,3,3,3です。</li><li>bit数は15,24,18,18,15、圧縮後90bit、圧縮前3×40=120bitです。</li><li>圧縮率は90÷120×100＝75%です。先頭ABDAECは01001100111101です。</li><li>1000111101は、B・A・E・Cへ復元されます。</li></ol><div class="cp-controls cp-enhancement" hidden><button class="dr-button" type="button" data-cp-huffman-solution-next>次へ</button><button class="dr-button" type="button" data-cp-huffman-solution-reset>最初から</button></div></div></details>
         <noscript><p>自動判定にはJavaScriptが必要です。「解き方を確認」から手順を読めます。</p></noscript>
       </form>
     </article>

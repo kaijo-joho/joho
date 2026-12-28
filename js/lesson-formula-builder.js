@@ -287,8 +287,14 @@
       if (task.conclusionQuantity) return { result: state.answers[taskIdFor(task, tasks.indexOf(task))] || '', resultUnit: task.conclusionQuantity.unit };
       return { result: state.answers[taskIdFor(task, tasks.indexOf(task))] || '', resultUnit: task.answerUnit || '' };
     }
-    function renderReferenceValue(node, row) {
+    function referenceResult(row) {
       var source = enteredResult(row);
+      return typeof options.normalizeResult === 'function'
+        ? { result: options.normalizeResult(source.result, source.resultUnit), resultUnit: source.resultUnit }
+        : source;
+    }
+    function renderReferenceValue(node, row) {
+      var source = referenceResult(row);
       node.replaceChildren();
       if (!source.result) node.append(document.createTextNode('前の式の答え'));
       else appendAmount(node, source.result, source.resultUnit);
@@ -425,7 +431,7 @@
     }
 
     function referenceIsReady(row) {
-      var raw = String(enteredResult(row).result || '').normalize('NFKC').replace(/[,_\s]/g, '');
+      var raw = String(referenceResult(row).result || '').normalize('NFKC').replace(/[,_\s]/g, '');
       return !!raw && Number.isFinite(Number(raw));
     }
     function cancelReference(restore) {
