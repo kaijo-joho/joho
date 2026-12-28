@@ -23,9 +23,9 @@ import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAG
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { previousExerciseSet, hasPreviousExerciseSet, productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
-  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=py47-study-1229';
+  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=py47-access-1229';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=py47-study-1229';
+import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=py47-access-1229';
 import { operatorSpacingTip } from './example-spacing.mjs?v=practice-input1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
@@ -624,7 +624,7 @@ function demoProgressLabels(set) {
     practice: `例文練習 ${practice.filter(exampleCleared).length} / ${practice.length} クリア` +
       (references.length ? `　以前の例文 ★${references.filter(exampleCleared).length}/${references.length}` : ''),
     reading: `解説 ${explanations.filter(explanationRead).length + covered.length} / ${explanations.length + prior.length} 確認済み` +
-      (experiments.length ? '　実験 ' + experiments.filter(explanationRead).length + ' / ' + experiments.length + ' 完了' : '') +
+      (experiments.length ? '　全条件を確認した実験 ' + experiments.filter(explanationRead).length + ' / ' + experiments.length : '') +
       (cases.length ? '　ケース ' + cases.filter(explanationRead).length + ' / ' + cases.length + ' 完了' : '')
   };
 }
@@ -660,8 +660,8 @@ function renderStepStatus(element, q) {
     const step = sourceLesson.step(q);
     const done = explanationRead(q);
     if (step.study) element.dataset.caseDone = String(done);
-    element.textContent = step.activityLabel + ' ' + (done ? '✓ ' : '○ ') +
-      step.activityProgress + ' / ' + step.checkCount + ' 確認済み' + (step.pendingSave ? '・未保存' : '');
+    element.textContent = (step.study ? 'ケース ' : '') + (done ? '✓ ' : '○ ') +
+      step.activityText + (step.pendingSave ? '・未保存' : '');
     return;
   }
   const explanation = q.kind === 'explanation';
@@ -1052,6 +1052,8 @@ function renderExplanationAction(next) {
   const read = explanationRead(question);
   const skip = $('py21-skip-step');
   const activity = !!activityLabel(question);
+  if (sourceLesson?.step(question)?.task) skip.tabIndex = 0;
+  else skip.removeAttribute('tabindex');
   button.hidden = activity;
   skip.textContent = activity && read ? '次のステップへ' : 'スキップして次へ';
   if (activity) {
@@ -3131,7 +3133,7 @@ function courseQuestionProgress(q, tab) {
   if (tab === 'lesson') {
     if (activityLabel(q)) {
       const step = sourceLesson.step(q);
-      return step.activityProgress + ' / ' + step.checkCount + ' 確認済み';
+      return step.activityText;
     }
     if (!isExampleStep(q)) return stateLabel(q);
     const checks = exampleChecks(q);
@@ -3348,7 +3350,7 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=error-links-1228');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=py47-access-1229');
       courseSenpai = createCourseSenpai({
         ...helpOptions, closeMenus, hideTooltip: tooltip?.hide, guide: courseSenpaiGuide, exerciseMode, currentRun: () => diagnosticRun()?.runId,
         canReadErrors: () => productionCourse?.tab === 'lesson' && !exerciseMode(),
@@ -3593,7 +3595,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry, assessment] = await Promise.all([
-        import('./production-course.mjs?v=py47-study-1229'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
+        import('./production-course.mjs?v=py47-access-1229'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
         import('./local-assessment.mjs?v=credit-1228')
       ]);
       studyResults = assessment.studyResults;

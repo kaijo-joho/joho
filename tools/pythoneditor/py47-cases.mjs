@@ -1,5 +1,5 @@
 import { activityStore, mergeAnswer } from './py47-storage.mjs?v=py47-protect-1228';
-import { experiments, searchInput, setup, measure } from './py47-experiments.mjs?v=py47-study-1229';
+import { experiments, searchInput, setup, measure } from './py47-experiments.mjs?v=py47-access-1229';
 
 function roster(targets) {
   const runs = targets.map(target => measure({ ...setup(experiments[0], target), methods: ['linear', 'hash'] }));

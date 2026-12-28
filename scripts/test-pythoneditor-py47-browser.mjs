@@ -63,13 +63,25 @@ async function step(suffix) {
 }
 async function fits() {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-  assert.deepEqual(await lab.evaluate(root => [root, ...root.querySelectorAll('.p47-track, .p47-chart-view, .p47-race, .p47-screen')]
+  // 拡大図の中だけは縦横にスクロールできる。図の外枠とページの幅は変えない。
+  assert.deepEqual(await lab.evaluate(root => [root, ...root.querySelectorAll('.p47-track, .p47-chart, .p47-race, .p47-screen')]
     .filter(node => node.scrollWidth > node.clientWidth + 2)
     .map(node => [node.className, node.clientWidth, node.scrollWidth])), []);
 }
 async function capture(name) {
   if (!process.env.PYTHONEDITOR_SHOTS) return;
   await lab.screenshot({ path: process.env.PYTHONEDITOR_SHOTS + '/py47-' + name + '.png' });
+}
+
+async function inView(locator) {
+  assert.ok(await locator.evaluate(async target => {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const rect = target.getBoundingClientRect();
+    const guide = document.querySelector('.senpai-resident')?.getBoundingClientRect();
+    return rect.top >= document.querySelector('#editor-header').getBoundingClientRect().bottom - 1 &&
+      rect.bottom <= innerHeight + 1 && (!guide?.width || rect.bottom <= guide.top || rect.top >= guide.bottom ||
+        rect.right <= guide.left || rect.left >= guide.right);
+  }), String(locator));
 }
 
 // 合成記録は専用コンテキストだけに置く。単元別とエディタ版で同じ保存先を使う。
@@ -357,7 +369,7 @@ try {
     await fits();
     await capture(name + '-demo');
     const state = () => lab.evaluate(root => [root.querySelector('.p47-position').innerText,
-      root.querySelector('.p47-visual').textContent, ...[...root.querySelectorAll('select')].map(s => s.value)]);
+      root.querySelector('.p47-visual').textContent, ...[...root.querySelectorAll('.p47-form select')].map(s => s.value)]);
     const final = await state();
     await step(name + '-feature');
     if (name === 'shell') assert.match(await material.innerText(), /添字の組/);
@@ -386,6 +398,28 @@ try {
     if (name === 'hash') await click('登録後へ');
     else await click('次へ');
     await fits();
+    const frame = lab.locator('.p47-chart-view');
+    assert.ok((await frame.locator('svg').first().boundingBox()).width >= 411);
+    await select('zoom', 'x150');
+    await frame.evaluate(el => el.scrollTo(0, 0));
+    await click('最後へ');
+    await inView(lab.locator('.p47-controls'));
+    await inView(frame.locator('.p47-node.is-current'));
+    assert.ok(await frame.evaluate(el => {
+      const rect = el.querySelector('.is-current').getBoundingClientRect(), box = el.getBoundingClientRect();
+      return Math.abs(el.querySelector('svg').getBoundingClientRect().width - 618) < 1 &&
+        Math.abs(rect.left + rect.width / 2 - box.left - el.clientWidth / 2) <= 2 &&
+        rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1;
+    }), name);
+    await fits();
+    await select('zoom', 'auto');
+    await click('最初から');
+    await click('次へ');
+    if (name === 'jump') {
+      const vars = lab.locator('.p47-vars');
+      await vars.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().bottom - innerHeight + 60));
+      await inView(vars);
+    }
     if (name === 'jump' || name === 'shell') await capture(name + '-narrow');
     await step(name + '-intro');
     if (name === 'count') await select('size', 12);
@@ -576,17 +610,40 @@ try {
         assert.equal(await lab.locator('.p47-totals tbody tr td:first-of-type').textContent(), '―');
         assert.equal(await lab.locator('.p47-totals tbody tr td:nth-of-type(2)').textContent(), '5');
         await capture('guided');
+        await select(field, 6);
+        await click('最後へ');
+        await waitForStorage();
+        await page.reload();
+        await guided.waitFor();
+        assert.equal(await tabs.nth(i).getAttribute('data-done'), 'true');
+        assert.match(await lab.locator('.p47-run-status').innerText(), /間隔 3 は確認済み.*間隔 6/);
       }
     }
     assert.equal(await page.locator('#py21-skip-step').innerText(), '次のステップへ');
     await click('まとめへ');
     assert.equal(await lab.locator('.p47-bar-group').count(), values.length);
     assert.ok(await lab.getByRole('button', { name: '解答を確認' }).isDisabled());
+    const status = lab.locator('.p47-experiment-status');
+    assert.equal(await status.textContent(), '実験条件 ' + values.length + ' / ' + values.length + '　考察 未回答');
+    if (key === 'duplicates') {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.evaluate(() => window.siteDisplaySettings.setPreferences({ theme: 'dark', textScale: 150 }, { persist: false }));
+    }
     const options = lab.getByRole('radio');
-    await options.nth((correct + 1) % 3).check();
+    const wrong = (correct + 1) % 3;
+    await options.first().focus();
+    for (let k = 0; k < wrong; ++k) await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    assert.ok(await options.nth(wrong).isChecked());
     assert.ok(await result.isHidden());
-    await click('解答を確認');
+    assert.match(await status.textContent(), /考察 選択中/);
+    await page.keyboard.press('Enter');
     assert.equal(await result.getAttribute('data-correct'), 'false');
+    assert.match(await status.textContent(), /考察 再挑戦/);
+    await inView(result.locator('.p47-verdict:focus'));
+    await page.keyboard.press('Tab');
+    const retry = result.getByRole('button', { name: '選択肢に戻る' });
+    assert.ok(await retry.evaluate(el => el === document.activeElement));
     const more = result.locator('details');
     assert.equal(await more.locator('summary').innerText(), '詳しい解説を読む');
     assert.equal(await result.locator('p').count(), 1);
@@ -603,11 +660,19 @@ try {
     await more.locator('summary').press('Enter');
     await more.locator('p').waitFor();
     const explanation = await more.locator('p').innerText();
-    await options.nth(correct).check();
+    await retry.press('Enter');
+    assert.ok(await options.nth(wrong).evaluate(el => el === document.activeElement));
+    for (let k = 0; k < Math.abs(correct - wrong); ++k) await page.keyboard.press(correct < wrong ? 'Shift+Tab' : 'Tab');
+    await page.keyboard.press('Enter');
+    assert.ok(await options.nth(correct).isChecked());
     assert.equal(await more.count(), 0);
     assert.ok(await result.isHidden());
-    await click('解答を確認');
+    await page.keyboard.press('Enter');
     assert.equal(await result.getAttribute('data-correct'), 'true');
+    assert.match(await status.textContent(), /考察 正解/);
+    await inView(result.locator('.p47-verdict:focus'));
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'py21-skip-step');
     assert.match(await result.innerText(), /パイソン先輩/);
     assert.equal(await result.locator('p').innerText(), explanation);
     if (key === 'duplicates') assert.match(explanation, /12回、②で17回.*並び順も変わった.*とは言えない/);
@@ -620,8 +685,6 @@ try {
     if (key === 'find') assert.equal(await lab.locator('.p47-bar-line > span:last-child').nth(3).textContent(), '12件');
     if (key === 'duplicates') {
       assert.equal(await lab.locator('.p47-bar-line > span:last-child').last().textContent(), '16回');
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.evaluate(() => window.siteDisplaySettings.setPreferences({ theme: 'dark', textScale: 150 }, { persist: false }));
       await fits();
       await capture('recap-narrow');
       await page.setViewportSize({ width: 1260, height: 850 });
@@ -753,6 +816,16 @@ try {
     }
     assert.equal(await lab.locator('[data-done=true]').count(), 3);
     assert.ok(await choices.nth(answers[2]).isChecked());
+    await choices.nth((answers[2] + 1) % 3).check();
+    await confirm.click();
+    await waitForStorage();
+    await page.reload();
+    await reaction.waitFor();
+    assert.match(await reaction.innerText(), /前に正解済み.*今回は/);
+    assert.equal(await lab.locator('[data-done=true]').count(), 3);
+    await choices.nth(answers[2]).check();
+    await confirm.click();
+    assert.equal(await reaction.getAttribute('data-correct'), 'true');
     assert.equal(await notebook(), original);
     await fits();
   }

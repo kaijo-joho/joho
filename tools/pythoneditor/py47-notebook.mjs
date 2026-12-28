@@ -1,5 +1,5 @@
 import { activityStore, mergeAnswer, same } from './py47-storage.mjs?v=py47-protect-1228';
-import { measure, experiments, setup, searchInput, distributions, signature } from './py47-experiments.mjs?v=py47-study-1229';
+import { measure, experiments, setup, searchInput, distributions, signature } from './py47-experiments.mjs?v=py47-access-1229';
 import { searchNames, sortNames } from './py47-traces.mjs?v=py47-1';
 
 export const notebookKey = 'production-test.py47.experiments.v1';

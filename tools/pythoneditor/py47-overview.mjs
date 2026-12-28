@@ -1,5 +1,5 @@
 import { el, button } from './py47-elements.mjs?v=py47-lab3-1228';
-import { explain } from './py47-report.mjs?v=py47-study-1229';
+import { explain } from './py47-report.mjs?v=py47-access-1229';
 
 // 既習単元の導入にはデモを、次のステップには手順と図をまとめてある。
 const searches = [

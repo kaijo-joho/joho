@@ -1,6 +1,6 @@
-import { caseStudies, createCaseRecord } from './py47-cases.mjs?v=py47-study-1229';
-import { experiments } from './py47-experiments.mjs?v=py47-study-1229';
-import { createNotebook } from './py47-notebook.mjs?v=py47-study-1229';
+import { caseStudies, createCaseRecord } from './py47-cases.mjs?v=py47-access-1229';
+import { experiments, experimentStatus } from './py47-experiments.mjs?v=py47-access-1229';
+import { createNotebook } from './py47-notebook.mjs?v=py47-access-1229';
 import { typesetLessonMath } from './course-math.mjs?v=py47-stage1-1228';
 import { createProcedure } from './course-procedure.mjs?v=py47-stage1-1228';
 import { questionKey } from './core.mjs';
@@ -76,11 +76,11 @@ const sorts = [
 let labAssets;
 function loadLab() {
   return labAssets ??= Promise.all([
-    import('./py47-lab.mjs?v=py47-study-1229'),
+    import('./py47-lab.mjs?v=py47-access-1229'),
     new Promise((resolve, reject) => {
       const link = document.createElement('link');
       link.rel = 'stylesheet';
-      link.href = new URL('./py47-lab.css?v=py47-cases4-1228', import.meta.url).href;
+      link.href = new URL('./py47-lab.css?v=py47-access-1229', import.meta.url).href;
       link.onload = resolve;
       link.onerror = reject;
       document.head.append(link);
@@ -157,6 +157,15 @@ export function createPy47Lesson(unit, renderBlocks) {
       },
       get activityStatus() { return record ? record.status() : task || lab === 'experiment' ? book.status(task) : undefined; },
       get activityProgress() { return record ? record.progress() : task ? book.progress(task) : undefined; },
+      get activityText() {
+        if (task) return experimentStatus(task, book);
+        if (!record) return;
+        const reason = record.answer(study.trials.length);
+        const count = record.progress() + ' / ' + this.checkCount;
+        if (reason.done && (!reason.checked || reason.choice !== study.reason.answer))
+          return count + ' 達成済み　今回の理由 ' + (reason.checked ? '再挑戦' : '選択中');
+        return count + ' 確認済み';
+      },
       practice, modelCode: item?.code, expectedStdout: item?.output,
       // 配付済みの書き方でも見本の実行として扱う。保存コード自体は変更しない。
       previousModelCode: practice?.previousModelCode });
@@ -169,7 +178,7 @@ export function createPy47Lesson(unit, renderBlocks) {
       intro.unshift(element('p', 'この単元はすべて発展です。興味のある手法から選べます。第6節では、同じデータで既習の手法とも比べられます。第7節では条件に合う手法を選びます。実験課題とケースの✓は★に含めません。例文練習は①で見本を実行すると★が付きます。②で条件を変えると、まとめで結果を比べられます。下書きと記録はこのブラウザに保存します。'));
     }
     add(name + '-intro', item.title + 'とは', intro, { lab: 'demo', name, previous: 'demo' });
-    const flow = paragraphs('「次へ」で進むと、今の手順と図の処理が一緒に強調されます。' +
+    const flow = paragraphs('「次へ」で進むと、今の手順と図の処理が一緒に強調されます。「倍率」で図を拡大できます。' +
       (name === 'jump'
         ? '区間の「始」と「末」が表示されたら、「次へ」を押す前に末尾の値と探索値を比べましょう。次の区間へ進むか、今の区間の先頭から探すか、予想してみましょう。'
         : '次がひし形のときは、「次へ」を押す前に、どちらに進むか予想してみましょう。'));

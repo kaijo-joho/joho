@@ -1,7 +1,7 @@
 import { bindCheckKeys, allowCheckPreview } from './course-practice-checks.mjs?v=ranges-1228';
 import { el, button } from './py47-elements.mjs?v=py47-lab3-1228';
-import { barGroup, explain } from './py47-report.mjs?v=py47-study-1229';
-import { numbers } from './py47-experiments.mjs?v=py47-study-1229';
+import { barGroup, explain } from './py47-report.mjs?v=py47-access-1229';
+import { numbers } from './py47-experiments.mjs?v=py47-access-1229';
 
 const format = n => n.toLocaleString('ja-JP');
 
@@ -73,7 +73,7 @@ export function caseView(root, study, record, replay, notify) {
       results.scrollIntoView({ block: 'nearest' });
     }, 'next');
     function display() {
-      const { choice, checked } = record.answer(i);
+      const { choice, checked, done } = record.answer(i);
       submit.disabled = choice === null || checked;
       results.hidden = !checked;
       feedback.replaceChildren();
@@ -83,7 +83,9 @@ export function caseView(root, study, record, replay, notify) {
       const correct = choice === part.answer;
       const verdict = trial
         ? (correct ? '予想どおりです。' : '予想と比べてみよう。') + ' この条件では' + study.methods[part.answer] + 'です。'
-        : correct ? '正解です。' : '2つの条件を見直して、もう一度選んでみましょう。';
+        : correct ? '正解です。'
+        : done ? '前に正解済みです。今回は、2つの条件をもう一度見比べてみましょう。'
+        : '2つの条件を見直して、もう一度選んでみましょう。';
       explain(feedback, correct, verdict, part.explain);
       if (trial) {
         actions.append(button(numbers[i + 1] + ' ' + titles[i + 1] + 'へ', () => open(i + 1), 'next'));
@@ -125,7 +127,7 @@ export function caseView(root, study, record, replay, notify) {
         const prefix = numbers[j] + ' ' + (study.id === 'search' ? t.title + 'ときの' : '');
         recap.append(evidence(t, max, prefix));
       }
-      panel.append(recap, el('p', 'hint', '最後に理由を選びます。正解すると③が確認済みになります。'));
+      panel.append(recap, el('p', 'hint', '最後に理由を選びます。一度正解すると、別の理由を試しても③の✓は残ります。'));
     }
     results.tabIndex = -1;
     results.setAttribute('role', 'group');

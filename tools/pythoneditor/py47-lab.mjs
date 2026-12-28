@@ -1,10 +1,10 @@
-import { caseView } from './py47-case-view.mjs?v=py47-study-1229';
-import { overview } from './py47-overview.mjs?v=py47-study-1229';
+import { caseView } from './py47-case-view.mjs?v=py47-access-1229';
+import { overview } from './py47-overview.mjs?v=py47-access-1229';
 import { el, button, choice } from './py47-elements.mjs?v=py47-lab3-1228';
-import { condition, distributions, generate, numbers, resultFor, searchInput, setup, shuffle } from './py47-experiments.mjs?v=py47-study-1229';
-import { totals, summary, historyView } from './py47-report.mjs?v=py47-study-1229';
+import { condition, distributions, generate, numbers, resultFor, searchInput, setup, shuffle } from './py47-experiments.mjs?v=py47-access-1229';
+import { totals, summary, historyView } from './py47-report.mjs?v=py47-access-1229';
 import { allowCheckPreview, bindCheckKeys } from './course-practice-checks.mjs?v=ranges-1228';
-import { createFlow, frameProcedure } from './py47-flow.mjs?v=py47-stage1-1228';
+import { createFlow, frameProcedure } from './py47-flow.mjs?v=py47-access-1229';
 import { highlightProcedure } from './course-procedure.mjs?v=py47-stage1-1228';
 import { trace, searchNames, sortNames } from './py47-traces.mjs?v=py47-1';
 import { examples } from './py47-content.mjs?v=py47-study-1229';
@@ -149,7 +149,7 @@ function player(root, draw) {
   const finish = button('最後へ', () => move(end));
   const play = button('自動再生', () => {
     if (timer) return pause();
-    if (index === end) paint(0);
+    paint(index === end ? 0 : index, true);
     play.textContent = '一時停止';
     timer = setInterval(() => {
       if (!root.isConnected || document.hidden) return pause();
@@ -162,22 +162,23 @@ function player(root, draw) {
     timer = undefined;
     play.textContent = '自動再生';
   }
-  function paint(n) {
+  function paint(n, operated = false) {
     index = Math.max(0, Math.min(n, end));
     progress.value = index;
     position.textContent = (index + 1) + ' / ' + (end + 1) + ' コマ';
     progress.setAttribute('aria-valuetext', position.textContent);
     restart.disabled = back.disabled = index === 0;
     finish.disabled = next.disabled = index === end;
-    draw(index);
+    draw(index, operated);
   }
-  function move(n) { pause(); paint(n); }
+  function move(n) { pause(); paint(n, true); }
   progress.oninput = () => move(Number(progress.value));
   const line = el('div', 'line');
   line.append(progress, position);
   controls.append(line, restart, back, play, next, finish);
   root.append(controls);
-  return { move, pause, redraw: () => paint(index), reset(length, at = 0) { end = length - 1; progress.max = end; move(at); } };
+  return { controls, move, pause, redraw: () => paint(index),
+    reset(length, at = 0) { pause(); end = length - 1; progress.max = end; paint(at); } };
 }
 
 function settings(form, name, update) {
@@ -221,14 +222,15 @@ function demonstration(name, root) {
   content.append(screen);
   root.append(form, content);
   let input, frames;
-  const control = player(screen, n => {
+  const control = player(screen, (n, operated) => {
     const s = frames[n];
     visual.replaceChildren(stats(name, s), diagram(name, s, input, false));
     note.textContent = s.message;
     if (procedure) {
       highlightProcedure(procedure, label, frameProcedure(name, frames, n));
-      flow.show(s, frames[n + 1]);
+      flow.show(s, frames[n + 1], operated);
     }
+    root.dispatchEvent(new CustomEvent('py47-frame', { bubbles: true }));
   });
   screen.querySelector('.p47-controls').prepend(label);
   screen.append(visual, note);
@@ -250,7 +252,7 @@ function demonstration(name, root) {
       root.dataset.lab = details ? 'flow' : 'demo';
       root.setAttribute('aria-label', examples[name].title + (details ? 'のフローチャートと配列デモ' : 'の配列デモ'));
       if (details) {
-        flow ??= createFlow(name);
+        flow ??= createFlow(name, control.controls);
         content.append(flow.pane);
         control.redraw();
       } else {
@@ -293,6 +295,7 @@ function race(root, completed) {
     results.hidden = series.some(([, frames]) => index < frames.length - 1);
     if (results.hidden) status.replaceChildren();
     else if (!restoring && !wasDone) completed(run, index);
+    root.dispatchEvent(new CustomEvent('py47-frame', { bubbles: true }));
   });
   root.append(charts, status, results);
   function load(config, position = 0) {
@@ -491,26 +494,27 @@ function guided(root, task, book, replay) {
   }
   const history = historyView(mode, book, replay, notify);
   const player = race(workspace, (run, frame) => {
-    const ok = book.attempt(task, index, value(), frame, run);
+    book.attempt(task, index, value(), frame, run);
     update();
-    verdict(ok);
   });
   const next = button('', () => open(index + 1), 'next');
   const footer = el('div', 'proceed');
   footer.append(next);
   workspace.append(footer);
-  root.append(help(mode), history.details);
+  const resources = [help(mode), history.details];
   function value() { return field === 'type' ? select.value : Number(select.value); }
   function change() {
-    form.classList.toggle('p47-edit', index > 0 || value() !== values[index]);
     player.load(setup(task, value()));
     book.attempt(task, index, value(), 0);
     update();
   }
-  function verdict(ok) {
-    player.status.dataset.match = String(ok);
-    player.status.textContent = ok ? '✓ 確認済み' :
-      '今回の条件は「' + condition(task, value()) + '」です。「' + condition(task, values[index]) + '」で試しましょう。';
+  function verdict(done) {
+    const target = condition(task, values[index]), current = condition(task, value());
+    const ok = done && value() === values[index];
+    player.status.dataset.match = ok ? 'true' : done ? 'other' : 'false';
+    player.status.textContent = ok ? '✓ ' + target + ' を確認しました。' :
+      done ? '✓ ' + target + ' は確認済みです。今回は「' + current + '」の結果です。' :
+      '今回の条件は「' + current + '」です。「' + target + '」で試しましょう。';
   }
   function pause() {
     player.pause();
@@ -533,6 +537,11 @@ function guided(root, task, book, replay) {
     if (index < values.length) {
       next.textContent = index === values.length - 1 ? 'まとめへ' : numbers[index + 1] + ' の実験へ';
       next.disabled = !allowCheckPreview && !checks[index]?.result;
+      prompt.textContent = numbers[index] + '　' + condition(task, values[index]) +
+        (checks[index]?.result ? ' は確認済みです。ほかの条件も試せます。' :
+          (index ? 'に変更して' : 'を確かめて') + '、最後まで進めましょう。');
+      form.classList.toggle('p47-edit', !checks[index]?.result && (index > 0 || value() !== values[index]));
+      if (player.finished()) verdict(!!checks[index]?.result);
     }
     notify();
     history.refresh();
@@ -543,21 +552,17 @@ function guided(root, task, book, replay) {
       book.select(task, i);
     }
     index = i;
-    update();
     if (i === values.length) {
-      panel.replaceChildren(summary(task, book, notify, open));
+      panel.replaceChildren(summary(task, book, notify, open, resources));
     } else {
       const checks = book.page(task).checks;
       const slot = checks[i];
-      prompt.textContent = numbers[i] + '　' + condition(task, values[i]) +
-        (i ? 'に変更して' : 'を確かめて') + '、最後まで進めましょう。';
       select.value = slot?.value ?? values[Math.max(0, i - 1)];
-      form.classList.toggle('p47-edit', i > 0 || value() !== values[i]);
       panel.replaceChildren(workspace);
+      panel.after(...resources);
       player.load(setup(task, value()), slot?.frame ?? 0);
-      if (player.finished()) verdict(value() === values[i]);
     }
-    if (book.warning()) notify();
+    update();
     if (!initial) {
       tabs.children[i].focus({ preventScroll: true });
       tabs.scrollIntoView({ block: 'start' });

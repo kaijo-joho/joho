@@ -1,4 +1,5 @@
 import { procedureLabel } from './course-procedure.mjs?v=py47-stage1-1228';
+import { button, choice, el } from './py47-elements.mjs?v=py47-lab3-1228';
 
 const titles = {
   jump: ['区間の長さを設定', '区間の末尾を決定', '末尾の値と比較', '区間内を順に探索', '探索結果を返す'],
@@ -115,7 +116,6 @@ function drawing(name, label) {
     return { id, text, yes, no, index, y, h, w };
   });
   const graph = svg('svg', { viewBox: '0 0 412 ' + (top - 11), role: 'img', 'aria-label': label });
-  graph.style.setProperty('--p47-ratio', 412 / (top - 11));
   const caption = id => nodes.find(n => n.id === id)?.text;
   graph.append(svg('title', {}, label), svg('desc', {}, nodes.map(n => {
     if (n.no) return n.text + ' はいなら「' + caption(n.yes) + '」、いいえなら「' + caption(n.no) + '」。';
@@ -161,16 +161,26 @@ function drawing(name, label) {
   return graph;
 }
 
-export function createFlow(name) {
-  const pane = document.createElement('div');
-  pane.className = 'p47-chart';
-  const all = document.createElement('button');
-  all.type = 'button';
-  all.textContent = '全体図';
+export function createFlow(name, controls) {
+  const pane = el('div', 'chart'), tools = el('div', 'chart-tools');
+  const zoom = choice(tools, 'zoom', '倍率', {
+    auto: '自動', x100: '100%', x125: '125%', x150: '150%', x200: '200%'
+  }, 'auto', () => {
+    if (zoom.value === 'auto') frame.style.removeProperty('--p47-zoom-width');
+    else frame.style.setProperty('--p47-zoom-width', (412 * Number(zoom.value.slice(1)) / 100) + 'px');
+    follow(true);
+  });
+  zoom.setAttribute('aria-label', 'フローチャートの倍率');
+  const all = button('全体図', () => {
+    const full = pane.classList.toggle('p47-full');
+    all.setAttribute('aria-pressed', String(full));
+    all.textContent = full ? '現在地を追う' : '全体図';
+    follow(true);
+  });
   all.setAttribute('aria-pressed', 'false');
-  const frame = document.createElement('div');
-  frame.className = 'p47-chart-view';
+  const frame = el('div', 'chart-view');
   frame.tabIndex = 0;
+  frame.setAttribute('role', 'region');
   frame.setAttribute('aria-label', 'フローチャートをスクロール');
   const merge = name === 'merge';
   frame.append(drawing(name, merge ? '分割と再帰呼び出し' : '処理の流れ'));
@@ -179,22 +189,29 @@ export function createFlow(name) {
     heading.textContent = '結合の手順（merge）';
     frame.append(heading, drawing('combine', '左右の列を結合する流れ'));
   }
-  pane.append(all, frame);
-  function follow() {
+  // 拡大時に左右の経路が枠外でも、現在の分岐は読めるようにする。
+  const direction = el('strong', 'branch');
+  tools.append(direction, all);
+  pane.append(tools, frame);
+  function follow(operated = false) {
     const current = frame.querySelector('.is-current');
     if (!current || !frame.isConnected || pane.classList.contains('p47-full')) return;
     const box = current.getBoundingClientRect(), border = frame.getBoundingClientRect();
-    if (box.top < border.top + 5 || box.bottom > border.bottom - 52) {
-      frame.scrollTop += box.top - border.top - (border.height - box.height) * .42;
+    // 図の中だけを動かす。拡大して処理枠の幅が表示域を超えても、文字の中心を追う。
+    frame.scrollLeft += box.left - border.left - (frame.clientWidth - box.width) / 2;
+    if (box.top < border.top + 6 || box.bottom > border.top + frame.clientHeight - 36) {
+      frame.scrollTop += box.top - border.top - (frame.clientHeight - box.height) * .42;
+    }
+    // 最初の操作時にボタンと現在地が離れている場合だけ、ページの位置もそろえる。
+    if (operated) {
+      const area = controls.getBoundingClientRect();
+      const top = document.getElementById('editor-header')?.getBoundingClientRect().bottom ?? 0;
+      if (area.top < top || border.bottom > innerHeight || border.top < top)
+        controls.scrollIntoView({ block: 'start', behavior: 'instant' });
     }
   }
-  all.onclick = () => {
-    const full = pane.classList.toggle('p47-full');
-    all.setAttribute('aria-pressed', String(full));
-    all.textContent = full ? '現在地を追う' : '全体図';
-    follow();
-  };
-  function show(s, next) {
+  new ResizeObserver(() => follow()).observe(frame);
+  function show(s, next, operated) {
     // 再帰の呼び出し／復帰時は、別の呼び出しへの通常の矢印を点灯させない。
     for (const node of frame.querySelectorAll('[data-node]')) {
       node.classList.toggle('is-current', node.dataset.node === s.node);
@@ -202,7 +219,9 @@ export function createFlow(name) {
     for (const link of frame.querySelectorAll('[data-from]')) {
       link.classList.toggle('is-route', link.dataset.from === s.node && link.dataset.to === next?.node);
     }
-    follow();
+    const branch = frame.querySelector('.is-route text')?.textContent;
+    direction.textContent = branch === 'はい' || branch === 'いいえ' ? branch : '';
+    follow(operated);
   }
   return { pane, show };
 }

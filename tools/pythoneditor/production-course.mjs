@@ -1,7 +1,7 @@
 import { previousExerciseSet, hasPreviousExerciseSet, productionTestExerciseRevision, productionTestLessonPage, productionTestLocation,
-  productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=py47-study-1229';
+  productionTestPage, productionTestTabs, productionTestUnitGroups, productionTestUnits, restoreProductionTestLocation } from './production-test.mjs?v=py47-access-1229';
 import { CourseActivities, lessonReviewParent } from './course-activities.mjs?v=study-1228';
-import { courseStepId, referenceParent, createCourseStepBadge } from './course-lesson.mjs?v=py47-study-1229';
+import { courseStepId, referenceParent, createCourseStepBadge } from './course-lesson.mjs?v=py47-access-1229';
 import { questionKey } from './core.mjs';
 
 const $ = id => document.getElementById(id);

@@ -1,4 +1,4 @@
-import { condition, distributions, numbers, signature } from './py47-experiments.mjs?v=py47-study-1229';
+import { condition, distributions, experimentStatus, numbers, signature } from './py47-experiments.mjs?v=py47-access-1229';
 import { searchNames, sortNames } from './py47-traces.mjs?v=py47-1';
 import { el, button, choice } from './py47-elements.mjs?v=py47-lab3-1228';
 
@@ -110,18 +110,31 @@ function reflection(task, book, notify, rows) {
     book.answer(task, selected, true);
     show(selected);
     notify();
+    // 復元時は移動せず、本人が確認した時だけ判定の冒頭を読み上げる。
+    const verdict = feedback.querySelector('.p47-verdict');
+    verdict.tabIndex = -1;
+    verdict.focus({ preventScroll: true });
+    feedback.scrollIntoView({ block: 'nearest' });
+    verdict.scrollIntoView({ block: 'nearest' });
   }, 'next');
+  // WebKitで標準のTab移動がフォーム部品を飛ばす設定でも、考察内は順にたどれるようにする。
+  submit.tabIndex = 0;
   function show(index) {
     const correct = index === task.answer;
     const comment = explain(feedback, correct, correct ? '正解です。' : 'もう一度考えてみましょう。',
       correct ? task.explain(rows) : task.hint);
     if (!correct) {
+      const retry = button('選択肢に戻る', () => {
+        inputs[index].focus({ preventScroll: true });
+        inputs[index].closest('label').scrollIntoView({ block: 'center' });
+      });
+      retry.tabIndex = 0;
       const more = el('details', 'guide');
       more.append(el('summary', '', '詳しい解説を読む'));
       more.ontoggle = () => {
         if (more.open && !more.querySelector('p')) more.append(el('p', '', task.explain(rows)));
       };
-      comment.append(more);
+      comment.append(retry, more);
     }
     submit.disabled = true;
   }
@@ -130,8 +143,23 @@ function reflection(task, book, notify, rows) {
     const option = el('label'), input = el('input');
     input.type = 'radio';
     input.name = 'py47-' + task.id;
+    input.tabIndex = 0;
     input.value = i;
     input.checked = saved?.choice === i;
+    // 矢印・空白キーの標準動作も残す。端のTabはブラウザに任せて群の外へ出られるようにする。
+    input.onkeydown = event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+      if (event.key === 'Tab') {
+        const next = inputs[i + (event.shiftKey ? -1 : 1)];
+        if (!next) return;
+        event.preventDefault();
+        next.focus();
+      } else if (event.key === 'Enter' && !event.repeat) {
+        event.preventDefault();
+        input.click();
+        if (!submit.disabled) submit.focus();
+      }
+    };
     input.onchange = () => {
       feedback.replaceChildren();
       delete feedback.dataset.correct;
@@ -150,8 +178,10 @@ function reflection(task, book, notify, rows) {
   return box;
 }
 
-export function summary(task, book, notify, resume) {
+export function summary(task, book, notify, resume, resources) {
   const panel = el('div', 'recap'), checks = book.page(task).checks;
+  const progress = el('strong', 'experiment-status', experimentStatus(task, book));
+  panel.append(progress);
   const records = task.values.flatMap((value, i) => {
     const run = checks[i]?.result;
     return run ? [{ label: numbers[i] + ' ' + condition(task, value), run }] : [];
@@ -162,7 +192,12 @@ export function summary(task, book, notify, resume) {
       button(numbers[next] + ' の実験へ', () => resume(next), 'next'));
   }
   if (records.length) panel.append(comparison(records));
-  if (next === -1) panel.append(el('h4', '', '考えてみよう'), reflection(task, book, notify, records.map(r => r.run.rows)));
+  // 正解時の次のTabが、画面末尾の「次のステップへ」に続く順序にする。
+  panel.append(...resources);
+  if (next === -1) panel.append(el('h4', '', '考えてみよう'), reflection(task, book, () => {
+    progress.textContent = experimentStatus(task, book);
+    notify();
+  }, records.map(r => r.run.rows)));
   return panel;
 }
 

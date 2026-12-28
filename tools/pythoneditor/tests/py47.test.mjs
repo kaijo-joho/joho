@@ -1,7 +1,7 @@
 import { caseStudies, createCaseRecord } from '../py47-cases.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { experiments, setup, resultFor, generate, shuffle } from '../py47-experiments.mjs';
+import { experiments, setup, resultFor, generate, shuffle, experimentStatus } from '../py47-experiments.mjs';
 import { createNotebook, notebookKey } from '../py47-notebook.mjs';
 import { trace, searchNames, sortNames } from '../py47-traces.mjs';
 import { productionTestUnit } from '../production-test.mjs';
@@ -284,6 +284,23 @@ test('実験6課題の20条件は最終コマの実測値を比較し、考察�
     }
   }
   assert.equal(data.get('lesson'), '既存の記録');
+});
+
+test('実験条件と考察の現在の回答は別々に表示し、再回答は条件の達成数を変えない', () => {
+  const { load } = labStorage(), book = load();
+  for (const task of experiments) {
+    const size = task.values.length;
+    assert.equal(experimentStatus(task, book), '実験条件 0 / ' + size + '　考察 未回答');
+    task.values.forEach((value, i) => book.attempt(task, i, value, 8, experimentResult(setup(task, value))));
+    const done = '実験条件 ' + size + ' / ' + size + '　考察 ';
+    assert.equal(experimentStatus(task, load()), done + '未回答');
+    const wrong = (task.answer + 1) % task.choices.length;
+    for (const [choice, checked, status] of [[wrong, false, '選択中'], [wrong, true, '再挑戦'],
+      [task.answer, true, '正解'], [wrong, true, '再挑戦']]) {
+      book.answer(task, choice, checked);
+      assert.equal(experimentStatus(task, load()), done + status);
+    }
+  }
 });
 
 test('課題の未完了・条件違いは確認に数えず、再試行でも確認済みの実測値を保持する', () => {

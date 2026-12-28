@@ -104,6 +104,14 @@ export function condition(task, value) {
   return ({ target: '探索値 ', step: '間隔 ', boxes: '箱の個数 ', size: '要素数 ' })[task.field] + value;
 }
 
+// ✓ は条件の達成履歴。考察は今選んでいる回答だけで示し、達成数には加えない。
+export function experimentStatus(task, book) {
+  const { answer } = book.page(task);
+  const reflection = !answer ? '未回答' : !answer.checked ? '選択中'
+    : answer.choice === task.answer ? '正解' : '再挑戦';
+  return '実験条件 ' + book.progress(task) + ' / ' + task.values.length + '　考察 ' + reflection;
+}
+
 export function setup(task, value) {
   const { mode, methods, field } = task;
   if (mode === 'search') return { mode, methods, input: searchInput, target: 21, step: 3, boxes: 5, [field]: value };
