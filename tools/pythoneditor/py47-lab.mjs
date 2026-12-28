@@ -1,4 +1,4 @@
-import { caseView } from './py47-case-view.mjs?v=py47-cases4-1228';
+import { caseView } from './py47-case-view.mjs?v=py47-cases4b-1228';
 import { overview } from './py47-overview.mjs?v=py47-cases4-1228';
 import { el, button, choice } from './py47-elements.mjs?v=py47-lab3-1228';
 import { condition, distributions, numbers, resultFor, searchInput, setup } from './py47-experiments.mjs?v=py47-lab3-1228';

@@ -6,9 +6,9 @@ import { numbers } from './py47-experiments.mjs?v=py47-lab3-1228';
 const format = n => n.toLocaleString('ja-JP');
 
 // 必要な個数だけを計算する。範囲が大きい場合も代表の箱だけで示す。
-function boxDiagram(part) {
+function boxDiagram(part, prefix = '') {
   const group = el('div', 'bar-group');
-  group.append(el('strong', '', '0点から最高点までに必要な箱'));
+  group.append(el('strong', '', prefix + '0点から最高点までに必要な箱'));
   const row = el('div', 'case-values');
   row.setAttribute('aria-hidden', 'true');
   const ticks = part.max === 9 ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] : [0, 1, 2, '…', part.max - 1, part.max];
@@ -17,9 +17,9 @@ function boxDiagram(part) {
     ' 個。' + (part.boxes <= part.limit ? '上限の200個に収まります。' : '上限の200個を超えます。')));
   return group;
 }
-function evidence(part) {
-  if (part.boxes) return boxDiagram(part);
-  const result = barGroup(part.metric, part.runs[0].config.methods, part.counts);
+function evidence(part, max, prefix = '') {
+  if (part.boxes) return boxDiagram(part, prefix);
+  const result = barGroup(prefix + part.metric, part.runs[0].config.methods, part.counts, max);
   result.append(el('p', 'hint', part.detail));
   return result;
 }
@@ -117,8 +117,13 @@ export function caseView(root, study, record, replay, notify) {
     if (trial) panel.append(el('p', 'hint', 'まず予想を選び、「解答を確認」で結果と比べます。予想が外れても次へ進めます。'));
     else {
       const recap = el('div', 'case-recap');
+      // 同時に示すグラフは、上下で同じ回数が同じ長さになるようにする。
+      const visible = study.trials.filter((_, j) => record.answer(j).done);
+      const max = Math.max(1, ...visible.flatMap(t => t.counts ?? []));
       for (const [j, t] of study.trials.entries()) {
-        if (record.answer(j).done) recap.append(evidence(t));
+        if (!record.answer(j).done) continue;
+        const prefix = numbers[j] + ' ' + (study.id === 'search' ? t.title + 'ときの' : '');
+        recap.append(evidence(t, max, prefix));
       }
       panel.append(recap, el('p', 'hint', '最後に理由を選びます。正解すると③が確認済みになります。'));
     }

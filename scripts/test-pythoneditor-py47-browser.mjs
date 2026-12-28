@@ -12,9 +12,20 @@ const site = process.env.PYTHONEDITOR_PUBLIC === '1'
 const browser = process.env.PYTHONEDITOR_ENGINE === 'webkit' ? await webkit.launch()
   : await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' });
 const page = await browser.newPage({ viewport: { width: 1360, height: 940 } });
+// Playwright の route はブラウザの HTTP キャッシュを無効にする。公開先の同じ静的資材を
+// 何十回も再取得しないよう、実際に読み込めたデータだけをこの試験中に限り再利用する。
+const assets = new Map();
+if (process.env.PYTHONEDITOR_PUBLIC === '1') page.on('response', async response => {
+  const url = new URL(response.url());
+  if (url.origin !== new URL(site.url).origin || response.status() !== 200 ||
+      !/\.(m?js|css|png|svg|woff2?)$/.test(url.pathname) || assets.has(url.href)) return;
+  const body = await response.body().catch(() => null);
+  if (body?.length) assets.set(url.href, { body, contentType: response.headers()['content-type'] });
+});
 await page.route('**/*', async route => {
   if (route.request().method() !== 'GET') return route.abort();
   const url = new URL(route.request().url());
+  if (assets.has(url.href)) return route.fulfill(assets.get(url.href));
   const asset = /^\/pyodide\/v[^/]+\/full\/([a-zA-Z0-9_.-]+)$/.exec(url.pathname)?.[1];
   if (process.env.PYTHONEDITOR_PYODIDE_CACHE && asset && url.hostname === 'cdn.jsdelivr.net') {
     const body = await readFile(join(process.env.PYTHONEDITOR_PYODIDE_CACHE, asset));
@@ -533,6 +544,17 @@ try {
     await page.reload();
     await lab.locator('.p47-case-done').waitFor();
     if (key === 'scores') assert.match(await lab.locator('.p47-case-sample').innerText(), /101 個/);
+    else {
+      const recap = lab.locator('.p47-case-recap');
+      if (key === 'search') {
+        assert.match(await recap.innerText(), /① 1人を探すとき/);
+        assert.match(await recap.innerText(), /② 3人を探すとき/);
+      }
+      const widths = await recap.locator('.p47-fill').evaluateAll(bars => bars.map(b => parseFloat(b.style.width)));
+      const max = Math.max(...values.flat());
+      assert.equal(widths.length, 4);
+      values.flat().forEach((value, i) => assert.ok(Math.abs(widths[i] - value / max * 100) < .001));
+    }
     assert.equal(await lab.locator('[data-done=true]').count(), 3);
     assert.ok(await choices.nth(answers[2]).isChecked());
     assert.equal(await notebook(), original);
