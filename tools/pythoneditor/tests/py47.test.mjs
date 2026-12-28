@@ -290,32 +290,151 @@ test('サーチとソート各20件。配列を含めて重複を除き、再実
   assert.equal(load().history('search').length, 0);
 });
 
-test('実験記録の破損・別タブの更新・容量不足でも既存の記録を上書きしない', () => {
+test('別タブの別課題・同一課題内の別条件は統合し、削除は見えていた履歴に限る', () => {
+  const { load } = labStorage();
+  const a = load(), b = load(), c = load();
+  const finish = (book, task, i) => {
+    const v = task.values[i];
+    book.attempt(task, i, v, 9, experimentResult(setup(task, v)));
+  };
+  finish(a, experiments[0], 0);
+  finish(b, experiments[3], 0);
+  finish(c, experiments[0], 1);
+  assert.equal(c.warning(), '');
+  assert.deepEqual(experiments.map(task => load().progress(task)), [2,0,0,1,0,0]);
+  assert.deepEqual(load().history('search').map(run => run.config.target), [2,21]);
+  a.remove('search');
+  assert.deepEqual(load().history('search').map(run => run.config.target), [2]);
+  assert.equal(load().progress(experiments[0]), 2);
+  assert.equal(load().history('sort').length, 1);
+});
+
+test('実験の容量不足・未対応版・壊れたJSONでも既存の記録を上書きしない', () => {
   const { load, data, store } = labStorage();
-  const a = load(), b = load(), task = experiments[0], run = experimentResult(setup(task, 21));
+  const a = load(), task = experiments[0], run = experimentResult(setup(task, 21));
   a.attempt(task, 0, 21, 9, run);
   const previous = data.get(notebookKey);
-  b.select(task, 1);
-  assert.match(b.warning(), /別のタブ/);
-  assert.equal(b.retryable(), false);
-  assert.equal(data.get(notebookKey), previous);
   const write = store.setItem;
   store.setItem = () => { throw Error('full'); };
   a.select(task, 1);
   assert.equal(a.retryable(), true);
+  assert.equal(a.unsaved(), true);
   assert.equal(data.get(notebookKey), previous);
   store.setItem = write;
   a.retry();
   assert.equal(a.warning(), '');
+  assert.equal(a.unsaved(), false);
   assert.equal(load().page(task).index, 1);
-  for (const invalid of ['{', previous.replace('"linear"', '"other"'), previous.replace('"compare":8', '"compare":-1')]) {
+  for (const invalid of ['{', previous.replace('"version":1', '"version":2')]) {
     data.set(notebookKey, invalid);
     const broken = load();
     assert.match(broken.warning(), /読み込めません/);
     broken.select(task, 1);
+    broken.retry();
+    assert.equal(broken.unsaved(), true);
     assert.equal(data.get(notebookKey), invalid);
   }
   assert.equal(data.get('lesson'), '既存の記録');
+});
+
+test('旧条件の1枠を除いて復元し、回数は再計算する。元データの退避に失敗したら置換しない', () => {
+  const { load, data, store } = labStorage(), book = load();
+  for (const task of experiments) {
+    task.values.forEach((v, i) => book.attempt(task, i, v, 12, experimentResult(setup(task, v))));
+    book.answer(task, task.answer, true);
+  }
+  book.experiment(setup(experiments[1], 6));
+  const old = JSON.parse(data.get(notebookKey));
+  old.pages.duplicates.checks[1].result.config.input[0] = 7;
+  old.pages.stride.checks[0].result.rows.jump.compare = 1;
+  old.sort[0].rows.merge.write = -1;
+  const raw = JSON.stringify(old);
+  data.set(notebookKey, raw);
+  const restored = load();
+  assert.deepEqual(experiments.map(task => restored.progress(task)), [3,4,5,3,3,1]);
+  assert.match(restored.warning(), /再計算/);
+  assert.equal(restored.unsaved(), false);
+  assert.equal(restored.page(experiments[1]).checks[0].result.rows.jump.compare, 8);
+  assert.deepEqual(restored.page(experiments[5]).answer, { choice: 0, checked: true });
+  assert.equal(restored.free('search').step, 6);
+  assert.equal(restored.history('search').length, 12);
+  assert.equal(restored.history('sort').length, 8);
+  assert.equal(restored.history('sort')[0].rows.merge.write, 48);
+  assert.equal(data.get(notebookKey), raw);
+  const write = store.setItem;
+  store.setItem = (key, v) => { if (key.includes('.backup.')) throw Error('full'); write(key, v); };
+  restored.select(experiments[5], 1);
+  assert.equal(data.get(notebookKey), raw);
+  assert.equal(restored.unsaved(), true);
+  store.setItem = write;
+  restored.retry();
+  assert.equal(data.get(notebookKey + '.backup.1'), raw);
+  assert.equal(load().warning(), '');
+  assert.deepEqual(experiments.map(task => load().progress(task)), [3,4,5,3,3,1]);
+  const v = experiments[5].values[1];
+  restored.attempt(experiments[5], 1, v, 10, experimentResult(setup(experiments[5], v)));
+  assert.equal(load().progress(experiments[5]), 2);
+  assert.equal(data.get(notebookKey + '.backup.1'), raw);
+});
+
+test('考察とケースの同一欄の競合は選択時まで保護し、両方の控えと達成を残す', () => {
+  for (const own of [true, false]) {
+    const { load, store, data } = labStorage();
+    const task = experiments[0];
+    const a = load(), b = load();
+    a.answer(task, 0, true);
+    const raw = data.get(notebookKey);
+    b.answer(task, 1, true);
+    assert.equal(data.get(notebookKey), raw);
+    assert.ok(b.conflict());
+    assert.equal(b.unsaved(), true);
+    b.resolve(own);
+    assert.equal(b.unsaved(), false);
+    assert.equal(load().page(task).answer.choice, own ? 1 : 0);
+    assert.ok([...data.values()].includes(raw));
+    assert.equal(JSON.parse(data.get(notebookKey + '.backup.1')).pages.find.answer.choice, 1);
+    const read = () => createCaseRecord(caseStudies[0], () => store);
+    const first = read(), second = read();
+    first.choose(0, 0);
+    first.confirm(0);
+    second.choose(0, 1);
+    assert.equal(second.conflict().length, 1);
+    first.choose(1, 1);
+    second.resolve(own); // 選んでいる間に別タブで更新された。
+    assert.ok(second.conflict());
+    assert.equal(read().answer(0).choice, 0);
+    second.resolve(own);
+    assert.equal(read().answer(0).choice, own ? 1 : 0);
+    assert.equal(read().answer(1).choice, 1);
+    assert.equal(read().progress(), 1);
+  }
+});
+
+test('同じタブの未保存分を復元し、別タブの達成を保ちながら再試行する', () => {
+  const { store, load } = labStorage(), tab = labStorage();
+  const options = { session: () => tab.store };
+  tab.store.removeItem = key => tab.data.delete(key);
+  const read = () => createNotebook(() => store, options);
+  const study = () => createCaseRecord(caseStudies[0], () => store, options);
+  const book = read(), record = study(), write = store.setItem;
+  store.setItem = () => {};
+  const task = experiments[0], v = task.values[0];
+  book.attempt(task, 0, v, 1, experimentResult(setup(task,v)));
+  record.choose(0, 1);
+  record.confirm(0);
+  assert.ok(book.unsaved() && record.unsaved());
+  store.setItem = write;
+  load().answer(experiments[2], 1, false);
+  const b = read(), c = study();
+  assert.ok(b.unsaved() && c.unsaved());
+  assert.equal(b.progress(task), 1);
+  assert.equal(c.progress(), 1);
+  b.retry();
+  c.retry();
+  assert.equal(load().progress(task), 1);
+  assert.equal(load().page(experiments[2]).answer.choice, 1);
+  assert.equal(study().progress(), 1);
+  assert.equal(tab.data.size, 1);
 });
 
 test('ケースは第6節と同じ実測値を使い、登録は名簿ごとに一度だけ数える', () => {

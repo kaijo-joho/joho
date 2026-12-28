@@ -1,4 +1,4 @@
-import { condition, distributions, numbers, signature } from './py47-experiments.mjs?v=py47-lab3-1228';
+import { condition, distributions, numbers, signature } from './py47-experiments.mjs?v=py47-protect-1228';
 import { searchNames, sortNames } from './py47-traces.mjs?v=py47-1';
 import { el, button, choice } from './py47-elements.mjs?v=py47-lab3-1228';
 

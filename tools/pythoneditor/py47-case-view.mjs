@@ -1,7 +1,7 @@
 import { bindCheckKeys, allowCheckPreview } from './course-practice-checks.mjs?v=ranges-1228';
 import { el, button } from './py47-elements.mjs?v=py47-lab3-1228';
-import { barGroup, explain } from './py47-report.mjs?v=py47-cases4-1228';
-import { numbers } from './py47-experiments.mjs?v=py47-lab3-1228';
+import { barGroup, explain } from './py47-report.mjs?v=py47-protect-1228';
+import { numbers } from './py47-experiments.mjs?v=py47-protect-1228';
 
 const format = n => n.toLocaleString('ja-JP');
 
@@ -149,6 +149,7 @@ export function caseView(root, study, record, replay, notify) {
   });
   bindCheckKeys(tabs);
   root.append(el('p', 'hint', '解答と確認状況はこのブラウザに保存します。★や提出・採点の対象にはなりません。'));
+  record.subscribe(merged => { if (merged) open(index, true); });
   open(index, true);
   return { pause() {}, show: update };
 }

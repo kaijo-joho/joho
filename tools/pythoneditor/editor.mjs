@@ -23,9 +23,9 @@ import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAG
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { previousExerciseSet, hasPreviousExerciseSet, productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
-  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=py47-cases4b-1228';
+  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=py47-protect-1228';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=py47-cases4b-1228';
+import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=py47-protect-1228';
 import { operatorSpacingTip } from './example-spacing.mjs?v=practice-input1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
@@ -658,11 +658,19 @@ function checkStar(passed) {
 function renderStepStatus(element, q) {
   if (activityLabel(q)) {
     const step = sourceLesson.step(q);
-    element.textContent = step.activityLabel + ' ' + (explanationRead(q) ? '✓ ' : '○ ') +
-      step.activityProgress + ' / ' + step.checkCount + ' 確認済み';
+    const done = explanationRead(q);
+    if (step.study) element.dataset.caseDone = String(done);
+    element.textContent = step.activityLabel + ' ' + (done ? '✓ ' : '○ ') +
+      step.activityProgress + ' / ' + step.checkCount + ' 確認済み' + (step.pendingSave ? '・未保存' : '');
     return;
   }
   const explanation = q.kind === 'explanation';
+  // 4-7は見本を実行した6件だけを節の★に集計する。旧「手順」「デモ」も既読のまま。
+  if (explanation && sourceLesson?.set.setId === 'demo-py47') {
+    element.textContent = (explanationRead(q) ? '解説 ✓ 確認済み' : '解説 ○ 未確認') +
+      (sourceLesson.step(q)?.pendingSave ? '・未保存' : '');
+    return;
+  }
   const checks = explanation ? [explanationRead(q)] : exampleChecks(q).map(test => test.passed);
   const count = checks.filter(Boolean).length;
   const stars = document.createElement('span');
@@ -677,6 +685,15 @@ function renderCourseSectionStars() {
     const stars = [...group.querySelectorAll('.py21-step-stars .py21-check-star')];
     const earned = stars.filter(star => star.dataset.complete === 'true').length;
     const score = group.querySelector('.course-step-score');
+    if (!stars.length && sourceLesson?.set.setId === 'demo-py47') {
+      const cases = [...group.querySelectorAll('[data-case-done]')];
+      const done = cases.filter(item => item.dataset.caseDone === 'true').length;
+      score.classList.remove('py21-check-star');
+      score.textContent = `✓${done}/${cases.length}`;
+      score.dataset.complete = String(done > 0);
+      score.setAttribute('aria-label', `ケース${cases.length}件中${done}件を確認済み`);
+      continue;
+    }
     score.textContent = `★${earned}/${stars.length}`;
     score.dataset.complete = String(earned > 0);
     score.setAttribute('aria-label', `獲得した星は${stars.length}個中${earned}個`);
@@ -1618,7 +1635,8 @@ function renderCourseQuestionWork() {
   }
   const activityStatus = sourceLesson?.step(q)?.activityStatus;
   const recordName = activityLabel(q) === 'ケース' ? 'ケースの解答' : '実験';
-  if (activityStatus === 'warning') browser = [recordName + 'の記録を確認', 'warning'];
+  if (activityStatus === 'saving') browser = ['保存中', 'info'];
+  else if (activityStatus === 'warning') browser = [recordName + 'の記録を確認', 'warning'];
   else if (activityStatus === 'saved' && browser[1] !== 'warning') browser = [recordName + 'を保存済み', 'success'];
   const needsJournal = explanation || q.kind === 'confirmation' || journalOnly;
   const cloudUnavailable = connected && (!canSync && !journalOnly || needsJournal && drafts.confirmationUnavailable);
@@ -3269,7 +3287,7 @@ async function init() {
     courseLesson: q => !!productionTest && !!lessonStep(q),
     flushErrorHistory: productionPanel ? async () => { await pendingRecords(); return productionPanel.flushErrors(); } : undefined,
     canConnect: () => !productionTestSchool || !!productionPublicCatalog,
-    workspaceHasUnsaved: () => !!(unpersistedDrafts.size || trialRecordFailures.size || confirmationStore.hasUnpersistedChanges() || confirmationPanel.unrecorded() || py21Quiz?.hasUnsaved() || productionPanel?.quiz.hasUnsaved()),
+    workspaceHasUnsaved: () => !!(sourceLesson?.hasUnsaved?.() || unpersistedDrafts.size || trialRecordFailures.size || confirmationStore.hasUnpersistedChanges() || confirmationPanel.unrecorded() || py21Quiz?.hasUnsaved() || productionPanel?.quiz.hasUnsaved()),
     onTrialReady: (session, { offline = false } = {}) => {
       trialSuspended = false;
       const recovery = $('course-reconnect-panel'), recovering = recovery.contains(document.activeElement);
@@ -3541,7 +3559,7 @@ async function init() {
   addEventListener('beforeunload', e => {
     const demoPending = demoConfirmationStore?.pending.size ||
       (demoConfirmationStore?.lastError && (Object.keys(demoRead).length || demoConfirmationStore.snapshot().trials.length));
-    if (pendingLoopDrafts.size || courseRetry?.unsaved() || productionCourse?.activities.hasUnsaved() || py21Quiz?.hasUnsaved() || productionPanel?.quiz.hasUnsaved() || unpersistedDrafts.size || trialWrites.size || trialRecordFailures.size || confirmationStore.pending.size ||
+    if (sourceLesson?.hasUnsaved?.() || pendingLoopDrafts.size || courseRetry?.unsaved() || productionCourse?.activities.hasUnsaved() || py21Quiz?.hasUnsaved() || productionPanel?.quiz.hasUnsaved() || unpersistedDrafts.size || trialWrites.size || trialRecordFailures.size || confirmationStore.pending.size ||
         confirmationStore.hasUnpersistedChanges() || demoPending || confirmationPanel.unrecorded() || cloudPanel?.unsaved()) {
       e.preventDefault();
       e.returnValue = '';
@@ -3575,7 +3593,7 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry, assessment] = await Promise.all([
-        import('./production-course.mjs?v=py47-cases4b-1228'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
+        import('./production-course.mjs?v=py47-protect-1228'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
         import('./local-assessment.mjs?v=credit-1228')
       ]);
       studyResults = assessment.studyResults;

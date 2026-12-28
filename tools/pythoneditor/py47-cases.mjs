@@ -1,10 +1,5 @@
-import { experiments, searchInput, setup, resultFor } from './py47-experiments.mjs?v=py47-lab3-1228';
-import { trace } from './py47-traces.mjs?v=py47-1';
-
-// 第6節と同じ手法・数え方を使う。実験ノートの再生位置や履歴には触れない。
-function measure(config) {
-  return resultFor(config, config.methods.map(method => [method, trace(method, config.input, config)]));
-}
+import { activityStore, mergeAnswer } from './py47-storage.mjs?v=py47-protect-1228';
+import { experiments, searchInput, setup, measure } from './py47-experiments.mjs?v=py47-protect-1228';
 
 function roster(targets) {
   const runs = targets.map(target => measure({ ...setup(experiments[0], target), methods: ['linear', 'hash'] }));
@@ -92,71 +87,53 @@ export const caseStudies = [
 ];
 
 // ケース単位で保存する。選択中の解答と、いったん達成した確認を区別する。
-export function createCaseRecord(study, getStorage = () => window.localStorage) {
+export function createCaseRecord(study, getStorage, options) {
   const key = 'production-test.py47.cases.v1.' + study.id;
   const parts = [...study.trials, study.reason];
   const valid = (i, choice) => Number.isInteger(choice) && choice >= 0 &&
     choice < (parts[i].choices ?? study.methods).length;
-  let current = 0, last = null, warning = '', retryable = false;
-  let answers = parts.map(() => ({ choice: null, checked: false, done: false }));
-  function load() {
-    try {
-      last = getStorage().getItem(key);
-      if (last === null) return;
-      const data = JSON.parse(last);
-      if (!Number.isInteger(data.current) || !parts[data.current] || !Array.isArray(data.answers) ||
-          data.answers.length !== parts.length || !data.answers.every(({ choice, checked, done }, i) =>
-            (choice === null ? !checked && !done : valid(i, choice)) && typeof checked === 'boolean' &&
-            typeof done === 'boolean' && (!checked || done || (i === study.trials.length && choice !== study.reason.answer)))) throw Error();
-      answers = data.answers.map(({ choice, checked, done }) => ({ choice, checked, done }));
-      current = data.current;
-    } catch {
-      warning = '保存済みのケースを読み込めません。元の記録は上書きせず、この画面だけで続けます。';
-    }
+  function read(raw) {
+    if (raw === null) return { value: { current: 0, answers: parts.map(() => ({ choice: null, checked: false, done: false })) } };
+    const data = JSON.parse(raw);
+    if (!Number.isInteger(data.current) || !parts[data.current] || !Array.isArray(data.answers) ||
+        data.answers.length !== parts.length || !data.answers.every(({ choice, checked, done }, i) =>
+          (choice === null ? !checked && !done : valid(i, choice)) && typeof checked === 'boolean' &&
+          typeof done === 'boolean' && (!checked || done || (i === study.trials.length && choice !== study.reason.answer)))) throw Error();
+    return { value: { current: data.current, answers: data.answers.map(({ choice, checked, done }) => ({ choice, checked, done })) } };
   }
-  load();
-  function save() {
-    if (warning && !retryable) return;
-    try {
-      const storage = getStorage();
-      if (storage.getItem(key) !== last) {
-        warning = '別の画面でケースの解答が変わりました。上書きせず、この画面だけで続けます。';
-        retryable = false;
-        return;
-      }
-      const value = JSON.stringify({ current, answers });
-      storage.setItem(key, value);
-      last = value;
-      warning = '';
-      retryable = false;
-    } catch {
-      warning = 'ケースの解答を保存できません。この画面では続けられます。';
-      retryable = true;
-    }
+  function merge(base, local, remote, resolve) {
+    const answers = local.answers.map((mine, i) => {
+      const other = remote.answers[i], part = parts[i];
+      const selected = mergeAnswer(base.answers[i], mine, other, study.title + ' ' + (part.title ?? '理由'),
+        part.choices ?? study.methods, resolve);
+      return { ...selected, done: mine.done || other.done };
+    });
+    return { current: local.current, answers };
+  }
+  const saved = activityStore({ key, name: 'ケースの解答', read, merge, getStorage, ...options });
+  const state = saved.get;
+  function update(i, answer) {
+    const answers = state().answers.slice();
+    answers[i] = answer;
+    saved.change({ ...state(), answers });
   }
   return {
-    key, warning: () => warning, retryable: () => retryable, retry: save,
-    status: () => warning ? 'warning' : last === null ? 'new' : 'saved',
-    progress: () => answers.filter(a => a.done).length,
-    selected: () => current, answer: i => ({ ...answers[i] }),
-    available: i => answers.slice(0, i).every(a => a.done),
+    ...saved,
+    status: () => saved.warning() ? 'warning' : saved.unsaved() ? 'saving' : saved.exists() ? 'saved' : 'new',
+    progress: () => state().answers.filter(a => a.done).length,
+    selected: () => state().current, answer: i => ({ ...state().answers[i] }),
+    available: i => state().answers.slice(0, i).every(a => a.done),
     select(i) {
-      if (!parts[i] || current === i) return;
-      current = i;
-      save();
+      if (parts[i] && state().current !== i) saved.change({ ...state(), current: i });
     },
     choose(i, choice) {
-      if (!valid(i, choice)) return;
-      answers[i] = { choice, checked: false, done: answers[i].done };
-      save();
+      if (valid(i, choice)) update(i, { choice, checked: false, done: state().answers[i].done });
     },
     confirm(i) {
-      const answer = answers[i];
+      const answer = state().answers[i];
       if (answer.choice === null) return;
-      answer.checked = true;
       // 予想は結果との比較で確認。最後の理由は正解で完了。
-      if (i < study.trials.length || answer.choice === study.reason.answer) answer.done = true;
-      save();
+      update(i, { ...answer, checked: true, done: answer.done || i < study.trials.length || answer.choice === study.reason.answer });
     }
   };
 }

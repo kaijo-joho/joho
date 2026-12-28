@@ -1,3 +1,5 @@
+import { trace } from './py47-traces.mjs?v=py47-1';
+
 // 4-7だけの実験条件。比較する列以外は固定し、同じ条件なら毎回同じ配列を使う。
 export const searchInput = [2, 4, 7, 9, 11, 14, 18, 21, 25, 28, 31, 35];
 export const distributions = {
@@ -93,6 +95,11 @@ export function resultFor(config, series) {
       : { compare: last.compare, swap: last.swap ?? 0, move: last.move ?? 0, write: last.write };
   }
   return { config, rows };
+}
+
+// ケースの比較と、保存済みの回数の照合に共通の手順を使う。
+export function measure(config) {
+  return resultFor(config, config.methods.map(method => [method, trace(method, config.input, config)]));
 }
 
 export function signature({ mode, methods, input, target, step, boxes }) {

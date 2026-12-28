@@ -1,6 +1,6 @@
-import { caseStudies, createCaseRecord } from './py47-cases.mjs?v=py47-cases4-1228';
-import { experiments } from './py47-experiments.mjs?v=py47-lab3-1228';
-import { createNotebook } from './py47-notebook.mjs?v=py47-lab3-1228';
+import { caseStudies, createCaseRecord } from './py47-cases.mjs?v=py47-protect-1228';
+import { experiments } from './py47-experiments.mjs?v=py47-protect-1228';
+import { createNotebook } from './py47-notebook.mjs?v=py47-protect-1228';
 import { typesetLessonMath } from './course-math.mjs?v=py47-stage1-1228';
 import { createProcedure } from './course-procedure.mjs?v=py47-stage1-1228';
 import { questionKey } from './core.mjs';
@@ -76,7 +76,7 @@ const sorts = [
 let labAssets;
 function loadLab() {
   return labAssets ??= Promise.all([
-    import('./py47-lab.mjs?v=py47-cases4b-1228'),
+    import('./py47-lab.mjs?v=py47-protect-1228'),
     new Promise((resolve, reject) => {
       const link = document.createElement('link');
       link.rel = 'stylesheet';
@@ -92,6 +92,8 @@ export function createPy47Lesson(unit, renderBlocks) {
   const setId = 'demo-py47', version = setId + '-v1';
   const questions = [], groups = [], steps = new Map(), priorReadings = [];
   const panels = new Map(), book = createNotebook();
+  const records = [book];
+  let activityNotice;
   let pendingReplay;
   let currentPanel;
   // 1手法につき1つの再生状態を持ち、導入とフローチャートで同じ配列・コマを使う。
@@ -129,6 +131,7 @@ export function createPy47Lesson(unit, renderBlocks) {
 
   function add(id, title, blocks, { item, lab, name, previous, task, study } = {}) {
     const record = study && createCaseRecord(study);
+    if (record) records.push(record);
     const practice = item && py47Practice(name ?? id, item);
     const question = {
       questionId: setId + '-' + id, version, title, kind: item ? 'code' : 'explanation',
@@ -148,6 +151,10 @@ export function createPy47Lesson(unit, renderBlocks) {
     steps.set(questionKey(question), { question, previousReadingKeys, difficulty: unit.difficulty, blocks, name, lab, task, prefilled: !!item,
       study, record, activityLabel: study ? 'ケース' : task ? '実験' : undefined,
       checkCount: study ? study.trials.length + 1 : task?.values.length,
+      get pendingSave() {
+        return record ? record.unsaved() && record.warning() :
+          (task || lab === 'experiment') && book.unsaved() && book.warning() && book.changed(task);
+      },
       get activityStatus() { return record ? record.status() : task || lab === 'experiment' ? book.status(task) : undefined; },
       get activityProgress() { return record ? record.progress() : task ? book.progress(task) : undefined; },
       practice, modelCode: item?.code, expectedStdout: item?.output,
@@ -199,14 +206,29 @@ export function createPy47Lesson(unit, renderBlocks) {
   add('overview', 'サーチとソートの使い分け', paragraphs(
     '手法名からデモ、「手順と図」からフローチャートを開けます。探す回数、減らしたい操作、使える記憶領域に注目しましょう。'
   ), { lab: 'overview' });
+  for (const store of records) store.subscribe(() => activityNotice?.());
   return {
     set: { setId, title: unit.title, questions }, groups, priorReadings,
     step: q => q && steps.get(questionKey(q)),
+    hasUnsaved: () => records.some(store => store.unsaved()),
     material(q) {
       const step = steps.get(questionKey(q));
       const fragment = renderBlocks(step.blocks, new URL(import.meta.url));
       currentPanel?.pause();
       currentPanel = undefined;
+      const pending = element('p');
+      pending.className = 'p47-storage-error';
+      pending.setAttribute('role', 'status');
+      fragment.prepend(pending);
+      function showPending() {
+        const names = questions.filter(q => q !== step.question && steps.get(questionKey(q)).pendingSave)
+          .map(q => q.title);
+        pending.hidden = !names.length;
+        pending.textContent = names.length ? '未保存の操作があります。「' + names.join('」「') +
+          '」に戻り、ページを閉じる前に保存してください。' : '';
+      }
+      showPending();
+      activityNotice = showPending;
       if (step.lab) attachLab(step, fragment);
       typesetLessonMath(fragment);
       return fragment;

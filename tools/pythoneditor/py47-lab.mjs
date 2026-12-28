@@ -1,8 +1,8 @@
-import { caseView } from './py47-case-view.mjs?v=py47-cases4b-1228';
-import { overview } from './py47-overview.mjs?v=py47-cases4-1228';
+import { caseView } from './py47-case-view.mjs?v=py47-protect-1228';
+import { overview } from './py47-overview.mjs?v=py47-protect-1228';
 import { el, button, choice } from './py47-elements.mjs?v=py47-lab3-1228';
-import { condition, distributions, numbers, resultFor, searchInput, setup } from './py47-experiments.mjs?v=py47-lab3-1228';
-import { totals, summary, historyView } from './py47-report.mjs?v=py47-cases4-1228';
+import { condition, distributions, numbers, resultFor, searchInput, setup } from './py47-experiments.mjs?v=py47-protect-1228';
+import { totals, summary, historyView } from './py47-report.mjs?v=py47-protect-1228';
 import { allowCheckPreview, bindCheckKeys } from './course-practice-checks.mjs?v=ranges-1228';
 import { createFlow, frameProcedure } from './py47-flow.mjs?v=py47-stage1-1228';
 import { highlightProcedure } from './course-procedure.mjs?v=py47-stage1-1228';
@@ -320,16 +320,31 @@ function help(mode) {
 }
 
 function storageNotice(book, host) {
-  const notice = el('div', 'storage-error'), retry = button('保存を再試行', () => { book.retry(); update(); });
+  const notice = el('div', 'storage-error');
   notice.setAttribute('role', 'status');
-  host.append(notice);
   function update() {
     const message = book.warning();
     notice.hidden = !message;
-    notice.replaceChildren(message);
-    if (book.retryable()) notice.append(retry);
+    if (message) {
+      const pending = book.unsaved();
+      notice.replaceChildren((pending ? '未保存　' : '') + message);
+      if (book.conflict()) {
+        for (const item of book.conflict()) {
+          notice.append(el('p', '', item.title + '　この画面「' + item.local + '」／別のタブ「' + item.other + '」'));
+        }
+        notice.append(button('この画面の回答を使う', () => book.resolve(true)),
+          button('別のタブの回答を使う', () => book.resolve(false)));
+      } else if (book.retryable()) {
+        notice.append(button('保存を再試行', () => book.retry()));
+      }
+      // 長いグラフの上端に警告を置くと、解答を確認する位置から見えなくなる。
+      const anchor = host.querySelector('.p47-reflection-question, .p47-run-status');
+      if (anchor) anchor.after(notice);
+      else host.prepend(notice);
+    }
     if (host.isConnected) host.dispatchEvent(new CustomEvent('py47-progress', { bubbles: true }));
   }
+  book.subscribe(() => { if (host.isConnected) update(); });
   update();
   return update;
 }
@@ -370,7 +385,12 @@ function comparison(mode, book) {
   const player = race(root, run => {
     book.experiment(run.config, run);
     notify();
-    player.status.textContent = book.warning() ? '実験が完了しました。' : '実験の記録をブラウザに保存しました。';
+    player.status.textContent = book.unsaved() ? '実験が完了しました。' : '実験の記録をブラウザに保存しました。';
+    history.refresh();
+  });
+  book.subscribe(() => {
+    if (!root.isConnected) return;
+    if (!book.unsaved() && player.finished()) player.status.textContent = '実験の記録をブラウザに保存しました。';
     history.refresh();
   });
   const history = historyView(mode, book, restore, notify);
@@ -459,6 +479,11 @@ function guided(root, task, book, replay) {
   const notify = storageNotice(book, root);
   root.append(panel);
   let index = book.page(task).index;
+  const initialChecks = book.page(task).checks;
+  if (!allowCheckPreview && index > 0 && index < values.length &&
+      !initialChecks[index]?.result && !initialChecks[index - 1]?.result) {
+    index = values.findIndex((_, i) => !initialChecks[i]?.result);
+  }
   const history = historyView(mode, book, replay, notify);
   const player = race(workspace, (run, frame) => {
     const ok = book.attempt(task, index, value(), frame, run);
@@ -527,6 +552,7 @@ function guided(root, task, book, replay) {
       player.load(setup(task, value()), slot?.frame ?? 0);
       if (player.finished()) verdict(value() === values[i]);
     }
+    if (book.warning()) notify();
     if (!initial) {
       tabs.children[i].focus({ preventScroll: true });
       tabs.scrollIntoView({ block: 'start' });
@@ -540,6 +566,11 @@ function guided(root, task, book, replay) {
     tabs.append(tab);
   }
   bindCheckKeys(tabs);
+  book.subscribe(merged => {
+    if (!merged) return;
+    if (index === values.length) open(index, true);
+    else update();
+  });
   open(index, true);
   return { pause, show: update };
 }

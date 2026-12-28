@@ -66,6 +66,114 @@ async function capture(name) {
   await lab.screenshot({ path: process.env.PYTHONEDITOR_SHOTS + '/py47-' + name + '.png' });
 }
 
+// 合成記録は専用コンテキストだけに置く。単元別とエディタ版で同じ保存先を使う。
+async function checkRecordProtection() {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const book = 'production-test.py47.experiments.v1';
+  const record = 'production-test.py47.cases.v1.search';
+  const [a, b] = await Promise.all([ctx.newPage(), ctx.newPage()]);
+  const nav = async (tab, url, name) => {
+    await tab.goto(url + '?question=' + id(name));
+    await tab.locator('.p47-lab').waitFor();
+  };
+  const button = (tab, text) => tab.locator('.p47-lab').getByRole('button', { name: text, exact: true });
+  const read = (tab, key) => tab.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
+  const saved = (tab, key) => tab.waitForFunction(k => localStorage.getItem(k) && !sessionStorage.getItem(k + '.pending'), key);
+  const guarded = tab => tab.evaluate(() => !dispatchEvent(new Event('beforeunload', { cancelable: true })));
+  const warning = tab => tab.locator('.p47-lab .p47-storage-error:visible');
+  const radio = tab => tab.locator('.p47-lab input[type=radio]');
+  const score = tab => tab.locator('.course-step-score').allTextContents();
+  try {
+    await ctx.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (route.request().method() !== 'GET' || url.origin !== new URL(site.url).origin) return route.abort();
+      return assets.has(url.href) ? route.fulfill(assets.get(url.href)) : route.continue();
+    });
+    ctx.on('pageerror', e => errors.push(e.message));
+    ctx.on('dialog', d => d.accept());
+    await nav(a, lesson, 'jump-intro');
+    const empty = [...Array(6).fill('★0/1'), '✓0/3'];
+    assert.deepEqual(await score(a), empty);
+    await a.locator('#py21-mark-read').click();
+    await a.locator('.p47-chart').waitFor();
+    assert.deepEqual(await score(a), empty);
+    assert.match(await a.locator('[data-question="demo-py47-jump-intro"] .question-item-state:not([hidden])').textContent(), /✓/);
+    await Promise.all([nav(a, lesson, 'experiment-find'), nav(b, editor, 'experiment-order')]);
+    await Promise.all([button(a, '最後へ').click(), button(b, '最後へ').click()]);
+    await Promise.all([saved(a, book), saved(b, book)]);
+    const initial = await read(a, book);
+    assert.deepEqual(Object.keys(initial.pages).sort(), ['find','order']);
+    assert.equal(initial.search.length, 1);
+    assert.equal(initial.sort.length, 1);
+    assert.ok(!await guarded(b));
+    await b.reload();
+    await b.locator('.p47-checks [data-done=true]').waitFor();
+    // 一つの配列が古い記録と回数が不整合の記録を、別の課題として混在させる。
+    initial.pages.order.checks[0].result.config.input[0] = 9;
+    initial.pages.find.checks[0].result.rows.linear.compare = 1;
+    const raw = JSON.stringify(initial);
+    await a.evaluate(([key, text]) => localStorage.setItem(key, text), [book, raw]);
+    await a.reload();
+    await warning(a).waitFor();
+    assert.match(await warning(a).innerText(), /再計算/);
+    assert.equal(await a.locator('.p47-checks [data-done=true]').count(), 1);
+    assert.ok(!await guarded(a));
+    await a.locator('.p47-proceed button').click();
+    await saved(a, book);
+    assert.equal(await a.evaluate(k => localStorage.getItem(k + '.backup.1'), book), raw);
+    assert.equal((await read(a, book)).pages.find.checks[0].result.rows.linear.compare, 8);
+    // 強制的にlocalStorageだけを容量不足にして、未保存の表示・離脱確認・タブ内復元を確かめる。
+    await nav(a, lesson, 'experiment-duplicates');
+    await a.evaluate(() => {
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, v) {
+        if (this === localStorage && k.startsWith('production-test.py47.')) throw new DOMException('full', 'QuotaExceededError');
+        return write.call(this, k, v);
+      };
+    });
+    await button(a, '最後へ').click();
+    await warning(a).waitFor();
+    assert.match(await warning(a).innerText(), /未保存/);
+    assert.equal((await read(a, book)).pages.duplicates, undefined);
+    assert.ok(await guarded(a));
+    await a.locator('[data-question="demo-py47-case-search"]').evaluate(node => node.click());
+    await radio(a).first().check();
+    await button(a, '解答を確認').click();
+    await button(a, '保存を再試行').waitFor();
+    assert.match(await a.locator('#py21-lesson-material > .p47-storage-error').innerText(), /実験⑥/);
+    assert.equal(await read(a, record), null);
+    await a.reload();
+    await button(a, '保存を再試行').click();
+    await saved(a, record);
+    assert.equal((await read(a, record)).answers[0].done, true);
+    assert.ok(await guarded(a));
+    await a.locator('[data-question="demo-py47-experiment-duplicates"]').evaluate(node => node.click());
+    await button(a, '保存を再試行').click();
+    await saved(a, book);
+    assert.ok((await read(a, book)).pages.duplicates.checks[0].result);
+    assert.ok(!await guarded(a));
+    // 同じ設問で異なる回答を選んだときは、選択前に正本を変更しない。
+    await Promise.all([nav(a, lesson, 'case-search'), nav(b, editor, 'case-search')]);
+    for (const tab of [a, b]) {
+      await tab.locator('.p47-checks [role=tab]').nth(1).click();
+      await saved(tab, record);
+    }
+    await radio(a).first().check();
+    await saved(a, record);
+    await radio(b).last().check();
+    await button(b, '別のタブの回答を使う').waitFor();
+    assert.ok(await guarded(b));
+    assert.equal((await read(b, record)).answers[1].choice, 0);
+    await button(b, '別のタブの回答を使う').click();
+    await saved(b, record);
+    assert.ok(await radio(b).first().isChecked());
+    assert.ok(!await guarded(b));
+    assert.equal((await read(b, record + '.backup.1')).answers[1].choice, 1);
+    assert.equal((await read(b, record)).answers[0].done, true);
+    console.log('PASS ★と既読の分離、別タブ統合、部分復元、未保存の警告・再試行、競合時の選択と控え');
+  } finally { await ctx.close(); }
+}
+
 try {
   await page.goto(lesson + '?question=' + id('experiment'));
   await lab.locator('.p47-methods').waitFor();
@@ -351,6 +459,7 @@ try {
   await page.locator('#course-work-history').click();
   await versions.last().click();
   assert.equal(await getCode(), draft + '\n# retry');
+  assert.deepEqual(await page.locator('.course-step-score').allTextContents(), [...Array(6).fill('★1/1'), '✓0/3']);
   console.log('PASS 6組の変更と比較、12個の補足、作業版ごとの下書きと確認');
   const experiments = [
     ['find', 'target', [21, 2, 36], 1], ['stride', 'step', [1, 3, 6, 12], 2],
@@ -560,6 +669,7 @@ try {
     assert.equal(await notebook(), original);
     await fits();
   }
+  assert.deepEqual(await page.locator('.course-step-score').allTextContents(), [...Array(6).fill('★1/1'), '✓3/3']);
   await step('overview');
   const matrix = lab.locator('.p47-method');
   await matrix.first().waitFor();
@@ -606,6 +716,7 @@ try {
   await matrix.first().locator('a').last().click();
   await page.waitForFunction(() => document.querySelector('#question-id')?.textContent === 'demo-py41-step-882687aa');
   console.log('PASS 3ケース・予想6条件と理由3問・未確認と完了の復元・再実験・総まとめ11手法と22経路');
+  await checkRecordProtection();
   assert.deepEqual(errors, []);
   console.log('PASS 全6例の実行・出力・★、下書きの再読込とエディタ版への引き継ぎ');
 } finally {
