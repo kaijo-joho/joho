@@ -150,9 +150,11 @@ try {
   assert(stringPresentation.after > stringPresentation.before, '圧縮後を元の文字列の下へ置く');
   assert(stringPresentation.stringFont > stringPresentation.labelFont, '対象の文字を大きく表示する');
   const firstRuns = ['A6', 'A6B4', 'A6B4C2', 'A6B4C2D1', 'A6B4C2D1A3'];
+  await rleNext.focus();
   for (const [index, expected] of firstRuns.entries()) {
     const beforeWipe = await rle.locator('[data-cp-rle-compressed]').textContent();
-    await rleNext.click();
+    if (index < 2) await page.keyboard.press('Enter');
+    else await rleNext.click();
     if (index === 0) {
       await expect(rleArrow).toHaveClass(/is-wiping/);
       await expect(rleNext).toBeDisabled();
@@ -163,6 +165,7 @@ try {
       await expect(rle.locator('[data-cp-rle-compressed]')).toHaveText(beforeWipe);
     }
     await expect(rle.locator('[data-cp-rle-compressed]')).toHaveText(expected);
+    if (index < 2) await expect(rleNext).toBeFocused();
     await expect(rle.locator('[data-cp-rle-step]')).not.toContainText(/\b\d+\s*\/\s*\d+\b/);
     if (index < firstRuns.length - 1) await expect(rle.locator('[data-cp-rle-rate]')).toBeHidden();
   }
@@ -531,7 +534,8 @@ try {
   assert.equal(fixed.points.length, 5);
   assert.equal(fixed.height, emptyTree.height);
   for (let i = 0; i < 4; i++) {
-    await buildNext.click();
+    if (i < 2) await page.keyboard.press('Enter');
+    else await buildNext.click();
     const current = await treeDimensions();
     assert.equal(current.height, fixed.height, '木が完成しても下の表を動かさない');
     for (const point of fixed.points) assert.deepEqual(current.points.find(p => p[0] === point[0]), point, '葉の座標を維持');
@@ -543,6 +547,7 @@ try {
     assert.equal(await delayedParent.evaluate(e => Number(getComputedStyle(e).opacity)), 0, 'ワイプ中は新しい親の丸を隠す');
     assert.equal(await delayedParent.evaluate(e => getComputedStyle(e).animationDelay), '0.4s', '枝のワイプのあとに親の丸を表示');
     await expect(build).toHaveAttribute('data-cp-build-animating', 'false');
+    if (i < 2) await expect(buildNext).toBeFocused();
     assert.equal(await build.locator('[data-cp-tree-nodes] > g').evaluateAll(nodes => nodes.every(e => Number(getComputedStyle(e).opacity) === 1)), true);
     const explanation = await build.locator('[data-cp-build-status]').textContent();
     assert(!/[根枝葉節点]/.test(explanation), '結合の説明は丸・線・文字で伝える');
@@ -703,7 +708,23 @@ try {
   for (let i = 0; i < 3; i++) await decoder.locator('[data-cp-codec-next]').click();
   await expect(decoder.locator('[data-cp-codec-status]')).toContainText('途中');
   await editCodec(decoder, '12');
-  await expect(decoder.locator('[data-cp-codec-input]')).toHaveAttribute('aria-invalid', 'true');
+  const decodeInput = decoder.locator('[data-cp-codec-input]');
+  await expect(decodeInput).toHaveAttribute('aria-invalid', 'true');
+  const tooLong = '1'.repeat(321);
+  await editCodec(decoder, tooLong);
+  await expect(decodeInput).toHaveValue(tooLong);
+  await expect(decodeInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(decoder.locator('[data-cp-codec-edit-status]')).toContainText('上限の320bit');
+  await expect(decoder.locator('[data-cp-codec-source-count]')).toHaveText('3bit');
+  await editCodec(decoder, Array(41).fill('１１１１').join(' '));
+  await expect(decodeInput).toBeHidden();
+  await expect(decoder.locator('[data-cp-codec-source-count]')).toHaveText('164bit');
+  await decoder.locator('[data-cp-codec-next]').evaluate(button => {
+    for (let step = 0; step < 164; step++) button.click();
+  });
+  assert.equal(await decodedLetters(), 'E'.repeat(41), '160bitを超える場合も末尾まで復元する');
+  await editCodec(decoder, '1'.repeat(320));
+  await expect(decoder.locator('.cp-codec-bit')).toHaveCount(320);
 
   const connect = async (host, pair, keyboard = false) => {
     for (const [index, id] of pair.entries()) {
@@ -820,6 +841,11 @@ try {
     const quiz = page.locator(`[data-cp-staged-huffman-quiz="${index}"]`);
     const fixture = await page.evaluate(index => window.CompressionCore.HUFFMAN_QUESTIONS[index], index);
     const treePractice = quiz.locator('[data-cp-quiz-practice]');
+    const frequencyJudge = quiz.getByRole('button', { name: '頻度を判定', exact: true });
+    const fillFrequencies = async () => {
+      for (const [symbol, count] of Object.entries(fixture.frequencies)) await field(quiz, `frequency:${symbol}`).fill(String(count));
+      await field(quiz, 'frequencyTotal').fill(String(fixture.text.length));
+    };
     await assertQuizNavigation(quiz, fixture);
     await expect(quiz.locator('[role="tablist"]')).toHaveCount(0);
     await expect(quiz.locator('thead th:visible')).toHaveCount(5);
@@ -831,9 +857,8 @@ try {
     await quiz.getByRole('button', { name: '頻度を判定', exact: true }).click();
     const tableSource = quiz.locator('.cp-quiz-source strong');
     await expect(tableSource).toHaveText(await quiz.locator('[data-cp-quiz-source]').textContent());
-    for (const [symbol, count] of Object.entries(fixture.frequencies)) await field(quiz, `frequency:${symbol}`).fill(String(count));
-    await field(quiz, 'frequencyTotal').fill(String(fixture.text.length));
-    await quiz.getByRole('button', { name: '頻度を判定', exact: true }).click();
+    await fillFrequencies();
+    await frequencyJudge.click();
     await expect(quiz.locator('[data-cp-huffman-feedback]')).toContainText('正解');
     const exerciseLeaves = () => treePractice.locator('[data-cp-tree]').evaluate(tree => [...tree.querySelectorAll('[data-cp-node]')]
       .filter(node => node.querySelector('.cp-leaf'))
@@ -982,6 +1007,7 @@ try {
       await treePractice.locator('[data-cp-practice-reset]').click();
       for (const pair of [['D', 'C'], ['node:CD', 'A'], ['node:ACD', 'B']]) await connect(treePractice, pair);
       await treePractice.locator('[data-cp-practice-judge]').click();
+      await expect(treePractice.locator('.cp-hint').first()).toContainText('先に選んだ丸に0、後に選んだ丸に1');
       const mirrored = Object.fromEntries(Object.entries(fixture.codes).map(([symbol, code]) => [symbol, [...code].map(bit => bit === '0' ? '1' : '0').join('')]));
       for (const [symbol, code] of Object.entries(mirrored)) { await field(quiz, `code:${symbol}`).fill(code); await field(quiz, `length:${symbol}`).fill(String(code.length)); }
       await quiz.getByRole('button', { name: '符号を判定', exact: true }).click();
@@ -1004,11 +1030,25 @@ try {
     await quiz.getByRole('button', { name: 'bit数を判定', exact: true }).click();
     await expect(host).toBeHidden();
     await expect(quiz.locator('[data-cp-huffman-feedback]')).not.toContainText('正解');
+    const selectableNodes = treePractice.locator('[data-cp-practice-node]');
+    await expect(selectableNodes).toHaveCount(0);
+    await field(quiz, 'frequency:A').fill(String(fixture.frequencies.A));
+    await frequencyJudge.click();
+    await expect(selectableNodes).toHaveCount(Object.keys(fixture.frequencies).length);
+    await connect(treePractice, canonical[0], true);
+    await frequencyJudge.click();
+    await expect(selectableNodes).toHaveCount(Object.keys(fixture.frequencies).length - 1);
     await quiz.getByRole('button', { name: '入力を消す', exact: true }).click();
     await expect(quiz.locator('[role="tablist"]')).toHaveCount(0);
     await expect(quiz.locator('thead th:visible')).toHaveCount(5);
     await expect(quiz.locator('[data-cp-quiz-tree]')).toBeVisible();
     await expect(field(quiz, 'frequency:A')).toHaveValue('');
+    await expect(selectableNodes).toHaveCount(0);
+    await fillFrequencies();
+    await frequencyJudge.click();
+    await expect(selectableNodes).toHaveCount(Object.keys(fixture.frequencies).length);
+    await connect(treePractice, canonical[0]);
+    await expect(selectableNodes).toHaveCount(Object.keys(fixture.frequencies).length - 1);
   }
   // Verify completed widgets as well as the initial-state matrix below.
   await load('dr52');

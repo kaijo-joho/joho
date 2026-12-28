@@ -97,7 +97,8 @@
       numerator.parentElement.setAttribute('aria-label', `圧縮後${result.after}文字を圧縮前${result.before}文字で割る`);
       rateAnswer.hidden = !showAnswer;
       rateAnswer.textContent = showAnswer ? `＝ ${number(Core.compressionRate(result.before, result.after))}%` : '';
-      next.disabled = busy || !editor.hidden || showAnswer;
+      next.disabled = !editor.hidden || showAnswer;
+      next.setAttribute('aria-disabled', String(busy || next.disabled));
       document.dispatchEvent(new CustomEvent('joho:lesson-content-resize'));
     };
     const finishWipe = () => {
@@ -163,7 +164,7 @@
     apply.addEventListener('click', applyInput);
     cancel.addEventListener('click', () => closeEditor(true));
     next.addEventListener('click', () => {
-      if (next.disabled || !isVisible()) return;
+      if (busy || next.disabled || !isVisible()) return;
       if (step === Core.encodeRle(source).runs.length) {
         showAnswer = true;
         render();
@@ -679,14 +680,16 @@
         }
         root.dataset.cpBuildAnimating = 'false';
         status.textContent = statusText;
+        next.removeAttribute('aria-disabled');
         next.disabled = step >= finalStep;
       };
       root.dataset.cpBuildStep = String(step);
       root.dataset.cpBuildAnimating = String(waiting);
       status.textContent = waiting && currentSymbol ? `いちばん上から${currentSymbol}までの線をたどっています。` : statusText;
-      next.disabled = waiting || step >= finalStep;
+      next.disabled = !waiting && step >= finalStep;
       previous.disabled = step === 0;
       if (waiting) {
+        next.setAttribute('aria-disabled', 'true');
         finishAnimation = settle;
         animationTarget = currentSymbol ? one(svg, '.cp-path-lines').lastElementChild : one(svg, '.cp-new-node');
         animationTarget.addEventListener('animationend', completeAnimation, { once: true });
@@ -695,7 +698,7 @@
       } else settle();
     };
     next.addEventListener('click', () => {
-      if (next.disabled) return;
+      if (next.disabled || next.getAttribute('aria-disabled') === 'true') return;
       step += 1; render(true);
     });
     previous.addEventListener('click', () => { step = Math.max(step - 1, 0); render(); });
@@ -735,7 +738,11 @@
     let step = 0;
     let source = clean(input.value);
     let editing = false;
-    const validSource = value => decode ? /^[01]{1,160}$/.test(value) : /^[A-E]{1,80}$/.test(value);
+    const unit = decode ? 'bit' : '文字';
+    const maxLength = decode ? 320 : 80;
+    const sourcePattern = decode ? /^[01]+$/ : /^[A-E]+$/;
+    const invalidSourceMessage = `${decode ? '0と1を' : 'A〜Eの文字を'}1〜${maxLength}${unit}で入力してください。`;
+    const validSource = value => value.length <= maxLength && sourcePattern.test(value);
     const groupsForSource = () => {
       if (!decode) return [...source].map((symbol, index) => ({ symbol, bits: codes[symbol], start: index, end: index + 1 }));
       const groups = [];
@@ -755,14 +762,14 @@
     };
     const render = () => {
       const valid = validSource(source);
-      if (sourceCount) sourceCount.textContent = `${source.length}${decode ? 'bit' : '文字'}`;
+      if (sourceCount) sourceCount.textContent = `${source.length}${unit}`;
       codeRows.forEach(row => row.classList.remove('is-current'));
       if (!valid) {
         sourceDisplay.replaceChildren();
         output.replaceChildren();
         pendingDisplay.textContent = '—';
         status.textContent = source
-          ? (decode ? '0と1を1〜160bitで入力してください。' : 'A〜Eの文字を1〜80文字で入力してください。')
+          ? invalidSourceMessage
           : (decode ? 'ビット列を入力してください。' : '文字列を入力してください。');
         next.disabled = true;
         if (outputCount) outputCount.textContent = decode ? '0文字' : '0bit';
@@ -892,7 +899,11 @@
       const value = clean(input.value);
       if (!validSource(value)) {
         input.setAttribute('aria-invalid', 'true');
-        if (editStatus) editStatus.textContent = decode ? '0と1を1〜160bitで入力してください。' : 'A〜Eの文字を1〜80文字で入力してください。';
+        if (editStatus) {
+          editStatus.textContent = value.length > maxLength
+            ? `入力が上限の${maxLength}${unit}を超えています。`
+            : invalidSourceMessage;
+        }
         input.focus();
         return;
       }

@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="./css/css.css">
   <link rel="stylesheet" href="./css/lesson-slide-deck.css">
   <link rel="stylesheet" href="./css/digital-representation.css">
-  <link rel="stylesheet" href="./css/compression-representation.css?v=20261014-dr52-layout">
+  <link rel="stylesheet" href="./css/compression-representation.css?v=compression-lesson-review">
   <link rel="stylesheet" href="./css/lesson-formula-builder.css">
   <link rel="stylesheet" href="./css/compression-quiz.css?v=20261014-dr52-columns">
   <link rel="stylesheet" href="./css/compression-practice.css?v=20261013-dr52-r2">
@@ -19,10 +19,10 @@
   <script defer src="./js/lesson-formula-builder.js"></script>
   <script defer src="./js/compression-practice-core.js?v=20261013-dr52"></script>
   <script defer src="./js/compression-formulas.js?v=20261014-dr52-exercise"></script>
-  <script defer src="./js/compression-lessons.js?v=20261014-dr52-codec-text"></script>
+  <script defer src="./js/compression-lessons.js?v=compression-lesson-review"></script>
   <script defer src="./js/compression-practice.js?v=20261014-dr52-exercise"></script>
   <script defer src="./js/compression-frequency.js?v=20261014-dr52-hover"></script>
-  <script defer src="./js/compression-quiz.js?v=20261014-dr52-columns"></script>
+  <script defer src="./js/compression-quiz.js?v=compression-lesson-review"></script>
   <script defer src="./js/lesson-slide-deck.js"></script>
 </head>
 <body data-lesson-slide-deck>
@@ -229,8 +229,8 @@
                   </div>
                 </div>
                 <form id="cp-codec-decode-editor" data-cp-codec-form data-cp-codec-editor hidden novalidate>
-                  <label for="cp-codec-decode-input">復元するビット列（0と1、1〜160bit）</label>
-                  <input id="cp-codec-decode-input" data-cp-codec-input maxlength="160" type="text" inputmode="numeric" value="11101011110110010110000110111010101000" autocomplete="off" spellcheck="false" aria-describedby="cp-codec-decode-edit-status">
+                  <label for="cp-codec-decode-input">復元するビット列（0と1、1〜320bit）</label>
+                  <input id="cp-codec-decode-input" data-cp-codec-input type="text" inputmode="numeric" value="11101011110110010110000110111010101000" autocomplete="off" spellcheck="false" aria-describedby="cp-codec-decode-edit-status">
                   <div class="cp-controls">
                     <button class="dr-button dr-button--primary" type="submit" data-cp-codec-apply>適用</button>
                     <button class="dr-button" type="button" data-cp-codec-cancel>取消し</button>

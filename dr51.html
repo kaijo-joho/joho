@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="./css/css.css">
   <link rel="stylesheet" href="./css/lesson-slide-deck.css">
   <link rel="stylesheet" href="./css/digital-representation.css">
-  <link rel="stylesheet" href="./css/compression-representation.css?v=compression-contrast">
+  <link rel="stylesheet" href="./css/compression-representation.css?v=compression-lesson-review">
   <link rel="stylesheet" href="./css/compression-experiments.css?v=20261001-r2">
   <link rel="stylesheet" href="./css/lesson-formula-builder.css">
   <link rel="stylesheet" href="./css/compression-quiz.css?v=20260930">
@@ -17,8 +17,8 @@
   <script defer src="./js/lesson-formula-grader.js"></script>
   <script defer src="./js/lesson-formula-builder.js"></script>
   <script defer src="./js/compression-formulas.js"></script>
-  <script defer src="./js/compression-lessons.js?v=20261001-r2"></script>
-  <script defer src="./js/compression-quiz.js"></script>
+  <script defer src="./js/compression-lessons.js?v=compression-lesson-review"></script>
+  <script defer src="./js/compression-quiz.js?v=compression-lesson-review"></script>
   <script defer src="./js/compression-experiments.js?v=20261001-r2"></script>
   <script defer src="./js/lesson-slide-deck.js"></script>
 </head>
@@ -187,7 +187,7 @@
         <div class="dr-reference-card"><h3>ポイントまとめ</h3><div class="dr-reveal-list">
           <details class="dr-reveal-item"><summary>RLEで大切な読み方は？</summary><div class="dr-reveal-item__body">文字列は左から順に、画像は左上から右へ読み、行末の次は次の行の左端へ続けます。</div></details>
           <details class="dr-reveal-item"><summary>回数が1のときは？</summary><div class="dr-reveal-item__body">例題・文字列演習では、回数が1でも文字と「1」を記録します。画像演習では、3個以上続く場合だけ回数を記録します。</div></details>
-          <details class="dr-reveal-item"><summary>連続性が小さいと？</summary><div class="dr-reveal-item__body">同じデータのまとまりが少ないと、回数を付けるための情報が増えて圧縮効率が悪くなることがあります。</div></details>
+          <details class="dr-reveal-item"><summary>連続性が小さいと？</summary><div class="dr-reveal-item__body">同じデータの連続が短く、まとまりの数が多いと、回数を付けるための情報が増えて圧縮効率が悪くなることがあります。</div></details>
           <details class="dr-reveal-item"><summary>文字数とbit数は同じ？</summary><div class="dr-reveal-item__body">同じではありません。問題で指定された単位をそろえて圧縮率を計算します。</div></details>
         </div></div>
       </div>

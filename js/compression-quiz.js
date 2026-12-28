@@ -216,11 +216,12 @@
         fields.forEach(field => { field.expected = answers[field.key]; });
         const decodeBits = one(root, '[data-cp-quiz-decode-bits]');
         if (decodeBits) decodeBits.textContent = chosenFixture.decodeBits;
-        treeHint.textContent = 'この木の符号を表へ入力してください。先に選んだ丸が左の0、後に選んだ丸が右の1です。';
+        treeHint.textContent = 'この木の符号を表へ入力してください。先に選んだ丸に0、後に選んだ丸に1が付きます。';
       } else clearAcceptedTree();
       resized();
     }
     function showCounts(show) {
+      if (show && practice && !treeControls.hidden) return;
       treeHint.textContent = show ? '丸を2つ選ぶと自動で結合します。結合済みの根を選んで「結合解除」で戻せます。途中では正誤を表示せず、完成後に「木を判定」で確認します。' : '表の頻度を入力し、頻度列の「判定」を押すと木を組み立てられます。';
       quizTree.hidden = false;
       practiceFrequency.hidden = !show;
@@ -236,17 +237,19 @@
         return;
       }
       if (!window.CompressionPractice?.mount) throw new Error('ハフマン木の練習を読み込めませんでした。');
-      if (!practice) {
-        syncingTree = true;
-        try {
+      syncingTree = true;
+      try {
+        if (practice) {
+          practice.reset(fixture);
+        } else {
           practice = window.CompressionPractice.mount(practiceRoot, {
             fixture,
             sortLeavesByFrequency: true,
             onChange() { if (!syncingTree) clearAcceptedTree(); },
             onJudge: adoptTree
           });
-        } finally { syncingTree = false; }
-      }
+        }
+      } finally { syncingTree = false; }
     }
     const codeReady = () => valid[0] && valid[1] && valid[2];
     const tableTotal = () => {
@@ -367,10 +370,6 @@
       valid[changedStage] = false;
       if (changedStage === 0) {
         clearAcceptedTree();
-        if (practice) {
-          syncingTree = true;
-          try { practice.reset(fixture); } finally { syncingTree = false; }
-        }
         showCounts(false);
       } else if (changedStage === 1 || changedStage === 2) {
         invalidateFrom(3);
@@ -385,10 +384,6 @@
       window.setTimeout(() => {
         valid.fill(false);
         clearAcceptedTree();
-        if (practice) {
-          syncingTree = true;
-          try { practice.reset(fixture); } finally { syncingTree = false; }
-        }
         fields.forEach(({ input }) => { input.removeAttribute('aria-invalid'); });
         feedback.textContent = '';
         feedback.removeAttribute('data-result');
