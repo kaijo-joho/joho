@@ -1,13 +1,13 @@
-import { caseView } from './py47-case-view.mjs?v=py47-protect-1228';
-import { overview } from './py47-overview.mjs?v=py47-protect-1228';
+import { caseView } from './py47-case-view.mjs?v=py47-study-1229';
+import { overview } from './py47-overview.mjs?v=py47-study-1229';
 import { el, button, choice } from './py47-elements.mjs?v=py47-lab3-1228';
-import { condition, distributions, numbers, resultFor, searchInput, setup } from './py47-experiments.mjs?v=py47-protect-1228';
-import { totals, summary, historyView } from './py47-report.mjs?v=py47-protect-1228';
+import { condition, distributions, generate, numbers, resultFor, searchInput, setup, shuffle } from './py47-experiments.mjs?v=py47-study-1229';
+import { totals, summary, historyView } from './py47-report.mjs?v=py47-study-1229';
 import { allowCheckPreview, bindCheckKeys } from './course-practice-checks.mjs?v=ranges-1228';
 import { createFlow, frameProcedure } from './py47-flow.mjs?v=py47-stage1-1228';
 import { highlightProcedure } from './course-procedure.mjs?v=py47-stage1-1228';
 import { trace, searchNames, sortNames } from './py47-traces.mjs?v=py47-1';
-import { examples } from './py47-content.mjs?v=py47-checks-1228';
+import { examples } from './py47-content.mjs?v=py47-study-1229';
 
 const samples = {
   jump: searchInput,
@@ -22,20 +22,16 @@ const initialSort = {
   count: [3, 1, 3, 0, 1, 3, 0, 1]
 };
 const maxSize = 16;
-function generate(size, type) {
-  const a = Array.from({ length: size }, (_, i) => type === 'repeated' ? i % 3 : i + 1);
-  if (type === 'reversed') return a.reverse();
-  if (type === 'almost') {
-    const mid = Math.floor(size / 2);
-    [a[mid - 1], a[mid]] = [a[mid], a[mid - 1]];
-  }
-  if (type === 'random' || type === 'repeated') {
-    for (let i = size - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [a[i], a[j]] = [a[j], a[i]];
-    }
-  }
-  return a;
+// シャッフル後も「ランダム」を選んで 1〜要素数 の新しい配列を作れるようにする。
+function addShuffle(form, inputs, update) {
+  const status = new Option('シャッフル済み', 'shuffled');
+  status.disabled = true;
+  inputs.type.add(status);
+  form.append(button('シャッフル', () => {
+    inputs.type.value = status.value;
+    update();
+  }));
+  form.after(el('p', 'hint', '「シャッフル」は今の値の順序だけを変えます。「ランダム」は 1 から要素数までの値で作り直します。'));
 }
 
 const rangeOptions = (min, max) => Object.fromEntries(Array.from({ length: max - min + 1 }, (_, i) => [min + i, min + i]));
@@ -98,7 +94,10 @@ function diagram(name, s, input, compact) {
   const max = Math.max(...input);
   const title = (text) => el('strong', 'caption', text);
   if (name === 'count' && !compact) body.append(title('入力'));
-  if (name === 'merge' && !compact) body.append(title(s.mid != null ? '左右の組　境目の添字 ' + s.mid : '元の配列'));
+  if (name === 'merge' && !compact) {
+    const label = s.node === 'done' ? '整列後の配列' : '配列 arr';
+    body.append(title(s.mid == null ? label : label + '　左右の組の境目の添字 ' + s.mid));
+  }
   if (name === 'count' && compact && s.output.length) {
     body.append(plot(s.output, max, {}, '整列結果', input.length));
   } else {
@@ -195,9 +194,10 @@ function settings(form, name, update) {
     inputs.type = choice(form, 'type', '配列', { ...presets, ...distributions }, 'sample', update);
     inputs.size = select('size', '要素数', 2, maxSize, fixed().length);
     inputs.size.onchange = () => {
-      if (fixed()) inputs.type.value = 'random';
+      if (fixed() || inputs.type.value === 'shuffled') inputs.type.value = 'random';
       update();
     };
+    addShuffle(form, inputs, update);
     inputs.type.onchange = () => {
       if (fixed()) inputs.size.value = fixed().length;
       update();
@@ -234,14 +234,11 @@ function demonstration(name, root) {
   screen.append(visual, note);
   const read = settings(form, name, refresh);
   if (name === 'hash') form.append(button('登録後へ', () => control.move(frames.findIndex(s => s.node === 'lookup'))));
-  if (!(name in searchNames)) form.append(button('シャッフル', () => {
-    form.querySelector('[name=type]').value = 'random';
-    refresh();
-  }));
   function refresh() {
     const choices = read();
     input = !choices.type || choices.type === 'sample' ? samples[name]
-      : choices.type === 'initial' ? initialSort[name] : generate(choices.size, choices.type);
+      : choices.type === 'initial' ? initialSort[name]
+      : choices.type === 'shuffled' ? shuffle(input) : generate(choices.size, choices.type);
     frames = trace(name, input, choices);
     control.reset(frames.length);
   }
@@ -416,7 +413,11 @@ function comparison(mode, book) {
   } else {
     select('type', '配列', distributions);
     select('size', '要素数', rangeOptions(2, maxSize));
-    form.append(button('シャッフル', () => { selects.type.value = 'random'; update(true); }));
+    selects.size.onchange = () => {
+      if (selects.type.value === 'shuffled') selects.type.value = 'random';
+      update(true);
+    };
+    addShuffle(form, selects, () => update(true));
   }
   let config;
   function update(regenerate, initial = false) {
@@ -426,9 +427,12 @@ function comparison(mode, book) {
       config = { mode, methods, input: searchInput, target: Number(selects.target.value),
         step: Number(selects.step.value), boxes: Number(selects.boxes.value) };
     } else {
-      const type = selects.type.value;
-      const input = regenerate ? generate(Number(selects.size.value), type) : config.input;
+      const shuffled = selects.type.value === 'shuffled';
+      // 保存する配列と既存の種別は旧版でも読める形を保ち、表示用の情報だけを補う。
+      const type = shuffled ? 'random' : selects.type.value;
+      const input = !regenerate ? config.input : shuffled ? shuffle(config.input) : generate(Number(selects.size.value), type);
       config = { mode, methods, type, input };
+      if (shuffled) config.shuffled = true;
     }
     player.load(config);
     if (initial) return;
@@ -438,6 +442,7 @@ function comparison(mode, book) {
   function restore(saved, initial = false) {
     config = saved;
     for (const [key, select] of Object.entries(selects)) select.value = key === 'size' ? saved.input.length : saved[key];
+    if (!search && saved.shuffled === true) selects.type.value = 'shuffled';
     for (const box of checks) box.checked = saved.methods.includes(box.value);
     if (initial) update(false, true);
     else {

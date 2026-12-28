@@ -154,7 +154,7 @@ function loadArrayDemo(type, fallback, { arrayDemoGuide, arrayDemoFallbackGuide 
 
 export async function loadCourseLesson(unit) {
   if (unit.id === 'py47') {
-    const { createPy47Lesson } = await import('./py47-lesson.mjs?v=py47-protect-1228');
+    const { createPy47Lesson } = await import('./py47-lesson.mjs?v=py47-study-1229');
     return createPy47Lesson(unit, renderLessonBlocks);
   }
   const sourceURL = new URL('../../' + unit.lesson, import.meta.url);

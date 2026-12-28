@@ -42,6 +42,12 @@ page.setDefaultTimeout(15000);
 const lesson = site.url + 'lesson-test-py47.html';
 const editor = site.url + 'production-test-py47.html';
 const lab = page.locator('.p47-lab');
+const material = page.locator('#py21-lesson-material');
+const sorted = a => [...a].sort((x, y) => x - y);
+const demoValues = () => lab.locator('.p47-visual .p47-track').first().locator('.p47-value').evaluateAll(nodes => nodes.map(n => Number(n.textContent)));
+const freeValues = async () => JSON.parse((await lab.locator('.p47-origin').textContent()).split('　')[1]);
+const waitForStorage = () => page.waitForFunction(() => Object.keys(sessionStorage)
+  .every(k => !k.startsWith('production-test.py47.') || !k.endsWith('.pending')));
 const click = name => lab.getByRole('button', { name, exact: true }).click();
 const select = (key, value) => lab.locator('select[name=' + key + ']').selectOption(String(value));
 const star = page.locator('#course-example-check .py21-check-star[data-complete=true]');
@@ -191,6 +197,28 @@ try {
   for (const key of ['selection', 'quick', 'bubble', 'merge', 'count']) {
     await lab.locator('input[value=' + key + ']').check();
   }
+  // 既存の記録と同じ配列を保持し、再読込・手法切替でも生成し直さない。
+  for (const n of [2, 3, 8]) {
+    await select('type', 'repeated');
+    await select('size', n);
+    const input = await freeValues();
+    assert.equal(input.length, n);
+    assert.ok(new Set(input).size < n);
+    await click('シャッフル');
+    assert.deepEqual(sorted(await freeValues()), sorted(input));
+  }
+  const shuffled = await freeValues();
+  await lab.locator('input[value=bubble]').uncheck();
+  assert.deepEqual(await freeValues(), shuffled);
+  await lab.locator('input[value=bubble]').check();
+  await click('最後へ');
+  await waitForStorage();
+  await page.reload();
+  await lab.locator('.p47-origin').waitFor();
+  assert.deepEqual(await freeValues(), shuffled);
+  assert.equal(await lab.locator('[name=type]').inputValue(), 'shuffled');
+  await select('type', 'random');
+  assert.deepEqual(sorted(await freeValues()), [1,2,3,4,5,6,7,8]);
   await select('size', 12);
   for (const type of ['random', 'ordered', 'reversed', 'almost', 'repeated']) {
     await select('type', type);
@@ -229,8 +257,40 @@ try {
   for (const name of Object.keys(examples)) {
     await step(name + '-intro');
     assert.equal(await lab.locator('.p47-chart').count(), 0);
+    if (name === 'jump') {
+      assert.match(await material.innerText(), /間隔を 12/);
+      for (const [gap, count] of [[1,8],[3,5],[6,4],[12,9]]) {
+        await select('step', gap);
+        await click('最後へ');
+        assert.equal(await lab.locator('.p47-metric').innerText(), '探索 ' + count);
+      }
+      await select('step', 3);
+    }
     if (name === 'merge' || name === 'count') {
-      assert.equal(await lab.locator('[name=size]').inputValue(), name === 'merge' ? '4' : '6');
+      const input = name === 'merge' ? [8,3,6,1] : [3,1,3,0,1,3];
+      assert.deepEqual(await demoValues(), input);
+      const caption = lab.locator('.p47-caption').first();
+      if (name === 'merge') {
+        assert.equal(await caption.innerText(), '配列 arr');
+        await click('最後へ');
+        assert.equal(await caption.innerText(), '整列後の配列');
+        assert.deepEqual(await demoValues(), [1,3,6,8]);
+      }
+      await click('シャッフル');
+      assert.equal(await lab.locator('[name=size]').inputValue(), String(input.length));
+      assert.deepEqual(sorted(await demoValues()), sorted(input));
+      await select('type', 'repeated');
+      for (const n of [2,3]) {
+        await select('size', n);
+        const small = await demoValues();
+        assert.equal(small.length, n);
+        assert.ok(new Set(small).size < n);
+        await click('シャッフル');
+        assert.deepEqual(sorted(await demoValues()), sorted(small));
+        await select('type', 'repeated');
+      }
+      await select('type', 'sample');
+      assert.deepEqual(await demoValues(), input);
     }
     await click('次へ');
     const second = await position.innerText();
@@ -238,6 +298,10 @@ try {
     await fits();
     await step(name + '-flow');
     assert.equal(await position.innerText(), second);
+    if (name === 'jump') {
+      assert.match(await material.innerText(), /「次へ」を押す前に末尾の値と探索値/);
+      assert.match(await lab.locator('.p47-message').innerText(), /今回の区間/);
+    }
     assert.equal(await procedure.locator('ol > li').count(), examples[name].steps.length);
     assert.ok(await procedure.locator('ol').isVisible());
     // すべてのコマで矢印・処理と表示範囲を検査する。
@@ -296,6 +360,8 @@ try {
       root.querySelector('.p47-visual').textContent, ...[...root.querySelectorAll('select')].map(s => s.value)]);
     const final = await state();
     await step(name + '-feature');
+    if (name === 'shell') assert.match(await material.innerText(), /添字の組/);
+    if (name === 'count') assert.match(await material.innerText(), /最大で 10 個/);
     if (['jump', 'merge', 'count'].includes(name)) await page.locator('.course-formula mjx-container').first().waitFor();
     await step(name + '-flow');
     assert.deepEqual(await state(), final);
@@ -521,11 +587,30 @@ try {
     assert.ok(await result.isHidden());
     await click('解答を確認');
     assert.equal(await result.getAttribute('data-correct'), 'false');
+    const more = result.locator('details');
+    assert.equal(await more.locator('summary').innerText(), '詳しい解説を読む');
+    assert.equal(await result.locator('p').count(), 1);
+    if (key === 'order') {
+      assert.match(await result.innerText(), /どの2つを比べて/);
+      assert.doesNotMatch(await result.innerText(), /直前と1回ずつ/);
+      await waitForStorage();
+      await page.reload();
+      await result.waitFor();
+      assert.equal(await result.getAttribute('data-correct'), 'false');
+      await capture('hint');
+    }
+    assert.ok(!await more.evaluate(el => el.open));
+    await more.locator('summary').press('Enter');
+    await more.locator('p').waitFor();
+    const explanation = await more.locator('p').innerText();
     await options.nth(correct).check();
+    assert.equal(await more.count(), 0);
     assert.ok(await result.isHidden());
     await click('解答を確認');
     assert.equal(await result.getAttribute('data-correct'), 'true');
     assert.match(await result.innerText(), /パイソン先輩/);
+    assert.equal(await result.locator('p').innerText(), explanation);
+    if (key === 'duplicates') assert.match(explanation, /12回、②で17回.*並び順も変わった.*とは言えない/);
     await result.locator('img').evaluate(img => img.decode());
     if (key === 'stride') {
       assert.deepEqual(await lab.locator('.p47-bar-line > span:last-child').allTextContents(), ['8回','5回','4回','9回']);
@@ -598,6 +683,7 @@ try {
     await step('case-' + key);
     await studyTabs.first().waitFor();
     assert.equal(await studyTabs.count(), 3);
+    if (key === 'search') assert.match(await material.innerText(), /リニアサーチとハッシュサーチの2つ/);
     assert.ok(await studyTabs.nth(1).isDisabled());
     assert.ok(await page.locator('#py21-mark-read').isHidden());
     assert.equal(await page.locator('#py21-skip-step').innerText(), 'スキップして次へ');
@@ -632,6 +718,7 @@ try {
       assert.ok(await outcome.isHidden());
       await confirm.click();
       assert.equal(await reaction.getAttribute('data-correct'), 'true');
+      if (key === 'search' && i === 2) assert.match(await reaction.innerText(), /バイナリサーチ.*合計 10 回/);
       if (i === 1) {
         await capture('case-' + key);
         await fits();

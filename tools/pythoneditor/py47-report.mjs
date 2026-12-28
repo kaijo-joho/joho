@@ -1,4 +1,4 @@
-import { condition, distributions, numbers, signature } from './py47-experiments.mjs?v=py47-protect-1228';
+import { condition, distributions, numbers, signature } from './py47-experiments.mjs?v=py47-study-1229';
 import { searchNames, sortNames } from './py47-traces.mjs?v=py47-1';
 import { el, button, choice } from './py47-elements.mjs?v=py47-lab3-1228';
 
@@ -15,7 +15,7 @@ const heading = (row, text, scope) => {
 
 function describe(config) {
   const { mode, methods, type, input, target, step, boxes } = config;
-  if (mode === 'sort') return input.length + '個・' + distributions[type];
+  if (mode === 'sort') return input.length + '個・' + (config.shuffled === true ? 'シャッフル済み' : distributions[type]);
   const parts = ['探索値 ' + target];
   if (methods.includes('jump')) parts.push('間隔 ' + step);
   if (methods.includes('hash')) parts.push('箱 ' + boxes + '個');
@@ -97,6 +97,7 @@ export function explain(feedback, correct, verdict, text) {
   comment.append(el('strong', '', 'パイソン先輩'), el('p', '', text));
   feedback.dataset.correct = String(correct);
   feedback.replaceChildren(el('strong', 'verdict', verdict), avatar, comment);
+  return comment;
 }
 
 function reflection(task, book, notify, rows) {
@@ -112,7 +113,16 @@ function reflection(task, book, notify, rows) {
   }, 'next');
   function show(index) {
     const correct = index === task.answer;
-    explain(feedback, correct, correct ? '正解です。' : 'もう一度考えてみましょう。', task.explain(rows));
+    const comment = explain(feedback, correct, correct ? '正解です。' : 'もう一度考えてみましょう。',
+      correct ? task.explain(rows) : task.hint);
+    if (!correct) {
+      const more = el('details', 'guide');
+      more.append(el('summary', '', '詳しい解説を読む'));
+      more.ontoggle = () => {
+        if (more.open && !more.querySelector('p')) more.append(el('p', '', task.explain(rows)));
+      };
+      comment.append(more);
+    }
     submit.disabled = true;
   }
   const saved = book.page(task).answer;
@@ -124,6 +134,7 @@ function reflection(task, book, notify, rows) {
     input.checked = saved?.choice === i;
     input.onchange = () => {
       feedback.replaceChildren();
+      delete feedback.dataset.correct;
       submit.disabled = false;
       book.answer(task, i, false);
       notify();

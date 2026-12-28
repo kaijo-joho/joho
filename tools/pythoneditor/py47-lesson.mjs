@@ -1,11 +1,11 @@
-import { caseStudies, createCaseRecord } from './py47-cases.mjs?v=py47-protect-1228';
-import { experiments } from './py47-experiments.mjs?v=py47-protect-1228';
-import { createNotebook } from './py47-notebook.mjs?v=py47-protect-1228';
+import { caseStudies, createCaseRecord } from './py47-cases.mjs?v=py47-study-1229';
+import { experiments } from './py47-experiments.mjs?v=py47-study-1229';
+import { createNotebook } from './py47-notebook.mjs?v=py47-study-1229';
 import { typesetLessonMath } from './course-math.mjs?v=py47-stage1-1228';
 import { createProcedure } from './course-procedure.mjs?v=py47-stage1-1228';
 import { questionKey } from './core.mjs';
 import { py47Practice } from './py47-practice.mjs?v=py47-checks-1228';
-import { builtins, examples } from './py47-content.mjs?v=py47-checks-1228';
+import { builtins, examples } from './py47-content.mjs?v=py47-study-1229';
 
 // 説明・手順・比較表にある教材の式だけを組版する。見本と標準出力は文字列のまま。
 function prose(tag, text) {
@@ -76,7 +76,7 @@ const sorts = [
 let labAssets;
 function loadLab() {
   return labAssets ??= Promise.all([
-    import('./py47-lab.mjs?v=py47-protect-1228'),
+    import('./py47-lab.mjs?v=py47-study-1229'),
     new Promise((resolve, reject) => {
       const link = document.createElement('link');
       link.rel = 'stylesheet';
@@ -169,7 +169,10 @@ export function createPy47Lesson(unit, renderBlocks) {
       intro.unshift(element('p', 'この単元はすべて発展です。興味のある手法から選べます。第6節では、同じデータで既習の手法とも比べられます。第7節では条件に合う手法を選びます。実験課題とケースの✓は★に含めません。例文練習は①で見本を実行すると★が付きます。②で条件を変えると、まとめで結果を比べられます。下書きと記録はこのブラウザに保存します。'));
     }
     add(name + '-intro', item.title + 'とは', intro, { lab: 'demo', name, previous: 'demo' });
-    const flow = paragraphs('「次へ」で進むと、今の手順と図の処理が一緒に強調されます。ひし形では、どちらに進むかを予想してみましょう。');
+    const flow = paragraphs('「次へ」で進むと、今の手順と図の処理が一緒に強調されます。' +
+      (name === 'jump'
+        ? '区間の「始」と「末」が表示されたら、「次へ」を押す前に末尾の値と探索値を比べましょう。次の区間へ進むか、今の区間の先頭から探すか、予想してみましょう。'
+        : '次がひし形のときは、「次へ」を押す前に、どちらに進むか予想してみましょう。'));
     if (name === 'merge') flow.push(element('p', '左・右の整列では、同じ図の「要素が 2 個以上？」へ移ります。呼び出し元に戻ると、呼び出した処理の次から再開します。結合は下の図で追えます。'));
     add(name + '-flow', '手順とフローチャート', flow, { lab: 'flow', name, previous: 'steps' });
     add(name + '-code', item.title + 'のプログラム', program(item), { item, name });
@@ -190,7 +193,7 @@ export function createPy47Lesson(unit, renderBlocks) {
   }
   addTasks('search');
   add('sorts', 'ソートの比較', [
-    element('p', '値の並び、値の範囲、追加で使える記憶領域に注目して比べます。n は要素数、k は 0 から最大値までの種類数です。'),
+    element('p', '値の並び、値の範囲、追加で使える記憶領域に注目して比べます。n は要素数です。カウントソートで使う箱の個数 k は、空でない配列では最大値 ＋ 1 です。'),
     table(['手法', '着目する操作', '平均', '最悪'], sorts),
     element('p', 'O は要素数が増えたときの処理時間の増え方の目安です。平均は異なる値の並び方が等確率の場合を考えています。バブルソートは途中で打ち切らない版です。'),
     element('p', '計算量が同じでも、どのデータで何回比較し、何回書き込むかは違います。次の実験で、整列済みと逆順を比べましょう。')

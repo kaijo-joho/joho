@@ -1,7 +1,7 @@
 import { bindCheckKeys, allowCheckPreview } from './course-practice-checks.mjs?v=ranges-1228';
 import { el, button } from './py47-elements.mjs?v=py47-lab3-1228';
-import { barGroup, explain } from './py47-report.mjs?v=py47-protect-1228';
-import { numbers } from './py47-experiments.mjs?v=py47-protect-1228';
+import { barGroup, explain } from './py47-report.mjs?v=py47-study-1229';
+import { numbers } from './py47-experiments.mjs?v=py47-study-1229';
 
 const format = n => n.toLocaleString('ja-JP');
 

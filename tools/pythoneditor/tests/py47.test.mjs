@@ -1,7 +1,7 @@
 import { caseStudies, createCaseRecord } from '../py47-cases.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { experiments, setup, resultFor } from '../py47-experiments.mjs';
+import { experiments, setup, resultFor, generate, shuffle } from '../py47-experiments.mjs';
 import { createNotebook, notebookKey } from '../py47-notebook.mjs';
 import { trace, searchNames, sortNames } from '../py47-traces.mjs';
 import { productionTestUnit } from '../production-test.mjs';
@@ -216,6 +216,44 @@ function labStorage() {
   return { data, store, load: () => createNotebook(() => store) };
 }
 
+test('シャッフルは元の値と個数を保持し、同じ値が多い配列には2〜16個のどの長さでも重複がある', () => {
+  const sorted = a => [...a].sort((x, y) => x - y);
+  for (let size = 2; size <= 16; size++) {
+    const ordered = Array.from({ length: size }, (_, i) => i + 1);
+    const repeated = generate(size, 'repeated');
+    assert.equal(repeated.length, size);
+    assert.ok(new Set(repeated).size < size);
+    assert.deepEqual(sorted(generate(size, 'random')), ordered);
+    for (const a of [ordered, repeated, [3,1,3,0,1,3], [8,3,6,1]]) {
+      const copy = shuffle(Object.freeze(a));
+      assert.notEqual(copy, a);
+      assert.deepEqual(sorted(copy), sorted(a));
+    }
+  }
+});
+
+test('ケース①の参考値、シェルの添字の組、カウントの箱の個数がデモと一致する', () => {
+  const roster = caseStudies[0];
+  const probes = [21, 25, 28].map(target => trace('binary', roster.input, { target }).at(-1).compare);
+  assert.deepEqual(probes, [4, 2, 4]);
+  assert.match(roster.reason.explain, /合計 10 回/);
+  const gaps = trace('shell', [8,7,6,5,4,3,2,1]).filter(s => s.node === 'half');
+  assert.deepEqual(gaps[0].values, [4,3,2,1,8,7,6,5]);
+  assert.deepEqual(gaps[1].values, [2,1,4,3,6,5,8,7]);
+  assert.deepEqual(trace('count', [3,1,3,0,1,3]).at(-1).counts, [1,2,0,3]);
+  assert.equal(trace('count', Array(100).fill(1)).at(-1).counts.length, 2);
+  assert.equal(trace('count', [0,9]).at(-1).counts.length, 10);
+});
+
+test('実験⑥は重複と並び順を区別する。同じ比較回数でも重複の有無が違う', () => {
+  const task = experiments.find(t => t.id === 'duplicates');
+  const samples = task.values.map(v => setup(task, v).input);
+  assert.deepEqual(samples[1], [3,1,3,0,1,3,0,1]);
+  const inputs = [...samples, [...samples[1]].sort((x,y) => x-y), [6,3,7,1,4,8,2,5]];
+  assert.deepEqual(inputs.map(a => trace('merge', a).at(-1).compare), [12,17,12,17]);
+  assert.equal(new Set(experiments.map(t => t.hint)).size, experiments.length);
+});
+
 test('実験6課題の20条件は最終コマの実測値を比較し、考察の選択と確認を別に復元する', () => {
   const { load, data } = labStorage();
   const expected = [
@@ -235,6 +273,7 @@ test('実験6課題の20条件は最終コマの実測値を比較し、考察�
       assert.equal(load().progress(task), i + 1);
       return run.rows;
     });
+    assert.ok(task.hint.length > 0 && task.hint !== task.explain(rows));
     assert.doesNotMatch(task.explain(rows), /undefined|NaN/);
     assert.equal(task.answer, [1,2,0,2,1,0][index]);
     book.select(task, task.values.length);

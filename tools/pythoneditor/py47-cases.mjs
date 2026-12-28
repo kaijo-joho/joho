@@ -1,5 +1,5 @@
 import { activityStore, mergeAnswer } from './py47-storage.mjs?v=py47-protect-1228';
-import { experiments, searchInput, setup, measure } from './py47-experiments.mjs?v=py47-protect-1228';
+import { experiments, searchInput, setup, measure } from './py47-experiments.mjs?v=py47-study-1229';
 
 function roster(targets) {
   const runs = targets.map(target => measure({ ...setup(experiments[0], target), methods: ['linear', 'hash'] }));
@@ -48,7 +48,7 @@ function scores(max) {
 export const caseStudies = [
   {
     id: 'search', title: '名簿から何人探す？',
-    prompt: '12人の名簿です。先頭から毎回探すか、番号を5で割った余りごとに5個の箱へ登録して探すかを考えましょう。',
+    prompt: 'ここではリニアサーチとハッシュサーチの2つを比べます。12人の名簿で、先頭から毎回探すか、番号を5で割った余りごとに5個の箱へ登録して探すかを考えましょう。',
     input: searchInput, caption: '名簿の番号',
     rule: '各条件とも登録前から始めます。同じ名簿は一度だけ登録します。ここでは1件の登録と1個の確認を各1回と数えます。実行時間の比較ではありません。',
     methods: ['リニアサーチ', 'ハッシュサーチ'],
@@ -56,7 +56,7 @@ export const caseStudies = [
     reason: {
       question: '人数を変えると、選ぶ手法が変わった理由は何でしょう？',
       choices: ['ハッシュは必ず1個調べれば見つかるから', '登録は一度で済み、何人も探すと探索で減らせる回数が増えるから', 'リニアは見つけた後も毎回12個すべて調べるから'],
-      answer: 1, explain: '名簿が変わらないことがポイント。毎回登録し直すならどうなるかな？　探す位置や同じ箱に入る人数にも注目しよう。'
+      answer: 1, explain: '同じ名簿なら、一度作ったハッシュ表を繰り返し使えるね。4-2のバイナリサーチも思い出してみよう。この名簿はすでに番号順だから、21、25、28 をそれぞれ 4 回、2 回、4 回、合計 10 回で探せるよ。'
     }
   },
   {
@@ -81,7 +81,7 @@ export const caseStudies = [
     reason: {
       question: '同じ200人でも、必要な箱の数が変わるのはなぜでしょう？',
       choices: ['1人につき1個の箱が必要だから', '得点した人がいる点数だけに箱を作るから', '0点から最高点まで、誰も取らなかった点数にも箱を作るから'],
-      answer: 2, explain: '0〜100点なら101個で収まるね。一般に最小値を0とするこの方法では k ＝ 最高点 ＋ 1。データの個数 n と、値の範囲に必要な箱の数 k を分けて考えよう。'
+      answer: 2, explain: '最高点が100点なら、0点の箱も含めて101個だね。箱の個数 k は最高点 ＋ 1。データの個数 n と、箱の個数 k を分けて考えよう。'
     }
   }
 ];

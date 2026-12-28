@@ -1,5 +1,5 @@
 import { el, button } from './py47-elements.mjs?v=py47-lab3-1228';
-import { explain } from './py47-report.mjs?v=py47-protect-1228';
+import { explain } from './py47-report.mjs?v=py47-study-1229';
 
 // 既習単元の導入にはデモを、次のステップには手順と図をまとめてある。
 const searches = [
@@ -68,7 +68,7 @@ export function overview(root, { prose, costs }) {
   }
   reference('探すときに見るところ', 'n は要素数です。探索で調べる個数には、整列や表への登録を含めません。空の配列で調べる要素は0個です。',
     searches, ['準備と手順', '調べる個数の目安', 'どんなときに使う？']);
-  reference('並べるときに見るところ', 'k は0から最大値までの整数の種類数です。クイックは位置交換版。計算量は時間の増え方で、平均は異なる値が等確率で並ぶ場合を考えます。',
+  reference('並べるときに見るところ', 'カウントソートで使う箱の個数 k は、空でない配列では最大値 ＋ 1 です。クイックは位置交換版。計算量は時間の増え方で、平均は異なる値が等確率で並ぶ場合を考えます。',
     sorts, ['比較と書き込み', '追加で使うもの', 'どんなときに使う？', '平均 ／ 最悪']);
   const builtins = el('section', 'reference');
   builtins.append(el('h4', '', 'Pythonで使うとき'), el('p', 'task', '例　arr = [4, 1, 3, 1] から、それぞれ試します。'));
