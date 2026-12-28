@@ -191,6 +191,8 @@ try {
       await chooseStep('demo-py32-step-25c9ff7e');
       assert.equal(await material.locator('pre.python').count(), 1);
       assert.match(await material.innerText(), /仮引数[\s\S]*実引数[\s\S]*None/);
+      assert.match(await material.innerText(), /関数の定義とメインの処理.*空行を2行/);
+      assert.match(await material.locator('pre.python code').textContent(), /return 戻り値\n\n\n変数 = 関数名/);
     }
     if (unit.id === 'py34') {
       assert.deepEqual(counts, [3, 18, 15]);
@@ -202,16 +204,19 @@ try {
         await chooseStep('demo-py34-step-' + suffix);
         const sample = await material.locator('.lesson-example pre.python > code').first().textContent();
         const initial = await codeEditor.evaluate(n => [n.CodeMirror.getValue(), n.CodeMirror.getCursor().line]);
-        assert.match(initial[0], /^(?:#[^\n]*\n)*prices = \{[^\n]+\}\n$/);
-        assert.ok(sample.startsWith(initial[0]) && sample.trimEnd() !== initial[0].trimEnd());
-        assert.equal(initial[1], initial[0].split('\n').length - 1);
+        const starter = initial[0].split('#### 続きのプログラムを書きなさい ####\n\n#### ここまで ####');
+        assert.equal(starter.length,2);
+        assert.equal(starter[1],'');
+        assert.match(starter[0], /^(?:#[^\n]*\n)*prices = \{[^\n]+\}\n$/);
+        assert.ok(sample.startsWith(starter[0]) && sample.trimEnd() !== starter[0].trimEnd());
+        assert.equal(initial[1], starter[0].split('\n').length);
       }
     }
     const badges = page.locator('#question-list .course-step-badge');
     assert.deepEqual(await badges.evaluateAll(nodes => [
       nodes.filter(node => node.textContent === '応用').length,
       nodes.filter(node => node.textContent === '発展').length
-    ]), marked?.counts ?? [0, unit.id === 'py47' ? 24 : 0], unit.id);
+    ]), marked?.counts ?? [0, unit.id === 'py47' ? 24 : unit.id === 'py46' ? 1 : 0], unit.id);
     if (marked) {
       const id = 'demo-' + unit.id + '-step-' + marked.id;
       await openPractice(unit.id, id);
@@ -333,6 +338,8 @@ try {
   const trace = await material.locator('pre.result code').last().textContent();
   assert.match(trace, /File "<コード>", line 1/);
   assert.ok(trace.endsWith('ZeroDivisionError: division by zero'));
+  assert.doesNotMatch(await material.innerText(), /エラーの詳細は/);
+  assert.equal(await material.locator('.lesson-error-link').count(), 1);
 
   await openPractice('py13', 'demo-py13-step-1aea858b');
   assert.equal(await material.locator('pre.result code').textContent(), "<class 'int'>");

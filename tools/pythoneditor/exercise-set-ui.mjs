@@ -1,5 +1,5 @@
 import { questionKey } from './core.mjs';
-import { ExerciseGrades, gradedQuestions, matchesGrade } from './exercise-grades.mjs?v=credit-1228';
+import { ExerciseGrades, gradedQuestions, matchesGrade } from './exercise-grades.mjs?v=grades-1228';
 
 const $ = id => document.getElementById(id);
 const points = row => row.earned + ' / ' + row.total + '点';
@@ -46,7 +46,9 @@ export class ExerciseSetPanel {
     if (!this.active() || !this.set(q)) return;
     if (!this.book.issues.has(q.setId) && Date.now() - this.lastRead.get(q.setId) < 30000) return;
     try {
+      const retrying = this.book.issues.has(q.setId);
       await this.book.sync(q.setId,true);
+      if (retrying) this.messages.delete(q.setId);
       this.lastRead.set(q.setId,Date.now());
     }
     catch (error) { if (this.active()) this.panel.privateAdviceFailure(this.client,error); }
@@ -144,6 +146,8 @@ export class ExerciseSetPanel {
     const feedback = $('exercise-set-feedback');
     const message = this.previewRequest ? '提出できる採点記録を確認しています。'
       : this.book.issues.get(set.setId) || this.messages.get(set.setId) || '';
+    if (!this.previewRequest && this.book.issues.has(set.setId)) feedback.dataset.tone = 'warning';
+    else delete feedback.dataset.tone;
     if (feedback.textContent !== message) feedback.textContent = message;
     feedback.hidden = !message;
   }
@@ -245,7 +249,7 @@ export class ExerciseSetPanel {
         this.panel.render();
       });
     } catch (error) {
-      this.messages.set(plan.setId,'受付状況を確認できません。再接続して「まとめて提出」で確認してください。');
+      this.messages.set(plan.setId,this.book.issues.get(plan.setId) || '受付状況を確認できません。再接続して「まとめて提出」で確認してください。');
       throw error;
     }
     const message = failed.length

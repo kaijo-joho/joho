@@ -1,4 +1,5 @@
 import { previousExerciseSet } from './production-test.mjs?v=search-1227';
+import { authErrors } from './tools-store.mjs?v=20261220-work-history-fixes';
 import { questionKey } from './core.mjs';
 import { codeHash } from './cloud.mjs?v=20261215-py21-live1';
 
@@ -6,7 +7,9 @@ const id = () => crypto.randomUUID().replaceAll('-', '');
 const isId = value => typeof value === 'string' && /^[0-9a-f]{32}$/.test(value);
 const byTime = (a,b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id);
 const byScore = (a,b) => b.score - a.score || byTime(a,b);
-const invalid = () => new Error('採点履歴を照合できません。控えを残しているので、再接続してください。');
+class GradeMismatch extends Error {}
+const invalid = () => new GradeMismatch('採点履歴を照合できません。控えを残しているので、再接続してください。');
+const syncWarning = '採点記録の同期が完了していません。未送信の控えはこのブラウザに残ります。「まとめて提出」で再試行できます。';
 // 同じ設問・教材版で明示された旧採点だけ、未送信の再試行と履歴の照会に使える。
 const matchesPolicy = (policy, hash) => typeof hash === 'string' &&
   (policy?.policyHash === hash || policy?.codeRules?.previousHash === hash || policy?.study?.compatiblePolicyHashes?.includes(hash));
@@ -42,10 +45,21 @@ export class ExerciseGrades {
     this.rows = new Map();
     this.loading = new Map();
     this.issues = new Map();
-    this.prefix = 'exercise-grade.v1.' + client.session.stage.subject + '.';
+    const {scopeId, actorKey, stage, store} = client.session;
+    this.scopeId = scopeId;
+    this.actorKey = actorKey;
+    this.subject = stage.subject;
+    this.sheet = store?.connection?.spreadsheetId;
+    this.storeURL = store?.connection?.storeURL;
+    this.prefix = 'exercise-grade.v1.' + this.subject + '.';
   }
   check() {
-    if (!this.active()) throw new Error('接続先が変わりました。元の学校アカウントで確認してください。');
+    const session = this.client.session;
+    if (!this.active() || session?.scopeId !== this.scopeId || session.actorKey !== this.actorKey ||
+        session.stage.subject !== this.subject || session.store?.connection?.spreadsheetId !== this.sheet ||
+        session.store?.connection?.storeURL !== this.storeURL) {
+      throw new GradeMismatch('接続先が変わりました。元の学校アカウントで確認してください。');
+    }
   }
   summary(q) { return gradeSummary(this.rows.get(q.setId) ?? [], q, this.client.policy(q)); }
   async rpc(setId, op, fields = {}) {
@@ -75,7 +89,9 @@ export class ExerciseGrades {
     }
     return this.sync(q.setId);
   }
-  async flush(setId) {
+  // 送信と提出直前の確認に、移設された設問と旧版の同じ絞り込み条件を使う。
+  *outbox(setId) {
+    this.check();
     const {storage} = this.client;
     const questions = this.sets.get(setId).questions;
     const sources = [...new Set([setId, ...questions.map(previousExerciseSet).filter(Boolean)])];
@@ -90,13 +106,27 @@ export class ExerciseGrades {
       if (source !== setId && (!q || previousExerciseSet(q) !== source)) continue;
       // Keep other editions' unsent attempts in their original workspace.
       if (!q || !matchesPolicy(this.client.policy(q), answer.policyHash)) continue;
+      yield {key, body, answer, workVersion};
+    }
+  }
+  async flush(setId) {
+    const {storage} = this.client;
+    for (const {key, body, answer, workVersion} of this.outbox(setId)) {
       const result = await this.rpc(setId, 'grade', {answer, workVersion});
       if (result.id !== answer.requestId || storage.getItem(key) !== body) throw invalid();
       storage.removeItem(key);
     }
   }
   async load(setId) {
-    await this.flush(setId);
+    let retryError;
+    try {
+      await this.flush(setId);
+    } catch (error) {
+      // 本人・接続先・受付内容を照合できないときは、別の履歴を取り込まない。
+      this.check();
+      if (error instanceof GradeMismatch || authErrors.has(error.code) || error.code === 'disconnected') throw error;
+      retryError = error;
+    }
     const {rows} = await this.rpc(setId, 'list');
     const seen = new Set();
     if (!Array.isArray(rows)) throw invalid();
@@ -109,14 +139,17 @@ export class ExerciseGrades {
           !Array.isArray(row.checks) || !Number.isFinite(Date.parse(row.at))) throw invalid();
       seen.add(row.id);
     }
-    this.issues.delete(setId);
+    // 再送が拒否されても、検証済みの履歴を表示する。採点成功や提出可能とは扱わない。
     this.rows.set(setId,rows);
+    if (retryError) throw retryError;
+    if (!this.outbox(setId).next().done) throw new Error(syncWarning);
+    this.issues.delete(setId);
     return planSubmission(this.sets.get(setId),this.client,rows);
   }
   sync(setId, reuse = false) {
     if (reuse && this.loading.has(setId)) return this.loading.get(setId);
     const task = this.client.locked(() => this.load(setId)).catch(error => {
-      this.issues.set(setId, '採点履歴の同期を確認できません。セットの提出前に再取得します。');
+      this.issues.set(setId, (this.rows.has(setId) ? '表示は取得済みの履歴です。' : '') + syncWarning);
       throw error;
     }).finally(() => {
       if (this.loading.get(setId) === task) this.loading.delete(setId);
@@ -126,6 +159,12 @@ export class ExerciseGrades {
   }
   async submit(plan, accepted) {
     return this.client.locked(async () => {
+      // 提出確認を開いた後、別タブで控えが増えた場合も、1問も送る前に止める。
+      this.check();
+      if (this.issues.has(plan.setId) || !this.outbox(plan.setId).next().done) {
+        this.issues.set(plan.setId, syncWarning);
+        throw new Error(syncWarning);
+      }
       const batchId = id(), failed = [];
       for (const {q,best,pending} of plan.targets) {
         this.check();

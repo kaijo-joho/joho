@@ -68,7 +68,7 @@ test('grading retries the same request and never submits it implicitly', async (
   await assert.rejects(book.record(q,{version:'retry'},{...q,code:'x'}),/offline/);
   assert.equal(c.storage.keys().length,1);
   const plan = await book.sync(q.setId);
-  assert.deepEqual(calls,['grade','grade','list']);
+  assert.deepEqual(calls,['grade','list','grade','list']);
   assert.equal(c.storage.keys().length,0);
   assert.equal(plan.targets[0].best.earned,0);
   assert.equal(book.issues.size,0);
@@ -167,4 +167,84 @@ test('3-2 retries a moved grade from A under B without moving other drafts or pr
   await book.sync('py32b');
   assert.deepEqual(calls,['grade','list','list']);
   assert.deepEqual(c.storage.keys(),[1,2].map(i=>book.prefix+'py32a.'+key(i)));
+});
+
+test('再送が続けて失敗しても再読み込み後に最高点と提出済み記録を復元し、再送成功まで提出しない', async () => {
+  const c = client(), saved = grade(1,3,{submitted:true}), pending = grade(2,2);
+  const history = [saved,pending], calls = [];
+  let blocked = true;
+  c.call = async (_,body) => {
+    calls.push(body.op);
+    if (body.op === 'list') return {...response,rows:[...history]};
+    assert.equal(body.op,'grade');
+    assert.equal(body.answer.requestId,key(9));
+    if (blocked) throw Object.assign(new Error('rejected'),{code:'grade_rejected'});
+    history.push(grade(9,0,{workVersion:'retry'}));
+    return {...response,id:key(9)};
+  };
+  const before = new ExerciseGrades(c,()=>true);
+  const plan = await before.sync(set.setId);
+  await assert.rejects(before.record(q,{version:'retry'},{...q,code:'x'}),/rejected/);
+  const [k] = c.storage.keys(), copy = c.storage.getItem(k);
+  // 別タブで確認画面を開いたあとに控えが増えた場合も、最初の送信前に止める。
+  const other = new ExerciseGrades(c,()=>true);
+  await assert.rejects(other.submit(plan,assert.fail),/未送信/);
+  const book = new ExerciseGrades(c,()=>true);
+  for (let i=0;i<2;i++) {
+    await assert.rejects(book.sync(set.setId),/rejected/);
+    const state = book.summary(q);
+    assert.equal(state.best.earned,3);
+    assert.equal(state.best.submitted,true);
+    assert.equal(state.stars,1);
+    assert.deepEqual(state.pending,[key(2)]);
+    assert.equal(c.storage.getItem(k),copy);
+    assert.match(book.issues.get(set.setId),/取得済み.*未送信/);
+    await assert.rejects(book.submit(plan,assert.fail),/同期/);
+  }
+  assert.deepEqual(calls,['list','grade','list','grade','list','grade','list']);
+  blocked = false;
+  const retry = await book.sync(set.setId);
+  assert.deepEqual(retry.targets[0].pending,[key(2),key(9)]);
+  assert.equal(retry.targets[0].best.id,key(1));
+  assert.equal(book.summary(q).attempts.length,3);
+  assert.equal(c.storage.keys().length,0);
+  assert.equal(book.issues.size,0);
+  assert.ok(!calls.includes('submit'));
+});
+
+test('認証エラー・アカウントや接続先の変更・不一致の受付では履歴取得に進まない', async () => {
+  for (const failure of ['permission_denied','binding_expired','account_mismatch','disconnected',
+      'actor','scope','store','receipt']) {
+    const c = client(), calls = [];
+    c.session.store = {connection:{spreadsheetId:'original',storeURL:'saved'}};
+    const book = new ExerciseGrades(c,()=>true);
+    c.call = async (_,body) => {
+      calls.push(body.op);
+      if (failure === 'receipt') return {...response,id:key(10)};
+      if (failure === 'actor') c.session.actorKey = 'another';
+      if (failure === 'scope') c.session.scopeId = 'changed';
+      if (failure === 'store') c.session.store.connection.spreadsheetId = 'other';
+      throw Object.assign(new Error(failure), {code:failure});
+    };
+    await assert.rejects(book.record(q,q,q));
+    assert.deepEqual(calls,['grade'],failure);
+    assert.equal(book.rows.size,0);
+    assert.equal(c.storage.keys().length,1);
+  }
+});
+
+test('再送失敗後の履歴も本人・版・全行を検証し、不正な応答で直前の履歴を消さない', async () => {
+  for (const extra of [{actorKey:'two'},{setId:'other'},{scopeId:'other'},
+      {rows:[grade(2,2),grade(3,0,{version:'wrong'})]},{rows:[grade(2,2),grade(2,0)]}]) {
+    const c = client(), book = new ExerciseGrades(c,()=>true);
+    const previous = [grade(1,3,{submitted:true})];
+    book.rows.set(q.setId,previous);
+    c.call = async (_,body) => {
+      if (body.op === 'grade') throw new Error('rejected');
+      return {...response,rows:[],...extra};
+    };
+    await assert.rejects(book.record(q,q,q),/照合/);
+    assert.equal(book.rows.get(q.setId),previous);
+    assert.equal(c.storage.keys().length,1);
+  }
 });

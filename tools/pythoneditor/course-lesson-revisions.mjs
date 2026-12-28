@@ -168,6 +168,10 @@ const reviseUnit = {
     }
     blockMatching(division, 'pre.result', node => text(node).includes('ZeroDivisionError'))?.replaceChildren(
       element('code', 'Traceback (most recent call last):\n  File "<コード>", line 1, in <module>\n    123 / 0\n    ~~~~^~~\nZeroDivisionError: division by zero'));
+    // エラー出力自体から同じ早見表を開ける。従来ページの本文はそのままにする。
+    const duplicate = blockMatching(division, 'p', node =>
+      text(node) === 'エラーの詳細はZeroDivisionErrorを参照してください。' && node.querySelector('a[href$="#headline_ZeroDivisionError"]'));
+    if (duplicate) division.blocks.splice(division.blocks.indexOf(duplicate), 1);
     if (division) division.question.prompt = '★の対象は `123 / 5` です。実行して出力を確かめましょう。そのあとで、`123 / 0` のエラーも試せます。';
 
     step('901fe35b')?.blocks.push(element('p', inline('//'), ' は割り算の結果を、それ以下で最も大きい整数に丸めます。',
@@ -796,7 +800,8 @@ const reviseUnit = {
         syntax,
         element('p', element('strong', '定義する　'), '関数名の後の括弧には、値を受け取る変数（仮引数）を書きます。',
           '行末に半角のコロンを付け、関数内の処理は半角スペース4つ分字下げします。ここで作った変数は関数内で使います。'),
-        element('p', element('strong', '呼び出す　'), '字下げが戻ったところからは関数の外です。最後の行で関数を呼び出すと、',
+        element('p', element('strong', '呼び出す　'), '字下げが戻ったところからは関数の外です。',
+          '関数の定義とメインの処理の間は、見本のように空行を2行入れると読みやすくなります。最後の行で関数を呼び出すと、',
           '指定した値（実引数）が左から順に仮引数に渡り、関数内の処理が始まります。'),
         element('p', element('strong', '値を返す　'), inline('return'), ' を実行すると、そこで関数の処理が終わります。',
           '返された値（戻り値）は、呼び出し元で変数に代入できます。', inline('print()'), ' は画面に表示するための関数です。',

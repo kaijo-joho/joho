@@ -1,5 +1,5 @@
 import { questionKey } from './core.mjs';
-import { ExerciseSetPanel } from './exercise-set-ui.mjs?v=progress-1228';
+import { ExerciseSetPanel } from './exercise-set-ui.mjs?v=grades-1228';
 import { CloudError, GoogleBridge, bridgeURL, codeHash, submissionText, confirmationSubmission } from './cloud.mjs?v=20261215-py21-live1';
 import { ToolsDraftPanel, verifyDraftConnection } from './tools-store-ui.mjs?v=20261220-work-history-fixes';
 import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession, TRIAL_PROTOCOL, TRIAL_KIND } from './trial.mjs?v=credit-1228';

@@ -585,7 +585,7 @@ try {
     ['py21-errors', 'SyntaxError', '行末のコロン']
   ]) {
     await lessonPage.goto(base + 'lesson-test-' + step.split('-')[0] + '.html?question=demo-' + step);
-    const link = material.locator('p .lesson-error-link').first();
+    const link = material.locator(name === 'ZeroDivisionError' ? 'pre.result .lesson-error-link' : 'p .lesson-error-link').first();
     await link.press('Enter');
     assert.equal(await reference.locator('summary code').textContent(), name);
     assert.equal(await reference.locator('.error-guide-body > strong').textContent(), description);
