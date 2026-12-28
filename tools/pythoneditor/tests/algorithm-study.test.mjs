@@ -27,10 +27,12 @@ test('4-2の表は両端を含む探索範囲を示し、グラフの段差は�
   assert.deepEqual(searchPath(16, 15).map(row => row.mid), [7, 11, 13, 14, 15]);
 });
 
-test('統合したデモと練習の旧リンクは、各単元の導入と問1を開く', () => {
+test('統合前のデモ・練習・手順のリンクは導入・問1・フローチャートの各ステップを開く', () => {
   for (const [unit, old, current] of [
     [41, 'e248582a', '0a4b91da'], [42, 'a83b0d6b', 'fcfbccd1'], [42, 'a01cda1e', '70d66c0c'],
-    [43, '5c426f39', 'd8b433e9'], [44, '68e65620', '79f76620'], [45, 'c4cd70a4', '923a37b8'], [46, '8feddf2f', 'dc4e1fd3']
+    [43, '5c426f39', 'd8b433e9'], [44, '68e65620', '79f76620'], [45, 'c4cd70a4', '923a37b8'], [46, '8feddf2f', 'dc4e1fd3'],
+    [42, '4d3d427d', '1a3d3073'], [43, 'd0a07263', '882720b1'], [44, 'd5593bfe', 'f3b0f600'],
+    [45, 'dac508a2', 'c3234404'], [46, '8bd227a1', '6c51db87']
   ]) {
     const id = suffix => 'demo-py' + unit + '-step-' + suffix;
     assert.equal(courseStepId(id(old)), id(current));

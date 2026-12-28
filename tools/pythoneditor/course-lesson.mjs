@@ -11,6 +11,7 @@ const py22Examples = new Map([
 ]);
 const practiceBlock = 'pre.python:not(.example, .error)';
 const outputBlock = 'pre.result, div.result';
+const flowchartDemo = '[data-flowchart-demo], [data-sort-flowchart-demo]';
 const arrayDemos = new Map([
   ['py41', 'linear-search'],
   ['py42', 'binary-search'],
@@ -39,11 +40,16 @@ const integratedReadings = new Map([
   ['demo-py34-step-ac692180', 'demo-py34-step-8f26949a'],
   ['demo-py41-step-e248582a', 'demo-py41-step-0a4b91da'],
   ['demo-py42-step-a83b0d6b', 'demo-py42-step-fcfbccd1'],
+  ['demo-py42-step-4d3d427d', 'demo-py42-step-1a3d3073'],
   ['demo-py42-step-a01cda1e', 'demo-py42-step-70d66c0c'],
   ['demo-py43-step-5c426f39', 'demo-py43-step-d8b433e9'],
+  ['demo-py43-step-d0a07263', 'demo-py43-step-882720b1'],
   ['demo-py44-step-68e65620', 'demo-py44-step-79f76620'],
+  ['demo-py44-step-d5593bfe', 'demo-py44-step-f3b0f600'],
   ['demo-py45-step-c4cd70a4', 'demo-py45-step-923a37b8'],
+  ['demo-py45-step-dac508a2', 'demo-py45-step-c3234404'],
   ['demo-py46-step-8feddf2f', 'demo-py46-step-dc4e1fd3'],
+  ['demo-py46-step-8bd227a1', 'demo-py46-step-6c51db87'],
   ['demo-py51-step-4301ec02', 'demo-py51-step-8a6f185c'],
   ['demo-py51-step-c7109666', 'demo-py51-step-8a6f185c'],
   ['demo-py51-step-ec2d256a', 'demo-py51-step-8a6f185c'],
@@ -225,6 +231,14 @@ export async function loadCourseLesson(unit) {
     } else step.difficulty = stepDifficulty(step.question.title) || step.difficulty;
     if (step.difficulty) step.question.title = step.question.title.replace(/[†‡]/g, '').trim();
   }
+  const priorReadings = [...steps.values()].map(step => step.question).filter(q => integratedReadings.has(q.questionId));
+  // 手順の旧IDも既読記録に残し、図のステップで改訂済みの手順を表示する。
+  for (const prior of priorReadings) {
+    const target = steps.get(questionKey({ ...prior, questionId: courseStepId(prior.questionId) }));
+    if (!target?.interactive?.matches(flowchartDemo)) continue;
+    target.question.title = '手順とフローチャート';
+    target.procedure = steps.get(questionKey(prior));
+  }
   const arrayDemoId = arrayDemos.get(unit.id);
   // 元の見出しIDで再開した場合も、導入の中で同じデモに戻る。
   const demo = arrayDemoId && [...steps.values()].find(s => s.interactive?.id === arrayDemoId);
@@ -232,14 +246,26 @@ export async function loadCourseLesson(unit) {
   let arrayDemo;
   return {
     set: { setId, title: unit.title, questions },
-    priorReadings: [...steps.values()].map(step => step.question).filter(q => integratedReadings.has(q.questionId)),
+    priorReadings,
     step: q => q ? steps.get(questionKey(q)) : undefined,
     groups,
     material: q => {
       const step = steps.get(questionKey(q));
       const fragment = renderLessonBlocks(step.blocks.filter(node => node !== step.interactive), sourceURL);
       const widget = q.questionId === introduction ? demo : step;
-      const flow = widget.interactive?.matches('[data-flowchart-demo], [data-sort-flowchart-demo]');
+      const flow = widget.interactive?.matches(flowchartDemo);
+      if (step.procedure) {
+        const details = document.createElement('details');
+        details.open = true;
+        const summary = document.createElement('summary');
+        const label = document.createElement('strong');
+        label.textContent = step.procedure.question.title;
+        summary.append(label);
+        details.append(summary, renderLessonBlocks(step.procedure.blocks, sourceURL));
+        const heading = document.createElement('h4');
+        heading.textContent = 'フローチャート';
+        fragment.prepend(details, heading);
+      }
       if (widget.interactive || widget.studyView) {
         const link = document.createElement('a');
         link.href = widget.url.href;
