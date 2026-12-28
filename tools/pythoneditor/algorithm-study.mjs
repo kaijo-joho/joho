@@ -80,7 +80,105 @@ function sortDrawing(type) {
   return diagram;
 }
 
-function flowchart(source) {
+// コマ数は入力ごとに変わる。処理の種類と分岐先から、教材の番号を決める。
+const procedureNumbers = {
+  linear: { prepare: 1, init: 1, loop: 2, compare: 2, 'set-found': 3, found: 3, next: 4, missing: 5 },
+  binary: {
+    prepare: 1, init: 1, loop: frame => frame.edge === 'init-loop' ? 1 : 6,
+    mid: 2, equal: 3, 'set-found': 3, found: 3,
+    less: (_, next) => next.node === 'left' ? 4 : 5, left: 4, right: 5, repeat: 6, missing: 6
+  },
+  bubble: {
+    prepare: 1, outer: frame => frame.state.i === 0 ? 1 : 5, inner: 2, compare: 2, swap: 3,
+    next: ({ state }) => state.j === state.i ? 4 : 2, pass: 4, done: 5
+  },
+  selection: {
+    prepare: 1, outer: frame => frame.state.i === 0 ? 1 : 5, 'init-min': 2,
+    scan: 3, compare: 3, 'update-min': 3, 'next-scan': 3, 'check-swap': 4, swap: 4, commit: 4, done: 5
+  },
+  insertion: {
+    prepare: 1, outer: frame => frame.state.i === 1 ? 1 : 6, pick: 2, scan: 3,
+    compare: (_, next) => next.node === 'insert' ? 4 : 3, shift: 3,
+    next: frame => frame.state.j < 0 ? 4 : 3, insert: 5, commit: 5, done: 6
+  },
+  quick: {
+    prepare: 1, 'range-check': 1, skip: 1, setup: [2, 3], loop: 4, 'scan-left': 4,
+    'scan-right': 4, 'check-swap': 4, swap: 4, partition: 5, enqueue: 5, 'next-range': 5, done: 5
+  }
+};
+
+const procedureTitles = {
+  linear: ['探索の準備', '順に値を比較', '最初の一致を記録', '次の要素の確認', '未発見で終了'],
+  binary: ['探索範囲の準備', '中央の添字を計算', '中央の値と比較', '右側に絞る', '左側に絞る', '残った範囲の確認'],
+  bubble: ['配列の準備', '隣り合う値の比較', '隣り合う値の交換', '最小値の位置を確定', '次の周へ進む'],
+  selection: ['未整列部分の確認', '最小値の候補を決定', '最小値の探索', '最小値の位置を確定', '次の周へ進む'],
+  insertion: ['整列済み範囲の準備', '挿入する値の退避', '比較と右への移動', '移動を止める位置', '値を挿入', '次の要素へ進む'],
+  quick: ['処理する範囲の確認', 'ピボットの選択', '両端の設定', '左右から調べる', '分割と再帰処理']
+};
+const quickParts = { 'scan-left': 1, 'scan-right': 2, 'check-swap': 3, swap: 3 };
+const circled = '①②③④⑤⑥';
+
+export function flowProcedure(type, frame, next) {
+  const rule = procedureNumbers[type]?.[frame.node];
+  if (!rule) return null;
+  const value = typeof rule === 'function' ? rule(frame, next) : rule;
+  const numbers = Array.isArray(value) ? value : [value];
+  const part = type === 'quick' ? quickParts[frame.node] : undefined;
+  let title = procedureTitles[type][numbers[0] - 1];
+  if (numbers.length > 1) title = 'ピボットと両端の設定';
+  if (part) title = ['左から調べる', '右から調べる', '交換と添字の更新'][part - 1];
+  if (frame.result === 'sorted') title = '整列完了';
+  return { numbers, part, label: '手順' + numbers.map(n => circled[n - 1]).join('〜') + '　' + title };
+}
+
+function linkProcedure(root, diagram, procedure, type) {
+  const items = [...procedure.querySelectorAll(':scope > ol > li')];
+  const panel = root.querySelector('.study-status');
+  const progress = panel.querySelector('[data-flow-progress]');
+  const label = element('strong', 'flow-procedure-label');
+  const heading = element('div', 'flow-progress', label, progress);
+  const description = panel.querySelector('[data-flow-description]');
+  const message = element('div', 'flow-message', heading, description);
+  message.setAttribute('role', 'status');
+  panel.prepend(message);
+  // 従来教材の描画処理が生成したコマをそのまま参照する。独立した進行カウンターは持たない。
+  const build = type === 'linear' ? flow.buildLinearSteps : type === 'binary' ? flow.buildBinarySteps : sortSteps[type];
+  let frames = [];
+  flow.mount(root, (...args) => (frames = build(...args)));
+  const update = () => {
+    for (const item of procedure.querySelectorAll('[data-flow-active]')) {
+      item.removeAttribute('data-flow-active');
+      item.removeAttribute('aria-current');
+    }
+    label.textContent = '';
+    label.hidden = true;
+    const node = diagram.dataset.currentNode;
+    if (!node) return;
+    const counter = progress.textContent.match(/(\d+)\s*\/\s*(\d+)/);
+    if (!counter) return;
+    const index = Number(counter[1]) - 1;
+    const frame = frames[index];
+    if (frame?.node !== node || frames.length !== Number(counter[2])) return;
+    const active = flowProcedure(type, frame, frames[index + 1]);
+    if (!active) return;
+    const current = items[active.numbers[0] - 1];
+    if (!current) return;
+    current.setAttribute('aria-current', 'step');
+    for (const number of active.numbers) items[number - 1]?.setAttribute('data-flow-active', '');
+    if (active.part) {
+      const part = current.querySelectorAll(':scope > ol > li')[active.part - 1];
+      part?.setAttribute('data-flow-active', '');
+      part?.setAttribute('aria-current', 'step');
+    }
+    label.hidden = false;
+    label.textContent = active.label;
+    progress.textContent = counter[1] + ' / ' + counter[2] + ' コマ' + progress.textContent.slice(counter.index + counter[0].length);
+  };
+  update();
+  new MutationObserver(update).observe(diagram, { attributes: true, attributeFilter: ['data-current-node'] });
+}
+
+function flowchart(source, procedure) {
   const type = source.dataset.flowchartDemo || source.dataset.sortFlowchartDemo;
   const search = type === 'linear' || type === 'binary';
   const diagram = search ? searchDrawing(source, type) : sortDrawing(type);
@@ -114,14 +212,15 @@ function flowchart(source) {
   for (const name of ['progress','description','state']) {
     const row = element('div');
     row.setAttribute('data-flow-' + name,'');
-    if (name === 'description') row.setAttribute('role','status');
+    if (!procedure && name === 'description') row.setAttribute('role','status');
     panel.append(row);
   }
   const setup = element('div', 'study-setup',
     element('code', '', 'arr = [' + root.dataset.flowArray.split(',').join(', ') + ']'), form);
   root.append(element('div', 'study-layout',
     element('div', 'study-controls', setup, actions, panel), figure));
-  flow.mount(root, sortSteps[type]);
+  if (procedure) linkProcedure(root, diagram, procedure, type);
+  else flow.mount(root, sortSteps[type]);
   return root;
 }
 
@@ -231,15 +330,15 @@ function comparison() {
 }
 
 let ready;
-export async function createStudyPanel(view, source) {
+export async function createStudyPanel(view, source, procedure) {
   ready ??= new Promise((resolve,reject)=>{
     const link=document.createElement('link');
     link.rel='stylesheet';
-    link.href=new URL('algorithm-study.css?v=sort-1227',import.meta.url).href;
+    link.href=new URL('algorithm-study.css?v=flow-sync-1228',import.meta.url).href;
     link.onload=resolve;
     link.onerror=reject;
     document.head.append(link);
   });
   await ready;
-  return view==='flow' ? flowchart(source) : view==='counts' ? searchCounts() : comparison();
+  return view==='flow' ? flowchart(source, procedure) : view==='counts' ? searchCounts() : comparison();
 }

@@ -38,6 +38,45 @@
   min-width: 0;
   gap: .75em;
 }
+@counter-style flow-procedure-number {
+  system: fixed;
+  symbols: "①" "②" "③" "④" "⑤" "⑥";
+  suffix: " ";
+}
+#py21-lesson-material .flow-procedure > ol {
+  padding-inline-start: 1.75em;
+  list-style-type: flow-procedure-number;
+}
+.flow-procedure > ol > li {
+  padding: .2em .45em;
+  border-inline-start: 3px solid transparent;
+  border-radius: .25em;
+}
+.flow-procedure > ol > li::marker { font-weight: 700; }
+.flow-procedure > ol > li[data-flow-active] {
+  border-inline-start-color: var(--accent);
+  background: var(--accent-soft);
+}
+.flow-procedure > ol > li[data-flow-active]::marker { color: var(--accent); }
+.flow-procedure li li[aria-current="step"] {
+  background: var(--panel);
+  box-shadow: -.2em 0 0 var(--accent);
+}
+.flow-message { display: grid; gap: .45em; }
+.study-flow .flow-progress {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .25em .75em;
+  justify-content: space-between;
+}
+.flow-procedure-label { color: var(--accent); }
+.study-flow.is-ready [data-flow-progress] {
+  color: var(--muted);
+  font-size: .9em;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
 .study-flow .study-actions button { flex: 1 1 auto; }
 .study-flow .study-status { min-width: 0; overflow-wrap: anywhere; }
 .study-flow [data-flow-state] { gap: .32em; min-width: 0; font-size: .94em; }

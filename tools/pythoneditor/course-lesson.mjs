@@ -2,7 +2,7 @@ import { questionKey } from './core.mjs';
 import { exampleLayout } from './example-spacing.mjs?v=practice-input1';
 import { lessonCode, renderLessonBlocks } from './py21-lesson.mjs?v=20261220-stage2';
 import { typesetLessonMath } from './course-math.mjs?v=math-1227';
-import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=study-1228';
+import { reviseCourseLesson } from './course-lesson-revisions.mjs?v=flow-sync-1228';
 
 const py22Examples = new Map([
   ['while文の例（ループ変数）', 'loop-counter'],
@@ -236,8 +236,10 @@ export async function loadCourseLesson(unit) {
   for (const prior of priorReadings) {
     const target = steps.get(questionKey({ ...prior, questionId: courseStepId(prior.questionId) }));
     if (!target?.interactive?.matches(flowchartDemo)) continue;
-    target.question.title = '手順とフローチャート';
-    target.procedure = steps.get(questionKey(prior));
+    target.procedureBlocks = steps.get(questionKey(prior)).blocks;
+  }
+  for (const step of steps.values()) {
+    if (step.procedureBlocks) step.question.title = '手順とフローチャート';
   }
   const arrayDemoId = arrayDemos.get(unit.id);
   // 元の見出しIDで再開した場合も、導入の中で同じデモに戻る。
@@ -254,17 +256,22 @@ export async function loadCourseLesson(unit) {
       const fragment = renderLessonBlocks(step.blocks.filter(node => node !== step.interactive), sourceURL);
       const widget = q.questionId === introduction ? demo : step;
       const flow = widget.interactive?.matches(flowchartDemo);
-      if (step.procedure) {
-        const details = document.createElement('details');
-        details.open = true;
-        const summary = document.createElement('summary');
-        const label = document.createElement('strong');
-        label.textContent = step.procedure.question.title;
-        summary.append(label);
-        details.append(summary, renderLessonBlocks(step.procedure.blocks, sourceURL));
+      if (step.procedureBlocks) {
+        // 図と手順を対で再利用し、ステップを行き来しても強調位置と開閉状態を保つ。
+        if (!step.procedureView) {
+          const details = document.createElement('details');
+          details.className = 'flow-procedure';
+          details.open = true;
+          const summary = document.createElement('summary');
+          const label = document.createElement('strong');
+          label.textContent = '手順';
+          summary.append(label);
+          details.append(summary, renderLessonBlocks(step.procedureBlocks, sourceURL));
+          step.procedureView = details;
+        }
         const heading = document.createElement('h4');
         heading.textContent = 'フローチャート';
-        fragment.prepend(details, heading);
+        fragment.prepend(step.procedureView, heading);
       }
       if (widget.interactive || widget.studyView) {
         const link = document.createElement('a');
@@ -286,8 +293,8 @@ export async function loadCourseLesson(unit) {
             const panel = document.createElement('div');
             panel.setAttribute('aria-busy', 'true');
             widget.panel = panel;
-            import('./algorithm-study.mjs?v=study-1228')
-              .then(({ createStudyPanel }) => createStudyPanel(flow ? 'flow' : widget.studyView, widget.interactive))
+            import('./algorithm-study.mjs?v=flow-sync-1228')
+              .then(({ createStudyPanel }) => createStudyPanel(flow ? 'flow' : widget.studyView, widget.interactive, widget.procedureView))
               .then(view => panel.replaceChildren(view))
               .catch(() => panel.replaceChildren('教材を読み込めませんでした。', paragraph))
               .finally(() => panel.removeAttribute('aria-busy'));

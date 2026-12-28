@@ -52,7 +52,7 @@ export function productionTestExerciseRevision(unitId) {
 // 公開レッスンだけの更新では、学校向けの演習版や保存キーを変更しない。
 export function productionTestEditorRevision(unitId) {
   if (unitId === 'py47') return 'sort-1227';
-  if (['py42', 'py43', 'py44', 'py45', 'py46'].includes(unitId)) return 'flow-steps-1228';
+  if (['py41', 'py42', 'py43', 'py44', 'py45', 'py46'].includes(unitId)) return 'flow-sync-1228';
   if (['py11', 'py12', 'py13', 'py21', 'py31', 'py34'].includes(unitId)) return 'error-links-1228';
   return productionTestUnit(unitId) ? 'error-guide-1228' : undefined;
 }

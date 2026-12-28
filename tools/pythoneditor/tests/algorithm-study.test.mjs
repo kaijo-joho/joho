@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { binaryMaximum, searchPath } from '../algorithm-study.mjs';
+import { binaryMaximum, flowProcedure, searchPath } from '../algorithm-study.mjs';
 import { courseStepId } from '../course-lesson.mjs';
 import { guidedInputs } from '../exercise-guide.mjs';
 import { hasPreviousExerciseSet, previousExerciseSet, productionTestUnits } from '../production-test.mjs';
@@ -57,4 +57,53 @@ test('4-2では指定した5問だけ旧Aの記録を引き継ぎ、入力付き
   const c = { setId: 'py42c', questionId: 'py42c_1-01', version: 'py42c-1-20261221-v1' };
   assert.equal(guidedInputs(c, cases('repeated,all,absent,empty', [1, 2, 3, 4])), true);
   assert.equal(guidedInputs(c, cases('repeated,all,absent,empty', [1, 2, 4, 3])), false);
+});
+
+function procedures(type, frames) {
+  return frames.map((frame, i) => {
+    const active = flowProcedure(type, frame, frames[i + 1]);
+    assert.ok(active?.label.startsWith('手順'), type + ' ' + frame.node);
+    return active;
+  });
+}
+
+test('4-1・4-2の手順は発見・未発見、左右の分岐と繰り返しに追従する', () => {
+  const { buildLinearSteps, buildBinarySteps } = globalThis.FlowchartDemo;
+  const sequence = (type, frames) => procedures(type, frames).flatMap(p => p.numbers);
+  const linear = target => sequence('linear', buildLinearSteps([10, 23, 45, 45], target));
+  assert.deepEqual(linear(45), [1, 1, 2, 2, 4, 2, 2, 4, 2, 2, 3, 3]);
+  assert.deepEqual(linear(10), [1, 1, 2, 2, 3, 3]);
+  assert.deepEqual(linear(13), [1, 1, 2, 2, 4, 2, 2, 4, 2, 2, 4, 2, 2, 4, 5]);
+  const binary = target => sequence('binary', buildBinarySteps(Array.from({ length: 12 }, (_, i) => i), target));
+  assert.deepEqual(binary(6), [1, 1, 1, 2, 3, 4, 4, 6, 6, 2, 3, 5, 5, 6, 6, 2, 3, 3, 3]);
+  assert.ok(!binary(12).includes(5));
+  assert.equal(binary(12).at(-1), 6);
+});
+
+test('4-3〜4-6の手順は交換の有無、挿入、再帰と左右の走査を区別する', () => {
+  const { buildBubbleSteps, buildSelectionSteps, buildInsertionSteps, buildQuickSteps } = globalThis.SortFlowchartDemo;
+  const data = [4, 1, 3, 2];
+  assert.ok(!procedures('bubble', buildBubbleSteps([1, 2, 2])).some(p => p.numbers.includes(3)));
+  for (const [type, build, important] of [
+    ['bubble', buildBubbleSteps, { compare: 2, swap: 3, pass: 4, done: 5 }],
+    ['selection', buildSelectionSteps, { 'init-min': 2, 'update-min': 3, swap: 4, done: 5 }],
+    ['insertion', buildInsertionSteps, { pick: 2, shift: 3, insert: 5, done: 6 }],
+    ['quick', buildQuickSteps, { 'range-check': 1, setup: 23, partition: 5, done: 5 }]
+  ]) {
+    const frames = build(data);
+    const active = procedures(type, frames);
+    for (const [node, expected] of Object.entries(important)) {
+      const rows = active.filter((_, i) => frames[i].node === node);
+      assert.ok(rows.length && rows.every(p => p.numbers.join('') === String(expected)), type + ' ' + node);
+    }
+    if (type === 'insertion') frames.forEach((row, i) => {
+      if (row.node === 'insert') assert.deepEqual(active[i - 1].numbers, [4]);
+    });
+    if (type === 'quick') {
+      assert.match(active.find(p => p.numbers.length === 2).label, /^手順②〜③/);
+      for (const [node, part] of [['scan-left', 1], ['scan-right', 2], ['swap', 3]]) {
+        assert.equal(active[frames.findIndex(row => row.node === node)].part, part);
+      }
+    }
+  }
 });

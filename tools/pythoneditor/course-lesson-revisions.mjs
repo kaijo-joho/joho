@@ -1073,6 +1073,13 @@ const reviseUnit = {
 
     const flow = step('882687aa');
     if (flow) {
+      flow.procedureBlocks = [element('ol',
+        element('li', 'リスト ', inline('arr'), ' と探索値 ', inline('target'), ' を用意します。要素数を ', inline('n'),
+          ' とし、見つけた位置を記録する ', inline('x'), ' には「未発見」を表す ', inline('-1'), ' を入れます。'),
+        element('li', '最初は先頭の ', inline('i = 0'), ' から始め、今の位置の ', inline('arr[i]'), ' と ', inline('target'), ' を比べます。'),
+        element('li', '一致したら ', inline('x = i'), ' として探索を終えます。同じ値が複数あっても、最初に見つけた位置を使います。'),
+        element('li', '一致しなければ、次の要素があるかを調べます。あれば ', inline('i'), ' を1増やして手順②に戻ります。'),
+        element('li', '最後まで一致しなければ、', inline('x = -1'), ' のまま探索を終えます。'))];
       flow.url.hash = 'linear-flow-target';
       flow.blocks.unshift(element('p',
         '探索値に45を入れて「この値で開始」を押し、「次へ」で進めましょう。',
@@ -1132,7 +1139,8 @@ const reviseUnit = {
     const procedure = step('4d3d427d');
     blockMatching(procedure, 'p')?.replaceChildren('昇順のリストについて、次の手順で探します。添字は0から始まります。');
     blockMatching(procedure, 'ol')?.replaceChildren(
-      element('li', inline('left = 0'), ' と ', inline('right = n - 1'), ' で、両端を含む最初の探索範囲を決めます。'),
+      element('li', inline('left = 0'), ' と ', inline('right = n - 1'), ' で、両端を含む最初の探索範囲を決めます。',
+        inline('left <= right'), ' なら探索を始めます。'),
       element('li', inline('mid = (left + right) // 2'), ' で中央の添字を求めます。要素数が偶数の範囲では、中央2つの左側を選びます。'),
       element('li', '中央の値 ', inline('arr[mid]'), ' が探索値 ', inline('target'), ' と同じなら、添字 ', inline('mid'), ' を記録して終わります。'),
       element('li', '中央の値が探索値より小さければ、中央とそれより左を調べ終えます。', inline('left = mid + 1'), ' で右側に絞ります。'),
