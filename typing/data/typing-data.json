@@ -241446,9 +241446,9 @@
     {
       "phraseId": "j28001",
       "enabled": true,
-      "displayText": "devide and conquer algorithm",
-      "kanaText": "devide and conquer algorithm",
-      "primaryRoman": "devide and conquer algorithm",
+      "displayText": "divide and conquer algorithm",
+      "kanaText": "divide and conquer algorithm",
+      "primaryRoman": "divide and conquer algorithm",
       "extraVariants": [],
       "length": 28,
       "difficultyScore": 32.9,
