@@ -514,7 +514,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, hideToolt
   }
 
   const practiceQuestions = '#py21-practice-instruction, .practice-instruction, .practice-output-question :is(legend, button, .practice-output-feedback, label:focus-within)';
-  const protectedControls = practiceQuestions + ', .course-save-toggle, .lesson-code-tip, .lesson-output-toggle, #formal-submit, #exercise-set-end, #exercise-set-open, #course-exercise-results-open, #find-errors, #error-line-hint, #interactive-input, #run, #py21-quiz-submit, .practice-run, .course-sandbox form, .p47-form, .p47-methods, .p47-mode, .p47-controls, .p47-chart button, .p47-message, .algorithm-study :is(button,input), .bubble-demo :is(button,input)';
+  const protectedControls = practiceQuestions + ', #course-resume-hint button, #py21-mark-read, #py21-skip-step, .course-save-toggle, .lesson-code-tip, .lesson-output-toggle, #formal-submit, #exercise-set-end, #exercise-set-open, #course-exercise-results-open, #find-errors, #error-line-hint, #interactive-input, #run, #py21-quiz-submit, .practice-run, .course-sandbox form, .p47-form, .p47-methods, .p47-mode, .p47-controls, .p47-chart button, .p47-message, .algorithm-study :is(button,input), .bubble-demo :is(button,input)';
   const protectedEditor = '#code-cell .CodeMirror, .practice-sandbox .CodeMirror, #output-cell, .p47-lab, .algorithm-study, .bubble-demo';
   const labReading = '.p47-lab :is(.p47-chart, .p47-visual, .p47-race, .p47-reflection-question, .p47-case-results, .p47-run-status, .p47-checks, .p47-proceed, .p47-experiment-status)';
   let placementFrame, requestedExpansion = false;
@@ -531,7 +531,7 @@ export function createCourseSenpai({ root, opener, bounds, closeMenus, hideToolt
     const rectangles = selector => [...document.querySelectorAll(selector)].map(control => control.getBoundingClientRect())
       .filter(rect => rect.width && rect.height && rect.bottom > headerBottom && rect.top < viewportBottom);
     const lab = document.querySelector('.p47-lab');
-    const controls = rectangles(lab ? protectedControls + ', ' + labReading + ', #py21-skip-step' : protectedControls);
+    const controls = rectangles(lab ? protectedControls + ', ' + labReading : protectedControls);
     const choices = rectangles('.practice-output-question label');
     const editing = [...controls, ...choices, ...rectangles(protectedEditor)];
     const overlaps = (rect, other, lift = 0) =>

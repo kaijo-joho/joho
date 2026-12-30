@@ -667,14 +667,73 @@ function studyMatches(item, run) {
     item.lines.every((expected, index) => expected.includes(studyOutputHash(tail[index],item)));
 }
 
+// 比較する配列を切り替える確認では、指定された初期化の1行だけを照合から除く。
+// 提出用と動作確認用のどちらの配列が実行されたかも照合する。
+function studySource(code, alternate) {
+  const lines = code.split('\n');
+  const target = alternate ? 'arr=list(range(0,128,2))' : 'arr=list(range(64))';
+  const index = lines.findIndex(line => H.stripPythonCommentChunk_(line).replace(/[ \t]/g,'') === target);
+  if (index < 0) return null;
+  lines[index] = '';
+  return lines.join('\n');
+}
+
+function sameStudySource(review, actual, current) {
+  if (review?.rule !== 'index') return actual === current;
+  const tested = studySource(actual, true);
+  return tested !== null && (actual === current || tested === studySource(current, false));
+}
+
+function measurementMatches(review, run) {
+  const observation = run.observation;
+  if (typeof observation !== 'string' || !observation || observation.length > 240) return false;
+  if (review.series) {
+    if (assessmentCodeHash(observation) !== review.series) return false;
+    if (review.rule === 'interest') {
+      const balance = Number(observation.split(',').at(-1));
+      const amounts = run.stdout.replace(/(\d),(?=\d{3}\b)/g, '$1').match(/[+-]?\d+(?:\.\d+)?/g);
+      return Number(amounts?.at(-1)) === balance;
+    }
+    return true;
+  }
+  if (review.rule === 'volume') {
+    const count = Number(observation);
+    const displayed = run.stdout.trim().match(/[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/gi)?.at(-1);
+    if (!displayed || !Number.isInteger(count) || count < 0 || count > 10000) return false;
+    const places = displayed.split('.')[1]?.length ?? 0;
+    const tolerance = 0.5 * 10 ** -Math.max(2, places) + 1e-10;
+    return Math.abs(Number(displayed) - 8 * count / 10000) <= tolerance;
+  }
+  return observation === '1';
+}
+
+function applyMeasuredGoal(policy, completed, passed, statuses) {
+  const review = policy.review;
+  if (!review) return;
+  let ok;
+  switch (review.rule) {
+    case 'bounds':
+    case 'index':
+      ok = policy.study.cases.every(item => passed.has(item.id));
+      break;
+    case 'interest': case 'firstYear': case 'growth': case 'means':
+    case 'volume': case 'walk': case 'endpoints':
+      ok = measurementMatches(review, completed);
+      break;
+    default: return;
+  }
+  // 課題の最後の条件にのみ反映。コード点・出力点・★の総数は従来どおり。
+  if (!ok) statuses.get(policy.checks.at(-1).id).passed = false;
+}
+
 // 保存済みの試行から、同じコードで得た必要な実行結果だけを提出に含める。
-export function studyResults(study, trials, code) {
+export function studyResults(study, trials, code, review) {
   const cases = study.cases.map(({id, value, values, inputs, label, seed}) => ({
     id, ...(inputs !== undefined ? {inputs} : values === undefined ? {value} : {values}), label, seed, attempted:false, passed:false
   }));
   const runs = [];
   for (const trial of trials) {
-    if (trial.code !== code || trial.outcome !== 'success' || trial.truncated || trial.inputs.some(input => input.eof)) continue;
+    if (!sameStudySource(review, trial.code, code) || trial.outcome !== 'success' || trial.truncated || trial.inputs.some(input => input.eof)) continue;
     const inputs = trial.inputs.map(input => input.value);
     const validInputs = validStudyInput({inputs});
     const values = inputs.length <= 2 ? inputs.map(value => {
@@ -691,6 +750,11 @@ export function studyResults(study, trials, code) {
     for (const [index, item] of study.cases.entries()) {
       const run = item.inputs === undefined ? numberRun : textRun;
       if (!run || !matchingStudyInput(item, run) || cases[index].passed) continue;
+      if (['exchange','predicate','count'].includes(review?.rule) && trial.observed !== true ||
+          review?.rule === 'exchange' && !lines.every(line => /\d\s+\d/.test(line))) {
+        cases[index].attempted = true;
+        continue;
+      }
       if (item.spacing === 'lines') {
         // print の最後の改行だけ取り除き、先頭の余分な行、途中の空行も判定する。
         cases[index].attempted = true;
@@ -737,7 +801,7 @@ function passedStudyCases(study, evidence) {
 }
 
 export function validateAssessmentPolicy(raw) {
-  only(raw,['schema','engineVersion','rubricVersion','policyHash','questionId','version','kind','checks','ranges','study','integerExpression','codeRules']);
+  only(raw,['schema','engineVersion','rubricVersion','policyHash','questionId','version','kind','checks','ranges','study','integerExpression','codeRules','review']);
   need(raw.schema===1&&raw.engineVersion===LOCAL_ASSESSMENT_ENGINE&&raw.kind==='code'&&HASH.test(raw.policyHash),'判定版を確認してください。');
   safeId(raw.questionId);safeId(raw.version);safeId(raw.rubricVersion);
   need(Array.isArray(raw.checks)&&raw.checks.length>0&&raw.checks.length<=2000&&Array.isArray(raw.ranges)&&raw.ranges.length<=30,'評価項目を確認してください。');
@@ -785,6 +849,19 @@ export function validateAssessmentPolicy(raw) {
     need(ranges.length && raw.codeRules.version === 2 && raw.codeRules.previousHash === policyDigest(policy),
       '変更前の判定設定を確認してください。');
     policy.codeRules = clone(raw.codeRules);
+  }
+  if (raw.review !== undefined) {
+    const review = raw.review;
+    only(review, ['previousHash','rule','check','alternatives','series']);
+    need(review.previousHash === policyDigest(policy) && assessmentRefinements.has(review.rule) &&
+      (review.rule === 'arithmetic') === !!policy.integerExpression, '新しい判定基準を確認してください。');
+    need(['interest','firstYear','growth'].includes(review.rule) ? HASH.test(review.series) : review.series === undefined,
+      '数列の確認条件を確認してください。');
+    if (['curve','axis','firstYear'].includes(review.rule)) {
+      need(seen.has(review.check) && Array.isArray(review.alternatives) && review.alternatives.length > 0 &&
+        review.alternatives.length <= 32 && review.alternatives.every(hash => HASH.test(hash)), '照合条件を確認してください。');
+    } else need(!review.check && !review.alternatives, '追加の判定条件を確認してください。');
+    policy.review = clone(review);
   }
   need(policyDigest(policy)===raw.policyHash,'判定設定のhashが一致しません。');return policy;
 }
@@ -920,7 +997,7 @@ function answerWork(source, rule) {
 }
 
 // 実行そのものはエディタが行う。ここでは整数の式と、同じコードの実行記録だけを照合する。
-function checkIntegerExpression(rule, code, run) {
+function checkIntegerExpression(rule, code, run, additive) {
   const source = answerLines(code).join('\n').trim();
   const tokens = source.match(/\d(?:_?\d)*|\/\/|\*\*|\S/g) ?? [];
   let depth = 0, operand = true, valid = !!tokens.length;
@@ -932,7 +1009,7 @@ function checkIntegerExpression(rule, code, run) {
       if (token.replace(/_/g, '') === rule.operand) includesValue = true;
       operand = false;
     } else if (!operand && token === ')' && depth > 0) depth--;
-    else if (!operand && ['//', '%', '*', '**'].includes(token)) {
+    else if (!operand && (['//', '%', '*', '**'].includes(token) || additive && (token === '+' || token === '-'))) {
       operations.add(token);
       operand = true;
     } else { valid = false; break; }
@@ -983,6 +1060,81 @@ function withoutPythonComments(source) {
   return lines.join('\n');
 }
 
+// 同じ問題の旧答案は保存時の基準で再現する。新しい基準は配付した設定だけに適用する。
+const assessmentRefinements = new Set(['arithmetic', 'logical', 'remainder', 'divisor', 'guess',
+  'iteration', 'displayLoop', 'sequence', 'bounds', 'curve', 'axis', 'firstYear',
+  'exchange', 'predicate', 'count', 'index', 'interest', 'growth', 'means', 'volume', 'walk', 'endpoints']);
+
+export function refineAssessmentPolicy(raw, settings) {
+  const policy = validateAssessmentPolicy(raw);
+  need(!policy.review, '変更済みの判定基準です。');
+  policy.review = { ...settings, previousHash: policy.policyHash };
+  policy.policyHash = policyDigest(policy);
+  return validateAssessmentPolicy(policy);
+}
+
+// 識別子の変更は採点区間内の一つの束縛に限定し、文字列・コメント・属性は触らない。
+function boundName(source, pattern, canonical) {
+  const masked = maskPythonStringsAndComments(source);
+  const bindings = [...masked.matchAll(pattern)];
+  if (!bindings.length || bindings.some(m => m[1] !== bindings[0][1])) return source;
+  const name = bindings[0][1];
+  if (name === canonical) return source;
+  const words = [...masked.matchAll(/[_\p{ID_Start}][_\p{ID_Continue}]*/gu)];
+  if (words.some(([word]) => word === canonical)) return source;
+  let result = '', start = 0;
+  for (const {0: word, index} of words) {
+    if (word !== name || masked[index-1] === '.') continue;
+    result += source.slice(start,index) + canonical;
+    start = index + word.length;
+  }
+  return result + source.slice(start);
+}
+
+function equivalentSource(rule, source, index) {
+  switch (rule) {
+    case 'iteration':
+    case 'displayLoop':
+      if (rule === 'displayLoop' && index !== 1) return source;
+      return boundName(source, /^\s*for\s+([_\p{ID_Start}][_\p{ID_Continue}]*)\s+in\s+range\s*\(/gmu, 'i');
+    case 'guess':
+      return boundName(source, /^\s*([_\p{ID_Start}][_\p{ID_Continue}]*)\s*=\s*int\s*\(\s*input\s*\(/gmu, 'guess');
+    case 'divisor':
+      return boundName(source, /^\s*([_\p{ID_Start}][_\p{ID_Continue}]*)\s*=\s*2[ \t]*$/gmu, 'i');
+    case 'remainder': {
+      const code = boundName(source, /^\s*([_\p{ID_Start}][_\p{ID_Continue}]*)\s*=\s*a\s*%\s*b[ \t]*$/gmu, 'r');
+      return code.replace(/^([ \t]*)a *, *b *= *b *, *a *% *b *$/gm, '$1r=a%b\n$1a=b\n$1b=r');
+    }
+    case 'logical':
+      return source.replace(/^([ \t]*while\s+)([^\n:]+):/gm, (_, prefix, condition) =>
+        prefix + condition.replace(/\(\s*(\w+\s*%\s*\d+\s*(?:==|!=)\s*\d+)\s*\)/g, '$1') + ':');
+    case 'bounds':
+      return source.replace(/^([ \t]*)left *, *right *= *0 *, *n *- *1 *$/gm, '$1left=0\n$1right=n-1');
+    case 'sequence': {
+      const loop = /^\s*for\s+([_\p{ID_Start}][_\p{ID_Continue}]*)\s+in\s+numbers\s*:/gmu;
+      const code = boundName(source, loop, 'element');
+      return code.replace(/^([ \t]*)for +element +in +numbers *:\n([ \t]+)((?:sum|total) *(?:\+=|= *(?:sum|total) *\+) *)element *$/gm,
+        '$1for i in range(n):\n$2$3numbers[i]');
+    }
+    default: return source;
+  }
+}
+
+function alternateAssignment(review, source, id) {
+  if (!review?.alternatives || id !== review.check) return false;
+  const name = review.rule === 'curve' ? 'y' : 'x';
+  const lines = maskPythonStringsAndComments(source).split('\n').map(line => line.trim().match(/^([xy])\s*=(?!=)(.+)$/))
+    .filter(m => m && m[1] === name);
+  return lines.length === 1 && review.alternatives.includes(assessmentCodeHash(H.stripOuterParens_(lines[0][2].replace(/\s/g,''))));
+}
+
+function singleYear(review, stdout) {
+  const text = stdout?.trim();
+  if (!text || /[\r\n]/.test(text)) return false;
+  const match = text.match(/^[^0-9]*?([0-9]+)\s*(?:年(?:後|目)?)?(?:です)?[。！!]?\s*$/);
+  return !!match && review.alternatives.includes(assessmentCodeHash(match[1]));
+}
+
 export function evaluateAssessment(rawPolicy,input) {
   const policy=validateAssessmentPolicy(rawPolicy);need(plain(input)&&plain(input.run),'実行記録を確認してください。');
   const code=boundedText(input.code),codeHash=assessmentCodeHash(code),run=input.run;
@@ -1001,14 +1153,34 @@ export function evaluateAssessment(rawPolicy,input) {
     const source = answer ? answer.code : rawSource;
     // 新版の出力判定の有無は設問定義で固定する。乱数を使う旧版の再送だけ従来の判定を行う。
     const random = !policy.codeRules && /\bimport\s+random\b|\brandom\./i.test(source), output = usable ? run.outputText ?? '' : '';
-    const enoughLines = !answer && !!parts && source.split('\n').filter(line => line.trim()).length >= range.minLines;
+    const revised = equivalentSource(policy.review?.rule, source, index);
+    const enoughLines = !answer && !!parts && revised.split('\n').filter(line => line.trim()).length >= range.minLines;
     statuses.set(range.lineId, { passed:enoughLines, eligible:true });
     const codeConditions=range.conditions.filter(c=>c.target==='code'),outputConditions=range.conditions.filter(c=>c.target==='output');
     const codeHit=matcher(source,allFeatures(codeConditions),{},policy.codeRules),outputHit=matcher(H.normalizeKeywordWhitespace_(output),allFeatures(outputConditions),completed);
-    for(const condition of range.conditions){const eligible=!(condition.target==='output'&&random);statuses.set(condition.id,{passed:eligible?!!parts&&conditionPass(condition,condition.target==='output'?outputHit:codeHit):null,eligible});}
+    const alternative = revised !== source && matcher(revised, allFeatures(codeConditions), {}, policy.codeRules);
+    for (const condition of range.conditions) {
+      const { id, target } = condition;
+      const eligible = !(target === 'output' && random);
+      let passed = conditionPass(condition, target === 'output' ? outputHit : codeHit);
+      if (!passed && target === 'code') {
+        passed = !!(alternative && conditionPass(condition, alternative)) || alternateAssignment(policy.review, source, id);
+      }
+      if (policy.review?.rule === 'firstYear' && id === policy.review.check) {
+        passed = singleYear(policy.review, completed.stdout);
+      }
+      statuses.set(id, {passed:eligible ? !!parts && passed : null, eligible});
+    }
   }
+  let passed;
   if (policy.study) {
-    const passed = passedStudyCases(policy.study, input.evidence ?? {runs:[]});
+    const evidence = input.evidence ?? {runs:[]};
+    passed = passedStudyCases(policy.study, evidence);
+    if (policy.review?.rule === 'exchange') {
+      passed = passedStudyCases(policy.study, {runs:evidence.runs.filter(run =>
+        run.lines.length === 2 && run.lines.every(line => /\d\s+\d/.test(line)))});
+    }
+    if (policy.review?.rule === 'index' && studySource(code, false) === null) passed.clear();
     for (const rule of policy.study.credit) {
       const matched = rule.mode === 'any-output' ? rule.cases.some(id => passed.has(id)) :
         rule.cases.every(id => passed.has(id));
@@ -1029,10 +1201,11 @@ export function evaluateAssessment(rawPolicy,input) {
     statuses.set(range.lineId, { passed, eligible:true });
   }
   if (policy.integerExpression) {
-    const results = checkIntegerExpression(policy.integerExpression, code, completed);
+    const results = checkIntegerExpression(policy.integerExpression, code, completed, policy.review?.rule === 'arithmetic');
     policy.checks.forEach(({id}, index) => statuses.set(id, { passed:results[index], eligible:true }));
     if (!answerLines(code).length) diagnostics.push('answer_empty');
   }
+  applyMeasuredGoal(policy, completed, passed, statuses);
   const emptyStudy = !policy.ranges.length && policy.study && (!answerLines(code).length || isStudyStarter(policy.study, code, policy.questionId));
   if (emptyStudy || parts && work.size > 0 && work.size === policy.ranges.length &&
       ![...work.values()].some(answer => answer.attempted)) {

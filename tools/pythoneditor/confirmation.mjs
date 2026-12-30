@@ -86,7 +86,8 @@ export function validateReferenceGraph(questions) {
   return true;
 }
 export function normalizeTrial(t) {
-  keys(t, ['schema','id','source','code','codeHash','inputs','stdout','stderr','outcome','truncated','at']); need(t.schema === 1, '試行記録の形式を確認してください。');
+  need(t.observed === undefined || typeof t.observed === 'boolean', '実行条件の記録を確認してください。');
+  keys(t, ['schema','id','source','code','codeHash','inputs','stdout','stderr','outcome','truncated','at','observed']); need(t.schema === 1, '試行記録の形式を確認してください。');
   need(typeof t.id === 'string' && /^[A-Za-z0-9_.-]{1,120}$/.test(t.id), '試行IDを確認してください。');
   const source = parseCodeRefs([t.source])[0], code = text(t.code, 200000, true); need(typeof t.codeHash === 'string' && /^[a-f0-9]{64}$/.test(t.codeHash), 'コードのhashを確認してください。');
   need(Array.isArray(t.inputs) && t.inputs.length <= 10000, '入力記録の件数を確認してください。');
@@ -94,7 +95,7 @@ export function normalizeTrial(t) {
     return { prompt: text(input.prompt, 10000, true), value: text(input.value, 200000, true), ...(input.eof ? { eof: true } : {}) }; });
   need(['success','error','stopped','environment_error'].includes(t.outcome) && typeof t.truncated === 'boolean', '試行の終了状態を確認してください。');
   need(typeof t.at === 'string' && Number.isFinite(Date.parse(t.at)), '試行日時を確認してください。');
-  return { schema: 1, id: t.id, source, code, codeHash: t.codeHash, inputs, stdout: text(t.stdout, 100000, true), stderr: text(t.stderr || '', 100000, true), outcome: t.outcome, truncated: t.truncated, at: t.at };
+  return { schema: 1, id: t.id, source, code, codeHash: t.codeHash, inputs, stdout: text(t.stdout, 100000, true), stderr: text(t.stderr || '', 100000, true), outcome: t.outcome, truncated: t.truncated, at: t.at, ...(t.observed === undefined ? {} : {observed:t.observed}) };
 }
 function numberValue(value, kind) {
   const s = value.normalize('NFKC').trim();

@@ -1,14 +1,14 @@
-import { gradeSummary } from './exercise-grades.mjs?v=grades-1228';
+import { gradeSummary } from './exercise-grades.mjs?v=course-checks-1231';
 import { allowCheckPreview, bindCheckKeys } from './course-practice-checks.mjs?v=ranges-1228';
 import { createBlankGuide, createInputChecks, guidedInputs } from './exercise-guide.mjs?v=math-1227';
 import { allowTabFocusWithEscape, preventCodePaste } from './code-keyboard.mjs?v=practice-input1';
-import { LIMITS, APP, FORMAT, DRAFT_FILE_LIMITS, questionKey, validId, validateCatalog, validateDraft, stdinLines, readWorkVersion, newWorkVersion } from './core.mjs?v=20261220-work-history-fixes';
+import { LIMITS, APP, FORMAT, DRAFT_FILE_LIMITS, questionKey, validId, validateCatalog, validateDraft, stdinLines, readWorkVersion, newWorkVersion } from './core.mjs?v=course-checks-1231';
 import { demoCatalog } from './demo.mjs?v=20261218-lesson-code1';
 import { PY21_DEMO_SET, isPy21DemoQuestion, summarizePy21Demo, py21DemoChecks,
   py21PracticeSteps, py21PracticeParent, py21PracticeRef, py21PracticeTrialIndex } from './demo-py21.mjs?v=py47-checks-1228';
 import { isPy21ReadRecord, loadPy21Material, py21LessonGroups, py21LessonStep, py21SourceLink } from './py21-lesson.mjs?v=checks-1226';
 import { DraftStore, draftFileParts } from './storage.mjs?v=astra-max-fixes1';
-import { PythonRunner } from './runner.mjs?v=graphs-1227';
+import { PythonRunner } from './runner.mjs?v=course-checks-1231';
 import { createSandbox } from './course-sandbox.mjs?v=graphs-1227';
 import { classifyPythonError, errorFollowUps, errorHints } from './diagnostics.mjs?v=senpai-follow-up1';
 import { ErrorHistoryStore } from './error-history.mjs?v=20261218-error-history1';
@@ -19,13 +19,13 @@ import { cloudConfig } from './cloud-config.mjs';
 import { questionGroups, questionStructure, setRating, renderRating } from './navigation.mjs?v=20261017-school-trial1';
 import { demoRatings } from './demo-ratings.mjs';
 import { TeacherPreviewPanel } from './teacher-preview.mjs?v=20261016-preview-no-expiry1';
-import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=astra-max-fixes1';
+import { ConfirmationStore, CONFIRMATION_STORAGE_KEY, LEGACY_CONFIRMATION_STORAGE_KEY, py21TrialVersion } from './confirmation-store.mjs?v=course-checks-1231';
 import { ConfirmationPanel } from './confirmation-ui.mjs?v=20261220-work-history-fixes';
 import { AdvicePanel } from './advice-ui.mjs?v=20261217-error-advice1';
 import { previousExerciseSet, hasPreviousExerciseSet, productionTestCatalog, productionTestEditorURL, productionTestExerciseRevision, productionTestStoragePrefix,
-  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=py47-access-1229';
+  productionTestUnit, restoreProductionTestLocation } from './production-test.mjs?v=course-checks-1231';
 import { productionTestConfig } from './production-test-config.mjs?v=20261218-school-units1';
-import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=py47-access-1229';
+import { courseStepId, referenceParent, createCourseStepBadge, loadCourseLesson, matchesCourseExampleRun, missingCommentHint } from './course-lesson.mjs?v=course-checks-1231';
 import { operatorSpacingTip } from './example-spacing.mjs?v=practice-input1';
 import { cloudWorkStatus, journalCloudState, renderWorkStatus, setWorkTooltip } from './course-work-status.mjs?v=20261222-course-ui';
 import { setupDisplaySettings } from './display-settings.mjs?v=20261221-python-display';
@@ -699,10 +699,13 @@ function renderCourseSectionStars() {
     score.setAttribute('aria-label', `獲得した星は${stars.length}個中${earned}個`);
   }
 }
-function exerciseStudy(q) {
+function exercisePolicy(q) {
   if (!productionTest || !q) return;
   return (cloudPanel?.client?.policy(q) ??
-    cloudPanel?.activeSession?.assessments.find(policy => questionKey(policy) === questionKey(q)))?.study;
+    cloudPanel?.activeSession?.assessments.find(policy => questionKey(policy) === questionKey(q)));
+}
+function exerciseStudy(q) {
+  return exercisePolicy(q)?.study;
 }
 function renderExerciseChecks() {
   if (!productionTest) return;
@@ -745,7 +748,7 @@ function renderExerciseChecks() {
   const starter = (grouped || question.setId === 'py23c' || question.setId === 'py45c') &&
     isStudyStarter(study, code, question.questionId);
   const trials = workTrials(question);
-  const { cases } = studyResults(study, starter || (grouped && !code.trim()) ? [] : trials, code);
+  const { cases } = studyResults(study, starter || (grouped && !code.trim()) ? [] : trials, code, exercisePolicy(question)?.review);
   const passed = cases.filter(item => item.passed).length;
   const label = readWorkVersion(draftQuestion(question).version) ? '今回の作業版　' : '';
   setStatusText($('course-exercise-check-count'), `${label}${passed} / ${cases.length} 確認済み`, passed === cases.length ? 'success' : 'info');
@@ -1366,6 +1369,10 @@ function onBrowserDraftChange(event) {
       } catch { updatedInAnotherTab.add(key); }
     }
   } else return;
+  if (event.key === null || event.key.startsWith(prefix + 'work-')) {
+    resumeHint?.node?.remove();
+    resumeHint = undefined;
+  }
   renderCourseQuestionWork();
   updateNavigationRatings();
 }
@@ -1550,6 +1557,41 @@ async function openWorkHistory() {
     else if (!$('course-history-dialog').open && historyView === view) showNotice(error.message, true);
   }
 }
+// 選択はタブごとに維持する。別タブで作った版へ勝手に切り替えない。
+let resumeHint;
+function renderWorkResume(q, available, disabled) {
+  const current = available && workQuestion(q);
+  const key = current && questionKey(current);
+  if (!resumeHint || resumeHint.key !== key || resumeHint.store !== store) {
+    resumeHint?.node?.remove();
+    resumeHint = { key, store };
+    if (!available) return;
+    const stamp = readWorkVersion(current.version)?.createdAt ?? 0;
+    let latest = stamp;
+    try {
+      for (const ref of store?.workReferences() ?? []) {
+        if (ref.questionId !== q.questionId) continue;
+        const version = practiceParent(ref)?.version ?? ref.version;
+        const work = readWorkVersion(version);
+        if (work?.materialVersion === q.version && work.createdAt > latest && store.readRecord(ref)) latest = work.createdAt;
+      }
+    } catch { return; } // 保存状態の警告は通常の保存ボタンから確認できる。
+    if (latest <= stamp) return;
+    const node = document.createElement('div');
+    node.id = 'course-resume-hint';
+    node.className = 'notice py21-actions';
+    node.append('表示中は「' + workVersionLabel(current) + '」です。このブラウザに新しいやり直し版があります。');
+    const action = document.createElement('button');
+    action.type = 'button';
+    action.textContent = '版の履歴から選ぶ';
+    action.setAttribute('aria-haspopup', 'dialog');
+    action.addEventListener('click', () => { if (question === q) openWorkHistory(); });
+    node.append(action);
+    $('py21-lesson-material').before(node);
+    Object.assign(resumeHint, {node,action});
+  }
+  if (resumeHint.action) resumeHint.action.disabled = disabled;
+}
 function renderVersionControls(q) {
   const hasVersions = canVersionDraft(q);
   const button = $('course-retry-code'), history = $('course-work-history');
@@ -1559,6 +1601,7 @@ function renderVersionControls(q) {
     (isExampleStep(q) ? exampleChecks(q).some(check => check.passed) : ratingFor(q)?.earned != null)
   );
   history.disabled = runner.active || trialSuspended || !!cloudPanel?.working;
+  renderWorkResume(q, hasVersions, history.disabled);
   const fresh = hasVersions && freshWorkVersion(q);
   button.disabled = history.disabled || fresh;
   setWorkTooltip(button, fresh ? 'この版に入力するか実行してから、新しい版を始められます' : 'もう一度練習する…');
@@ -2518,6 +2561,7 @@ async function recordTrial(snapshot, result) {
       }
     } else {
       const trial = { source: snapshot.source, code: snapshot.code, inputs: result.inputs,
+        ...(snapshot.observeTrial && typeof result.observation === 'string' ? {observed:result.observation === '1'} : {}),
         stdout: result.programStdout, stderr: result.stderr + (result.error ? (result.stderr ? '\n' : '') + result.error : ''),
         outcome: result.outcome, truncated: result.truncated, at: new Date().toISOString() };
       if (lessonQuestion && snapshot.exampleCheckIndex !== undefined) {
@@ -2554,6 +2598,7 @@ const runner = new PythonRunner(event => {
   }
   if (event.type === 'done') {
     result.outcome='success';
+    if (typeof event.observation === 'string') result.observation = event.observation;
     result.status = '実行が終了しました';
     const e = entries.get(key);
     if (e && question.kind !== 'confirmation' && runSnapshot.code === effectiveCode(question) && e.stdin === runSnapshot.stdin) {
@@ -2606,7 +2651,9 @@ function run(studyCase) {
     journal: currentJournalStore(source), lessonQuestion: example && !py21Mode ? source : null,
     lessonExample: sourceLesson?.step(source), exampleCheckIndex, workId: draftWorkId(source), errorContext };
   outputs.set(runSnapshot.key, result);
-  runner.run({ code, setupCode, guardLoops: !!productionTest, stdin: studyCase ? (studyCase.inputs ?? (studyCase.values ?? [studyCase.value]).map(String)) : stdinLines(stdin),
+  const observation = source.setId && exercisePolicy(source)?.review?.rule;
+  runSnapshot.observeTrial = ['exchange','predicate','count'].includes(observation);
+  runner.run({ code, setupCode, observation, guardLoops: !!productionTest, stdin: studyCase ? (studyCase.inputs ?? (studyCase.values ?? [studyCase.value]).map(String)) : stdinLines(stdin),
     ...(studyCase?.seed === undefined ? {} : { seed: studyCase.seed }) });
   if (steps.length) {
     const next = adjacentQuestion(1);
@@ -2930,7 +2977,24 @@ function prepareImport(rawEntries, source, confirmationJournal = null, legacySes
     const trials = confirmationJournal.trials.filter(trial => known.has(questionKey(trial.source)));
     const trialIds = new Set(trials.map(trial => trial.id));
     const exampleIds = new Set([...known.values()].filter(isExampleStep).map(q => q.questionId));
+    // 結果は教材と作業版ごとに切り分ける。ファイルに含まれない作業版の記録は作らない。
+    const results = new Map();
+    function allowResults(q, workId) {
+      const practice = sourceLesson?.step(q)?.practice;
+      practice?.instructions.forEach((_, i) => {
+        results.set(practiceResultKey(q, workId, i), answer => practice.comparison(i, answer));
+      });
+    }
+    for (const q of known.values()) if (isExampleStep(q)) allowResults(q, 'first');
+    for (const entry of rawEntries) {
+      const work = readWorkVersion(practiceParent(entry)?.version ?? entry.version);
+      if (!work) continue;
+      const q = known.get(questionKey({ version: work.materialVersion, questionId: entry.questionId }));
+      if (q && isExampleStep(q) && findDraftQuestion(entry)) allowResults(q, work.id);
+    }
     const responses = Object.entries(confirmationJournal.responses).flatMap(([key, value]) => {
+      const result = results.get(key);
+      if (result) return !value.selections && result(value.answer) ? [[key, value]] : [];
       const practice = /^(.*)-practice-([1-9]\d*)$/.exec(key);
       const example = practice && known.get(practice[1]);
       const allowedPractice = example && isExampleStep(example) && Number(practice[2]) <= exampleChecks(example).length;
@@ -3203,7 +3267,7 @@ async function init() {
   let productionOptions;
   if (productionTestSchool) {
     const [{ ProductionTestPanel }, { ProductionTestBridge, productionTestLoginLinks }] = await Promise.all([
-      import('./production-test-ui.mjs?v=study-1228'),
+      import('./production-test-ui.mjs?v=course-checks-1231'),
       import('./production-test-connection.mjs?v=intro-1226')
     ]);
     const bridge = new ProductionTestBridge(productionTestConfig, productionTest);
@@ -3232,7 +3296,7 @@ async function init() {
     ]);
     py21 = rules;
     py21Course = course;
-    const { Py21QuizPanel } = await import('./py21-quiz.mjs?v=study-1228');
+    const { Py21QuizPanel } = await import('./py21-quiz.mjs?v=course-checks-1231');
     py21Quiz = new Py21QuizPanel({
       store: () => confirmationStore, openDialog,
       open: () => {
@@ -3266,7 +3330,7 @@ async function init() {
       });
     }
   }
-  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=grades-1228')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
+  const ConnectionPanel = schoolTrialMode || productionTestSchool ? (await import('./trial-ui.mjs?v=course-checks-1231')).TrialPanel : teacherPreviewMode ? TeacherPreviewPanel : CloudPanel;
   cloudPanel=new ConnectionPanel({catalog:()=>catalog,confirmationStore,unrecordedConfirmation:q=>confirmationPanel.unrecorded(q),renderRatings:updateNavigationRatings,
     renderCourseWork: () => {
       renderCourseQuestionWork();
@@ -3350,7 +3414,7 @@ async function init() {
   };
   try {
     if (productionTest && globalThis.JohoToolHelpResizable) {
-      const { createCourseSenpai } = await import('./course-senpai.mjs?v=py47-access-1229');
+      const { createCourseSenpai } = await import('./course-senpai.mjs?v=course-checks-1231');
       courseSenpai = createCourseSenpai({
         ...helpOptions, closeMenus, hideTooltip: tooltip?.hide, guide: courseSenpaiGuide, exerciseMode, currentRun: () => diagnosticRun()?.runId,
         canReadErrors: () => productionCourse?.tab === 'lesson' && !exerciseMode(),
@@ -3595,8 +3659,8 @@ async function init() {
   try {
     if (productionTestMode) {
       const [{ ProductionCourse }, retry, assessment] = await Promise.all([
-        import('./production-course.mjs?v=py47-access-1229'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
-        import('./local-assessment.mjs?v=credit-1228')
+        import('./production-course.mjs?v=course-checks-1231'), import('./course-retry.mjs?v=20261220-work-history-fixes'),
+        import('./local-assessment.mjs?v=course-checks-1231')
       ]);
       studyResults = assessment.studyResults;
       isStudyStarter = assessment.isStudyStarter;

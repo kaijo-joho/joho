@@ -753,13 +753,46 @@ export class Py21QuizPanel {
     this.host.changed();
     this.saveAnswers().catch(() => {});
   }
+  reviewChanges(before, after) {
+    const ids = new Set(answerChanges(before.answers, after.answers));
+    const changes = [];
+    for (const section of this.quiz.sections) {
+      for (const item of section.items) {
+        if (ids.has(item.id)) changes.push({ id: item.id, text: '問' + section.number + '(' + item.number + ')' });
+      }
+    }
+    if (!changes.length) return false;
+    this.confirmedDraft = null;
+    this.syncAnswerFields();
+    this.note('回答が別のタブで更新されました。' + changes.map(c => c.text).join('、') +
+      'を見直してから提出してください。 ', 'warning');
+    const status = $('py21-quiz-status');
+    const jump = element('button', '変更した設問へ');
+    jump.type = 'button';
+    jump.addEventListener('click', () => {
+      const inputs = [...$('py21-quiz-questions').querySelectorAll('[data-quiz-answer]')]
+        .filter(input => input.dataset.quizAnswer === changes[0].id);
+      const input = inputs.find(node => node.checked) ?? inputs[0];
+      input?.focus({ preventScroll: true });
+      input?.closest('fieldset')?.scrollIntoView({ block: 'center' });
+    });
+    status.append(jump);
+    jump.focus({ preventScroll: true });
+    status.scrollIntoView({ block: 'center' });
+    return true;
+  }
   async confirmSubmission() {
     const { edit, client } = this;
     if (!client || !this.quiz || !this.draft || this.draft.pending || this.busy || this.finished || this.conflict) return;
+    // 保存待ちの間に別のタブの回答が統合されたら、提出確認に進まず見直す。
+    const displayed = this.draft;
+    this.confirmedDraft = null;
     this.busy = true;
+    this.render();
     try {
       await this.saveAnswers();
-      if (edit !== this.edit || client !== this.client || !this.active || !this.countAnswers()) return;
+      if (edit !== this.edit || client !== this.client || !this.active || !this.draft) return;
+      if (this.reviewChanges(displayed, this.draft) || !this.countAnswers()) return;
       this.confirmedDraft = this.draft;
       const count = this.items.length - this.countAnswers();
       const note = $('py21-quiz-submit-note');
@@ -813,8 +846,7 @@ export class Py21QuizPanel {
             error.saved.attempt.requestId === confirmed.attempt.requestId) {
           // 確認ダイアログを開いた後の回答変更を取り込み、送信は再確認後に行う。
           edit.base = edit.draft = error.saved;
-          if (edit === this.edit) {
-            this.syncAnswerFields();
+          if (edit === this.edit && this.active && !this.reviewChanges(confirmed, error.saved)) {
             this.note('回答が別のタブで更新されました。表示中の回答を見直してから提出してください。', 'warning');
           }
           return;

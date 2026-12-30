@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { LOCAL_ASSESSMENT_ENGINE, compileAssessment, fixedExercisePolicy, compileAnswerWork, validateAssessmentPolicy, evaluateAssessment, assessmentCodeHash, assessmentEvidenceHash,
+import { LOCAL_ASSESSMENT_ENGINE, compileAssessment, fixedExercisePolicy, refineAssessmentPolicy, compileAnswerWork, validateAssessmentPolicy, evaluateAssessment, assessmentCodeHash, assessmentEvidenceHash,
   assessmentCanonical, studyOutputHash, studyResults, studyStarterHash, isStudyStarter } from '../local-assessment.mjs';
 const plain=value=>JSON.parse(JSON.stringify(value));
 const ctx=vm.createContext({console});
@@ -647,4 +647,43 @@ test('既存の判定設定で新旧の雛形を未記入とし、編集した�
     assert.ok(!isStudyStarter(study, after, 'other'));
     assert.notEqual(studyStarterHash(before), studyStarterHash(after));
   }
+});
+
+test('更新した配付条件だけで束縛の別名を照合し、元の答案・旧基準は維持する', () => {
+  const previous = fixedExercisePolicy(compileAssessment(snapshot(['total = total + i'])));
+  const policy = refineAssessmentPolicy(previous, {rule:'iteration'});
+  const answer = input('for term in range(8):\n    total = total + term');
+  const before = plain(answer);
+  assert.equal(policy.review.previousHash, previous.policyHash);
+  assert.deepEqual(policy.checks, previous.checks);
+  assert.ok(evaluateAssessment(previous, answer).score < 1);
+  assert.equal(evaluateAssessment(policy, answer).score, 1);
+  assert.deepEqual(plain(ctx.PythonEditorLocalAssessment.evaluate(plain(policy),plain(answer))), evaluateAssessment(policy,answer));
+  assert.deepEqual(answer, before);
+  for (const wrong of ['total = total + x', 'total = total + terms', 'total = total + obj.term']) {
+    assert.ok(evaluateAssessment(policy, input('for term in range(8):\n    '+wrong)).score < 1);
+  }
+  assert.throws(() => validateAssessmentPolicy({...policy,review:{...policy.review,rule:'unknown'}}));
+});
+
+test('値と添字を分ける動作確認は配列の切替のみ許す', () => {
+  const study={cases:[{id:'boundary',value:7,lines:[[studyOutputHash('ok')]]}],credit:[]};
+  const code='arr = list(range(64))\nprint(answer)';
+  const trial={code:code.replace('range(64)','range(0,128,2)'),inputs:[{value:'7'}],outcome:'success',stdout:'ok\n'};
+  const check=(s,r)=>studyResults(study,[trial],s,r).cases[0].passed;
+  assert.equal(check(code),false);
+  assert.equal(check(code,{rule:'index'}),true);
+  assert.equal(check(code.replace('answer','other'),{rule:'index'}),false);
+  assert.equal(check(trial.code,{rule:'index'}),true);
+});
+
+test('戻り値の型も検査する版では、表示が一致しても型不一致や記録なしの試行に加点しない', () => {
+  const study={cases:[{id:'demo',inputs:['7'],spacing:'lines',lines:[[studyOutputHash('True',{spacing:'lines'})]]}],credit:[]};
+  const trial={code:'print(check())',inputs:[{value:'7'}],outcome:'success',stdout:'True\n'};
+  for (const observed of [undefined,false,true]) {
+    const {cases,evidence}=studyResults(study,[{...trial,observed}],trial.code,{rule:'predicate'});
+    assert.equal(cases[0].passed,observed===true);
+    assert.equal(evidence.runs.length,observed===true?1:0);
+  }
+  assert.equal(studyResults(study,[trial],trial.code).cases[0].passed,true);
 });

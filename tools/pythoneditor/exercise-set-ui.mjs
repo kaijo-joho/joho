@@ -1,5 +1,5 @@
 import { questionKey } from './core.mjs';
-import { ExerciseGrades, gradedQuestions, matchesGrade } from './exercise-grades.mjs?v=grades-1228';
+import { ExerciseGrades, gradedQuestions, matchesGrade } from './exercise-grades.mjs?v=course-checks-1231';
 
 const $ = id => document.getElementById(id);
 const points = row => row.earned + ' / ' + row.total + '点';
@@ -116,6 +116,23 @@ export class ExerciseSetPanel {
     if (previousBest) notes.push('旧基準の最高 ' + points(previousBest));
     if (best) notes.push('記録 ' + attempts.length + '回');
     if (unmet) notes.push('今回は未達成の条件があります。');
+    if (unmet && policy.review && latest.policyHash === policy.policyHash && !latest.checks.at(-1)?.passed) {
+      const guidance = {
+        bounds: '先頭・末尾・未発見を同じコードで確認し、最後に指定の探索値で実行してください。',
+        index: '偶数列での探索結果と、元の配列に戻した後の探索結果を確認してください。',
+        exchange: '表示順、枚数の区切り、交換後の変数の値を確認してください。',
+        predicate: '表示だけでなく、関数が返す値の型も確認してください。',
+        count: '判定関数の使い方と、2つの関数が返す値の型を確認してください。',
+        interest: '年利、各年の残高、最後の金額の表示を確認してください。',
+        firstYear: '逆転した年の表示回数と、両市の記録が最後の年まであるかを確認してください。',
+        growth: '初期値と増加量、時刻の刻み、記録した点の数を確認してください。',
+        means: 'それぞれの平均に何回分の出目が含まれるかを確認してください。',
+        volume: '点の数と、最後に表示した推定値を見比べてください。',
+        walk: '出目による移動の向きと、各回の位置を確認してください。',
+        endpoints: '開始位置、移動の向き、1回の試行で記録する点の数を確認してください。'
+      }[policy.review.rule];
+      if (guidance) notes.push(guidance);
+    }
     const label = notes.join('　');
     const result = $('exercise-grade-result');
     if (result.textContent !== label) result.textContent = label;

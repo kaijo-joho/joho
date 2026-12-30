@@ -12,7 +12,7 @@ const invalid = () => new GradeMismatch('採点履歴を照合できません。
 const syncWarning = '採点記録の同期が完了していません。未送信の控えはこのブラウザに残ります。「まとめて提出」で再試行できます。';
 // 同じ設問・教材版で明示された旧採点だけ、未送信の再試行と履歴の照会に使える。
 const matchesPolicy = (policy, hash) => typeof hash === 'string' &&
-  (policy?.policyHash === hash || policy?.codeRules?.previousHash === hash || policy?.study?.compatiblePolicyHashes?.includes(hash));
+  (policy?.policyHash === hash || policy?.review?.previousHash === hash || policy?.codeRules?.previousHash === hash || policy?.study?.compatiblePolicyHashes?.includes(hash));
 const hasPoints = policy => policy?.checks.some(check => check.points > 0);
 export const gradedQuestions = (set, client) => set.questions.filter(q => q.kind !== 'observation' && hasPoints(client.policy(q)));
 
@@ -20,8 +20,9 @@ export function gradeSummary(rows, q, policy) {
   const attempts = rows.filter(row => questionKey(row) === questionKey(q)).sort(byTime);
   // 旧基準の得点率は分母が変わり得る。新基準の答案があればその中で最高点を選ぶ。
   // 旧採点だけの設問は従来どおり提出できる。★と未提出の履歴は両方を保持する。
-  const current = attempts.filter(row => !policy?.codeRules || row.policyHash === policy.policyHash);
-  const previousBest = policy?.codeRules && attempts.filter(row => row.policyHash !== policy.policyHash).sort(byScore)[0];
+  const current = attempts.filter(row => !policy?.codeRules || row.policyHash === policy.policyHash ||
+    row.policyHash === policy.review?.previousHash);
+  const previousBest = policy?.codeRules && attempts.filter(row => !current.includes(row)).sort(byScore)[0];
   const best = current.sort(byScore)[0] ?? previousBest;
   const pending = attempts.filter(row => !row.submitted).map(row => row.id).sort();
   return { attempts, best, previousBest, pending, stars: attempts.reduce((n, row) => Math.max(n, row.starEarned), 0) };

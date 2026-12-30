@@ -1,14 +1,14 @@
 import { questionKey } from './core.mjs';
-import { ExerciseSetPanel } from './exercise-set-ui.mjs?v=grades-1228';
+import { ExerciseSetPanel } from './exercise-set-ui.mjs?v=course-checks-1231';
 import { CloudError, GoogleBridge, bridgeURL, codeHash, submissionText, confirmationSubmission } from './cloud.mjs?v=20261215-py21-live1';
 import { ToolsDraftPanel, verifyDraftConnection } from './tools-store-ui.mjs?v=20261220-work-history-fixes';
-import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession, TRIAL_PROTOCOL, TRIAL_KIND } from './trial.mjs?v=credit-1228';
+import { TrialClient, TrialStorage, canRecoverLegacyTrial, validateTrialSession, TRIAL_PROTOCOL, TRIAL_KIND } from './trial.mjs?v=course-checks-1231';
 import { authErrors, retryErrors } from './tools-store.mjs?v=20261220-work-history-fixes';
 import { trialConfig } from './trial-config.mjs?v=20261017-school-trial1';
-import { validateAssessmentPolicy, evaluateAssessment, studyResults } from './local-assessment.mjs?v=credit-1228';
+import { validateAssessmentPolicy, evaluateAssessment, studyResults } from './local-assessment.mjs?v=course-checks-1231';
 import { productionTestExpiryMessage } from './production-test-connection.mjs?v=intro-1226';
 import { setWorkTooltip } from './course-work-status.mjs?v=20261221-step-icons';
-import { py21TrialVersion } from './confirmation-store.mjs?v=20261215-py21-live1';
+import { py21TrialVersion } from './confirmation-store.mjs?v=course-checks-1231';
 import { PY21_ENGINE, evaluatePy21, py21Evidence } from './py21-assessment.mjs?v=20261215-py21-live1';
 
 const $ = id => document.getElementById(id);
@@ -448,7 +448,11 @@ export class TrialPanel {
       const pending = client.pending(q); let input = pending?.input;
       if (!input) {
         const entry = this.host.entry(ref);
-        const normalized = await submissionText({ ...entry, version: q.version }, { assignmentId: 'trial' }, this.host.run(q));
+        const currentRun = this.host.run(q);
+        const normalized = await submissionText({ ...entry, version: q.version }, { assignmentId: 'trial' }, currentRun);
+        if (policy.review && !policy.study && normalized.run.outcome === 'success' && typeof currentRun?.observation === 'string') {
+          normalized.run.observation = currentRun.observation;
+        }
         input = { questionId: q.questionId, version: q.version, policyHash: policy.policyHash, code: normalized.code, stdin: normalized.stdin, run: normalized.run };
         if (policy.engineVersion === PY21_ENGINE) {
           const journal = this.host.confirmationStore.snapshot();
@@ -457,7 +461,7 @@ export class TrialPanel {
           input.assessment = evaluatePy21(policy, input);
         } else if (policy.study) {
           const trials = this.host.workTrials?.(q, ref) ?? this.host.confirmationStore.trials([q]);
-          input.evidence = studyResults(policy.study, trials, normalized.code).evidence;
+          input.evidence = studyResults(policy.study, trials, normalized.code, policy.review).evidence;
         } else if (q.kind === 'confirmation') {
           const questions = q.codeRefs.map(ref => {
             const source = this.host.findQuestion(ref);

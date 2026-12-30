@@ -1,7 +1,7 @@
 import { LIMITS, questionKey, validId, validateCatalog } from './core.mjs';
 import { CloudError, codeHash, canonicalEvidence } from './cloud.mjs?v=20261215-py21-live1';
 import { validateConnection, TOOLS_CONNECTION_CACHE } from './tools-store.mjs?v=20261215-py21-live1';
-import { validateAssessmentPolicy } from './local-assessment.mjs?v=credit-1228';
+import { validateAssessmentPolicy } from './local-assessment.mjs?v=course-checks-1231';
 import { PY21_ENGINE, PY21_VERSION, PY21_SET_IDS, validatePy21Policy } from './py21-assessment.mjs?v=20261215-py21-live1';
 
 import { productionTestExerciseRevision } from './production-test.mjs?v=graphs-1227';

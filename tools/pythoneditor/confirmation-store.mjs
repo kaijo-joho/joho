@@ -1,4 +1,4 @@
-import { normalizeTrial, refKey } from './confirmation.mjs?v=20261016-confirmation1';
+import { normalizeTrial, refKey } from './confirmation.mjs?v=course-checks-1231';
 
 // 学習用の試行記録。正式得点・提出状態・認証情報は保存しない。
 export const LEGACY_CONFIRMATION_STORAGE_KEY = 'joho.pythoneditor.confirmations.v1';
@@ -340,7 +340,7 @@ export class ConfirmationStore {
   record(input, options) { return this.track(this.recordAsync(input, options)); }
   async recordAsync(input, { workId } = {}) {
     try {
-      object(input, ['schema', 'source', 'code', 'inputs', 'stdout', 'stderr', 'outcome', 'truncated', 'at'], '実行記録');
+      object(input, ['schema', 'source', 'code', 'inputs', 'stdout', 'stderr', 'outcome', 'truncated', 'at', 'observed'], '実行記録');
       // 呼出し後の問題切替・コード編集に影響されない実行開始時の写しを使う。
       const captured = clone(input);
       if (captured.schema !== undefined && captured.schema !== 1) throw fail('journal_invalid', 'この実行記録の形式は対応していません。');

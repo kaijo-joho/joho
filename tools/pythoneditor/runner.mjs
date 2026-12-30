@@ -5,7 +5,7 @@ import { loopPolicy } from './loop-guard.mjs?v=loops-1227';
 export class PythonRunner {
   constructor(onEvent, options = {}) {
     this.onEvent = onEvent;
-    this.makeWorker = options.makeWorker || (() => new Worker(new URL('./worker.mjs?v=graphs-1227', import.meta.url), { type: 'module' }));
+    this.makeWorker = options.makeWorker || (() => new Worker(new URL('./worker.mjs?v=course-checks-1231', import.meta.url), { type: 'module' }));
     this.runMs = options.runMs || LIMITS.runMs;
     this.generation = 0;
     this.worker = null;

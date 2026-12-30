@@ -248,3 +248,13 @@ test('再送失敗後の履歴も本人・版・全行を検証し、不正な�
     assert.equal(c.storage.keys().length,1);
   }
 });
+
+test('同じ配点の直前の採点と今回の最高点を比べ、さらに古い別配点の版と混同しない', () => {
+  const rubric = {...policy(),review:{previousHash:'prior'},codeRules:{version:2,previousHash:'legacy'}};
+  const rows=[grade(1,2,{policyHash:'legacy',total:2,score:1}),grade(2,2,{policyHash:'prior'}),grade(3,1)];
+  const result=gradeSummary(rows,q,rubric);
+  assert.equal(result.best.id,key(2));
+  assert.equal(result.previousBest.id,key(1));
+  assert.equal(result.attempts.length,3);
+  assert.equal(gradeSummary([...rows,grade(4,3)],q,rubric).best.id,key(4));
+});

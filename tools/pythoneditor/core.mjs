@@ -1,5 +1,5 @@
 import { validateConfirmationQuestion, validateReferenceGraph } from './confirmation.mjs';
-import { validateJournal } from './confirmation-store.mjs';
+import { validateJournal } from './confirmation-store.mjs?v=course-checks-1231';
 // 画面・実行・保存で共有する契約。正式採点の結果を生成しない。
 export const APP = 'kaijo-python-editor';
 export const FORMAT = 1;
